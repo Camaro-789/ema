@@ -18,7 +18,26 @@ try:
 except Exception:
     pass
 
-SHA256_ESPERADO = "4B16000E4AF79CC04405800F9D6F67CF3DCD6BBC678EDE29C9BE2DC0D0939706"
+SHA256_ESPERADO = "5063C6020FDE41C759BB6947C27A54B7C1138FC9F59D2BEC30B5FE341F338E0E"
+
+# Historial de cambios intencionales de la plantilla (R1):
+#   4B16000E…  versión congelada original.
+#   FDE7E363…  los puntos de control del panel dinámico ya no deforman la línea:
+#              el punto se inserta sobre el tramo (misma y/x) y los codos que ya
+#              existían se congelan como anclas invisibles; el ruteo usa la
+#              orientación de cada punto para no «caer» en vertical sobre la caja.
+#   456F167C…  la línea se agarra y se da forma con el BOTÓN IZQUIERDO (clic +
+#              arrastrar); el clic derecho ya no pone puntos y el trazo se limpia
+#              de colineales y picos de ida y vuelta.
+#   D939D9C1…  remate: los puntos de control fallidos devuelven -1 (nunca `false`,
+#              que en JS es >= 0 y colaba como índice válido).
+#   1027126D…  al pulsar ENCIMA de un codo se agarra ESE codo (antes se insertaba un
+#              punto pegado al codo y el codo no se movía); los codos se ven en gris
+#              al pasar el ratón y al moverlos pasan a ser puntos del usuario.
+#   5063C602…  los puntos de control son INVISIBLES: solo se dibuja la línea. Agarrar
+#              y arrastrar la línea da forma; los codos del trazo se materializan como
+#              puntos internos para que cualquiera se pueda mover sin descuadrar la
+#              forma. El clic derecho sobre la línea devuelve el trazo automático.
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLANTILLA = os.path.join(os.path.dirname(BASE), "frontend", "pop_gestor_v25.html")

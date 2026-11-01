@@ -112,6 +112,8 @@ body.no-animations .splice i.on{box-shadow:none!important}
 /* overlay del rack */
 .cables-svg{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;z-index:60;overflow:visible;clip-path:inset(46px 0 0 0)}
 .conn .hit{pointer-events:stroke;cursor:pointer}
+/* En el panel dinámico la línea se agarra con el botón izquierdo para darle forma */
+#dynSvg .conn .hit{cursor:grab}
 .conn:hover .under{stroke:#d00}
 @keyframes flow{to{stroke-dashoffset:-20}}
 /* paquetes de datos: tres capas a distinta cadencia = flujo denso, milisegundos */
@@ -862,13 +864,9 @@ const lcStyle=ep=>{const c=connOf(ep);return c?`--lc:${connColor(c)};`:''};
 /* ---------- línea ortogonal con esquinas redondeadas, borde negro ---------- */
 function roundedPath(pts,r=6){
   const p=[pts[0]];for(let i=1;i<pts.length;i++)if(Math.hypot(pts[i].x-p[p.length-1].x,pts[i].y-p[p.length-1].y)>.5)p.push(pts[i]);
-  if(p.length<3)return`M ${p[0].x} ${p[0].y} L ${p[p.length-1].x} ${p[p.length-1].y}`;
   let d=`M ${p[0].x} ${p[0].y}`;
-  for(let i=1;i<p.length-1;i++){
-    const a=p[i-1],b=p[i],c=p[i+1],l1=Math.hypot(b.x-a.x,b.y-a.y),l2=Math.hypot(c.x-b.x,c.y-b.y),rr=Math.min(r,l1/2,l2/2);
-    d+=` L ${b.x+(a.x-b.x)/l1*rr} ${b.y+(a.y-b.y)/l1*rr} Q ${b.x} ${b.y} ${b.x+(c.x-b.x)/l2*rr} ${b.y+(c.y-b.y)/l2*rr}`;
-  }
-  const z=p[p.length-1];return d+` L ${z.x} ${z.y}`;
+  for(let i=1;i<p.length;i++) d+=` L ${p[i].x} ${p[i].y}`;
+  return d;
 }
 const NS='http://www.w3.org/2000/svg';
 const svgEl=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
@@ -920,7 +918,10 @@ document.addEventListener('click',e=>{
   if(xt){if(xt.dataset.cab){currentCabId=xt.dataset.cab;}if(xt.dataset.cable){const k=cableById(xt.dataset.cable);if(k){currentCabId=k.cabId;currentCableId=k.id;}}updateUI();return;}
   const g=e.target.closest&&e.target.closest('.conn');
   if(g&&(currentView==='rack'||torch.dir))return;      // en el Rack las conexiones no se manipulan · con la linterna activa tampoco
-  if(g){showLineMenu(+g.getAttribute('data-id'),e.clientX,e.clientY);return;}
+  if(g){
+    if(dyn._ignorarMenuLinea){dyn._ignorarMenuLinea=false;return;}   // vengo de dar forma a la línea
+    showLineMenu(+g.getAttribute('data-id'),e.clientX,e.clientY);return;
+  }
   if(e.target.closest('#lineMenu')||e.target.closest('.dport'))return;
   hideLineMenu();
   const el=e.target.closest('[data-ctx="rack"][data-ep]');if(el&&!el.closest('#viewRack,#leftPanel'))handleEndpointClick(EP.get(el.dataset.ep),false,e);
@@ -928,7 +929,33 @@ document.addEventListener('click',e=>{
 document.addEventListener('contextmenu',e=>{
   const el=e.target.closest('[data-ep]');
   if(el&&el.closest('#viewRack,#leftPanel')){e.preventDefault();return;}
-  if(el&&EP.get(el.dataset.ep)){e.preventDefault();rightClickEndpoint(EP.get(el.dataset.ep));}
+  if(el&&EP.get(el.dataset.ep)){e.preventDefault();rightClickEndpoint(EP.get(el.dataset.ep));return;}
+  if(currentView==='dyn'){
+    const wpWrap=e.target.closest('.conn-handle-wrap');
+    if(wpWrap){
+      e.preventDefault();e.stopPropagation();
+      const wk=wpWrap.dataset.wk,idx=+wpWrap.dataset.idx;
+      if(dyn.waypoints[wk]){
+        dyn.waypoints[wk].splice(idx,1);
+        // Si solo quedan anclas invisibles, la conexión vuelve al trazo automático.
+        if(!dyn.waypoints[wk].some(w=>!w.auto))delete dyn.waypoints[wk];
+        saveWaypoints();drawDyn();toast('Punto de control eliminado.');
+      }
+      return;
+    }
+    const g=e.target.closest('.conn');
+    if(g){
+      e.preventDefault();e.stopPropagation();
+      // Con los puntos invisibles, el clic derecho es la forma de «deshacer» la forma:
+      // devuelve la conexión a su trazo automático.
+      const key=keyOfId(+g.getAttribute('data-id'));
+      if(key&&dyn.waypoints[key]){
+        delete dyn.waypoints[key];saveWaypoints();drawDyn();
+        toast('Forma de la línea restablecida (trazo automático).');
+      }
+      return;
+    }
+  }
 });
 document.addEventListener('keydown',e=>{
   const typing=/INPUT|TEXTAREA|SELECT|BUTTON/.test((e.target&&e.target.tagName)||'');
@@ -1074,12 +1101,46 @@ function drawRackCables(){
 }
 
 /* =================== PANEL DINÁMICO =================== */
-const dyn={scale:1,layout:{},link:null,nodeDrag:null,raf:0};
+const dyn={scale:1,layout:{},link:null,nodeDrag:null,raf:0,waypoints:{},waypointDrag:null,puntoPendiente:null,activeKey:null,routes:{},hasSavedLayout:false,_wpFor:null,_layFor:null};
+function getStorageArmarioId(){
+  if(window.currentArmarioId) return window.currentArmarioId;
+  try{
+    const p = new URLSearchParams(window.location.search);
+    const arm = p.get('armario');
+    if(arm) return arm;
+  }catch(e){}
+  return currentCabId || 'default';
+}
+/* Clave estable de una conexion (no depende del id numerico, que puede cambiar al re-sincronizar). */
+const connKey=c=>[c.from.key,c.to.key].sort().join('~');
+const keyOfId=id=>{const c=connections.find(k=>k.id===id);return c?connKey(c):null;};
+function loadWaypoints(){
+  const aid=getStorageArmarioId();if(dyn._wpFor===aid)return;   // se carga una sola vez por armario (no pisa lo que se esta editando)
+  dyn._wpFor=aid;
+  try{const raw=localStorage.getItem('popDynWaypoints2_'+aid);dyn.waypoints=raw?JSON.parse(raw):{};}catch(e){dyn.waypoints={};}
+  depurarWaypoints();
+}
+function saveWaypoints(){
+  try{localStorage.setItem('popDynWaypoints2_'+getStorageArmarioId(),JSON.stringify(dyn.waypoints));}catch(e){}
+}
+function saveDynLayout(){
+  try{localStorage.setItem('popDynLayout_'+getStorageArmarioId(),JSON.stringify(dyn.layout));}catch(e){}
+}
+function loadDynLayout(){
+  const aid=getStorageArmarioId();if(dyn._layFor===aid)return;
+  dyn._layFor=aid;
+  try{
+    const raw=localStorage.getItem('popDynLayout_'+aid);
+    if(raw){const l=JSON.parse(raw);if(l&&typeof l==='object'){Object.assign(dyn.layout,l);dyn.hasSavedLayout=Object.keys(l).length>0;}}
+  }catch(e){}
+}
 const COLX={cable:30,odf:380,dev:780};
 function dport(ep,side){const c=connOf(ep);return `<div class="dport ${side} ${c?'linked':''}${tl(ep)} ${isOriginEp(ep)?'is-origin':''} ${(forcedOrigin&&forcedOrigin.key===ep.key)||(session&&session.origin.key===ep.key&&!connOf(ep))?'org':''}" data-ep="${ep.key}" data-ctx="dyn" data-side="${side}" style="--pc:${c?connColor(c):'#fff'}"></div>`;}
 function dnode(id,title,sub,color,body,w,cc,acts){return `<div class="dnode" data-node="${id}" style="width:${w}px;border-left:6px solid ${cc||'#000'}"><div class="dhead"><div class="dt" style="background:${color}"></div><div style="flex:1;min-width:0"><b>${title}</b><small>${sub}</small></div>${acts?`<span class="dacts">${acts}</span>`:''}</div>${body}</div>`;}
 function selectDynCab(id){dynCab=id;renderDyn();}
 function renderDyn(){
+  loadWaypoints();
+  loadDynLayout();
   $('dynCabs').innerHTML=`<button class="dcab ${dynCab==='all'?'on':''}" onclick="selectDynCab('all')">Todos</button>`+cabinets.map((c,i)=>`<button class="dcab ${dynCab===c.id?'on':''}" style="--cc:${CAB_COLORS[i%CAB_COLORS.length]}" onclick="selectDynCab('${c.id}')">${escapeMatrixText(c.nombre)}</button>`).join('');
   const world=$('dynWorld');world.querySelectorAll('.dnode').forEach(n=>n.remove());
   let html='';
@@ -1107,9 +1168,9 @@ function renderDyn(){
       let y=24;nodes.forEach(m=>{const l=dyn.layout[m.dataset.node];if(l&&Math.abs(l.x-COLX[col])<40)y=Math.max(y,l.y+m.offsetHeight+26);});dyn.layout[id]={x:COLX[col],y};}
     n.style.left=dyn.layout[id].x+'px';n.style.top=dyn.layout[id].y+'px';
   });
-  applyZoom();drawDyn();
+  applyZoom();drawDyn();saveDynLayout();
 }
-const dynAutoLayout=()=>{dyn.layout={};renderDyn();};
+const dynAutoLayout=()=>{dyn.layout={};dyn.hasSavedLayout=false;try{localStorage.removeItem('popDynLayout_'+getStorageArmarioId());}catch(e){}dyn.waypoints={};saveWaypoints();renderDyn();};
 function applyZoom(){
   const w=$('dynWorld');let W=1200,H=700;
   w.querySelectorAll('.dnode').forEach(n=>{W=Math.max(W,n.offsetLeft+n.offsetWidth+140);H=Math.max(H,n.offsetTop+n.offsetHeight+120);});
@@ -1122,10 +1183,10 @@ const dynView={l:0,t:0,loaded:false};
 function saveDynView(){
   const sc=$('dynScroll');if(!sc||currentView!=='dyn')return;
   dynView.l=sc.scrollLeft;dynView.t=sc.scrollTop;
-  try{localStorage.setItem('popDynView',JSON.stringify({scale:dyn.scale,l:dynView.l,t:dynView.t}));}catch(e){}
+  try{localStorage.setItem('popDynView_'+getStorageArmarioId(),JSON.stringify({scale:dyn.scale,l:dynView.l,t:dynView.t}));}catch(e){}
 }
 function restoreDynView(){
-  if(!dynView.loaded){dynView.loaded=true;try{const v=JSON.parse(localStorage.getItem('popDynView')||'null');if(v&&v.scale){dyn.scale=Math.min(2.5,Math.max(.25,v.scale));dynView.l=v.l||0;dynView.t=v.t||0;applyZoom();}}catch(e){}}
+  if(!dynView.loaded){dynView.loaded=true;try{const v=JSON.parse(localStorage.getItem('popDynView_'+getStorageArmarioId())||'null');if(v&&v.scale){dyn.scale=Math.min(2.5,Math.max(.25,v.scale));dynView.l=v.l||0;dynView.t=v.t||0;applyZoom();}}catch(e){}}
   const sc=$('dynScroll'),go=()=>{sc.scrollLeft=dynView.l;sc.scrollTop=dynView.t;};
   go();requestAnimationFrame(()=>{go();requestAnimationFrame(go);});
 }
@@ -1153,20 +1214,206 @@ $('dynScroll').addEventListener('wheel',e=>{
   drawDyn();saveDynView();
 },{passive:false});
 function portCenter(el){const r=el.getBoundingClientRect(),w=$('dynWorld').getBoundingClientRect();return{x:(r.left+r.width/2-w.left)/dyn.scale,y:(r.top+r.height/2-w.top)/dyn.scale};}
-function routeDyn(p1,s1,p2,s2,i){
-  const d=26,dir=s=>s==='right'?1:-1,e1=p1.x+dir(s1)*d,e2=p2.x+dir(s2)*d;
-  if(s1!==s2&&((s1==='right'&&e1<=e2)||(s1==='left'&&e2<=e1))){const mx=(e1+e2)/2+((i%5)-2)*5;return[p1,{x:mx,y:p1.y},{x:mx,y:p2.y},p2];}
-  if(s1===s2){const X=s1==='right'?Math.max(e1,e2):Math.min(e1,e2);return[p1,{x:X,y:p1.y},{x:X,y:p2.y},p2];}
-  const ym=(p1.y+p2.y)/2;return[p1,{x:e1,y:p1.y},{x:e1,y:ym},{x:e2,y:ym},{x:e2,y:p2.y},p2];
+/* ---------- Geometría ortogonal compartida ---------- */
+const ORT_EPS = 0.5;
+/* Une a→b con tramos a 90°. `oa`/`ob` son las orientaciones con las que hay que
+   SALIR de a y ENTRAR en b ('h' horizontal · 'v' vertical). Devuelve los puntos
+   intermedios y el destino. */
+function tramoOrtogonal(a, oa, b, ob) {
+  const sale = oa || 'h', entra = ob || 'h';
+  if (Math.abs(a.x - b.x) < ORT_EPS || Math.abs(a.y - b.y) < ORT_EPS) {
+    return [{ x: b.x, y: b.y }];
+  }
+  if (sale === 'h' && entra === 'v') return [{ x: b.x, y: a.y }, { x: b.x, y: b.y }];
+  if (sale === 'v' && entra === 'h') return [{ x: a.x, y: b.y }, { x: b.x, y: b.y }];
+  if (sale === 'h') {
+    const mx = (a.x + b.x) / 2;
+    return [{ x: mx, y: a.y }, { x: mx, y: b.y }, { x: b.x, y: b.y }];
+  }
+  const my = (a.y + b.y) / 2;
+  return [{ x: a.x, y: my }, { x: b.x, y: my }, { x: b.x, y: b.y }];
+}
+/* Orientación del tramo que SALE del punto i de una polilínea. */
+function orientacionDeSalida(pts, i) {
+  const a = pts[i], b = pts[i + 1];
+  if (!a || !b) return 'h';
+  return Math.abs(a.y - b.y) < ORT_EPS ? 'h' : 'v';
+}
+/* Deja el trazo limpio: quita puntos repetidos, colineales y los «picos» de ida y
+   vuelta que dejan las anclas cuando la geometría cambia. No altera la forma. */
+function limpiarTrazado(pts, iv) {
+  const salida = [{ x: pts[0].x, y: pts[0].y }];
+  const ivSalida = iv ? [] : null;
+  for (let k = 1; k < pts.length; k++) {
+    salida.push({ x: pts[k].x, y: pts[k].y });
+    if (ivSalida) ivSalida.push(iv[k - 1]);
+    while (salida.length >= 3) {
+      const c = salida[salida.length - 1], b = salida[salida.length - 2], a = salida[salida.length - 3];
+      const mismaRecta = (Math.abs(a.x - b.x) < ORT_EPS && Math.abs(b.x - c.x) < ORT_EPS)
+                      || (Math.abs(a.y - b.y) < ORT_EPS && Math.abs(b.y - c.y) < ORT_EPS);
+      if (!mismaRecta) break;
+      salida.splice(salida.length - 2, 1);
+      if (ivSalida) ivSalida.splice(ivSalida.length - 2, 1);
+    }
+  }
+  return iv ? { pts: salida, iv: ivSalida } : salida;
+}
+/* Suelta las anclas invisibles de una conexión: solo quedan los puntos del usuario.
+   Se usa cuando la geometría de los nodos cambia (las anclas quedarían obsoletas). */
+function soltarAnclasAutoDe(idsNodo) {
+  const ids = new Set([].concat(idsNodo).map(String));
+  connections.forEach(c => {
+    const key = connKey(c);
+    if (!ids.has(String(c.from.eqId)) && !ids.has(String(c.to.eqId))) return;
+    const lista = dyn.waypoints[key];
+    if (!lista) return;
+    const utiles = lista.filter(w => !w.auto);
+    if (utiles.length) dyn.waypoints[key] = utiles;
+    else delete dyn.waypoints[key];
+  });
+}
+/* Convierte cada codo del trazo dibujado en un punto interno de la cadena (los que
+   ya eran del usuario se conservan). Así CUALQUIER codo se puede agarrar, aunque lo
+   haya generado el ruteo, y la forma no se descuadra al moverlo. */
+function materializarCodos(key) {
+  const r = dyn.routes[key];
+  if (!r || !r.pts || r.pts.length < 3) return;
+  const lista = dyn.waypoints[key] || [];
+  const nueva = [];
+  r.pts.slice(1, -1).forEach((p, i) => {
+    const previo = lista.find(w => Math.abs(w.x - p.x) < 1 && Math.abs(w.y - p.y) < 1);
+    nueva.push(previo ? { ...previo } : { x: p.x, y: p.y, o: orientacionDeSalida(r.pts, i + 1), auto: true });
+  });
+  if (nueva.length) dyn.waypoints[key] = nueva;
+}
+/* Ruteo ortogonal profesional sin esquinas ficticias.
+   Los waypoints en dyn.waypoints son EXCLUSIVAMENTE los puntos que el usuario ha creado
+   (más anclas invisibles que congelan los codos para que añadir un control no mueva la línea).
+   La linea se conecta ortogonalmente siempre a 90 grados entre los puertos y esos puntos. */
+function routeDyn(p1, s1, p2, s2, i, key) {
+  const wps = (key && dyn.waypoints[key]) || [];
+  const d = 26, dir = s => s === 'right' ? 1 : -1;
+  const e1 = { x: p1.x + dir(s1) * d, y: p1.y };
+  const e2 = { x: p2.x + dir(s2) * d, y: p2.y };
+
+  let pts;
+  if (!wps.length) {
+    if (s1 !== s2 && ((s1 === 'right' && e1.x <= e2.x) || (s1 === 'left' && e2.x <= e1.x))) {
+      const mx = (e1.x + e2.x) / 2 + ((i % 5) - 2) * 5;
+      pts = [p1, { x: mx, y: p1.y }, { x: mx, y: p2.y }, p2];
+    } else if (s1 === s2) {
+      const X = s1 === 'right' ? Math.max(e1.x, e2.x) : Math.min(e1.x, e2.x);
+      pts = [p1, { x: X, y: p1.y }, { x: X, y: p2.y }, p2];
+    } else {
+      const ym = (p1.y + p2.y) / 2;
+      pts = [p1, { x: e1.x, y: p1.y }, { x: e1.x, y: ym }, { x: e2.x, y: ym }, { x: e2.x, y: p2.y }, p2];
+    }
+  } else {
+    /* Cadena obligatoria: puerto → puntos de control → puerto.
+       Cada punto trae `o` = orientación del tramo al que pertenece ('h' | 'v').
+       Con ella el trazo pasa EXACTAMENTE por donde estaba la línea y al arrastrar
+       el punto los codos siguen a 90° (nunca «cae» en vertical sobre la caja). */
+    const cadena = [{ x: p1.x, y: p1.y, o: 'h' },
+                    ...wps.map(w => ({ x: w.x, y: w.y, o: w.o || 'h' })),
+                    { x: p2.x, y: p2.y, o: 'h' }];
+    pts = [{ x: p1.x, y: p1.y }];
+    for (let k = 0; k < cadena.length - 1; k++) {
+      const a = pts[pts.length - 1];
+      const b = cadena[k + 1];
+      pts.push(...tramoOrtogonal(a, cadena[k].o, b, b.o));
+    }
+  }
+
+  // Limpiar colineales consecutivos (y picos de ida y vuelta)
+  const clean = limpiarTrazado(pts);
+
+  if (key) dyn.routes[key] = { pts: clean, p1, p2, s1, s2 };
+  return clean;
 }
 function drawDyn(){
   const svg=$('dynSvg');clearSvg(svg);if(currentView!=='dyn')return;
+  dyn.routes={};
   connections.forEach((c,i)=>{
     const a=document.querySelector(`[data-ctx="dyn"][data-ep="${c.from.key}"]`),b=document.querySelector(`[data-ctx="dyn"][data-ep="${c.to.key}"]`);if(!a||!b)return;
-    const p1=portCenter(a),p2=portCenter(b);addConnGroup(svg,routeDyn(p1,a.dataset.side,p2,b.dataset.side,i),c,lineR(c),'glow2');
+    const p1=portCenter(a),p2=portCenter(b);addConnGroup(svg,routeDyn(p1,a.dataset.side,p2,b.dataset.side,i,connKey(c)),c,lineR(c),'glow2');
   });
-  flushChips(svg);buildPulse();}
+  flushChips(svg);drawWaypoints(svg);buildPulse();}
+function drawWaypoints(svg){
+  // Los puntos de control son INTERNOS: no se dibujan. Se dan forma arrastrando la línea.
+  svg.querySelectorAll('.conn-handle-wrap').forEach(n=>n.remove());
+}
+/* Inserta EXACTAMENTE UN punto de control en la posición proyectada del clic sobre la línea.
+   La línea NO se deforma: el punto cae sobre el tramo (misma y si es horizontal, misma x
+   si es vertical) y los codos que ya existían se congelan como anclas invisibles. */
+function addWaypointAt(key, wx, wy) {
+  const r = dyn.routes[key]; if (!r || !r.pts || r.pts.length < 2) return -1;
+  const pts = r.pts;
+  // Antes de tocar nada: todos los codos del trazo pasan a ser puntos internos.
+  materializarCodos(key);
+  let bestDist = 1e9, punto = null, bestS = 0;
+  for (let s = 0; s < pts.length - 1; s++) {
+    const a = pts[s], b = pts[s + 1];
+    const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+    if (L2 < 0.25) continue;
+    const tt = Math.max(0, Math.min(1, ((wx - a.x) * dx + (wy - a.y) * dy) / L2));
+    const px = a.x + tt * dx, py = a.y + tt * dy;
+    const d = Math.hypot(wx - px, wy - py);
+    if (d < bestDist) {
+      bestDist = d;
+      bestS = s;
+      const horizontal = Math.abs(dy) < ORT_EPS;
+      punto = horizontal
+        ? { x: Math.round(px), y: a.y, o: 'h' }
+        : { x: a.x, y: Math.round(py), o: 'v' };
+    }
+  }
+  if (!punto) return -1;
 
+  let lista = dyn.waypoints[key];
+  if (!lista) {
+    // Primera vez: los codos del trazo automático pasan a ser anclas invisibles.
+    lista = pts.slice(1, -1).map((p, k) => ({
+      x: p.x, y: p.y, o: orientacionDeSalida(pts, k + 1), auto: true,
+    }));
+    dyn.waypoints[key] = lista;
+  }
+
+  /* Si el clic cayó ENCIMA de un codo que ya existe, se agarra ESE codo (y pasa a
+     ser un punto del usuario). Así el codo se mueve y no se duplica nada. */
+  /* Tolerancia para «agarrar» un codo que ya existe (los puntos no se ven). */
+  const TOL = 10;
+  let cerca = -1, distancia = TOL;
+  lista.forEach((w, i) => {
+    const d = Math.hypot(w.x - wx, w.y - wy);
+    if (d <= distancia) { distancia = d; cerca = i; }
+  });
+  if (cerca >= 0) {
+    if (lista[cerca].auto) lista[cerca] = { ...lista[cerca], auto: false };
+    return cerca;
+  }
+
+  // El tramo `bestS` termina en pts[bestS + 1]; el punto nuevo entra justo antes.
+  const indice = Math.min(bestS, lista.length);
+  const copia = [...lista];
+  copia.splice(indice, 0, punto);
+  dyn.waypoints[key] = copia;
+  return indice;
+}
+/* Se queda con un solo punto cuando hay varios clavados en el mismo sitio
+   (los que dejaba la versión anterior al pulsar sobre un codo). */
+function depurarWaypoints() {
+  Object.keys(dyn.waypoints || {}).forEach(k => {
+    const lista = dyn.waypoints[k];
+    if (!Array.isArray(lista)) { delete dyn.waypoints[k]; return; }
+    const limpia = [];
+    lista.forEach(w => {
+      const dup = limpia.findIndex(o => Math.abs(o.x - w.x) < 1 && Math.abs(o.y - w.y) < 1);
+      if (dup < 0) { limpia.push(w); return; }
+      if (limpia[dup].auto && !w.auto) limpia[dup] = w;   // manda el punto del usuario
+    });
+    if (limpia.length) dyn.waypoints[k] = limpia; else delete dyn.waypoints[k];
+  });
+}
 /* ---------- LINTERNA (izq/der) y TRAZABILIDAD AL PASAR EL CURSOR · Panel dinámico ---------- */
 const torch={dir:null};                 // dir = linterna armada (solo cambia el cursor) · torchLock = trazabilidad que se queda iluminada
 let torchLock=null;                      // {label,origin,roots:Set,items,ids,eps,eqIds,cableIds,cabIds}
@@ -1245,6 +1492,10 @@ function showHoverTrace(cid,x,y){
 }
 $('dynWrap').addEventListener('mousemove',e=>{
   hov.x=e.clientX;hov.y=e.clientY;
+  if(currentView==='dyn'&&!dyn.waypointDrag){
+    const connEl=e.target.closest('.conn');
+    if(connEl){const k=keyOfId(+connEl.getAttribute('data-id'));if(k&&dyn.activeKey!==k){dyn.activeKey=k;drawWaypoints($('dynSvg'));}}
+  }
   if(dyn.link||dyn.nodeDrag||currentView!=='dyn'){hideHoverTrace();return;}
   const g=e.target.closest('.conn'),pt=e.target.closest('.dport'),pEp=pt&&EP.get(pt.dataset.ep);
   if(torch.dir){hideHoverTrace();return;}
@@ -1255,12 +1506,41 @@ $('dynWrap').addEventListener('mousemove',e=>{
 });
 $('dynWrap').addEventListener('mouseleave',()=>{hideHoverTrace();});
 $('dynWrap').addEventListener('click',e=>{
+  if(currentView==='dyn'&&!e.target.closest('.conn,.conn-handle-wrap')){
+    if(dyn.activeKey!==null){dyn.activeKey=null;drawWaypoints($('dynSvg'));}
+  }
   if(!torch.dir||dyn.link||dyn.nodeDrag)return;
   const g=e.target.closest('.conn'),pt=e.target.closest('.dport'),pEp=pt&&EP.get(pt.dataset.ep);
   if(g)torchSetLock({cid:+g.getAttribute('data-id')});else if(pEp)torchSetLock({ep:pEp});
 });
 $('dynWorld').addEventListener('mousedown',e=>{
   if(e.button!==0)return;
+  const wpWrap=e.target.closest('.conn-handle-wrap');
+  if(wpWrap){
+    e.preventDefault();e.stopPropagation();
+    const key=wpWrap.dataset.wk,idx=+wpWrap.dataset.idx,wp=dyn.waypoints[key]&&dyn.waypoints[key][idx];
+    if(wp){
+      if(wp.auto)dyn.waypoints[key][idx]={...wp,auto:false};   // al moverlo pasa a ser tuyo
+      dyn.waypointDrag={key,idx,sx:e.clientX,sy:e.clientY,ox:wp.x,oy:wp.y};document.body.style.cursor='grabbing';
+    }
+    return;
+  }
+  /* ── Agarrar la línea con el botón IZQUIERDO ────────────────────────────────
+     Se recuerda dónde se pulsó; en cuanto el puntero se mueve, la línea «viene»
+     con el ratón desde ese punto (se crea ahí el punto de control y se arrastra).
+     Un clic sin mover sigue abriendo el menú de la conexión, como siempre. */
+  const linea=e.target.closest&&e.target.closest('.conn');
+  if(linea&&!torch.dir){
+    const key=keyOfId(+linea.getAttribute('data-id'));
+    if(key){
+      const w=$('dynWorld').getBoundingClientRect();
+      dyn._ignorarMenuLinea=false;
+      dyn.puntoPendiente={key,sx:e.clientX,sy:e.clientY,
+        wx:(e.clientX-w.left)/dyn.scale, wy:(e.clientY-w.top)/dyn.scale};
+      e.preventDefault();
+    }
+    return;
+  }
   if(torch.dir&&!e.target.closest('.dhead'))return;
   const p=e.target.closest('.dport');
   if(p){e.preventDefault();const ep=EP.get(p.dataset.ep),c=connOf(ep);if(c){showLineMenu(c.id,e.clientX,e.clientY);return;}
@@ -1271,6 +1551,39 @@ $('dynWorld').addEventListener('mousedown',e=>{
   if(h&&!e.target.closest('.dacts')){const n=h.parentElement,id=n.dataset.node;dyn.nodeDrag={id,n,sx:e.clientX,sy:e.clientY,ox:dyn.layout[id].x,oy:dyn.layout[id].y};}
 });
 document.addEventListener('mousemove',e=>{
+  /* El clic sobre la línea «agarra» en cuanto el puntero se mueve unos píxeles. */
+  if(dyn.puntoPendiente&&!dyn.waypointDrag){
+    const p=dyn.puntoPendiente;
+    if(Math.hypot(e.clientX-p.sx,e.clientY-p.sy)>=3){
+      const idx=addWaypointAt(p.key,p.wx,p.wy);
+      dyn.puntoPendiente=null;
+      if(idx>=0){
+        const wp=dyn.waypoints[p.key][idx];
+        dyn.activeKey=p.key;
+        dyn.waypointDrag={key:p.key,idx,sx:p.sx,sy:p.sy,ox:wp.x,oy:wp.y};
+        document.body.style.cursor='grabbing';
+        drawDyn();
+      }
+    }
+  }
+  if(dyn.waypointDrag){
+    const d=dyn.waypointDrag,wps=dyn.waypoints[d.key],r=dyn.routes[d.key];
+    if(wps&&wps[d.idx]&&r){
+      let nx=d.ox+(e.clientX-d.sx)/dyn.scale,ny=d.oy+(e.clientY-d.sy)/dyn.scale;
+      // Se pega a la x/y de los vecinos para dejar el tramo recto y a plomo.
+      const P=d.idx>0?wps[d.idx-1]:r.p1,N=d.idx<wps.length-1?wps[d.idx+1]:r.p2,S=10;
+      let sx=false,sy=false;
+      [P,N].forEach(q=>{
+        if(q){
+          if(!sx&&Math.abs(nx-q.x)<S){nx=q.x;sx=true;}
+          if(!sy&&Math.abs(ny-q.y)<S){ny=q.y;sy=true;}
+        }
+      });
+      wps[d.idx]={...wps[d.idx],x:Math.round(nx),y:Math.round(ny)};
+      if(!dyn.raf)dyn.raf=requestAnimationFrame(()=>{dyn.raf=0;drawDyn();});
+    }
+    return;
+  }
   if(dyn.link){const w=$('dynWorld').getBoundingClientRect(),x=(e.clientX-w.left)/dyn.scale,y=(e.clientY-w.top)/dyn.scale,f=dyn.link.from,mx=(f.x+x)/2;
     $('liveLine').setAttribute('d',roundedPath([f,{x:mx,y:f.y},{x:mx,y},{x,y}]));}
   else if(dyn.nodeDrag){const d=dyn.nodeDrag,nx=Math.max(0,d.ox+(e.clientX-d.sx)/dyn.scale),ny=Math.max(0,d.oy+(e.clientY-d.sy)/dyn.scale);
@@ -1278,6 +1591,14 @@ document.addEventListener('mousemove',e=>{
 });
 function cancelLink(){dyn.link=null;document.body.classList.remove('linking');document.querySelectorAll('.dport.ok,.dport.dim').forEach(o=>o.classList.remove('ok','dim'));const l=$('liveLine');if(l)l.remove();}
 document.addEventListener('mouseup',e=>{
+  dyn.puntoPendiente=null;              // clic sin arrastre: la línea no se toca
+  if(dyn.waypointDrag){
+    const clave=dyn.waypointDrag.key;
+    dyn.waypointDrag=null;document.body.style.cursor='';
+    drawDyn();materializarCodos(clave);saveWaypoints();drawDyn();
+    dyn._ignorarMenuLinea=true;         // el clic que sigue no debe abrir el menú
+    return;
+  }
   if(dyn.link){const ep=dyn.link.ep,asO=dyn.link.asOrigin,t=document.elementFromPoint(e.clientX,e.clientY),tp=t&&t.closest&&t.closest('.dport');cancelLink();
     if(tp&&tp.dataset.ep!==ep.key){
       const tgt=EP.get(tp.dataset.ep);
@@ -1294,7 +1615,7 @@ document.addEventListener('mouseup',e=>{
       else{const ck=canBeOrigin(ep);if(!ck.ok)toast(ck.msg,'err');else{beginSession(ep,null);sessionStep(tgt);return;}}
     }else if(tp&&tp.dataset.ep===ep.key){handleEndpointClick(ep,false,e);return;}
     updateUI();}
-  if(dyn.nodeDrag){dyn.nodeDrag=null;applyZoom();}
+  if(dyn.nodeDrag){const id=dyn.nodeDrag.id;dyn.nodeDrag=null;soltarAnclasAutoDe(id);saveDynLayout();applyZoom();drawDyn();}
 });
 
 /* =================== MATRIZ =================== */

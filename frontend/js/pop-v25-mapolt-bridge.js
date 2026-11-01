@@ -361,12 +361,79 @@
     });
 
     reconstruirTrazas();
+    if (typeof dyn !== 'undefined') {
+      dyn._wpFor = null;
+      dyn._layFor = null;
+    }
+    if (typeof loadWaypoints === 'function') loadWaypoints();
+    if (typeof loadDynLayout === 'function') loadDynLayout();
+    restaurarEstadoArmario();
+    // Si este navegador no tenía nada guardado, se recupera la disposición que
+    // quedó en el servidor (así «salir y entrar» no reinicia el diagrama).
+    const propsNodo = (data.nodo && data.nodo.propiedades_instancia) || {};
+    aplicarLienzoServidor(propsNodo.diagrama_lienzo || data.diagrama_lienzo || null);
     updateUI();
     ensureSaveButton();
   }
 
   function notifyEquipment(payload) {
     post('equipment-add', payload);
+  }
+
+  /** Lienzo del panel dinámico tal como está ahora (para guardarlo con el armario). */
+  function lienzoActual() {
+    if (typeof dyn === 'undefined') return null;
+    return {
+      vista: 'v25',
+      layout: dyn.layout || {},
+      waypoints: dyn.waypoints || {},
+      scale: dyn.scale || 1,
+      guardado: new Date().toISOString(),
+    };
+  }
+
+  /** Si el navegador no tiene nada guardado, se adopta lo que dejó el servidor. */
+  function aplicarLienzoServidor(lienzo) {
+    if (!lienzo || typeof lienzo !== 'object' || typeof dyn === 'undefined') return false;
+    if (lienzo.vista && lienzo.vista !== 'v25') return false;
+    let aplicado = false;
+    if (lienzo.layout && Object.keys(lienzo.layout).length
+        && Object.keys(dyn.layout || {}).length === 0) {
+      dyn.layout = JSON.parse(JSON.stringify(lienzo.layout));
+      dyn.hasSavedLayout = true;
+      aplicado = true;
+    }
+    if (lienzo.waypoints && Object.keys(lienzo.waypoints).length
+        && Object.keys(dyn.waypoints || {}).length === 0) {
+      dyn.waypoints = JSON.parse(JSON.stringify(lienzo.waypoints));
+      aplicado = true;
+    }
+    const escala = Number(lienzo.scale);
+    if (escala) dyn.scale = Math.min(2.5, Math.max(0.25, escala));
+    if (aplicado) {
+      if (typeof saveDynLayout === 'function') saveDynLayout();
+      if (typeof saveWaypoints === 'function') saveWaypoints();
+      if (typeof saveDynView === 'function') saveDynView();
+      guardarEstadoArmario();
+    }
+    return aplicado;
+  }
+
+  /* El lienzo también viaja al servidor cuando cambia (mover un nodo, mover un
+     punto de control o cambiar el zoom), sin re-sincronizar las conexiones. */
+  let temporizadorLienzo = null;
+  let firmaLienzo = '';
+  function publicarLienzoSiCambio(retardo) {
+    const lienzo = lienzoActual();
+    if (!lienzo) return;
+    const firma = JSON.stringify({ l: lienzo.layout, w: lienzo.waypoints, s: lienzo.scale });
+    if (firma === firmaLienzo) return;
+    clearTimeout(temporizadorLienzo);
+    temporizadorLienzo = setTimeout(() => {
+      const actual = lienzoActual();
+      firmaLienzo = JSON.stringify({ l: actual.layout, w: actual.waypoints, s: actual.scale });
+      post('save-lienzo', { lienzo: actual });
+    }, retardo || 900);
   }
 
   function sendAllConnections(requestId) {
@@ -392,7 +459,7 @@
         signal: c.signal || null,
       };
     });
-    post('sync-connections', { conexiones: list }, requestId);
+    post('sync-connections', { conexiones: list, lienzo: lienzoActual() }, requestId);
   }
 
   let saveDebounceTimer = null;
@@ -558,7 +625,12 @@
     const message = event.data || {};
     if (message.source !== 'mapolt-pop-v25-parent') return;
     if (message.type === 'init') {
-      applyMapOltData(message.payload || {});
+      const payload = message.payload || {};
+      if (payload.armario_id) {
+        currentArmarioId = String(payload.armario_id);
+        window.currentArmarioId = currentArmarioId;
+      }
+      applyMapOltData(payload);
       setTimeout(ensureSaveButton, 100);
       return;
     }
@@ -578,20 +650,26 @@
 
   
   /* ── PERSISTENCIA DE ESTADO UI DEL ARMARIO (localStorage por armario) ───── */
-  let currentArmarioId = null;
+  let currentArmarioId = (typeof getStorageArmarioId === 'function') ? getStorageArmarioId() : null;
   const STORAGE_KEY_ARMARIO = 'mapolt_pop_armario_state_';
 
   function guardarEstadoArmario() {
-    if (!currentArmarioId) return;
+    const aid = currentArmarioId || (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null);
+    if (!aid) return;
+    currentArmarioId = String(aid);
     try {
+      if (typeof saveDynLayout === 'function') saveDynLayout();
+      if (typeof saveWaypoints === 'function') saveWaypoints();
+      if (typeof saveDynView === 'function') saveDynView();
       const state = {
         currentView: typeof currentView !== 'undefined' ? currentView : 'rack',
-        matrixOpenBuffers: Array.from(window.matrixOpenBuffers || []),
-        dynOpenBuffers: Array.from(window.dynOpenBuffers || []),
-        rackOpenBuffers: Array.from(window.rackOpenBuffers || []),
+        matrixClosedBuffers: Array.from(window.matrixClosedBuffers || []),
+        dynClosedBuffers: Array.from(window.dynClosedBuffers || []),
+        rackClosedBuffers: Array.from(window.rackClosedBuffers || []),
         matrixOpenPanels: (typeof matrixOpenPanels !== 'undefined' && matrixOpenPanels) ? Array.from(matrixOpenPanels) : [],
         matrixOpenCabs: (typeof matrixOpenCabs !== 'undefined' && matrixOpenCabs) ? Array.from(matrixOpenCabs) : [],
         dynLayout: (typeof dyn !== 'undefined' && dyn.layout) ? dyn.layout : {},
+        dynWaypoints: (typeof dyn !== 'undefined' && dyn.waypoints) ? dyn.waypoints : {},
         dynScale: (typeof dyn !== 'undefined' && dyn.scale) ? dyn.scale : 1,
         scroll: (typeof dynView !== 'undefined') ? { l: dynView.l, t: dynView.t } : { l: 0, t: 0 }
       };
@@ -602,21 +680,23 @@
   }
 
   function restaurarEstadoArmario() {
-    if (!currentArmarioId) return;
+    const aid = currentArmarioId || (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null);
+    if (!aid) return;
+    currentArmarioId = String(aid);
     try {
       const raw = localStorage.getItem(STORAGE_KEY_ARMARIO + currentArmarioId);
       if (!raw) return;
       const state = JSON.parse(raw);
       if (!state) return;
 
-      if (Array.isArray(state.matrixOpenBuffers)) {
-        window.matrixOpenBuffers = new Set(state.matrixOpenBuffers);
+      if (Array.isArray(state.matrixClosedBuffers)) {
+        window.matrixClosedBuffers = new Set(state.matrixClosedBuffers);
       }
-      if (Array.isArray(state.dynOpenBuffers)) {
-        window.dynOpenBuffers = new Set(state.dynOpenBuffers);
+      if (Array.isArray(state.dynClosedBuffers)) {
+        window.dynClosedBuffers = new Set(state.dynClosedBuffers);
       }
-      if (Array.isArray(state.rackOpenBuffers)) {
-        window.rackOpenBuffers = new Set(state.rackOpenBuffers);
+      if (Array.isArray(state.rackClosedBuffers)) {
+        window.rackClosedBuffers = new Set(state.rackClosedBuffers);
       }
       if (Array.isArray(state.matrixOpenPanels) && typeof matrixOpenPanels !== 'undefined') {
         matrixOpenPanels.clear();
@@ -626,8 +706,12 @@
         matrixOpenCabs.clear();
         state.matrixOpenCabs.forEach(id => matrixOpenCabs.add(id));
       }
-      if (state.dynLayout && typeof dyn !== 'undefined') {
+      if (state.dynLayout && typeof dyn !== 'undefined' && Object.keys(state.dynLayout).length > 0) {
         dyn.layout = Object.assign(dyn.layout || {}, state.dynLayout);
+        dyn.hasSavedLayout = true;
+      }
+      if (state.dynWaypoints && typeof dyn !== 'undefined' && Object.keys(state.dynWaypoints).length > 0 && Object.keys(dyn.waypoints || {}).length === 0) {
+        dyn.waypoints = Object.assign({}, state.dynWaypoints);
       }
       if (state.dynScale && typeof dyn !== 'undefined') {
         dyn.scale = state.dynScale;
@@ -638,7 +722,7 @@
         dynView.loaded = true;
       }
       if (state.currentView && typeof switchView === 'function' && state.currentView !== currentView) {
-        setTimeout(() => switchView(state.currentView), 80);
+        setTimeout(() => switchView(state.currentView), 60);
       }
     } catch (e) {
       console.warn('Error restaurando estado UI del armario:', e);
@@ -648,8 +732,25 @@
   window.addEventListener('mouseup', () => {
     // Guardar si hubo paneo, arrastre de nodo en dynWorld o clics en paneles
     setTimeout(guardarEstadoArmario, 120);
+    setTimeout(() => publicarLienzoSiCambio(), 200);
   });
   window.addEventListener('beforeunload', guardarEstadoArmario);
+
+  /* Cada vez que el v25 persiste su lienzo en el navegador, se publica también
+     en el servidor (con retardo) para que no se pierda al cambiar de equipo. */
+  (function vigilarLienzo() {
+    const envolver = (nombre) => {
+      const original = window[nombre];
+      if (typeof original !== 'function') return;
+      window[nombre] = function (...args) {
+        const resultado = original.apply(this, args);
+        publicarLienzoSiCambio();
+        return resultado;
+      };
+    };
+    envolver('saveDynLayout');
+    envolver('saveWaypoints');
+  })();
 
     /* ── EIA-598-A BUFFER & FIBER STANDARDS (MODELO A) ───────────────────────── */
   const EIA598_BUFFERS = [
@@ -667,8 +768,8 @@
     { num: 12, name: 'Aqua', hex: '#06b6d4' }
   ];
 
-  window.matrixOpenBuffers = window.matrixOpenBuffers || new Set();
-  window.dynOpenBuffers = window.dynOpenBuffers || new Set();
+  window.matrixClosedBuffers = window.matrixClosedBuffers || new Set();
+  window.dynClosedBuffers = window.dynClosedBuffers || new Set();
 
   // Helper para hiloInfo con terminología BUFFER
   const originalHiloInfo = window.hiloInfo;
@@ -693,10 +794,10 @@
   // MODELO A PARA LA MATRIZ: Cables agrupados en BUFFERS con alto contraste
   window.toggleMatrixBufferUI = function (header, cableId, bufferNum) {
     const key = `${cableId}-${bufferNum}`;
-    if (window.matrixOpenBuffers.has(key)) {
-      window.matrixOpenBuffers.delete(key);
+    if (window.matrixClosedBuffers.has(key)) {
+      window.matrixClosedBuffers.delete(key);
     } else {
-      window.matrixOpenBuffers.add(key);
+      window.matrixClosedBuffers.add(key);
     }
     guardarEstadoArmario();
     if (typeof renderTreeView === 'function') renderTreeView();
@@ -705,8 +806,8 @@
   window.matrixExpandBuffers = function (cableId, totalBuffers, expand) {
     for (let b = 1; b <= totalBuffers; b++) {
       const key = `${cableId}-${b}`;
-      if (expand) window.matrixOpenBuffers.add(key);
-      else window.matrixOpenBuffers.delete(key);
+      if (expand) window.matrixClosedBuffers.delete(key);
+      else window.matrixClosedBuffers.add(key);
     }
     guardarEstadoArmario();
     if (typeof renderTreeView === 'function') renderTreeView();
@@ -737,7 +838,8 @@
         const key = `${k.id}-${b}`;
         // Buffer 1 abierto por defecto la primera vez
         // Todos los buffers inician contraídos por defecto
-        const isBufferOpen = window.matrixOpenBuffers.has(key);
+        // Buffers abiertos por defecto
+        const isBufferOpen = !window.matrixClosedBuffers.has(key);
 
         const start = (b - 1) * bufferSize + 1;
         const end = Math.min(b * bufferSize, k.hilos);
@@ -790,10 +892,10 @@
   // MODELO A PARA PAPEL DINÁMICO: Cable con sub-cabeceras de BUFFER con alto contraste
   window.toggleDynBufferUI = function (header, cableId, bufferNum) {
     const key = `${cableId}-${bufferNum}`;
-    if (window.dynOpenBuffers.has(key)) {
-      window.dynOpenBuffers.delete(key);
+    if (window.dynClosedBuffers.has(key)) {
+      window.dynClosedBuffers.delete(key);
     } else {
-      window.dynOpenBuffers.add(key);
+      window.dynClosedBuffers.add(key);
     }
     guardarEstadoArmario();
     if (typeof renderDyn === 'function') renderDyn();
@@ -854,7 +956,8 @@
         const buf = EIA598_BUFFERS[(b - 1) % 12];
         const key = `${k.id}-${b}`;
         // Todos los buffers inician contraídos por defecto
-        const isBufferOpen = window.dynOpenBuffers.has(key);
+        // Buffers abiertos por defecto
+        const isBufferOpen = !window.dynClosedBuffers.has(key);
 
         const start = (b - 1) * bufferSize + 1;
         const end = Math.min(b * bufferSize, k.hilos);
@@ -901,10 +1004,70 @@
     });
 
     if (typeof drawDyn === 'function') drawDyn();
+    setTimeout(centrarDynWorld, 150);
   };
 
 
   /* ── UI CLEANUP & RACK BUFFER GROUPING ─────────────────────────────────────── */
+  function centrarDynWorld() {
+    if (typeof dyn !== 'undefined' && dyn.hasSavedLayout) return;
+    const sc = document.getElementById('dynScroll');
+    const world = document.getElementById('dynWorld');
+    if (!sc || !world) return;
+
+    const nodes = Array.from(world.querySelectorAll('.dnode'));
+    if (!nodes.length) return;
+
+    const viewW = sc.clientWidth || 1000;
+    const viewH = sc.clientHeight || 700;
+    const scale = (typeof dyn !== 'undefined' && dyn.scale) ? dyn.scale : 1;
+
+    // Si los nodos están muy pegados a la izquierda (ej. x=30 por el layout automático por defecto)
+    // calculamos el ancho total ocupado y los centramos en el lienzo
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    nodes.forEach(n => {
+      const x = n.offsetLeft || 0;
+      const y = n.offsetTop || 0;
+      const w = n.offsetWidth || 246;
+      const h = n.offsetHeight || 200;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x + w > maxX) maxX = x + w;
+      if (y + h > maxY) maxY = y + h;
+    });
+
+    const totalW = maxX - minX;
+    const totalH = maxY - minY;
+
+    // Si todo el grupo de elementos está cerca del margen izquierdo (menor a 120px)
+    // desplazamos las posiciones lógicas para que queden naturalmente en el centro del espacio de trabajo
+    if (minX < 120 && typeof dyn !== 'undefined' && dyn.layout) {
+      const targetStartX = Math.max(260, Math.round((viewW / scale - totalW) / 2));
+      const targetStartY = Math.max(60, Math.round((viewH / scale - totalH) / 2));
+      const deltaX = targetStartX - minX;
+      const deltaY = targetStartY - minY;
+
+      nodes.forEach(n => {
+        const id = n.dataset.node;
+        if (id && dyn.layout[id]) {
+          dyn.layout[id].x += deltaX;
+          dyn.layout[id].y += deltaY;
+          n.style.left = dyn.layout[id].x + 'px';
+          n.style.top = dyn.layout[id].y + 'px';
+        }
+      });
+      dyn.hasSavedLayout = true;
+      if (typeof saveDynLayout === 'function') saveDynLayout();
+      if (typeof drawDyn === 'function') drawDyn();
+      if (typeof applyZoom === 'function') applyZoom();
+      guardarEstadoArmario();
+    }
+
+    // Scroll hacia el centro visual
+    sc.scrollLeft = 0;
+    sc.scrollTop = 0;
+  }
+
   function aplicarLimpiezaUI() {
     const topBar = document.querySelector('.top');
     if (!topBar) return;
@@ -1010,14 +1173,14 @@
   }
 
   /* ── RACK LEFT PANEL: Buffer grouping (same visual as Papel Dinámico) ────── */
-  window.rackOpenBuffers = window.rackOpenBuffers || new Set();
+  window.rackClosedBuffers = window.rackClosedBuffers || new Set();
 
   window.toggleRackBufferUI = function (cableId, bufferNum) {
     const key = cableId + '-' + bufferNum;
-    if (window.rackOpenBuffers.has(key)) {
-      window.rackOpenBuffers.delete(key);
+    if (window.rackClosedBuffers.has(key)) {
+      window.rackClosedBuffers.delete(key);
     } else {
-      window.rackOpenBuffers.add(key);
+      window.rackClosedBuffers.add(key);
     }
     guardarEstadoArmario();
     // Re-render cables in left panel
@@ -1047,7 +1210,8 @@
     for (let b = 1; b <= numBuffers; b++) {
       const buf = EIA598_BUFFERS[(b - 1) % 12];
       const key = cur.id + '-' + b;
-      const isOpen = window.rackOpenBuffers.has(key);
+      // Buffers abiertos por defecto en Rack
+      const isOpen = !window.rackClosedBuffers.has(key);
       const start = (b - 1) * bufferSize + 1;
       const end = Math.min(b * bufferSize, cur.hilos);
 

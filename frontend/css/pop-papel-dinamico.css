@@ -129,12 +129,18 @@
 }
 #pop-papel-modal .pop-paper-connections {
     position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible;
-    pointer-events: none; z-index: 0;
+    pointer-events: all; z-index: 0;
 }
-#pop-papel-modal .pop-paper-connections line {
+#pop-papel-modal .pop-paper-connections path {
     stroke: #64748b; stroke-width: 2; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke;
+    pointer-events: stroke; cursor: grab;
 }
-#pop-papel-modal .pop-paper-connections line.is-lit {
+/* Franja invisible para agarrar la línea con comodidad (botón izquierdo) */
+#pop-papel-modal .pop-paper-connections path.conn-hit {
+    stroke: transparent; stroke-width: 14; stroke-dasharray: none;
+    pointer-events: stroke; cursor: grab;
+}
+#pop-papel-modal .pop-paper-connections path.is-lit {
     stroke: #f59e0b; stroke-width: 3; stroke-dasharray: none;
     filter: drop-shadow(0 0 3px #fbbf24);
 }

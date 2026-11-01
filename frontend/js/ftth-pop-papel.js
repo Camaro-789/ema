@@ -17,7 +17,9 @@ const FTTHPopPapel = (() => {
   let catalogTypes = {};
   let cablePositions = {};
   let devicePositions = {};
-  let openBuffers = new Set();
+  let closedBuffers = new Set();
+  let connectionWaypoints = {};
+  let activeLineKey = null;
 
   function storageKeyCaja() {
     return current && current.id ? `mapolt_pop_caja_state_${current.id}` : null;
@@ -27,14 +29,19 @@ const FTTHPopPapel = (() => {
     const key = storageKeyCaja();
     if (!key) return;
     try {
+      const world = modal && modal.querySelector('#pop-paper-world');
+      const sc = world && world.parentElement;
       const state = {
         cablePositions,
         devicePositions,
-        openBuffers: Array.from(openBuffers),
+        closedBuffers: Array.from(closedBuffers),
+        connectionWaypoints,
         activeTab,
-        zoom
+        zoom,
+        scroll: sc ? { l: sc.scrollLeft, t: sc.scrollTop } : null
       };
       localStorage.setItem(key, JSON.stringify(state));
+      programarGuardadoLienzoPapel();
     } catch (e) {
       console.warn('Error guardando estado de caja/manga:', e);
     }
@@ -46,6 +53,93 @@ const FTTHPopPapel = (() => {
       if (raw) return JSON.parse(raw);
     } catch (e) {}
     return null;
+  }
+
+  /* ── Persistencia del lienzo en el SERVIDOR ────────────────────────────────
+     Lo guardado en el navegador se pierde al cambiar de equipo, de navegador o
+     de origen (`localhost` ≠ `127.0.0.1`). Por eso el lienzo viaja también en
+     `propiedades_instancia.diagrama_lienzo` del elemento, junto a sus datos. */
+  let temporizadorLienzo = null;
+
+  function lienzoPapel() {
+    if (!current || !current.id) return null;
+    return {
+      vista: 'papel',
+      devicePositions,
+      cablePositions,
+      connectionWaypoints,
+      zoom,
+      guardado: new Date().toISOString(),
+    };
+  }
+
+  async function guardarLienzo(lienzo) {
+    if (!current || !current.id || !lienzo) return false;
+    try {
+      const response = await fetch(apiUrl(`/api/elementos/${current.id}`), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ propiedades_instancia: { diagrama_lienzo: lienzo } }),
+      });
+      return response.ok;
+    } catch (error) {
+      console.warn('No se pudo guardar el lienzo en el servidor:', error);
+      return false;
+    }
+  }
+
+  /* El armario guarda su lienzo desde el puente del v25, no desde aquí. */
+  function programarGuardadoLienzoPapel() {
+    if (!current || !current.id) return;
+    if (String(current.categoria || '').toLowerCase() === 'armario') return;
+    clearTimeout(temporizadorLienzo);
+    temporizadorLienzo = setTimeout(() => guardarLienzo(lienzoPapel()), 1200);
+  }
+
+  /* Si el navegador no tiene nada guardado, se adopta lo que dejó el servidor. */
+  function adoptarLienzoServidor(datos) {
+    const props = (datos && datos.nodo && datos.nodo.propiedades_instancia) || {};
+    const lienzo = props.diagrama_lienzo;
+    if (!lienzo || lienzo.vista !== 'papel') return false;
+    const localVacio = !Object.keys(devicePositions || {}).length
+      && !Object.keys(cablePositions || {}).length;
+    if (!localVacio) return false;
+    devicePositions = lienzo.devicePositions || {};
+    cablePositions = lienzo.cablePositions || {};
+    connectionWaypoints = lienzo.connectionWaypoints || {};
+    depurarPuntos();
+    const escala = Number(lienzo.zoom);
+    if (escala) zoom = Math.min(2.5, Math.max(0.25, escala));
+    return true;
+  }
+
+  /* Deja un solo punto cuando hay varios clavados en el mismo sitio (los que
+     dejaba la versión anterior al pulsar sobre un codo). */
+  function depurarPuntos() {
+    Object.keys(connectionWaypoints).forEach(k => {
+      const lista = connectionWaypoints[k];
+      if (!Array.isArray(lista)) { delete connectionWaypoints[k]; return; }
+      const limpia = [];
+      lista.forEach(w => {
+        const dup = limpia.findIndex(o => Math.abs(o.x - w.x) < 1 && Math.abs(o.y - w.y) < 1);
+        if (dup < 0) { limpia.push(w); return; }
+        if (limpia[dup].auto && !w.auto) limpia[dup] = w;   // manda el punto del usuario
+      });
+      if (limpia.length) connectionWaypoints[k] = limpia;
+      else delete connectionWaypoints[k];
+    });
+  }
+
+  /* Las anclas invisibles solo valen para la geometría con la que se crearon: al
+     mover un aparato o un cable se sueltan y la línea se vuelve a trazar sola
+     (los puntos de control del usuario se conservan). */
+  function soltarAnclasAuto() {
+    Object.keys(connectionWaypoints).forEach(k => {
+      const lista = connectionWaypoints[k] || [];
+      const utiles = lista.filter(w => !w.auto);
+      if (utiles.length) connectionWaypoints[k] = utiles;
+      else delete connectionWaypoints[k];
+    });
   }
   let connectionSelection = null;
   let v25Frame = null;
@@ -87,7 +181,7 @@ const FTTHPopPapel = (() => {
         <div class="pop-paper-v25-host" role="dialog" aria-modal="true" aria-label="POP HTML v25">
           <button type="button" class="pop-paper-v25-save" id="pop-v25-host-save" style="position:absolute;top:10px;right:96px;z-index:100;height:30px;padding:0 14px;background:#16a34a;color:#fff;border:1px solid #15803d;font-weight:700;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;letter-spacing:0.04em;">💾 GUARDAR</button>
           <button type="button" class="pop-paper-v25-close" data-action="close">CERRAR</button>
-          <iframe class="pop-paper-v25-frame" src="pop_gestor_v25.html?armario=${encodeURIComponent(current.id)}" title="POP gestor v25"></iframe>
+          <iframe class="pop-paper-v25-frame" src="pop_gestor_v25.html?armario=${encodeURIComponent(current.id)}&_v=${Date.now()}" title="POP gestor v25"></iframe>
         </div>`;
       root.querySelector('#pop-v25-host-save')?.addEventListener('click', () => {
         const frame = root.querySelector('.pop-paper-v25-frame');
@@ -114,7 +208,7 @@ const FTTHPopPapel = (() => {
         script.id = 'pop-v25-bridge-mapolt';
         // v202610281200: resuelve los IDs reales de Map OLT de cada extremo y
         // autoguarda también la trazabilidad (origen/quitar origen).
-        script.src = 'js/pop-v25-mapolt-bridge.js?v=202610282130';
+        script.src = 'js/pop-v25-mapolt-bridge.js?v=' + Date.now();
         doc.body.appendChild(script);
       };
       frame.addEventListener('load', inyectarPuente, { once: true });
@@ -136,7 +230,7 @@ const FTTHPopPapel = (() => {
         catalogTypes[categoria] = tipos;
         catalogos[categoria === 'switches' ? 'switch' : categoria] = tipos[0] || {};
       }
-      return { ...nodo, armario_nombre: current.tipoNombre || `Armario #${current.id}`, catalogos };
+      return { ...nodo, armario_id: current.id, armario_nombre: current.tipoNombre || `Armario #${current.id}`, catalogos };
     }
 
     async function enviarDatosV25() {
@@ -175,14 +269,26 @@ const FTTHPopPapel = (() => {
           await enviarDatosV25();
           return;
         }
+        if (message.type === 'save-lienzo') {
+          // Guardado silencioso del lienzo del armario (posiciones + puntos de control).
+          const lienzo = (message.payload || {}).lienzo;
+          if (lienzo) await guardarLienzo(lienzo);
+          return;
+        }
         if (message.type === 'sync-connections') {
           const payload = message.payload || {};
           try {
+            // El lienzo (posiciones y puntos de control) se guarda en el servidor
+            // ANTES de las conexiones: es lo que el usuario espera recuperar.
+            const lienzoOk = payload.lienzo ? await guardarLienzo(payload.lienzo) : true;
             const data = await sincronizarConexionesV25(payload);
             responderV25(message.requestId, {
-              ok: true,
+              ok: lienzoOk !== false,
               guardadas: Number(data.guardadas) || 0,
               total: (payload.conexiones || []).length,
+              error: lienzoOk === false
+                ? 'Las conexiones se guardaron, pero NO la disposición del lienzo (posiciones y puntos de control).'
+                : undefined,
             });
           } catch (error) {
             responderV25(message.requestId, { ok: false, error: error.message });
@@ -461,8 +567,9 @@ const FTTHPopPapel = (() => {
     function renderCable(cable, index) {
       const side = cable.lado === 'salida' ? 'salida' : 'entrada';
       const saved = cablePositions[cable.id];
-      const x = saved ? saved.x : (side === 'entrada' ? 45 : 920);
-      const y = saved ? saved.y : 110 + index * 190;
+      // Posición inicial centrada en el lienzo cuando no hay coordenadas guardadas
+      const x = saved ? saved.x : (side === 'entrada' ? 220 : 680);
+      const y = saved ? saved.y : 70 + index * 190;
       const fibers = cable.fibras || [];
 
       const EIA598_BUFFERS = [
@@ -491,7 +598,8 @@ const FTTHPopPapel = (() => {
           const startHilo = b * bufferSize + 1;
           const endHilo = Math.min((b + 1) * bufferSize, fibers.length);
           const bKey = `${cable.id}-${bNum}`;
-          const isCollapsed = !openBuffers.has(bKey);
+          // Por defecto todos los buffers vienen desplegados (a menos que el usuario los haya cerrado)
+          const isCollapsed = closedBuffers.has(bKey);
 
           const rows = bFibers.map((fiber, idx) => {
             const color = fiber.color_hex || EIA598_BUFFERS[idx % 12].hex;
@@ -741,6 +849,7 @@ const FTTHPopPapel = (() => {
           } else if (dragging.kind === 'device') {
             devicePositions[dragging.id] = { x: left, y: top };
           }
+          dibujarConexiones();
           event.preventDefault();
           return;
         }
@@ -761,6 +870,10 @@ const FTTHPopPapel = (() => {
               y: Number.parseFloat(dragging.element.style.top) || 0
             };
           }
+          soltarAnclasAuto();
+          dibujarConexiones();
+          guardarEstadoCaja();
+        } else if (dragging) {
           guardarEstadoCaja();
         }
         dragging = null;
@@ -953,6 +1066,7 @@ const FTTHPopPapel = (() => {
     ]);
     if (!response.ok) throw new Error('No se pudo cargar el diagrama del nodo.');
     nodeData = await response.json();
+    adoptarLienzoServidor(nodeData);
     splitterTypes = Array.isArray(tipos) ? tipos : [];
     catalogTypes = {
       olt: Array.isArray(olt) ? olt : [],
@@ -961,6 +1075,7 @@ const FTTHPopPapel = (() => {
       splitter: Array.isArray(tipos) ? tipos : [],
     };
     render();
+    setTimeout(centrarLienzo, 120);
   }
 
   function setZoom(value) {
@@ -984,27 +1099,347 @@ const FTTHPopPapel = (() => {
         y: (rect.top - worldRect.top + rect.height / 2) / scale,
       };
     };
-    const crearLinea = (a, b, activa) => {
+// ---------- LÓGICA DE LÍNEAS ORTOGONALES Y WAYPOINTS (Cajas y Mangas) ----------
+    if (!svg.__routes) svg.__routes = {};
+    const routesMap = svg.__routes;
+
+    /* Une a→b con tramos a 90°. `oa`/`ob` = orientación con la que hay que salir
+       de a / entrar en b ('h' horizontal · 'v' vertical). */
+    const tramoOrtogonal = (a, oa, b, ob) => {
+      const sale = oa || 'h', entra = ob || 'h';
+      if (Math.abs(a.x - b.x) < 0.5 || Math.abs(a.y - b.y) < 0.5) return [{ x: b.x, y: b.y }];
+      if (sale === 'h' && entra === 'v') return [{ x: b.x, y: a.y }, { x: b.x, y: b.y }];
+      if (sale === 'v' && entra === 'h') return [{ x: a.x, y: b.y }, { x: b.x, y: b.y }];
+      if (sale === 'h') {
+        const mx = (a.x + b.x) / 2;
+        return [{ x: mx, y: a.y }, { x: mx, y: b.y }, { x: b.x, y: b.y }];
+      }
+      const my = (a.y + b.y) / 2;
+      return [{ x: a.x, y: my }, { x: b.x, y: my }, { x: b.x, y: b.y }];
+    };
+
+    /* Deja el trazo limpio: quita puntos repetidos, colineales y los «picos» de ida
+       y vuelta que dejan las anclas cuando la geometría cambia. No altera la forma. */
+    const limpiarTrazado = (pts, iv) => {
+      const salida = [{ x: pts[0].x, y: pts[0].y }];
+      const ivSalida = iv ? [] : null;
+      for (let k = 1; k < pts.length; k++) {
+        salida.push({ x: pts[k].x, y: pts[k].y });
+        if (ivSalida) ivSalida.push(iv[k - 1]);
+        while (salida.length >= 3) {
+          const c = salida[salida.length - 1], b = salida[salida.length - 2], a = salida[salida.length - 3];
+          const mismaRecta = (Math.abs(a.x - b.x) < 0.5 && Math.abs(b.x - c.x) < 0.5)
+                          || (Math.abs(a.y - b.y) < 0.5 && Math.abs(b.y - c.y) < 0.5);
+          if (!mismaRecta) break;
+          salida.splice(salida.length - 2, 1);
+          if (ivSalida) ivSalida.splice(ivSalida.length - 2, 1);
+        }
+      }
+      return iv ? { pts: salida, iv: ivSalida } : salida;
+    };
+
+    /* Arma la polilínea respetando la orientación de cada punto: el trazo pasa por
+       donde estaba la línea y nunca «cae» en vertical sobre un aparato. `iv` dice,
+       para cada tramo de `pts`, delante de qué punto interior se inserta uno nuevo. */
+    const expandCajaRoute = (p1, interior, p2) => {
+      const A = [{ x: p1.x, y: p1.y, o: 'h' }, ...interior, { x: p2.x, y: p2.y, o: 'h' }];
+      const pts = [{ x: A[0].x, y: A[0].y }], iv = [];
+      for (let k = 0; k < A.length - 1; k++) {
+        const a = pts[pts.length - 1];
+        const b = A[k + 1];
+        tramoOrtogonal(a, A[k].o, b, b.o).forEach(punto => {
+          pts.push({ x: punto.x, y: punto.y });
+          iv.push(k);
+        });
+      }
+      return limpiarTrazado(pts, iv);
+    };
+
+    /* Convierte cada codo del trazo en un punto interno (los del usuario se
+       conservan). Así cualquier codo se puede agarrar sin descuadrar la forma. */
+    const materializarCodos = (key) => {
+      const r = routesMap[key];
+      if (!r || !r.pts || r.pts.length < 3) return;
+      const lista = connectionWaypoints[key] || [];
+      const nueva = [];
+      r.pts.slice(1, -1).forEach((p, i) => {
+        const previo = lista.find(w => Math.abs(w.x - p.x) < 1 && Math.abs(w.y - p.y) < 1);
+        nueva.push(previo ? { ...previo }
+          : { x: p.x, y: p.y, o: Math.abs(p.y - r.pts[i + 2].y) < 0.5 ? 'h' : 'v', auto: true });
+      });
+      if (nueva.length) connectionWaypoints[key] = nueva;
+    };
+
+    const addCajaWaypointAt = (key, wx, wy) => {
+      const r = routesMap[key];
+      if (!r) return -1;
+      materializarCodos(key);
+      const pts = r.pts;
+      let best = -1, bd = 1e9, bp = null;
+      for (let s = 0; s < pts.length - 1; s++) {
+        const a = pts[s], b = pts[s + 1], dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+        if (L2 < 0.25) continue;
+        const tt = Math.max(0, Math.min(1, ((wx - a.x) * dx + (wy - a.y) * dy) / L2));
+        const px = a.x + tt * dx, py = a.y + tt * dy, d = Math.hypot(wx - px, wy - py);
+        if (d < bd) { bd = d; best = s; bp = { x: px, y: py }; }
+      }
+      if (best < 0) return -1;
+      const a = pts[best], b = pts[best + 1], o = Math.abs(a.y - b.y) < 0.5 ? 'h' : 'v';
+      const clamp = (v, p, q) => Math.max(Math.min(p, q), Math.min(Math.max(p, q), v));
+      const W = o === 'h'
+        ? { x: clamp(Math.round(bp.x), Math.min(a.x, b.x), Math.max(a.x, b.x)), y: a.y, o }
+        : { x: a.x, y: clamp(Math.round(bp.y), Math.min(a.y, b.y), Math.max(a.y, b.y)), o };
+      let interior = connectionWaypoints[key];
+      if (!interior || !interior.length) {
+        // Los codos que ya tenía la línea se congelan como anclas invisibles: añadir
+        // un punto de control NO cambia la forma del trazo.
+        interior = pts.slice(1, -1).map((p, k) => {
+          const n = pts[k + 2];
+          return { x: p.x, y: p.y, o: Math.abs(p.y - n.y) < 0.5 ? 'h' : 'v', auto: true };
+        });
+        connectionWaypoints[key] = interior;
+      }
+      /* Si el clic cayó ENCIMA de un codo existente, se agarra ESE codo (y pasa a ser
+         un punto del usuario): el codo se mueve y no se duplica nada. */
+      const TOL = 10;
+      let cerca = -1, distancia = TOL;
+      interior.forEach((w, i) => {
+        const d = Math.hypot(w.x - wx, w.y - wy);
+        if (d <= distancia) { distancia = d; cerca = i; }
+      });
+      if (cerca >= 0) {
+        if (interior[cerca].auto) interior[cerca] = { ...interior[cerca], auto: false };
+        return cerca;
+      }
+      const indice = r.iv[best];
+      interior.splice(indice, 0, W);
+      return indice;
+    };
+
+    const crearLinea = (a, b, activa, key) => {
       if (!a || !b) return;
       const p1 = punto(a);
       const p2 = punto(b);
-      const linea = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-      linea.setAttribute('x1', p1.x);
-      linea.setAttribute('y1', p1.y);
-      linea.setAttribute('x2', p2.x);
-      linea.setAttribute('y2', p2.y);
-      linea.setAttribute('class', activa ? 'is-lit' : '');
-      svg.appendChild(linea);
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+
+      const wps = connectionWaypoints[key];
+      let chain;
+      if (wps && wps.length) {
+        const r = expandCajaRoute(p1, wps, p2);
+        routesMap[key] = r;
+        chain = r.pts;
+      } else {
+        const mx = Math.round((p1.x + p2.x) / 2);
+        chain = [p1, { x: mx, y: p1.y }, { x: mx, y: p2.y }, p2];
+        routesMap[key] = { pts: chain, iv: chain.slice(1).map((_, s) => s) };
+      }
+
+      let d = `M${chain[0].x},${chain[0].y}`;
+      for (let i = 1; i < chain.length; i++) {
+        d += ` L${chain[i].x},${chain[i].y}`;
+      }
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('data-conn-key', key);
+      if (activa) path.classList.add('is-lit');
+
+      // Franja invisible: hace fácil agarrar la línea con el botón izquierdo.
+      const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      hit.setAttribute('d', d);
+      hit.setAttribute('fill', 'none');
+      hit.setAttribute('class', 'conn-hit');
+      hit.setAttribute('data-conn-key', key);
+      svg.appendChild(hit);
+
+      svg.appendChild(path);
+
+      // Los puntos de control son INTERNOS: no se dibujan. La línea se agarra
+      // directamente con el botón izquierdo y se le da forma arrastrando.
     };
+
+    if (!svg.__listenersAttached) {
+      svg.__listenersAttached = true;
+      svg.addEventListener('contextmenu', e => {
+        const handleWrap = e.target.closest('.conn-handle-wrap');
+        if (handleWrap) {
+          e.preventDefault(); e.stopPropagation();
+          const k = handleWrap.dataset.key;
+          const idx = Number(handleWrap.dataset.idx);
+          if (connectionWaypoints[k]) {
+            connectionWaypoints[k].splice(idx, 1);
+            // Si solo quedan anclas invisibles, la línea vuelve al trazo automático.
+            if (!connectionWaypoints[k].some(w => !w.auto)) delete connectionWaypoints[k];
+            guardarEstadoCaja();
+            dibujarConexiones();
+            mostrarAviso('Punto de control eliminado.', 'info');
+          }
+          return;
+        }
+
+        const pathEl = e.target.closest('path[data-conn-key]');
+        if (pathEl) {
+          // Sin puntos visibles, el clic derecho devuelve la línea al trazo automático.
+          e.preventDefault(); e.stopPropagation();
+          const k = pathEl.getAttribute('data-conn-key');
+          if (connectionWaypoints[k]) {
+            delete connectionWaypoints[k];
+            guardarEstadoCaja();
+            dibujarConexiones();
+            mostrarAviso('Forma de la línea restablecida (trazo automático).', 'info');
+          }
+        }
+      });
+
+      let wpDrag = null;
+      let puntoPendiente = null;   // clic izquierdo sobre la línea, aún sin arrastrar
+      svg.addEventListener('mousedown', e => {
+        if (e.button !== 0) return;
+        const handleWrap = e.target.closest('.conn-handle-wrap');
+        if (handleWrap) {
+          e.preventDefault(); e.stopPropagation();
+          const k = handleWrap.dataset.key;
+          const idx = Number(handleWrap.dataset.idx);
+          const wp = connectionWaypoints[k] && connectionWaypoints[k][idx];
+          if (wp) {
+            if (wp.auto) connectionWaypoints[k][idx] = { ...wp, auto: false };  // al moverlo pasa a ser tuyo
+            wpDrag = { key: k, idx, sx: e.clientX, sy: e.clientY, ox: wp.x, oy: wp.y };
+          }
+          return;
+        }
+        /* ── Agarrar la línea con el botón IZQUIERDO ─────────────────────────
+           Se guarda el punto de la pulsación; cuando el puntero se mueve, la
+           línea «viene» con el ratón desde ahí y toma la forma que se le dé. */
+        const pathEl = e.target.closest('path[data-conn-key]');
+        if (pathEl) {
+          e.preventDefault(); e.stopPropagation();
+          const k = pathEl.getAttribute('data-conn-key');
+          const wRect = world.getBoundingClientRect();
+          const sc = zoom || 1;
+          puntoPendiente = {
+            key: k, sx: e.clientX, sy: e.clientY,
+            wx: (e.clientX - wRect.left) / sc,
+            wy: (e.clientY - wRect.top) / sc,
+          };
+        }
+      });
+
+      document.addEventListener('mousemove', e => {
+        if (!svg.isConnected) return;          // trazo de un render viejo: no hacer nada
+        if (puntoPendiente && !wpDrag) {
+          if (Math.hypot(e.clientX - puntoPendiente.sx, e.clientY - puntoPendiente.sy) >= 3) {
+            const pendiente = puntoPendiente;
+            puntoPendiente = null;
+            const idx = addCajaWaypointAt(pendiente.key, pendiente.wx, pendiente.wy);
+            if (idx >= 0) {
+              const wp = connectionWaypoints[pendiente.key][idx];
+              activeLineKey = pendiente.key;
+              wpDrag = { key: pendiente.key, idx, sx: pendiente.sx, sy: pendiente.sy,
+                         ox: wp.x, oy: wp.y };
+              dibujarConexiones();
+            }
+          }
+        }
+        if (wpDrag) {
+          const wps = connectionWaypoints[wpDrag.key];
+          const r = routesMap[wpDrag.key];
+          if (wps && wps[wpDrag.idx] && r) {
+            const sc = zoom || 1;
+            let nx = wpDrag.ox + (e.clientX - wpDrag.sx) / sc;
+            let ny = wpDrag.oy + (e.clientY - wpDrag.sy) / sc;
+            const P = wpDrag.idx > 0 ? wps[wpDrag.idx - 1] : r.pts[0];
+            const N = wpDrag.idx < wps.length - 1 ? wps[wpDrag.idx + 1] : r.pts[r.pts.length - 1];
+            const S = 10;   // se pega a los vecinos para dejar el tramo recto y a plomo
+            let sx = false, sy = false;
+            [P, N].forEach(q => {
+              if (!sx && Math.abs(nx - q.x) < S) { nx = q.x; sx = true; }
+              if (!sy && Math.abs(ny - q.y) < S) { ny = q.y; sy = true; }
+            });
+            wps[wpDrag.idx] = { ...wps[wpDrag.idx], x: Math.round(nx), y: Math.round(ny) };
+            dibujarConexiones();
+          }
+          return;
+        }
+
+        // Hover effect: show points of hovered line
+        const pathEl = e.target.closest('path[data-conn-key]');
+        const k = pathEl ? pathEl.getAttribute('data-conn-key') : null;
+        if (k && activeLineKey !== k) {
+          activeLineKey = k;
+          dibujarConexiones();
+        }
+      });
+
+      document.addEventListener('mouseup', () => {
+        if (!svg.isConnected) return;
+        puntoPendiente = null;                 // clic sin arrastre: la línea no se toca
+        if (wpDrag) {
+          const clave = wpDrag.key;
+          wpDrag = null;
+          dibujarConexiones();                 // trazo definitivo
+          materializarCodos(clave);            // sus codos quedan agarrables
+          guardarEstadoCaja();
+          dibujarConexiones();
+        }
+      });
+
+      // Clic fuera para ocultar los puntos
+      document.addEventListener('click', e => {
+        if (!svg.isConnected) return;
+        if (!e.target.closest('path[data-conn-key], .conn-handle-wrap')) {
+          if (activeLineKey !== null) {
+            activeLineKey = null;
+            dibujarConexiones();
+          }
+        }
+      });
+    }
+    // -------------------------------------------
     (nodeData && nodeData.empalmes || []).forEach(empalme => {
       const fibra = world.querySelector(`[data-port-type="cable"][data-fibra-id="${empalme.fibra_a_id}"]`);
       const puerto = empalme.puerto_id
         ? world.querySelector(`[data-port-type="device"][data-port-id="${empalme.puerto_id}"]`)
         : world.querySelector(`[data-port-type="cable"][data-fibra-id="${empalme.fibra_b_id}"]`);
-      crearLinea(fibra, puerto, lampOn);
+      const connKey = `emp_${empalme.id || (empalme.fibra_a_id + '_' + (empalme.puerto_id || empalme.fibra_b_id))}`;
+      crearLinea(fibra, puerto, lampOn, connKey);
     });
     const label = modal && modal.querySelector('[data-zoom-label]');
     if (label) label.textContent = `${Math.round(zoom * 100)}%`;
+  }
+
+  function centrarLienzo() {
+    const world = modal && modal.querySelector('#pop-paper-world');
+    if (!world || !world.parentElement) return;
+    const scrollContainer = world.parentElement;
+    const saved = current && current.id ? cargarEstadoCaja(current.id) : null;
+    if (saved && saved.scroll && (saved.scroll.l || saved.scroll.t)) {
+      scrollContainer.scrollLeft = saved.scroll.l || 0;
+      scrollContainer.scrollTop = saved.scroll.t || 0;
+      return;
+    }
+    
+    // Si no hay posiciones guardadas por el usuario, reubicamos los elementos en el centro
+    const items = Array.from(world.querySelectorAll('.pop-paper-cable, .pop-paper-device'));
+    if (!items.length) return;
+
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    items.forEach(el => {
+      const x = parseFloat(el.style.left) || 0;
+      const y = parseFloat(el.style.top) || 0;
+      const w = el.offsetWidth || 260;
+      const h = el.offsetHeight || 200;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x + w > maxX) maxX = x + w;
+      if (y + h > maxY) maxY = y + h;
+    });
+
+    const contentCenterX = (minX + maxX) / 2;
+    const contentCenterY = (minY + maxY) / 2;
+    const viewW = scrollContainer.clientWidth || 1000;
+    const viewH = scrollContainer.clientHeight || 700;
+
+    scrollContainer.scrollLeft = Math.max(0, (contentCenterX * zoom) - (viewW / 2));
+    scrollContainer.scrollTop = Math.max(0, (contentCenterY * zoom) - (viewH / 2));
   }
 
   function applyZoom() {
@@ -1020,14 +1455,14 @@ const FTTHPopPapel = (() => {
     const bKey = `${cableId}-${bNum}`;
     const rows = block.querySelector('.pop-paper-buffer-rows');
     const arrow = block.querySelector('.buffer-arrow');
-    if (openBuffers.has(bKey)) {
-      openBuffers.delete(bKey);
+    if (!closedBuffers.has(bKey)) {
+      closedBuffers.add(bKey);
       headerEl.classList.add('collapsed');
       if (rows) rows.style.display = 'none';
       if (arrow) arrow.textContent = '▶';
       headerEl.style.borderBottom = 'none';
     } else {
-      openBuffers.add(bKey);
+      closedBuffers.delete(bKey);
       headerEl.classList.remove('collapsed');
       if (rows) rows.style.display = '';
       if (arrow) arrow.textContent = '▼';
@@ -1049,7 +1484,10 @@ const FTTHPopPapel = (() => {
     torchDirection = null;
     cablePositions = (saved && saved.cablePositions) ? saved.cablePositions : {};
     devicePositions = (saved && saved.devicePositions) ? saved.devicePositions : {};
-    openBuffers = new Set((saved && saved.openBuffers) ? saved.openBuffers : []);
+    closedBuffers = new Set((saved && saved.closedBuffers) ? saved.closedBuffers : []);
+    connectionWaypoints = (saved && saved.connectionWaypoints) ? saved.connectionWaypoints : {};
+    depurarPuntos();
+    activeLineKey = null;
     connectionSelection = null;
     ensureModal().classList.remove('hidden');
     render();
