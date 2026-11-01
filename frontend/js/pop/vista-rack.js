@@ -44,10 +44,20 @@ function rail(lbl, n) {
 
 function renderOdfChassis(item, lbl, tag, diagrama) {
   const puertosOdf = (diagrama.puertos || []).filter((p) => p.dispositivo_id === item.id);
-  const totalCols = Math.max(12, Math.min(16, puertosOdf.length || 12));
+  // Todos los puertos que existen en la base, sin recortar a 16: un ODF de 48P
+  // se dibuja con sus 48 columnas por cara.
+  const totalCols = Math.max(1, puertosOdf.length || 12);
+  const nU = Math.max(1, Number(item.tamano) || 1);
+  // Reparto en bandejas (lo declara el tipo; si no llega, la norma de 12).
+  const porBandeja = Math.max(1, Number(item.puertos_bandeja) || Number(item.puertosBandeja) || 12);
   let colsB = '', fused = 0;
 
   for (let n = 1; n <= totalCols; n++) {
+    if ((n - 1) % porBandeja === 0) {
+      const t = Math.floor((n - 1) / porBandeja) + 1;
+      const hasta = Math.min(totalCols, n + porBandeja - 1);
+      colsB += `<div style="grid-column:1/-1;font:700 9px/1.4 var(--mono);color:#aab2c0;letter-spacing:.06em;margin:6px 0 2px">B${t} · P${n}–P${hasta}</div>`;
+    }
     const p = puertosOdf[n - 1];
     // Empalmes relacionados con este puerto
     const emp = p ? (diagrama.conexiones || []).find((c) => c.puerto_id === p.id) : null;
@@ -76,20 +86,20 @@ function renderOdfChassis(item, lbl, tag, diagrama) {
   }
 
   return `
-    <div class="pop-rack-fila eqp" data-dispositivo="${item.id}" style="min-height:44px">
-      ${rail(lbl, 1)}
+    <div class="pop-rack-fila eqp" data-dispositivo="${item.id}" style="min-height:${nU * 44}px">
+      ${rail(lbl, nU)}
       <div class="fp">
         ${SCR}
         <div class="odf-h">
           ${tag}
           <span class="ename">${esc(item.nombre || 'ODF 1 (Patch 16P)')}</span>
-          <span class="cnt">${fused}/${totalCols} ENLAZADOS · ▲ CARA B (cables) · ▼ CARA A (equipos)</span>
+          <span class="cnt">${fused}/${totalCols} ENLAZADOS · ${totalCols * 2} PUNTOS · ${nU}U · ▲ CARA B (cables) · ▼ CARA A (equipos)</span>
         </div>
         <div class="odfx">
           <div class="grid16">${colsB}</div>
         </div>
       </div>
-      ${rail('', 1)}
+      ${rail('', nU)}
     </div>`;
 }
 

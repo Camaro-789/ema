@@ -254,6 +254,92 @@ const FTTHTipos = (() => {
   ];
   OP.presetsOlt = PRESETS_OLT.map(p => ({ v: p.id, t: p.nombre }));
 
+  /* ── ODF: el MISMO sistema híbrido que la OLT, con la BANDEJA como unidad ──
+     Cada preset trae las medidas fijas (bandejas × puertos por bandeja = total)
+     y el usuario puede corregir cualquiera de las dos: el preset rellena, no bloquea. */
+  const PRESETS_ODF = [
+    {
+      id: 'custom',
+      nombre: 'Personalizado / Manual',
+      marca: '',
+      modelo: '',
+      codigo: '',
+      bandejas: 2,
+      puertos_bandeja: 12,
+      puertos: 24,
+      tagA: 'A',
+      tagB: 'B',
+      atenuacion: '',
+      tamano: 1,
+      descripcion: ''
+    },
+    {
+      id: 'odf_12_1u',
+      nombre: 'ODF 12 puertos · 1 bandeja × 12 (1U)',
+      marca: '', modelo: 'ODF-12', codigo: 'ODF-12-SC',
+      bandejas: 1, puertos_bandeja: 12, puertos: 12,
+      tagA: 'A', tagB: 'B', atenuacion: '', tamano: 1,
+      descripcion: 'ODF 1U de 12 puertos SC/APC en 1 bandeja de fusión de 12 fibras'
+    },
+    {
+      id: 'odf_24_1u',
+      nombre: 'ODF 24 puertos · 2 bandejas × 12 (1U)',
+      marca: '', modelo: 'ODF-24', codigo: 'ODF-24-SC',
+      bandejas: 2, puertos_bandeja: 12, puertos: 24,
+      tagA: 'A', tagB: 'B', atenuacion: '', tamano: 1,
+      descripcion: 'ODF 1U de 24 puertos SC/APC en 2 bandejas de fusión de 12 fibras'
+    },
+    {
+      id: 'odf_36_2u',
+      nombre: 'ODF 36 puertos · 3 bandejas × 12 (2U)',
+      marca: '', modelo: 'ODF-36', codigo: 'ODF-36-SC',
+      bandejas: 3, puertos_bandeja: 12, puertos: 36,
+      tagA: 'A', tagB: 'B', atenuacion: '', tamano: 2,
+      descripcion: 'ODF 2U de 36 puertos SC/APC en 3 bandejas de fusión de 12 fibras'
+    },
+    {
+      id: 'odf_48_2u',
+      nombre: 'ODF 48 puertos · 4 bandejas × 12 (2U)',
+      marca: '', modelo: 'ODF-48', codigo: 'ODF-48-SC',
+      bandejas: 4, puertos_bandeja: 12, puertos: 48,
+      tagA: 'A', tagB: 'B', atenuacion: '', tamano: 2,
+      descripcion: 'ODF 2U de 48 puertos SC/APC en 4 bandejas de fusión de 12 fibras'
+    },
+    {
+      id: 'odf_72_2u',
+      nombre: 'ODF 72 puertos · 6 bandejas × 12 (2U)',
+      marca: '', modelo: 'ODF-72', codigo: 'ODF-72-SC',
+      bandejas: 6, puertos_bandeja: 12, puertos: 72,
+      tagA: 'A', tagB: 'B', atenuacion: '', tamano: 2,
+      descripcion: 'ODF 2U de 72 puertos SC/APC en 6 bandejas de fusión de 12 fibras'
+    },
+    {
+      id: 'odf_96_4u',
+      nombre: 'ODF 96 puertos · 8 bandejas × 12 (4U)',
+      marca: '', modelo: 'ODF-96', codigo: 'ODF-96-SC',
+      bandejas: 8, puertos_bandeja: 12, puertos: 96,
+      tagA: 'A', tagB: 'B', atenuacion: '', tamano: 4,
+      descripcion: 'ODF 4U de 96 puertos SC/APC en 8 bandejas de fusión de 12 fibras'
+    },
+    {
+      id: 'odf_144_4u',
+      nombre: 'ODF 144 puertos · 12 bandejas × 12 (4U)',
+      marca: '', modelo: 'ODF-144', codigo: 'ODF-144-SC',
+      bandejas: 12, puertos_bandeja: 12, puertos: 144,
+      tagA: 'A', tagB: 'B', atenuacion: '', tamano: 4,
+      descripcion: 'ODF modular 4U de 144 puertos SC/APC en 12 bandejas de fusión de 12 fibras'
+    },
+    {
+      id: 'odf_48x8_2u',
+      nombre: 'ODF 48 puertos · 6 bandejas × 8 (2U)',
+      marca: '', modelo: 'ODF-48-8P', codigo: 'ODF-48-8P-SC',
+      bandejas: 6, puertos_bandeja: 8, puertos: 48,
+      tagA: 'A', tagB: 'B', atenuacion: '', tamano: 2,
+      descripcion: 'ODF 2U de 48 puertos SC/APC en 6 bandejas de fusión de 8 fibras'
+    }
+  ];
+  OP.presetsOdf = PRESETS_ODF.map(p => ({ v: p.id, t: p.nombre }));
+
   // Atenuacion nominal (dB) por division: es la MISMA tabla del backend
   // (ATENUACION_SPLITTER en backend/app/routers/ftth_logica.py). Una prueba
   // compara las dos para que no se separen. El formulario la usa para SUGERIR el
@@ -386,15 +472,18 @@ const FTTHTipos = (() => {
     {
       clave: 'odf', titulo: 'ODF', color: '#8b5cf6', campoClave: 'codigo', campoDesc: 'desc', singular: 'ODF',
       campos: [
-        { id: 'codigo', label: 'Código', type: 'text', ph: 'Escribe el código del tipo de ODF', w: 'full' },
+        { id: 'preset_odf', label: 'Plantilla predeterminada (Preset)', type: 'select', options: OP.presetsOdf, def: 'custom', onchange: 'FTTHTipos.cargarPresetOdf(this.value)', w: 'full' },
+        { id: 'codigo', label: 'Código', type: 'text', ph: 'Ej: ODF-48-SC', w: 'full' },
         { id: 'marca', label: 'Marca', type: 'text', ph: 'Escribe la marca del tipo de ODF', w: 'half' },
-        { id: 'modelo', label: 'Modelo', type: 'text', ph: 'Escribe el modelo del tipo de ODF', w: 'half' },
-        { id: 'puertos', label: 'Total de puertos', type: 'number', ph: '0', w: 'half' },
-        { id: 'bandejas', label: 'Número de bandejas', type: 'number', ph: '0', w: 'half' },
-        { id: 'tagA', label: 'Etiqueta del lado A', type: 'text', ph: 'Lado A', w: 'half' },
-        { id: 'tagB', label: 'Etiqueta del lado B', type: 'text', ph: 'Lado B', w: 'half' },
-        { id: 'atenuacion', label: 'Atenuación', type: 'number', ph: '0', step: '0.1', w: 'half' },
-        { id: 'tamano', label: 'Tamaño (U)', type: 'number', ph: '1', w: 'half' },
+        { id: 'modelo', label: 'Modelo', type: 'text', ph: 'Ej: ODF-48', w: 'half' },
+        { id: 'bandejas', label: 'Número de bandejas', type: 'number', ph: '2', def: '2', min: 1, max: 24, step: '1', oninput: 'FTTHTipos.actualizarTotalOdf()', w: 'half' },
+        { id: 'puertos_bandeja', label: 'Puertos por bandeja', type: 'number', ph: '12', def: '12', min: 1, max: 24, step: '1', oninput: 'FTTHTipos.actualizarTotalOdf()', w: 'half' },
+        { id: 'puertos', label: 'Total de puertos (bandejas × por bandeja)', type: 'calculo', def: '24',
+          titulo: 'Se calcula solo: bandejas × puertos por bandeja.' , w: 'half' },
+        { id: 'tagA', label: 'Etiqueta del lado A', type: 'text', ph: 'Lado A', def: 'A', w: 'half' },
+        { id: 'tagB', label: 'Etiqueta del lado B', type: 'text', ph: 'Lado B', def: 'B', w: 'half' },
+        { id: 'atenuacion', label: 'Atenuación', type: 'number', ph: 'Vacío = la del sistema', step: '0.1', min: 0, max: 10, w: 'half' },
+        { id: 'tamano', label: 'Tamaño (U)', type: 'number', ph: '1', def: '1', min: 1, max: 8, step: '1', oninput: 'FTTHTipos.actualizarTotalOdf()', w: 'half' },
         { id: 'desc', label: 'Descripción', type: 'textarea', ph: 'Descripción...', w: 'full' }
       ]
     },
@@ -985,6 +1074,63 @@ const FTTHTipos = (() => {
     updateSlotsTable(preset.numSlots, preset.slots_detalle);
   }
 
+  /* Reparto de un ODF: bandejas × puertos por bandeja = total. Si el tipo viejo
+     solo trae `puertos`, se deduce el reparto sin cambiar el total guardado. */
+  function repartoOdf(datos) {
+    const d = datos || {};
+    const total = Math.max(0, Number(d.puertos) || 0);
+    let bandejas = Math.max(0, Number(d.bandejas) || 0);
+    let por = Math.max(0, Number(d.puertos_bandeja) || 0);
+    if (!por && bandejas && total) por = Math.max(1, Math.ceil(total / bandejas));
+    if (!por) por = 12;
+    if (!bandejas) bandejas = Math.max(1, Math.ceil((total || por) / por));
+    return { bandejas, por, total: bandejas * por };
+  }
+
+  /** Recalcula el total (bandejas × por bandeja) y el resumen en vivo. */
+  function actualizarTotalOdf() {
+    const n = Math.max(0, Number(_valor('f_bandejas')) || 0);
+    const por = Math.max(0, Number(_valor('f_puertos_bandeja')) || 0);
+    const total = n * por;
+    const campo = document.getElementById('f_puertos');
+    if (campo) campo.value = total ? String(total) : '';
+    const vista = document.getElementById('odf-preview');
+    if (!vista) return;
+    if (!n || !por) {
+      vista.textContent = 'Indica las bandejas y los puertos por bandeja.';
+      vista.classList.add('cable-preview--error');
+      return;
+    }
+    const u = Number(_valor('f_tamano')) || 0;
+    vista.textContent = `${total} puertos · ${n} bandeja(s) × ${por} · ${total * 2} puntos (A+B)`
+      + (u ? ` · ${u}U` : '');
+    vista.classList.remove('cable-preview--error');
+  }
+
+  function cargarPresetOdf(presetId) {
+    const preset = PRESETS_ODF.find(p => p.id === presetId);
+    if (!preset) return;
+    const cont = document.getElementById('dynamic-form');
+    if (!cont) return;
+
+    const setVal = (id, val) => {
+      const el = cont.querySelector('#f_' + id);
+      if (el) el.value = (val !== undefined && val !== null) ? val : '';
+    };
+
+    setVal('codigo', preset.codigo);
+    setVal('marca', preset.marca);
+    setVal('modelo', preset.modelo);
+    setVal('bandejas', preset.bandejas);
+    setVal('puertos_bandeja', preset.puertos_bandeja);
+    setVal('tagA', preset.tagA);
+    setVal('tagB', preset.tagB);
+    setVal('atenuacion', preset.atenuacion);
+    setVal('tamano', preset.tamano);
+    setVal('desc', preset.descripcion);
+    actualizarTotalOdf();
+  }
+
   function cambiarFormatoOlt(formato) {
     const cont = document.getElementById('dynamic-form');
     if (!cont) return;
@@ -1064,10 +1210,20 @@ const FTTHTipos = (() => {
       // select «Número total de hilos»: al reabrir el tipo hay que reconstruirlo.
       datos.total_hilos = datos.fibras;
     }
+    if (clave === 'odf' && esEdicion) {
+      // Al abrir un tipo guardado, el reparto se reconstruye (los tipos viejos
+      // que solo traen `puertos` se reparten solos sin cambiar su total).
+      const rep = repartoOdf(datos);
+      datos.bandejas = rep.bandejas;
+      datos.puertos_bandeja = rep.por;
+      datos.puertos = rep.total;
+    }
     let html = campoColorObjeto(cfg, data) + renderCampos(cfg.campos, datos);
 
     // Resumen en vivo del envase del cable (se recalcula desde aplicarEstructuraCable)
     if (clave === 'cables') html += '<div class="cable-preview" id="cable-preview"></div>';
+    // Resumen en vivo del ODF (bandejas × por bandeja)
+    if (clave === 'odf') html += '<div class="cable-preview" id="odf-preview"></div>';
 
     if (cfg.slots) {
       html += `
@@ -1092,6 +1248,8 @@ const FTTHTipos = (() => {
 
     // El cable decide qué campos manda cada estructura (con buffer / drop)
     if (clave === 'cables') engancharEstructuraCable(cont);
+    // El ODF recalcula su total (bandejas × por bandeja) y su resumen
+    if (clave === 'odf') actualizarTotalOdf();
 
     if (clave === 'olt') {
       const formato = (datos && datos.formato) || 'compacto';
@@ -1307,6 +1465,27 @@ const FTTHTipos = (() => {
       valores.relacion_division = division;
       valores.entradas = entradas;
       valores.salidas = salidas;
+    }
+
+    // ── ODF: bandejas × puertos por bandeja = total ─────────────────────────
+    // El total no se teclea: se recalcula aquí para que el tipo guardado cuadre
+    // siempre con lo que se va a pintar (bandejas y puntos de conexión).
+    if (cfg.clave === 'odf') {
+      const rep = repartoOdf({
+        bandejas: valores.bandejas,
+        puertos_bandeja: valores.puertos_bandeja,
+      });
+      if (!rep.bandejas || !rep.por) {
+        showToast('Indica las bandejas y los puertos por bandeja del ODF', 'error');
+        return;
+      }
+      if (rep.total > 256) {
+        showToast(`Un ODF no puede pasar de 256 puertos (${rep.bandejas} × ${rep.por} = ${rep.total})`, 'error');
+        return;
+      }
+      valores.bandejas = rep.bandejas;
+      valores.puertos_bandeja = rep.por;
+      valores.puertos = rep.total;
     }
 
     // ── Cable de fibra: el envase lo manda la ESTRUCTURA ─────────────────────
@@ -1534,8 +1713,11 @@ const FTTHTipos = (() => {
     resetFormToCreateMode,
     updateSlotsTable,
     cargarPresetOlt,
+    cargarPresetOdf,
+    actualizarTotalOdf,
     cambiarFormatoOlt,
     PRESETS_OLT,
+    PRESETS_ODF,
     getCategorias,
     getTipos,
     showToast,

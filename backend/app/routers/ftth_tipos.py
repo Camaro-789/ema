@@ -85,6 +85,57 @@ def _validar_propiedades(categoria: str, propiedades: Dict[str, Any]) -> None:
             f"Un splitter solo admite 1 o 2 entradas (se pidieron {entradas}).",
         )
 
+# ── ODF: bandejas × puertos por bandeja = total ──────────────────────────────
+# Un ODF se declara por BANDEJAS y PUERTOS POR BANDEJA; el total es el producto.
+# El tope de 256 es el mismo que aplica la materialización de puertos por equipo.
+MAX_ODF_BANDEJAS = 24
+MAX_ODF_PUERTOS_BANDEJA = 24
+MAX_ODF_PUERTOS = 256
+
+
+def _normalizar_odf(props: Dict[str, Any]) -> Dict[str, Any]:
+    """Reparte un ODF en bandejas × puertos por bandeja y fija su total.
+
+    - Con bandejas y por-bandeja manda el producto (lo que ve el usuario).
+    - Un tipo viejo con solo `puertos` conserva su total y se reparte solo.
+    """
+    bandejas = _entero(props.get("bandejas"))
+    por = _entero(props.get("puertos_bandeja"))
+    total = _entero(props.get("puertos"))
+
+    bandejas = max(1, min(MAX_ODF_BANDEJAS, bandejas)) if bandejas else None
+    por = max(1, min(MAX_ODF_PUERTOS_BANDEJA, por)) if por else None
+    total = max(1, min(MAX_ODF_PUERTOS, total)) if total else None
+
+    if bandejas and por:
+        total = bandejas * por
+    elif bandejas and total:
+        por = max(1, -(-total // bandejas))
+        total = bandejas * por
+    elif por and total:
+        bandejas = max(1, -(-total // por))
+        total = bandejas * por
+    elif total:
+        bandejas = max(1, -(-total // 12))
+        por = max(1, -(-total // bandejas))
+        total = bandejas * por
+    else:
+        bandejas, por, total = 2, 12, 24
+
+    if total > MAX_ODF_PUERTOS:
+        raise HTTPException(
+            400,
+            f"Un ODF no puede tener más de {MAX_ODF_PUERTOS} puertos "
+            f"({bandejas} bandejas × {por} = {total}). Baja las bandejas o los "
+            "puertos por bandeja.",
+        )
+
+    props["bandejas"] = int(bandejas)
+    props["puertos_bandeja"] = int(por)
+    props["puertos"] = int(total)
+    return props
+
+
 def _fusiones_del_tipo(tipo_id: int, db: Session) -> Dict[str, int]:
     """
     Cuenta lo que ya está «cableado» con este tipo de cable:
@@ -130,6 +181,7 @@ def _normalizar_propiedades(categoria: str, propiedades: Dict[str, Any]) -> Dict
     Valida y normaliza las propiedades de un tipo ANTES de guardarlo.
 
     - splitter → división utilizable (lo de siempre).
+    - odf      → reparto bandejas × puertos por bandeja (el total se calcula).
     - cables   → estructura (con buffer / drop): looses, total de fibras, fibras
                  por buffer calculadas y la plantilla visual que le toca.
     Devuelve el diccionario que se guarda en `ftth_tipos.propiedades`.
@@ -140,6 +192,9 @@ def _normalizar_propiedades(categoria: str, propiedades: Dict[str, Any]) -> Dict
     if cat == "splitter":
         _validar_propiedades(cat, props)
         return props
+
+    if cat == "odf":
+        return _normalizar_odf(props)
 
     if cat == "cables":
         try:

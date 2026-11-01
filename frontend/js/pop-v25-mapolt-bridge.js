@@ -38,6 +38,8 @@
 
   let puertosPorEquipo = new Map();   // equipoId -> [puerto, ...] en orden de creación
   let fibrasPorCable = new Map();     // cableId -> [{ n, fibraId, extremo }, ...]
+  let etiquetasPorEquipo = new Map(); // equipoId -> Map(etiqueta normalizada -> puertoId)
+  let tiposPorId = new Map();         // tipo_id -> tipo del catálogo (con sus propiedades)
 
   function construirIndices(ports, fibers) {
     puertosPorEquipo = new Map();
@@ -72,6 +74,11 @@
     if (!lista.length) return null;
     const tipo = String(ep.type || '').toUpperCase();
     const texto = normalizar(ep.port);
+    // Primero, el mapa exacto que se armó con las etiquetas del propio equipo
+    // (sirve para cualquier preset: 4 PON, 16 PON, 48 puertos de ODF…).
+    const mapa = etiquetasPorEquipo.get(Number(ep.eqId));
+    const delMapa = mapa && mapa.get(String(texto));
+    if (delMapa) return delMapa;
     const porNumero = (n) => lista.find((p) => Number(p.puerto_no) === Number(n));
     const porIndice = (n) => (n >= 1 && n <= lista.length ? lista[n - 1] : null);
     const idDe = (fila) => (fila ? Number(fila.id) : null);
@@ -162,9 +169,11 @@
     };
   }
 
-  /** Etiqueta con la que el HTML v25 pinta el puerto (la que usa su validador). */
-  function etiquetaUiDePuerto(device, port, indice) {
+  /** Etiqueta con la que el HTML v25 pinta el puerto (la que usa su validador).
+      Las cantidades salen del TIPO real del equipo (props), no de la plantilla fija. */
+  function etiquetaUiDePuerto(device, port, indice, props) {
     const tipo = deviceType(device);
+    const p = props || {};
     if (tipo === 'ODF') {
       return Number(port.puerto_no) || Number(String(port.etiqueta).replace(/\D/g, '')) || indice;
     }
@@ -174,10 +183,15 @@
         : `OUT ${Number(port.puerto_no) || indice}`;
     }
     if (tipo === 'OLT') {
-      // La plantilla v25 pinta 8 PON + 2 SFP+ + 1 RJ45, en ese orden.
-      if (indice <= 8) return `PON ${indice}`;
-      if (indice <= 10) return `SFP+ ${indice - 8}`;
-      return `RJ45 ${indice - 10}`;
+      // Orden real del backend: PON → SFP → RJ45 → MGMT → CONSOLE.
+      const pon = Number(p.puertos_pon) || 8;
+      const sfp = p.puertos_sfp !== undefined ? Number(p.puertos_sfp) : 2;
+      const rj45 = p.puertos_rj45_datos !== undefined ? Number(p.puertos_rj45_datos) : 1;
+      if (indice <= pon) return `PON ${indice}`;
+      if (indice <= pon + sfp) return `SFP+ ${indice - pon}`;
+      if (indice <= pon + sfp + rj45) return `RJ45 ${indice - pon - sfp}`;
+      if (indice === pon + sfp + rj45 + 1) return 'RJ45 MGMT';
+      return 'RJ45 CONSOLE';
     }
     if (tipo === 'SWITCH') {
       return indice <= 4 ? `SFP+ ${indice}` : `RJ45 ${indice - 4}`;
@@ -235,6 +249,23 @@
     const byDevice = new Map();
     devices.forEach((device) => byDevice.set(Number(device.id), device));
 
+    /* Catálogo indexado por tipo_id: cada equipo usa SUS propiedades. Antes se
+       tomaba el primer tipo de la categoría y un ODF de 48P/2U salía con la
+       plantilla de otro ODF (12 puertos y 1U). */
+    tiposPorId = new Map();
+    Object.values(data.catalogTypes || {}).forEach((lista) => {
+      (Array.isArray(lista) ? lista : []).forEach((t) => {
+        if (t && t.id) tiposPorId.set(Number(t.id), t);
+      });
+    });
+    Object.values(data.catalogos || {}).forEach((t) => {
+      if (t && t.id) tiposPorId.set(Number(t.id), t);
+    });
+    const propsDe = (device) => {
+      const tipo = tiposPorId.get(Number(device && device.tipo_id));
+      return (tipo && tipo.propiedades) || {};
+    };
+
     cabinets = [{ id: 'mapolt', nombre: data.armario_nombre || (data.nodo && data.nodo.nombre) || 'Armario #61', tipo: 'Rack de piso 19"', u: Number((data.nodo && data.nodo.u) || 12) }];
     currentCabId = 'mapolt';
     cables = [];
@@ -261,11 +292,17 @@
 
     equipmentData = devices.map((device, index) => {
       const type = deviceType(device);
-      const catalog = (data.catalogos && data.catalogos[type.toLowerCase()]) || {};
-      const props = catalog.propiedades || {};
-      const outputCount = ports.filter((port) => Number(port.dispositivo_id) === Number(device.id) && String(port.direccion).toUpperCase() === 'OUT').length;
+      const props = propsDe(device);
+      const suyos = ports.filter((port) => Number(port.dispositivo_id) === Number(device.id));
+      const outputCount = suyos.filter((port) => String(port.direccion).toUpperCase() === 'OUT').length;
       const division = device.division || props.relacion_division || props.division || '';
       const ratio = Number(String(division).split('x')[1]) || outputCount || 8;
+      // Materialización visual: TODO sale del equipo real y de su tipo guardado.
+      // Para el ODF manda lo MATERIALIZADO (`puertos_out`): si el tipo cambió
+      // después de instalarlo, se sigue dibujando lo que existe en la base.
+      const nPuertos = Number(device.puertos_out) || Number(props.puertos) || outputCount || 0;
+      const bandejas = Number(props.bandejas) || 0;
+      const porBandeja = Number(props.puertos_bandeja) || 0;
       return {
         id: Number(device.id),
         tipo: type,
@@ -277,6 +314,13 @@
         estado: device.estado || 'Implementado',
         clase: String(props.clase || '').toUpperCase() === 'AC' || props.cliente === true ? 'AC' : 'AF',
         ratio,
+        // Puertos que debe pintar cada familia (rack, papel y matriz los leen de aquí).
+        puertos: type === 'ODF' ? (nPuertos || 12) : nPuertos,
+        bandejas,
+        puertosBandeja: porBandeja,
+        pon: Number(props.puertos_pon) || (type === 'OLT' ? 8 : 0),
+        sfp: props.puertos_sfp !== undefined ? Number(props.puertos_sfp) : (type === 'OLT' ? 2 : 0),
+        rj45: props.puertos_rj45_datos !== undefined ? Number(props.puertos_rj45_datos) : (type === 'OLT' ? 1 : 0),
         loss: device.atenuacion_db == null ? null : Number(device.atenuacion_db),
         mapolt: true,
         mapoltTipoId: device.tipo_id || null,
@@ -285,6 +329,7 @@
     });
 
     EP.clear();
+    etiquetasPorEquipo = new Map();
     construirIndices(ports, fibers);
     const endpointForPort = new Map();
     const endpointForPortCara = new Map();
@@ -294,7 +339,9 @@
       const type = deviceType(device);
       const listaEquipo = puertosPorEquipo.get(Number(device.id)) || [];
       const indice = listaEquipo.indexOf(port) + 1;
-      const etiqueta = etiquetaUiDePuerto(device, port, indice || listaEquipo.length + 1);
+      const etiqueta = etiquetaUiDePuerto(device, port, indice || listaEquipo.length + 1, propsDe(device));
+      if (!etiquetasPorEquipo.has(Number(device.id))) etiquetasPorEquipo.set(Number(device.id), new Map());
+      etiquetasPorEquipo.get(Number(device.id)).set(normalizar(etiqueta), Number(port.id));
       const extra = { mapoltPortId: Number(port.id), mapoltPort: port };
 
       if (type === 'ODF') {
@@ -364,6 +411,7 @@
     if (typeof dyn !== 'undefined') {
       dyn._wpFor = null;
       dyn._layFor = null;
+      dyn._bdFor = null;
     }
     if (typeof loadWaypoints === 'function') loadWaypoints();
     if (typeof loadDynLayout === 'function') loadDynLayout();
@@ -387,6 +435,8 @@
       vista: 'v25',
       layout: dyn.layout || {},
       waypoints: dyn.waypoints || {},
+      bandejas: (dyn.bandejasCerradas && typeof dyn.bandejasCerradas.forEach === 'function')
+        ? Array.from(dyn.bandejasCerradas) : [],
       scale: dyn.scale || 1,
       guardado: new Date().toISOString(),
     };
@@ -408,6 +458,13 @@
       dyn.waypoints = JSON.parse(JSON.stringify(lienzo.waypoints));
       aplicado = true;
     }
+    // Bandejas plegadas del ODF: se recuperan igual que el resto del lienzo.
+    if (Array.isArray(lienzo.bandejas) && lienzo.bandejas.length
+        && !(dyn.bandejasCerradas && dyn.bandejasCerradas.size)) {
+      dyn.bandejasCerradas = new Set(lienzo.bandejas);
+      if (typeof saveBandejas === 'function') saveBandejas();
+      aplicado = true;
+    }
     const escala = Number(lienzo.scale);
     if (escala) dyn.scale = Math.min(2.5, Math.max(0.25, escala));
     if (aplicado) {
@@ -426,18 +483,19 @@
   function publicarLienzoSiCambio(retardo) {
     const lienzo = lienzoActual();
     if (!lienzo) return;
-    const firma = JSON.stringify({ l: lienzo.layout, w: lienzo.waypoints, s: lienzo.scale });
+    const firma = JSON.stringify({ l: lienzo.layout, w: lienzo.waypoints, s: lienzo.scale, b: lienzo.bandejas });
     if (firma === firmaLienzo) return;
     clearTimeout(temporizadorLienzo);
     temporizadorLienzo = setTimeout(() => {
       const actual = lienzoActual();
-      firmaLienzo = JSON.stringify({ l: actual.layout, w: actual.waypoints, s: actual.scale });
+      firmaLienzo = JSON.stringify({ l: actual.layout, w: actual.waypoints, s: actual.scale, b: actual.bandejas });
       post('save-lienzo', { lienzo: actual });
     }, retardo || 900);
   }
 
-  function sendAllConnections(requestId) {
-    const list = connections.map((c) => {
+  /** Lista de conexiones en el formato que guarda el padre (se reutiliza al borrar). */
+  function listaDeConexiones() {
+    return connections.map((c) => {
       const from = extremoParaGuardar(c.from);
       const to = extremoParaGuardar(c.to);
       // Convención del v25: el cable siempre entra por la cara B del ODF.
@@ -459,7 +517,10 @@
         signal: c.signal || null,
       };
     });
-    post('sync-connections', { conexiones: list, lienzo: lienzoActual() }, requestId);
+  }
+
+  function sendAllConnections(requestId) {
+    post('sync-connections', { conexiones: listaDeConexiones(), lienzo: lienzoActual() }, requestId);
   }
 
   let saveDebounceTimer = null;
@@ -573,6 +634,53 @@
   window.removeConnection = function (id) {
     if (typeof originalRemoveConn === 'function') originalRemoveConn(id);
     triggerAutoSave();
+  };
+
+  /* ── Eliminar equipo / cable: el v25 solo borraba en MEMORIA ───────────────
+     Por eso el elemento «volvía» al cerrar y abrir el diagrama. Aquí se manda
+     al padre, que lo borra en el BACKEND y recarga los datos del nodo. */
+  window.deleteEquipment = function (id) {
+    if (typeof session !== 'undefined' && session) {
+      toast('Finaliza la trazabilidad en curso antes de eliminar equipos.', 'err');
+      return;
+    }
+    const eq = equipmentData.find((e) => String(e.id) === String(id));
+    if (!eq) return;
+    const n = connections.filter((c) => String(c.from.eqId) === String(eq.id)
+      || String(c.to.eqId) === String(eq.id)).length;
+    if (n) {
+      toast(`${eq.nombre} tiene ${n} conexión(es). Desconéctalas primero (clic sobre la línea).`, 'err');
+      return;
+    }
+    askConfirm('Eliminar equipo',
+      `¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b> de ${escapeMatrixText(cabNameOf(eq.cabId))}?`,
+      'ELIMINAR', () => {
+        // Fuera de la vista al instante y, a la vez, borrado real en el backend.
+        equipmentData = equipmentData.filter((e) => e.id !== eq.id);
+        delete dyn.layout[String(eq.id)];
+        matrixOpenPanels.delete(String(eq.id));
+        updateUI();
+        post('equipment-delete', { dispositivo_id: Number(eq.id), conexiones: listaDeConexiones() });
+      });
+  };
+
+  window.deleteCable = function (id) {
+    const k = cableById(id);
+    if (!k) return;
+    const n = cableUsedCount(k);
+    if (n) {
+      toast(`${k.nombre} tiene ${n} hilo(s) conectado(s). Desconéctalos primero.`, 'err');
+      return;
+    }
+    askConfirm('Quitar cable del armario',
+      `¿Quitar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos) de este armario? `
+      + 'El cable sigue existiendo en el mapa; solo se suelta de este nodo.',
+      'QUITAR', () => {
+        cables = cables.filter((x) => x.id !== id);
+        if (currentCableId === id) currentCableId = cables[0] ? cables[0].id : null;
+        updateUI();
+        post('cable-delete', { cable_id: Number(k.id), conexiones: listaDeConexiones() });
+      });
   };
 
   window.openCableModal = function () {
@@ -750,6 +858,7 @@
     };
     envolver('saveDynLayout');
     envolver('saveWaypoints');
+    envolver('saveBandejas');
   })();
 
     /* ── EIA-598-A BUFFER & FIBER STANDARDS (MODELO A) ───────────────────────── */

@@ -275,6 +275,28 @@ const FTTHPopPapel = (() => {
           if (lienzo) await guardarLienzo(lienzo);
           return;
         }
+        if (message.type === 'equipment-delete') {
+          // Borrado REAL del equipo en el backend (antes solo se borraba en pantalla).
+          const payload = message.payload || {};
+          const ok = await borrarDispositivoV25(payload.dispositivo_id);
+          if (ok) {
+            try { await sincronizarConexionesV25({ conexiones: payload.conexiones || [] }); }
+            catch (error) { console.warn('Conexiones tras borrar el equipo:', error.message); }
+          }
+          await enviarDatosV25();
+          return;
+        }
+        if (message.type === 'cable-delete') {
+          // El cable se suelta de ESTE nodo; sigue existiendo en el mapa.
+          const payload = message.payload || {};
+          const ok = await desanclarCableV25(payload.cable_id);
+          if (ok) {
+            try { await sincronizarConexionesV25({ conexiones: payload.conexiones || [] }); }
+            catch (error) { console.warn('Conexiones tras quitar el cable:', error.message); }
+          }
+          await enviarDatosV25();
+          return;
+        }
         if (message.type === 'sync-connections') {
           const payload = message.payload || {};
           try {
@@ -344,6 +366,57 @@ const FTTHPopPapel = (() => {
       if (!response.ok) throw new Error(data.detail || 'No se pudo guardar el equipo del HTML v25.');
       mostrarAviso('Equipo guardado en Map OLT.', 'success');
       return data;
+    }
+
+    async function borrarDispositivoV25(dispositivoId) {
+      const id = Number(dispositivoId);
+      if (!current || !current.id || !id) return false;
+      const response = await fetch(apiUrl(`/api/contenedores/${current.id}/dispositivos/${id}`), {
+        method: 'DELETE',
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        mostrarAviso(data.detail || data.mensaje_es || 'No se pudo eliminar el equipo.', 'error');
+        return false;
+      }
+      mostrarAviso('Equipo eliminado en el backend.', 'success');
+      return true;
+    }
+
+    /* El "cable" del armario es un elemento del MAPA anclado por un extremo: se
+       suelta SOLO el extremo que apunta a este nodo (el cable sigue en el mapa). */
+    async function desanclarCableV25(cableId) {
+      const id = Number(cableId);
+      if (!current || !current.id || !id) return false;
+      let extremos = [];
+      try {
+        const nodo = await (await fetch(apiUrl(`/api/elementos/${current.id}/nodo`), { cache: 'no-store' })).json();
+        const vistos = new Set();
+        (nodo.hilos || []).forEach((h) => {
+          if (Number(h.cable_id) !== id || !h.cable_tipo || vistos.has(h.cable_id)) return;
+          vistos.add(h.cable_id);
+          if (Number(h.cable_tipo.extremo_A_id) === Number(current.id)) extremos.push('A');
+          if (Number(h.cable_tipo.extremo_B_id) === Number(current.id)) extremos.push('B');
+        });
+      } catch (error) { /* si no se puede leer, se sueltan los dos extremos */ }
+      if (!extremos.length) extremos = ['A', 'B'];
+      const cuerpo = { propiedades_instancia: {} };
+      extremos.forEach((lado) => {
+        cuerpo[`extremo_${lado}_id`] = null;
+        cuerpo.propiedades_instancia[`lado_${lado}`] = null;
+      });
+      const response = await fetch(apiUrl(`/api/elementos/${id}`), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cuerpo),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        mostrarAviso(data.detail || 'No se pudo quitar el cable del armario.', 'error');
+        return false;
+      }
+      mostrarAviso('Cable quitado del armario (sigue existiendo en el mapa).', 'success');
+      return true;
     }
 
     async function sincronizarConexionesV25(payload) {

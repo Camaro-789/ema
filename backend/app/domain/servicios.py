@@ -369,6 +369,12 @@ def crear_dispositivo(db: Session, contenedor_id: int, datos: Dict[str, Any]) ->
             suma_pon = sum(int(s.get("puertos", 0)) for s in props_tipo.get("slots_detalle", []))
             if suma_pon > 0:
                 salidas = suma_pon
+    if tipo == "odf" and props_tipo:
+        # El catálogo manda, igual que los puertos PON de la OLT: la capacidad del
+        # ODF sale de su plantilla (preset) y no hay que repetirla al instalarlo.
+        capacidad = props_tipo.get("puertos") or props_tipo.get("capacidad_puertos")
+        if capacidad:
+            salidas = int(capacidad)
 
     equipo = logica.FtthDispositivo(
         proyecto_id=elemento.proyecto_id, elemento_id=elemento.id,

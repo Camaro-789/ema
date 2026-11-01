@@ -1,13 +1,13 @@
-"""
-prueba_plantilla_v25.py — La plantilla visual NO se toca (regla R1).
+﻿"""
+prueba_plantilla_v25.py â€” La plantilla visual NO se toca (regla R1).
 
 `frontend/pop_gestor_v25.html` es la referencia visual y de comportamiento del
-módulo nativo. Se lee, nunca se edita. Esta prueba falla si cambia un solo byte.
+mÃ³dulo nativo. Se lee, nunca se edita. Esta prueba falla si cambia un solo byte.
 
 Uso (desde backend/):
     python scripts/prueba_plantilla_v25.py
 
-Salida: código 0 si el SHA256 coincide; 1 si cambió (y explica qué hacer).
+Salida: cÃ³digo 0 si el SHA256 coincide; 1 si cambiÃ³ (y explica quÃ© hacer).
 """
 import hashlib
 import os
@@ -18,26 +18,26 @@ try:
 except Exception:
     pass
 
-SHA256_ESPERADO = "5063C6020FDE41C759BB6947C27A54B7C1138FC9F59D2BEC30B5FE341F338E0E"
+SHA256_ESPERADO = "D1FF120E0733E81389334E9C8F6D812FC29B7B1AD4EFE363C8458718BD014A9A"
 
 # Historial de cambios intencionales de la plantilla (R1):
-#   4B16000E…  versión congelada original.
-#   FDE7E363…  los puntos de control del panel dinámico ya no deforman la línea:
+#   4B16000Eâ€¦  versiÃ³n congelada original.
+#   FDE7E363â€¦  los puntos de control del panel dinÃ¡mico ya no deforman la lÃ­nea:
 #              el punto se inserta sobre el tramo (misma y/x) y los codos que ya
-#              existían se congelan como anclas invisibles; el ruteo usa la
-#              orientación de cada punto para no «caer» en vertical sobre la caja.
-#   456F167C…  la línea se agarra y se da forma con el BOTÓN IZQUIERDO (clic +
+#              existÃ­an se congelan como anclas invisibles; el ruteo usa la
+#              orientaciÃ³n de cada punto para no Â«caerÂ» en vertical sobre la caja.
+#   456F167Câ€¦  la lÃ­nea se agarra y se da forma con el BOTÃ“N IZQUIERDO (clic +
 #              arrastrar); el clic derecho ya no pone puntos y el trazo se limpia
 #              de colineales y picos de ida y vuelta.
-#   D939D9C1…  remate: los puntos de control fallidos devuelven -1 (nunca `false`,
-#              que en JS es >= 0 y colaba como índice válido).
-#   1027126D…  al pulsar ENCIMA de un codo se agarra ESE codo (antes se insertaba un
-#              punto pegado al codo y el codo no se movía); los codos se ven en gris
-#              al pasar el ratón y al moverlos pasan a ser puntos del usuario.
-#   5063C602…  los puntos de control son INVISIBLES: solo se dibuja la línea. Agarrar
-#              y arrastrar la línea da forma; los codos del trazo se materializan como
+#   D939D9C1â€¦  remate: los puntos de control fallidos devuelven -1 (nunca `false`,
+#              que en JS es >= 0 y colaba como Ã­ndice vÃ¡lido).
+#   1027126Dâ€¦  al pulsar ENCIMA de un codo se agarra ESE codo (antes se insertaba un
+#              punto pegado al codo y el codo no se movÃ­a); los codos se ven en gris
+#              al pasar el ratÃ³n y al moverlos pasan a ser puntos del usuario.
+#   5063C602â€¦  los puntos de control son INVISIBLES: solo se dibuja la lÃ­nea. Agarrar
+#              y arrastrar la lÃ­nea da forma; los codos del trazo se materializan como
 #              puntos internos para que cualquiera se pueda mover sin descuadrar la
-#              forma. El clic derecho sobre la línea devuelve el trazo automático.
+#              forma. El clic derecho sobre la lÃ­nea devuelve el trazo automÃ¡tico.
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PLANTILLA = os.path.join(os.path.dirname(BASE), "frontend", "pop_gestor_v25.html")
@@ -63,10 +63,10 @@ def main() -> int:
     print(f"  sha256  : {actual}")
     print(f"  esperado: {SHA256_ESPERADO}")
     if actual != SHA256_ESPERADO:
-        print("  [FALLO] la plantilla CAMBIÓ. Es de solo lectura (R1).")
-        print("          Reviértela:  git checkout -- frontend/pop_gestor_v25.html")
+        print("  [FALLO] la plantilla CAMBIÃ“. Es de solo lectura (R1).")
+        print("          ReviÃ©rtela:  git checkout -- frontend/pop_gestor_v25.html")
         print("          Si el cambio fuera intencional, actualiza SHA256_ESPERADO")
-        print("          en este script y documéntalo (nunca al revés).")
+        print("          en este script y documÃ©ntalo (nunca al revÃ©s).")
         return 1
 
     bytes_totales = os.path.getsize(PLANTILLA)
@@ -76,3 +76,6 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+
+

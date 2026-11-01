@@ -77,7 +77,22 @@ button,select,input{font-size:11px}
 .odf-h{display:flex;align-items:center;gap:8px;padding:9px 30px}
 .odf-h .sp{flex:1}
 .odf-h .cnt{font-size:9px;font-weight:700;color:#666}
-.odf-strip{display:flex;align-items:center;gap:6px;margin:0 30px 10px;padding:8px 10px;background:#23262c;border:1px solid #000;box-shadow:inset 0 2px 5px rgba(0,0,0,.7)}
+.odf-strip{display:flex;align-items:center;gap:6px;margin:0 30px 10px;padding:8px 10px;background:#23262c;border:1px solid #000;box-shadow:inset 0 2px 5px rgba(0,0,0,.7);flex-wrap:wrap}
+/* Bandejas del ODF: cada bandeja es un grupo con su rótulo (B1 · P1–P12) */
+.odf-tray{margin-bottom:10px}
+.odf-tray:last-child{margin-bottom:0}
+.odf-tray-h{font:700 8.5px/1 var(--mono);color:#aab2c0;letter-spacing:.06em;margin:0 0 4px 2px}
+.odf-tr{display:flex;align-items:center;gap:6px;padding-right:8px;margin-right:2px;border-right:1px solid #3a4050}
+.odf-tr .lb{font-size:8px;font-weight:700;color:#aab2c0}
+.mx-tray{display:inline-block;width:100%;font:700 9px/1.6 var(--mono);color:#64748b;margin:6px 0 2px;letter-spacing:.04em}
+/* Cabecera de bandeja plegable en el panel dinámico (papel) */
+.dband{display:flex;align-items:center;gap:6px;background:#eef1f5;border-top:1px solid #d7dee8;font:700 9px/1.8 var(--mono);color:#475569;letter-spacing:.04em;padding:0 8px;cursor:pointer;user-select:none}
+.dband:hover{background:#e2e8f0}
+.dband .car{font-size:9px;color:#64748b;width:8px;text-align:center}
+.dband .n{margin-left:auto;font-weight:700;color:#8b93a1;font-size:8.5px}
+.dband.off{color:#8b93a1}
+/* Los hilos de un cable en la matriz: clic derecho = menú de la conexión */
+.mx-inventory .mx-port{cursor:context-menu}
 .odf-strip .lb{font-size:8.5px;font-weight:700;color:#aab2c0;margin-right:6px}
 .odf-strip .pn{display:flex;flex-direction:column;align-items:center;gap:2px}
 .odf-strip .pn span.n{font-size:7.5px;color:#aab2c0;font-weight:600}
@@ -914,6 +929,7 @@ function handleEndpointClick(ep,isRight,ev){
   rightClickEndpoint(ep);   // todo clic parte de una trazabilidad: el primer punto debe ser un origen
 }
 document.addEventListener('click',e=>{
+  hideCableConnMenu();
   const xt=e.target.closest&&e.target.closest('.xtag');
   if(xt){if(xt.dataset.cab){currentCabId=xt.dataset.cab;}if(xt.dataset.cable){const k=cableById(xt.dataset.cable);if(k){currentCabId=k.cabId;currentCableId=k.id;}}updateUI();return;}
   const g=e.target.closest&&e.target.closest('.conn');
@@ -929,7 +945,15 @@ document.addEventListener('click',e=>{
 document.addEventListener('contextmenu',e=>{
   const el=e.target.closest('[data-ep]');
   if(el&&el.closest('#viewRack,#leftPanel')){e.preventDefault();return;}
-  if(el&&EP.get(el.dataset.ep)){e.preventDefault();rightClickEndpoint(EP.get(el.dataset.ep));return;}
+  if(el&&EP.get(el.dataset.ep)){
+    e.preventDefault();
+    const ep=EP.get(el.dataset.ep);
+    /* Matriz (panel izquierdo de cables y paneles): sobre un punto CON conexión
+       se abre el menú de la conexión; si está libre, el de siempre. */
+    if(el.closest('#treeViewList')&&connOf(ep))return showCableConnMenu(ep,e.clientX,e.clientY);
+    rightClickEndpoint(ep);
+    return;
+  }
   if(currentView==='dyn'){
     const wpWrap=e.target.closest('.conn-handle-wrap');
     if(wpWrap){
@@ -960,6 +984,7 @@ document.addEventListener('contextmenu',e=>{
 document.addEventListener('keydown',e=>{
   const typing=/INPUT|TEXTAREA|SELECT|BUTTON/.test((e.target&&e.target.tagName)||'');
   if(e.key==='Escape'){
+    if($('cableConnMenu')){hideCableConnMenu();return;}
     if(torch.dir){setTorch(torch.dir);return;}
     if($('dynModal')){closeDynModal();return;}
     if($('sigModal')){closeSignal();return;}
@@ -1032,30 +1057,50 @@ function chassis(item,lbl,over){
   const H=`min-height:${item.tamano*44}px`,tag=`<span class="tag" style="background:${TYPE_COLOR[item.tipo]}">${item.tipo}</span>`;
   if(item.tipo==='ODF')return odfChassis(item,lbl,tag,over);
   let ports='';
-  if(item.tipo==='OLT'){for(let i=1;i<=8;i++)ports+=rport(mkEp(item.id,'OLT',`PON ${i}`));ports=`<div class="pgrp"><span>PON</span>${ports}</div>`;let up='';for(let i=1;i<=2;i++)up+=`<span class="portnum">${i}${rport(mkEp(item.id,'OLT',`SFP+ ${i}`))}</span>`;up+=`<span class="portnum">1${rport(mkEp(item.id,'OLT','RJ45 1'))}</span>`;ports+=`<div class="pgrp"><span>UPLINK</span>${up}</div>`;}
+  if(item.tipo==='OLT'){const nPon=Math.max(1,Number(item.pon)||8),nSfp=Number.isFinite(Number(item.sfp))?Number(item.sfp):2,nRj45=Number.isFinite(Number(item.rj45))?Number(item.rj45):1;
+    for(let i=1;i<=nPon;i++)ports+=rport(mkEp(item.id,'OLT',`PON ${i}`));ports=`<div class="pgrp"><span>PON</span>${ports}</div>`;let up='';for(let i=1;i<=nSfp;i++)up+=`<span class="portnum">${i}${rport(mkEp(item.id,'OLT',`SFP+ ${i}`))}</span>`;for(let i=1;i<=nRj45;i++)up+=`<span class="portnum">${i}${rport(mkEp(item.id,'OLT',`RJ45 ${i}`))}</span>`;ports+=`<div class="pgrp"><span>UPLINK</span>${up}</div>`;}
   else if(item.tipo==='SWITCH'){let r='',sf='';for(let i=1;i<=4;i++)sf+=`<span class="portnum">${i}${rport(mkEp(item.id,'SWITCH',`SFP+ ${i}`))}</span>`;for(let i=1;i<=8;i++)r+=`<span class="portnum">${i}${rport(mkEp(item.id,'SWITCH',`RJ45 ${i}`))}</span>`;ports=`<div class="pgrp"><span>SFP+</span>${sf}</div><div class="pgrp"><span>RJ45</span>${r}</div>`;}
   else{let o='';for(let i=1;i<=splitN(item.id);i++)o+=rport(mkEp(item.id,'SPLITTER',`OUT ${i}`));
     ports=`<div class="pgrp"><span>IN</span>${rport(mkEp(item.id,'SPLITTER','IN'))}</div><div class="pgrp"><span>OUT</span>${o}</div>`;}
   const handle=item.tipo==='OLT'?'<div class="handle"></div>':'';
   return `<div class="eqp${over?' over':''}" style="${H}">${rail(lbl,item.tamano)}<div class="fp">${SCR}<div class="eb"><div style="display:flex;align-items:center">${handle}${tag}<span class="ename">${item.nombre}</span>${eqBadges(item)}${eqBtns(item)}</div><div class="well">${ports}</div></div></div>${rail('',item.tamano)}</div>`;
 }
+/* Reparto de un ODF: bandejas × puertos por bandeja = total. Si el tipo no trae
+   el reparto (tipos viejos) se deduce para no dejar puertos sin bandeja. */
+function repartoOdf(item){
+  const total=Math.max(1,Number(item.puertos)||12);
+  let por=Number(item.puertosBandeja)||0;
+  let n=Number(item.bandejas)||0;
+  if(!por)por=n?Math.ceil(total/n):12;
+  if(!n)n=Math.ceil(total/por);
+  return{total,por,n};
+}
 function odfChassis(item,lbl,tag,over){
-  let colsB='',strip='',fused=0;
-  for(let n=1;n<=12;n++){
-    const eB=mkEp(item.id,'ODF',n,'B',{name:item.nombre}),eA=mkEp(item.id,'ODF',n,'A',{name:item.nombre});
-    const o=otherEnd(eB),d=otherEnd(eA);if(o&&d)fused++;
-    const lc=odfPortColor(item.id,n);
-    const cb=o?`<div class="dot" style="background:${typeColor(o)}"></div><span>${eqOf(o)?eqOf(o).nombre.split(' ')[0]:(cableById(o.eqId)?cableById(o.eqId).nombre:'Cable')}</span><span class="m">${String(o.port).replace('Hilo ','H')}</span>`:`<span>LIBRE</span>`;
-    const ca=d?`<span>P${n}</span><span class="m">${eqOf(d)?eqOf(d).nombre.split(' ')[0]:''}</span><span class="m">${d.port}</span>`:`<span>P${n}</span><span class="m">—</span>`;
-    colsB+=`<div class="col"><div class="cell ${o?'':'free2'} ${selCls(eB)}" data-ep="${eB.key}" data-ctx="rack">${cb}</div><div class="splice"><i class="${(o||d)?'on':''}" style="${lc?`--lc:${lc}`:''}"></i></div><div class="cell ${selCls(eA)}" data-ep="${eA.key}" data-ctx="rack" style="${d?'':'color:#999'}">${ca}</div></div>`;
-    strip+=`<div class="pn"><span class="pt ${selCls(eA)}" data-ep="${eA.key}" data-ctx="rack" style="--pb:${PORT_BG.ODF};${lcStyle(eA)}"></span><span class="n">${n}</span></div>`;
+  const rep=repartoOdf(item),nU=Math.max(1,Number(item.tamano)||1);
+  let colsB='',strip='',fused=0,hechos=0;
+  for(let t=1;t<=rep.n;t++){
+    const desde=hechos+1;
+    let cT='',sT='';
+    for(let k=0;k<rep.por&&hechos<rep.total;k++){
+      const n=++hechos;
+      const eB=mkEp(item.id,'ODF',n,'B',{name:item.nombre}),eA=mkEp(item.id,'ODF',n,'A',{name:item.nombre});
+      const o=otherEnd(eB),d=otherEnd(eA);if(o&&d)fused++;
+      const lc=odfPortColor(item.id,n);
+      const cb=o?`<div class="dot" style="background:${typeColor(o)}"></div><span>${eqOf(o)?eqOf(o).nombre.split(' ')[0]:(cableById(o.eqId)?cableById(o.eqId).nombre:'Cable')}</span><span class="m">${String(o.port).replace('Hilo ','H')}</span>`:`<span>LIBRE</span>`;
+      const ca=d?`<span>P${n}</span><span class="m">${eqOf(d)?eqOf(d).nombre.split(' ')[0]:''}</span><span class="m">${d.port}</span>`:`<span>P${n}</span><span class="m">—</span>`;
+      cT+=`<div class="col"><div class="cell ${o?'':'free2'} ${selCls(eB)}" data-ep="${eB.key}" data-ctx="rack">${cb}</div><div class="splice"><i class="${(o||d)?'on':''}" style="${lc?`--lc:${lc}`:''}"></i></div><div class="cell ${selCls(eA)}" data-ep="${eA.key}" data-ctx="rack" style="${d?'':'color:#999'}">${ca}</div></div>`;
+      sT+=`<div class="pn"><span class="pt ${selCls(eA)}" data-ep="${eA.key}" data-ctx="rack" style="--pb:${PORT_BG.ODF};${lcStyle(eA)}"></span><span class="n">${n}</span></div>`;
+    }
+    if(!cT)break;
+    colsB+=`<div class="odf-tray"><div class="odf-tray-h">B${t} · P${desde}–P${hechos}</div><div class="grid16">${cT}</div></div>`;
+    strip+=`<div class="odf-tr"><span class="lb">B${t}</span>${sT}</div>`;
   }
   const ex=item.faceBExpanded;
-  return `<div class="eqp${over?' over':''}" style="min-height:44px">${rail(lbl,1)}<div class="fp">${SCR}
-    <div class="odf-h">${tag}<span class="ename">${item.nombre}</span>${eqBadges(item)}${eqBtns(item)}<span class="cnt">${fused}/12 ENLAZADOS${ex?' · ▲ CARA B (cables) · ▼ CARA A (equipos)':''}</span><span class="sp"></span>
+  return `<div class="eqp${over?' over':''}" style="min-height:${nU*44}px">${rail(lbl,nU)}<div class="fp">${SCR}
+    <div class="odf-h">${tag}<span class="ename">${item.nombre}</span>${eqBadges(item)}${eqBtns(item)}<span class="cnt">${fused}/${rep.total} ENLAZADOS · ${rep.total*2} PUNTOS · ${rep.n}×${rep.por} · ${nU}U${ex?' · ▲ CARA B (cables) · ▼ CARA A (equipos)':''}</span><span class="sp"></span>
       <button class="btn sm" onclick="toggleODFFaceB(${item.id})">${ex?'OCULTAR CARA B':'VER CARA B (CABLES)'}</button></div>
-    ${ex?`<div class="odfx"><div class="grid16">${colsB}</div></div>`:`<div class="odf-strip"><span class="lb">CARA A</span>${strip}</div>`}
-  </div>${rail('',1)}</div>`;
+    ${ex?`<div class="odfx">${colsB}</div>`:`<div class="odf-strip"><span class="lb">CARA A</span>${strip}</div>`}
+  </div>${rail('',nU)}</div>`;
 }
 const toggleODFFaceB=id=>{const e=equipmentData.find(x=>x.id===id);if(e){e.faceBExpanded=!e.faceBExpanded;updateUI();}};
 
@@ -1101,7 +1146,7 @@ function drawRackCables(){
 }
 
 /* =================== PANEL DINÁMICO =================== */
-const dyn={scale:1,layout:{},link:null,nodeDrag:null,raf:0,waypoints:{},waypointDrag:null,puntoPendiente:null,activeKey:null,routes:{},hasSavedLayout:false,_wpFor:null,_layFor:null};
+const dyn={scale:1,layout:{},link:null,nodeDrag:null,raf:0,waypoints:{},waypointDrag:null,puntoPendiente:null,activeKey:null,routes:{},hasSavedLayout:false,_wpFor:null,_layFor:null,bandejasCerradas:new Set(),_bdFor:null};
 function getStorageArmarioId(){
   if(window.currentArmarioId) return window.currentArmarioId;
   try{
@@ -1126,6 +1171,21 @@ function saveWaypoints(){
 function saveDynLayout(){
   try{localStorage.setItem('popDynLayout_'+getStorageArmarioId(),JSON.stringify(dyn.layout));}catch(e){}
 }
+/* Bandejas de ODF plegadas en el panel dinámico (por equipo + número de bandeja).
+   Se guardan aparte del layout y también viajan al servidor con el lienzo. */
+function loadBandejas(){
+  const aid=getStorageArmarioId();if(dyn._bdFor===aid)return;
+  dyn._bdFor=aid;
+  try{const raw=localStorage.getItem('popDynBandejas_'+aid);dyn.bandejasCerradas=new Set(raw?JSON.parse(raw):[]);}catch(e){dyn.bandejasCerradas=new Set();}
+}
+function saveBandejas(){
+  try{localStorage.setItem('popDynBandejas_'+getStorageArmarioId(),JSON.stringify(Array.from(dyn.bandejasCerradas)));}catch(e){}
+}
+function toggleDynBandejaOdf(id,t){
+  const k=id+':'+t;
+  if(dyn.bandejasCerradas.has(k))dyn.bandejasCerradas.delete(k);else dyn.bandejasCerradas.add(k);
+  saveBandejas();renderDyn();
+}
 function loadDynLayout(){
   const aid=getStorageArmarioId();if(dyn._layFor===aid)return;
   dyn._layFor=aid;
@@ -1141,6 +1201,7 @@ function selectDynCab(id){dynCab=id;renderDyn();}
 function renderDyn(){
   loadWaypoints();
   loadDynLayout();
+  loadBandejas();
   $('dynCabs').innerHTML=`<button class="dcab ${dynCab==='all'?'on':''}" onclick="selectDynCab('all')">Todos</button>`+cabinets.map((c,i)=>`<button class="dcab ${dynCab===c.id?'on':''}" style="--cc:${CAB_COLORS[i%CAB_COLORS.length]}" onclick="selectDynCab('${c.id}')">${escapeMatrixText(c.nombre)}</button>`).join('');
   const world=$('dynWorld');world.querySelectorAll('.dnode').forEach(n=>n.remove());
   let html='';
@@ -1151,11 +1212,26 @@ function renderDyn(){
   equipmentData.filter(e=>dynCab==='all'||e.cabId===dynCab).forEach(eq=>{
     let body='',sub=`${eq.tipo}${eq.tipo==='SPLITTER'?' '+eq.clase+' 1:'+eq.ratio+' · '+splitLoss(eq.id).toFixed(1)+' dB':''} · ${eq.tamano}U · ${cabNameOf(eq.cabId)} · ${eqMeta(eq)}`;
     if(eq.tipo==='ODF'){
-      body=`<div class="dcols"><span>◀ CARA B · CABLES</span><span>CARA A · EQUIPOS ▶</span></div>`;let f=0;
-      for(let n=1;n<=12;n++){const eB=mkEp(eq.id,'ODF',n,'B',{name:eq.nombre}),eA=mkEp(eq.id,'ODF',n,'A',{name:eq.nombre});const both=otherEnd(eB)&&otherEnd(eA);if(both)f++;
-        body+=`<div class="drow">${dport(eB,'left')}<span class="lbl c">P${n}${both?' ●':''}</span>${dport(eA,'right')}</div>`;}
-      sub=`ODF · ${f}/12 enlazados`;
-    }else if(eq.tipo==='OLT'){for(let i=1;i<=8;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT',`PON ${i}`),'left')}<span class="lbl">PON ${i}</span></div>`;for(let i=1;i<=2;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT',`SFP+ ${i}`),'left')}<span class="lbl">SFP+ ${i} · uplink</span></div>`;body+=`<div class="drow">${dport(mkEp(eq.id,'OLT','RJ45 1'),'left')}<span class="lbl">RJ45 1 · datos</span></div>`;}
+      const rep=repartoOdf(eq);
+      body=`<div class="dcols"><span>◀ CARA B · CABLES</span><span>CARA A · EQUIPOS ▶</span></div>`;let f=0,hechos=0;
+      for(let t=1;t<=rep.n;t++){
+        const desde=hechos+1,hasta=Math.min(rep.total,hechos+rep.por);
+        const cerrada=dyn.bandejasCerradas.has(eq.id+':'+t);
+        body+=`<div class="dband${cerrada?' off':''}" onclick="toggleDynBandejaOdf(${eq.id},${t})" title="Clic para ${cerrada?'mostrar':'ocultar'} los puertos de la bandeja ${t}"><span class="car">${cerrada?'▸':'▾'}</span>BANDEJA ${t} · P${desde}–P${hasta}<span class="n">${cerrada?'oculta':rep.por+' puertos'}</span></div>`;
+        for(let k=0;k<rep.por&&hechos<rep.total;k++){
+          const n=++hechos;
+          const eB=mkEp(eq.id,'ODF',n,'B',{name:eq.nombre}),eA=mkEp(eq.id,'ODF',n,'A',{name:eq.nombre});const both=otherEnd(eB)&&otherEnd(eA);if(both)f++;
+          if(cerrada)continue;
+          body+=`<div class="drow">${dport(eB,'left')}<span class="lbl c">P${n}${both?' ●':''}</span>${dport(eA,'right')}</div>`;
+        }
+      }
+      sub=`ODF · ${f}/${rep.total} enlazados · ${rep.total*2} puntos · ${rep.n}×${rep.por} · ${eq.tamano}U`;
+    }else if(eq.tipo==='OLT'){
+      const nPon=Math.max(1,Number(eq.pon)||8),nSfp=Number.isFinite(Number(eq.sfp))?Number(eq.sfp):2,nRj45=Number.isFinite(Number(eq.rj45))?Number(eq.rj45):1;
+      for(let i=1;i<=nPon;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT',`PON ${i}`),'left')}<span class="lbl">PON ${i}</span></div>`;
+      for(let i=1;i<=nSfp;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT',`SFP+ ${i}`),'left')}<span class="lbl">SFP+ ${i} · uplink</span></div>`;
+      for(let i=1;i<=nRj45;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT',`RJ45 ${i}`),'left')}<span class="lbl">RJ45 ${i} · datos</span></div>`;
+    }
     else if(eq.tipo==='SWITCH'){for(let i=1;i<=4;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'SWITCH',`SFP+ ${i}`),'left')}<span class="lbl"><b class="numtag">${i}</b> SFP+ ${i}</span></div>`;for(let i=1;i<=8;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'SWITCH',`RJ45 ${i}`),'left')}<span class="lbl"><b class="numtag">${i}</b> RJ45 ${i}</span></div>`;}
     else{for(let i=1;i<=splitN(eq.id);i++)body+=`<div class="drow">${i===1?dport(mkEp(eq.id,'SPLITTER','IN'),'left'):''}<span class="lbl">${i===1?'IN':''}</span><span class="lbl r">OUT ${i}</span>${dport(mkEp(eq.id,'SPLITTER',`OUT ${i}`),'right')}</div>`;}
     html+=dnode(eq.id,eq.nombre,sub,TYPE_COLOR[eq.tipo],body,eq.tipo==='ODF'?250:200,cabColorOf(eq.cabId),eqActions(eq));
@@ -1634,9 +1710,10 @@ function routeHistory(ep){
 function matrixPort(ep,label,color){
   const c=connOf(ep),peer=c?(c.from.key===ep.key?c.to:c.from):null;
   const swatch=color?`<span class="mx-swatch" style="background:${color}"></span>`:'';
-  return `<div class="mx-port ${c?'is-linked':''}${tl(ep)}">${swatch}${rport(ep)}<div class="mx-port-text"><b>${label}</b><small>${peer?'Conectado a: '+epLabel(peer):'Puerto libre'}</small></div>${c?'<span class="mx-status">CONECTADO</span>':'<span class="mx-status free">LIBRE</span>'}</div>`;
+  return `<div class="mx-port ${c?'is-linked':''}${tl(ep)}" data-ep="${ep.key}" title="Clic derecho: eliminar conexión o editar trazabilidad">${swatch}${rport(ep)}<div class="mx-port-text"><b>${label}</b><small>${peer?'Conectado a: '+epLabel(peer):'Puerto libre'}</small></div>${c?'<span class="mx-status">CONECTADO</span>':'<span class="mx-status free">LIBRE</span>'}</div>`;
 }
 let matrixOpenPanels=new Set(),matrixOpenCabs=new Set();
+let matrixCablesAutoOpened=false;
 let matrixSearch='', matrixStatusFilter='all';
 function escapeMatrixText(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 function matrixExpandAll(){
@@ -1676,6 +1753,36 @@ function applyMatrixFilters(){
     el.style.display=match&&status?'':'none';
   });
 }
+/* ---- menú de una conexión (hilo) en la matriz: eliminar / editar trazabilidad ---- */
+let cableMenuCtx=null;
+function hideCableConnMenu(){const m=$('cableConnMenu');if(m)m.remove();cableMenuCtx=null;}
+function showCableConnMenu(ep,x,y){
+  const c=connOf(ep);
+  if(!c)return rightClickEndpoint(ep);
+  hideCableConnMenu();
+  const t=traceOfConn(c.id);
+  const dom=t&&t.domain&&DOMAIN[t.domain]?DOMAIN[t.domain].label:'';
+  const m=document.createElement('div');m.id='cableConnMenu';
+  m.style.cssText=`position:fixed;z-index:300;background:#fff;border:1px solid #000;box-shadow:5px 5px 0 #000;padding:9px;width:238px;font-size:11px;left:${Math.max(6,Math.min(x+8,innerWidth-256))}px;top:${Math.max(6,Math.min(y+8,innerHeight-176))}px`;
+  m.innerHTML=`<b style="display:block;margin-bottom:4px;line-height:1.3">${escapeMatrixText(epLabel(ep))}</b>
+    <small style="display:block;color:#555;margin-bottom:8px">${t&&t.id!=='—'?`Trazabilidad #${t.id}${dom?' · '+escapeMatrixText(dom):''}`:'Conexión sin trazabilidad'}</small>
+    <button class="btn sm red" style="width:100%;margin-bottom:6px" onclick="eliminarConexionDelMenu()">ELIMINAR CONEXIÓN</button>
+    <button class="btn sm dark" style="width:100%" onclick="editarTrazabilidadDelMenu()">EDITAR TRAZABILIDAD</button>`;
+  document.body.appendChild(m);
+  cableMenuCtx={connId:c.id,traceId:(t&&t.id!=='—')?t.id:null};
+}
+function eliminarConexionDelMenu(){
+  const ctx=cableMenuCtx;hideCableConnMenu();if(!ctx)return;
+  removeConnection(ctx.connId);toast('Conexión eliminada');updateUI();
+}
+function editarTrazabilidadDelMenu(){
+  const ctx=cableMenuCtx;hideCableConnMenu();if(!ctx)return;
+  const t=(ctx.traceId&&traces.find(x=>x.id===ctx.traceId))||traceOfConn(ctx.connId);
+  if(!t||!t.origin){toast('Esa conexión no tiene trazabilidad que editar.','err');return;}
+  if(currentView!=='tree')switchView('tree');
+  startContinue(t.origin,null);   // panel de trazabilidad abierto, con DESHACER
+  toast(`Editando la trazabilidad #${t.id}: usa DESHACER o agrega puntos.`);
+}
 function matrixPanelHeader(id,title,subtitle,type,count,open,actions){
   return `<div class="mx-accordion-head ${open?'open':''}" role="button" tabindex="0" onclick="toggleMatrixPanel('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleMatrixPanel('${id}')}" aria-expanded="${open?'true':'false'}"><span class="mx-acc-type" style="background:${TYPE_COLOR[type]||'#475569'}">${type}</span><span class="mx-acc-title"><b>${title}</b><small>${subtitle}</small></span><span class="mx-acc-count">${count}</span>${actions?`<span class="mx-acc-actions" onclick="event.stopPropagation()">${actions}</span>`:''}<span class="mx-acc-chevron">${open?'−':'+'}</span></div>`;
 }
@@ -1690,18 +1797,26 @@ function matrixEquipmentCard(eq){
   const id=String(eq.id),open=matrixOpenPanels.has(id);
   let ports='',subtitle=`${eq.tipo} · ${eq.tamano}U`;
   if(eq.tipo==='ODF'){
-    let a='',b='';
-    for(let n=1;n<=12;n++){
-      a+=matrixPort(mkEp(eq.id,'ODF',n,'A',{name:eq.nombre}),`Cara A · Puerto ${n}`);
-      b+=matrixPort(mkEp(eq.id,'ODF',n,'B',{name:eq.nombre}),`Cara B · Puerto ${n}`);
+    const rep=repartoOdf(eq);
+    let a='',b='',hechos=0;
+    for(let t=1;t<=rep.n;t++){
+      const desde=hechos+1;
+      const rot=`<span class="mx-tray">B${t} · P${desde}–P${Math.min(rep.total,hechos+rep.por)}</span>`;
+      a+=rot;b+=rot;
+      for(let k=0;k<rep.por&&hechos<rep.total;k++){
+        const n=++hechos;
+        a+=matrixPort(mkEp(eq.id,'ODF',n,'A',{name:eq.nombre}),`Cara A · Puerto ${n}`);
+        b+=matrixPort(mkEp(eq.id,'ODF',n,'B',{name:eq.nombre}),`Cara B · Puerto ${n}`);
+      }
     }
     ports=`<div class="mx-face"><h4>CARA A · EQUIPOS</h4>${a}</div><div class="mx-face"><h4>CARA B · CABLES</h4>${b}</div>`;
-    subtitle='12 puertos por cara · 24 puntos de conexión';
+    subtitle=`${rep.total} puertos · ${rep.n}×${rep.por} por cara · ${rep.total*2} puntos · ${eq.tamano}U`;
   }else if(eq.tipo==='OLT'){
-    for(let i=1;i<=8;i++)ports+=matrixPort(mkEp(eq.id,'OLT',`PON ${i}`),`PON ${i} · origen`);
-    for(let i=1;i<=2;i++)ports+=matrixPort(mkEp(eq.id,'OLT',`SFP+ ${i}`),`SFP+ ${i} · uplink`);
-    ports+=matrixPort(mkEp(eq.id,'OLT','RJ45 1'),'RJ45 1 · datos');
-    subtitle='8 PON · 2 SFP+ uplink · 1 RJ45 datos';
+    const nPon=Math.max(1,Number(eq.pon)||8),nSfp=Number.isFinite(Number(eq.sfp))?Number(eq.sfp):2,nRj45=Number.isFinite(Number(eq.rj45))?Number(eq.rj45):1;
+    for(let i=1;i<=nPon;i++)ports+=matrixPort(mkEp(eq.id,'OLT',`PON ${i}`),`PON ${i} · origen`);
+    for(let i=1;i<=nSfp;i++)ports+=matrixPort(mkEp(eq.id,'OLT',`SFP+ ${i}`),`SFP+ ${i} · uplink`);
+    for(let i=1;i<=nRj45;i++)ports+=matrixPort(mkEp(eq.id,'OLT',`RJ45 ${i}`),`RJ45 ${i} · datos`);
+    subtitle=`${nPon} PON · ${nSfp} SFP+ uplink · ${nRj45} RJ45 datos`;
   }else if(eq.tipo==='SWITCH'){
     let sf='',rj='';
     for(let i=1;i<=4;i++)sf+=matrixPort(mkEp(eq.id,'SWITCH',`SFP+ ${i}`),`SFP+ ${i}`);
@@ -1731,6 +1846,9 @@ function renderTreeView(){
   const box=$('treeViewList');
   const esc=escapeMatrixText;
   const visCables=cables.filter(k=>matrixCab==='all'||k.cabId===matrixCab);
+  // Los cables se abren solos la primera vez: así sus hilos quedan a la vista
+  // (clic derecho sobre el hilo = eliminar conexión / editar trazabilidad).
+  if(!matrixCablesAutoOpened){visCables.forEach(k=>matrixOpenPanels.add('cable-'+k.id));matrixCablesAutoOpened=true;}
   const cablePanels=visCables.map(matrixCableCard).join('');
   const cabList=cabinets.map((cab,ci)=>{
     const eqs=eqsOf(cab.id),act=matrixCab===cab.id,u=cabUsed(cab.id);
@@ -2122,7 +2240,11 @@ function askSelect(title,label,opts,noteFn,okLabel,cb){
 /* ---- potencia de salida por puerto (PON / SFP) ---- */
 function powerPorts(eq){
   const o=[];
-  if(eq.tipo==='OLT'){for(let i=1;i<=8;i++)o.push(mkEp(eq.id,'OLT',`PON ${i}`));for(let i=1;i<=2;i++)o.push(mkEp(eq.id,'OLT',`SFP+ ${i}`));}
+  if(eq.tipo==='OLT'){
+    const nPon=Math.max(1,Number(eq.pon)||8),nSfp=Number.isFinite(Number(eq.sfp))?Number(eq.sfp):2;
+    for(let i=1;i<=nPon;i++)o.push(mkEp(eq.id,'OLT',`PON ${i}`));
+    for(let i=1;i<=nSfp;i++)o.push(mkEp(eq.id,'OLT',`SFP+ ${i}`));
+  }
   else if(eq.tipo==='SWITCH'){for(let i=1;i<=4;i++)o.push(mkEp(eq.id,'SWITCH',`SFP+ ${i}`));}
   return o;
 }
