@@ -18,12 +18,14 @@ from typing import Any, Dict, List, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, and_
 from sqlalchemy.orm import Session
 
 import app.models.ftth_models as fisicos
 import app.models.ftth_logica as logica
+import app.models.spatial as spatial
 from app.database import get_db
+from app.domain.trazabilidad_optica import enriquecer_diagrama_con_trazabilidad
 
 router = APIRouter(prefix="/api", tags=["ftth-logica"])
 
@@ -867,6 +869,8 @@ class DispositivoCreate(BaseModel):
 
 class DispositivoNota(BaseModel):
     serie: Optional[str] = None
+    atenuacion_db: Optional[float] = None
+    potencia_manual_dbm: Optional[float] = None
 
 
 def _parsear_division(division) -> Optional[tuple]:
@@ -1703,7 +1707,7 @@ def obtener_nodo(elem_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
     return _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, dispositivos_db,
                      puertos_db, hilos, puertos_libres, advertencias, posiciones=posiciones,
                      cables_divisibles=_cables_divisibles(db, elemento),
-                     empalmes=empalmes_dto)
+                     empalmes=empalmes_dto, db=db)
 
 
 def _posicion_diagrama(
@@ -1718,12 +1722,54 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
               puertos_db, hilos, puertos_libres, advertencias,
               posiciones: Optional[Dict[int, Dict[str, Any]]] = None,
               cables_divisibles: Optional[List[Dict[str, Any]]] = None,
-              empalmes: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+              empalmes: Optional[List[Dict[str, Any]]] = None,
+              db: Optional[Session] = None) -> Dict[str, Any]:
     """Construye el DTO auto-contenido que pinta el diagrama del nodo."""
     empalmes = empalmes or []
     por_bandeja: Dict[Any, List[Dict[str, Any]]] = {}
     for e in empalmes:
         por_bandeja.setdefault(e.get("bandeja_id"), []).append(e)
+
+    dispositivos_lista = [
+        {
+            "id": d.id,
+            "tipo": d.tipo,
+            "tipo_id": d.tipo_id,
+            "division": d.division,
+            "serie": d.serie,
+            "puertos_in": d.puertos_in,
+            "puertos_out": d.puertos_out,
+            "atenuacion_db": d.atenuacion_db,
+            "bandeja_id": d.bandeja_id,
+            "estado": d.estado,
+            # Orden del lienzo (None = aún sin mover: el frontend lo rejilla solo)
+            **_posicion_diagrama(posiciones, d.id),
+        }
+        for d in dispositivos_db
+    ]
+
+    puertos_lista = [
+        {
+            "id": p.id,
+            "dispositivo_id": p.dispositivo_id,
+            "direccion": p.direccion,
+            "puerto_no": p.puerto_no,
+            "etiqueta": getattr(p, "etiqueta", None) or f"{p.direccion}-{p.puerto_no}",
+            "tipo_conector": p.tipo_conector,
+            "estado": p.estado,
+            "cliente": None,
+        }
+        for p in puertos_db
+    ]
+
+    if db is not None:
+        try:
+            enriquecer_diagrama_con_trazabilidad(
+                elemento.id, hilos, dispositivos_lista, puertos_lista, empalmes, db
+            )
+        except Exception as err:
+            print(f"[trazabilidad_optica] advertencia al calcular traza de #{elemento.id}: {err}")
+
     return {
         "nodo": {
             "box_id": elemento.id,
@@ -1752,36 +1798,8 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
             }
             for b in bandejas_db
         ],
-        "dispositivos": [
-            {
-                "id": d.id,
-                "tipo": d.tipo,
-                "tipo_id": d.tipo_id,
-                "division": d.division,
-                "serie": d.serie,
-                "puertos_in": d.puertos_in,
-                "puertos_out": d.puertos_out,
-                "atenuacion_db": d.atenuacion_db,
-                "bandeja_id": d.bandeja_id,
-                "estado": d.estado,
-                # Orden del lienzo (None = aún sin mover: el frontend lo rejilla solo)
-                **_posicion_diagrama(posiciones, d.id),
-            }
-            for d in dispositivos_db
-        ],
-        "puertos": [
-            {
-                "id": p.id,
-                "dispositivo_id": p.dispositivo_id,
-                "direccion": p.direccion,
-                "puerto_no": p.puerto_no,
-                "etiqueta": f"{p.direccion}-{p.puerto_no}",
-                "tipo_conector": p.tipo_conector,
-                "estado": p.estado,
-                "cliente": None,
-            }
-            for p in puertos_db
-        ],
+        "dispositivos": dispositivos_lista,
+        "puertos": puertos_lista,
         "empalmes": empalmes,
         "hilos": hilos,
         "hilos_que_terminan": hilos,
@@ -1944,9 +1962,32 @@ def actualizar_dispositivo(
     )
     if not dispositivo:
         raise HTTPException(404, f"El dispositivo #{dispositivo_id} no esta en el elemento #{elem_id}.")
-    dispositivo.serie = (payload.serie or "").strip() or None
+    if payload.serie is not None:
+        dispositivo.serie = (payload.serie or "").strip() or None
+    if payload.atenuacion_db is not None:
+        dispositivo.atenuacion_db = payload.atenuacion_db
+
+    if payload.potencia_manual_dbm is not None:
+        p_in = db.query(logica.FtthPuerto).filter_by(dispositivo_id=dispositivo.id, direccion="IN").first()
+        if p_in:
+            meta = db.query(logica.FtthConexionMeta).filter_by(puerto_id=p_in.id).first()
+            if payload.potencia_manual_dbm <= -900:  # Borrar calibración
+                if meta:
+                    db.delete(meta)
+            elif not meta:
+                meta = logica.FtthConexionMeta(
+                    contenedor_id=elemento.id,
+                    puerto_id=p_in.id,
+                    tx_dbm=payload.potencia_manual_dbm,
+                    senal="ACCESO",
+                    origen_tipo="CALIBRACION"
+                )
+                db.add(meta)
+            else:
+                meta.tx_dbm = payload.potencia_manual_dbm
+
     db.commit()
-    return {"id": dispositivo.id, "serie": dispositivo.serie}
+    return {"id": dispositivo.id, "serie": dispositivo.serie, "atenuacion_db": dispositivo.atenuacion_db}
 
 
 # ── Bajas del diagrama (F3) ─────────────────────────────────────────────────
@@ -1978,6 +2019,18 @@ def eliminar_dispositivo(
         raise HTTPException(
             404, f"El dispositivo #{dispositivo_id} no esta en el elemento #{elem_id}."
         )
+
+    puerto_ids = [p.id for p in db.query(logica.FtthPuerto).filter_by(dispositivo_id=dispositivo.id).all()]
+    if puerto_ids:
+        conns = db.query(logica.FtthEmpalme).filter(
+            logica.FtthEmpalme.nodo_id == elemento.id,
+            or_(
+                logica.FtthEmpalme.puerto_id.in_(puerto_ids),
+                logica.FtthEmpalme.fibra_a_id.in_([-pid for pid in puerto_ids])
+            )
+        ).count()
+        if conns > 0:
+            raise HTTPException(400, f"No se puede eliminar el splitter #{dispositivo_id}: tiene {conns} conexión(es) activa(s). Desconecte primero todos sus puertos.")
 
     puertos = (
         db.query(logica.FtthPuerto)

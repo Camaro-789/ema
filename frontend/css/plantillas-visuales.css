@@ -1,13 +1,13 @@
 /* Estilos de las plantillas visuales de objetos del diagrama (splitter, buffer…).
    Archivo nuevo y aislado: no modifica diagrama.css, hilos.css ni prop-modal.css.
-   Todo va acotado a #ftth-diagrama-modal y prefijado con .pv- para no chocar
+   Todo va acotado a :is(#ftth-diagrama-modal, #pop-papel-modal) y prefijado con .pv- para no chocar
    con style.css / tipos-pro.css.
 
    Origen: referencia visual Splitter1x8.htm, trasladando solo la piel.
    Aquí NO hay ningún color de hilo: el hex de cada puerto llega por la
    variable --pv-color, que inyecta la plantilla desde window.FTTHColores. */
 
-#ftth-diagrama-modal .pv-splitter {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter {
     --pv-ink: #1d1d1f;
     --pv-gray: #86868b;
     --pv-linea: #f0f0f2;
@@ -30,7 +30,7 @@
 }
 
 /* ── Encabezado ── */
-#ftth-diagrama-modal .pv-splitter__cab {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__cab {
     padding: 16px 20px;
     border-bottom: 1px solid var(--pv-linea);
     display: flex;
@@ -39,13 +39,13 @@
     gap: 8px;
     background: #ffffff;
 }
-#ftth-diagrama-modal .pv-splitter__cab-izq {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__cab-izq {
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
 }
-#ftth-diagrama-modal .pv-splitter__icono {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__icono {
     width: 28px;
     height: 28px;
     flex: none;
@@ -57,13 +57,13 @@
     justify-content: center;
     font-size: 13px;
 }
-#ftth-diagrama-modal .pv-splitter__textos {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__textos {
     display: flex;
     flex-direction: column;
     line-height: 1.2;
     min-width: 0;
 }
-#ftth-diagrama-modal .pv-splitter__titulo {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__titulo {
     font-size: 13px;
     font-weight: 700;
     color: var(--pv-ink);
@@ -72,13 +72,13 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-#ftth-diagrama-modal .pv-splitter__subtitulo {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__subtitulo {
     font-size: 10px;
     font-weight: 500;
     color: var(--pv-gray);
     letter-spacing: 0.02em;
 }
-#ftth-diagrama-modal .pv-splitter__badge {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__badge {
     flex: none;
     font-size: 11px;
     font-weight: 700;
@@ -92,13 +92,13 @@
 }
 
 /* ── Cuerpo ── */
-#ftth-diagrama-modal .pv-splitter__cuerpo {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__cuerpo {
     display: flex;
     flex: 1;
 }
 
 /* Entrada (IN) */
-#ftth-diagrama-modal .pv-splitter__entrada {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__entrada {
     width: 96px;
     flex: none;
     border-right: 1px solid var(--pv-linea);
@@ -110,7 +110,7 @@
     padding: 20px 10px;
     gap: 8px;
 }
-#ftth-diagrama-modal .pv-splitter__nodo {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__nodo {
     width: 18px;
     height: 18px;
     border-radius: 50%;
@@ -119,13 +119,13 @@
     box-shadow: 0 0 0 1.5px #1d1d1f, 0 2px 6px rgba(0, 0, 0, 0.15);
     margin-bottom: 2px;
 }
-#ftth-diagrama-modal .pv-splitter__in-label {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__in-label {
     font-size: 10px;
     font-weight: 700;
     color: var(--pv-gray);
     letter-spacing: 0.08em;
 }
-#ftth-diagrama-modal .pv-splitter__in-val {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__in-val {
     font-size: 12px;
     font-weight: 700;
     color: var(--pv-ink);
@@ -138,7 +138,7 @@
 }
 
 /* Salidas */
-#ftth-diagrama-modal .pv-splitter__salidas {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__salidas {
     flex: 1;
     min-width: 0;
     display: flex;
@@ -146,7 +146,7 @@
 }
 
 /* Cabecera de la tabla */
-#ftth-diagrama-modal .pv-splitter__thead {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__thead {
     display: grid;
     grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 32px;
     padding: 10px 14px;
@@ -154,7 +154,7 @@
     align-items: center;
     background: #ffffff;
 }
-#ftth-diagrama-modal .pv-splitter__th {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__th {
     font-size: 9px;
     font-weight: 700;
     color: var(--pv-gray);
@@ -162,19 +162,19 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
 }
-#ftth-diagrama-modal .pv-splitter__th i {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__th i {
     font-size: 9px;
     margin-right: 3px;
     opacity: 0.7;
 }
-#ftth-diagrama-modal .pv-splitter__th--accion {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__th--accion {
     display: flex;
     align-items: center;
     justify-content: center;
 }
 
 /* Botón de paleta (norma ↔ neutro) */
-#ftth-diagrama-modal .pv-boton-paleta {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-boton-paleta {
     width: 26px;
     height: 26px;
     border-radius: 8px;
@@ -189,21 +189,21 @@
     transition: all 0.2s ease;
     padding: 0;
 }
-#ftth-diagrama-modal .pv-boton-paleta:hover {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-boton-paleta:hover {
     background: var(--pv-hover);
     border-color: #d1d1d6;
     transform: scale(1.05);
 }
-#ftth-diagrama-modal .pv-boton-paleta:active {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-boton-paleta:active {
     transform: scale(0.95);
 }
 
 /* Filas de puertos */
-#ftth-diagrama-modal .pv-splitter__filas {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__filas {
     display: flex;
     flex-direction: column;
 }
-#ftth-diagrama-modal .pv-splitter__fila {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__fila {
     display: grid;
     grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr) 32px;
     padding: 8px 14px;
@@ -211,13 +211,13 @@
     border-bottom: 1px solid #f8f8fa;
     transition: background-color 0.15s ease;
 }
-#ftth-diagrama-modal .pv-splitter__fila:last-child {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__fila:last-child {
     border-bottom: none;
 }
-#ftth-diagrama-modal .pv-splitter__fila:hover {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__fila:hover {
     background-color: var(--pv-hover);
 }
-#ftth-diagrama-modal .pv-splitter__num {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__num {
     font-size: 11px;
     font-weight: 700;
     color: var(--pv-ink);
@@ -230,7 +230,7 @@
     margin: 0 auto;
     font-variant-numeric: tabular-nums;
 }
-#ftth-diagrama-modal .pv-splitter__val {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__val {
     font-size: 12px;
     font-weight: 500;
     color: #424245;
@@ -241,7 +241,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
-#ftth-diagrama-modal .pv-splitter__def {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__def {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -250,7 +250,7 @@
 /* Círculo de color del puerto.
    El hex NO está aquí: llega por --pv-color desde la plantilla (TIA-598-C).
    El anillo interior blanco mantiene legible el color Blanco (B1). */
-#ftth-diagrama-modal .pv-splitter__color {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__color {
     width: 14px;
     height: 14px;
     border-radius: 50%;
@@ -263,12 +263,12 @@
 }
 
 /* Estado neutro: todos los círculos en gris, sin colores de norma */
-#ftth-diagrama-modal .pv-splitter.pv-neutro .pv-splitter__color {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter.pv-neutro .pv-splitter__color {
     border-color: #d1d1d6;
     background: #ffffff;
 }
 
-#ftth-diagrama-modal .pv-splitter__vacio {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__vacio {
     font-size: 11px;
     color: var(--pv-gray);
     padding: 12px 14px;
@@ -276,7 +276,7 @@
 }
 
 /* ── Pie ── */
-#ftth-diagrama-modal .pv-splitter__pie {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__pie {
     padding: 12px 20px;
     background: #fafafa;
     border-top: 1px solid var(--pv-linea);
@@ -286,7 +286,7 @@
     flex-wrap: wrap;
     gap: 6px;
 }
-#ftth-diagrama-modal .pv-splitter__pie-item {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__pie-item {
     font-size: 11px;
     font-weight: 500;
     color: var(--pv-gray);
@@ -295,12 +295,12 @@
     gap: 5px;
     white-space: nowrap;
 }
-#ftth-diagrama-modal .pv-splitter__pie-item strong {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__pie-item strong {
     color: var(--pv-ink);
     font-weight: 700;
     font-variant-numeric: tabular-nums;
 }
-#ftth-diagrama-modal .pv-splitter__pie-tag {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__pie-tag {
     font-size: 10px;
     font-weight: 700;
     color: var(--pv-ink);
@@ -311,7 +311,7 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
 }
-#ftth-diagrama-modal .pv-splitter__pie-dot {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__pie-dot {
     width: 3px;
     height: 3px;
     border-radius: 50%;
@@ -320,14 +320,14 @@
 
 /* Hueco de la tarjeta visual: es la tarjeta del objeto, sin decoracion extra
    (antes tenia fondo y borde porque convivia con la tarjeta clasica). */
-#ftth-diagrama-modal .diag-dispositivo-vista {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .diag-dispositivo-vista {
     display: flex;
     justify-content: center;
 }
 
 /* En columnas estrechas la entrada se apila sobre la tabla */
 @media (max-width: 900px) {
-    #ftth-diagrama-modal .pv-splitter__entrada {
+    :is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__entrada {
         width: 74px;
         padding: 14px 6px;
     }
@@ -336,15 +336,15 @@
 /* ── Puertos clicables ──
    La fila y la entrada llevan data-puerto, así que el enganche que ya existe
    en #diag-body (bindClicks) las selecciona sin cambiar nada más. */
-#ftth-diagrama-modal .pv-splitter__fila,
-#ftth-diagrama-modal .pv-splitter__entrada {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__fila,
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__entrada {
     cursor: pointer;
 }
-#ftth-diagrama-modal .pv-splitter__fila--sel {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__fila--sel {
     background: #eef2ff;
     box-shadow: inset 0 0 0 2px #93c5fd;
 }
-#ftth-diagrama-modal .pv-splitter__entrada--sel {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__entrada--sel {
     background: #eef2ff;
     box-shadow: inset 0 0 0 2px #93c5fd;
 }
@@ -354,7 +354,7 @@
    Misma familia de diseño que .pv-splitter.
    ============================================================ */
 
-#ftth-diagrama-modal .pv-fibra {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra {
     --pv-ink: #1d1d1f;
     --pv-gray: #86868b;
     --pv-linea: #f0f0f2;
@@ -375,7 +375,7 @@
 }
 
 /* ── Cabecera ── */
-#ftth-diagrama-modal .pv-fibra__cab {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__cab {
     padding: 14px 18px;
     border-bottom: 1px solid var(--pv-linea);
     display: flex;
@@ -383,13 +383,13 @@
     justify-content: space-between;
     gap: 8px;
 }
-#ftth-diagrama-modal .pv-fibra__cab-izq {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__cab-izq {
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
 }
-#ftth-diagrama-modal .pv-fibra__icono {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__icono {
     width: 28px;
     height: 28px;
     flex: none;
@@ -401,13 +401,13 @@
     justify-content: center;
     font-size: 13px;
 }
-#ftth-diagrama-modal .pv-fibra__textos {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__textos {
     display: flex;
     flex-direction: column;
     line-height: 1.2;
     min-width: 0;
 }
-#ftth-diagrama-modal .pv-fibra__titulo {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__titulo {
     font-size: 13px;
     font-weight: 700;
     color: var(--pv-ink);
@@ -415,12 +415,12 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-#ftth-diagrama-modal .pv-fibra__subtitulo {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__subtitulo {
     font-size: 10px;
     font-weight: 500;
     color: var(--pv-gray);
 }
-#ftth-diagrama-modal .pv-fibra__badge {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__badge {
     flex: none;
     font-size: 10px;
     font-weight: 700;
@@ -434,7 +434,7 @@
 }
 
 /* ── SVG de la fibra ── */
-#ftth-diagrama-modal .pv-fibra__svg-wrap {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__svg-wrap {
     padding: 16px 20px;
     background: #fafafa;
     border-bottom: 1px solid var(--pv-linea);
@@ -484,14 +484,14 @@
 .context-item i { font-size: 12px; color: #1d1d1f; width: 14px; text-align: center; }
 
 /* ── Extremos (puntas A / B) ── */
-#ftth-diagrama-modal .pv-fibra__extremos {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__extremos {
     padding: 8px 18px;
     border-bottom: 1px solid var(--pv-linea);
     display: flex;
     gap: 12px;
     flex-wrap: wrap;
 }
-#ftth-diagrama-modal .pv-fibra__extremo {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__extremo {
     font-size: 11px;
     font-weight: 500;
     color: var(--pv-gray);
@@ -499,13 +499,13 @@
     align-items: center;
     gap: 5px;
 }
-#ftth-diagrama-modal .pv-fibra__extremo i {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__extremo i {
     color: #0071e3;
     font-size: 10px;
 }
 
 /* ── Pie ── */
-#ftth-diagrama-modal .pv-fibra__pie {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__pie {
     padding: 10px 18px;
     background: #fafafa;
     display: flex;
@@ -513,26 +513,26 @@
     flex-wrap: wrap;
     gap: 8px;
 }
-#ftth-diagrama-modal .pv-fibra__chip {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__chip {
     font-size: 11px;
     font-weight: 700;
     padding: 3px 9px;
     border-radius: 8px;
     font-variant-numeric: tabular-nums;
 }
-#ftth-diagrama-modal .pv-fibra__chip--verde {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__chip--verde {
     background: #dcfce7;
     color: #16a34a;
 }
-#ftth-diagrama-modal .pv-fibra__chip--naranja {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__chip--naranja {
     background: #fff7ed;
     color: #d97706;
 }
-#ftth-diagrama-modal .pv-fibra__chip--rojo {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__chip--rojo {
     background: #fee2e2;
     color: #dc2626;
 }
-#ftth-diagrama-modal .pv-fibra__pie-item {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__pie-item {
     font-size: 11px;
     font-weight: 500;
     color: var(--pv-gray);
@@ -541,7 +541,7 @@
     gap: 4px;
     white-space: nowrap;
 }
-#ftth-diagrama-modal .pv-fibra__pie-item strong {
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__pie-item strong {
     color: var(--pv-ink);
     font-weight: 700;
 }

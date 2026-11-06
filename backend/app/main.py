@@ -4,6 +4,8 @@ import sys
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.requests import Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
 # Agregar directorio actual al path
@@ -14,6 +16,19 @@ app = FastAPI(
     description="Sistema de mapeamiento y gestión de redes ópticas",
     version="1.0.0"
 )
+
+# Middleware para evitar cache en desarrollo y que F5 recargue siempre cambios al instante
+class NoCacheStaticMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        path = request.url.path
+        if path == '/' or path.endswith(('.html', '.js', '.css', '.json')):
+            response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate, max-age=0'
+            response.headers['Pragma'] = 'no-cache'
+            response.headers['Expires'] = '0'
+        return response
+
+app.add_middleware(NoCacheStaticMiddleware)
 
 app.add_middleware(
     CORSMiddleware,

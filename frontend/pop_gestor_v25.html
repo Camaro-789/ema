@@ -902,9 +902,7 @@ function addConnGroup(svg,pts,c,r,glowId,startKey){
   g.appendChild(svgEl('path',{d,fill:'none',stroke:color,'stroke-width':commOn&&en?3.6:2.6,'stroke-linejoin':'round',class:'core'}));
   if(torchLock&&torchLock.ids.has(c.id)){
     g.classList.add('lit');
-    const it=torchLock.items.find(x=>x.cid===c.id);
-    g.insertBefore(svgEl('path',{d,fill:'none',stroke:'#f59e0b','stroke-width':11,'stroke-linejoin':'round',opacity:.4,class:'tg'}),g.children[1]);
-    g.appendChild(svgEl('path',{d,fill:'none',stroke:'#fff','stroke-width':3.8,'stroke-linecap':'round','stroke-linejoin':'round',class:'tl','data-cid':c.id,'data-rev':it&&it.src!==sk?'1':'0','stroke-dasharray':`${PULSE_LEN} 99999`,style:'visibility:hidden'}));
+    g.insertBefore(svgEl('path',{d,fill:'none',stroke:'#f59e0b','stroke-width':5,'stroke-linejoin':'round',opacity:.9,class:'tg'}),g.children[1]);
   }
   if(commOn&&!en)g.style.opacity='.28';                       // "Ver comunicación": lo que no tiene señal se atenúa
   if(commOn&&en)g.appendChild(svgEl('path',{d,fill:'none',stroke:'#fff','stroke-width':3.8,'stroke-linecap':'round','stroke-linejoin':'round',class:'sw','data-cid':c.id,'data-rev':sk!==en.start.key?'1':'0','stroke-dasharray':`${PULSE_LEN} 99999`,style:'visibility:hidden'}));
@@ -2415,12 +2413,11 @@ function frameLight(t,items,sel){
     el.style.visibility=vis?'visible':'hidden';});
 }
 function lightTick(t){
-  if(!commOn&&!torchLock){light.raf=0;return;}
+  if(!commOn){light.raf=0;return;}
   if(commOn)frameLight(t,pulseItems(),'path.sw');
-  if(torchLock)frameLight(t,torchLock.items,'path.tl');
   light.raf=requestAnimationFrame(lightTick);
 }
-const lightEnsure=()=>{if((commOn||torchLock)&&!light.raf)light.raf=requestAnimationFrame(lightTick);};
+const lightEnsure=()=>{if(commOn&&!light.raf)light.raf=requestAnimationFrame(lightTick);};
 function buildPulse(){}   // (compatibilidad: ya no hace falta precalcular)
 function renderCommLegend(){
   let w=$('commLegend');if(!w){w=document.createElement('div');w.id='commLegend';document.body.appendChild(w);}

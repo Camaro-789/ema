@@ -2900,6 +2900,115 @@ const FTTHMapa = (() => {
     }
   }
 
+  // ── Iluminación de trazabilidad óptica en el mapa exterior ──────────────
+  let _traceAnimId = null;
+
+  async function iluminarTraza(cableIds, colorHex, direccion) {
+    const map = getMap();
+    if (!map) return;
+    const cIds = (cableIds || []).map(Number).filter(Number.isFinite);
+    if (!cIds.length) {
+      limpiarTraza();
+      return;
+    }
+
+    // 1. Encontrar las features de cable en memoria o cargarlas
+    let features = (_currentFeatures || []).filter(f => f && cIds.includes(Number(f.id || (f.properties && f.properties.id))));
+    if (features.length < cIds.length) {
+      for (const cid of cIds) {
+        if (!features.some(f => Number(f.id || (f.properties && f.properties.id)) === cid)) {
+          try {
+            const res = await fetch(apiUrl(`/api/elementos/${cid}`));
+            if (res.ok) {
+              const feat = await res.json();
+              if (feat && feat.geometry) features.push(feat);
+            }
+          } catch (_) {}
+        }
+      }
+    }
+
+    if (!features.length) return;
+
+    // Color idéntico de luz del armario (#f59e0b ámbar), sólido, sin animación ni doble capa rayada
+    const col = '#f59e0b';
+    const fc = { type: 'FeatureCollection', features };
+
+    const srcId = 'ftth-trace-pulse-source';
+    const glowLayerId = 'ftth-trace-glow-layer';
+    const pulseLayerId = 'ftth-trace-pulse-layer';
+
+    // Eliminar completamente la capa secundaria de rayas/punteada para evitar el doble color
+    if (map.getLayer(pulseLayerId)) {
+      try { map.removeLayer(pulseLayerId); } catch (_) {}
+    }
+
+    if (map.getSource(srcId)) {
+      map.getSource(srcId).setData(fc);
+    } else {
+      map.addSource(srcId, { type: 'geojson', data: fc });
+    }
+
+    if (!map.getLayer(glowLayerId)) {
+      map.addLayer({
+        id: glowLayerId,
+        type: 'line',
+        source: srcId,
+        paint: {
+          'line-color': col,
+          'line-width': 6.5,
+          'line-opacity': 0.95
+        }
+      });
+    } else {
+      map.setPaintProperty(glowLayerId, 'line-color', col);
+      map.setPaintProperty(glowLayerId, 'line-width', 6.5);
+      map.setPaintProperty(glowLayerId, 'line-opacity', 0.95);
+      map.setLayoutProperty(glowLayerId, 'visibility', 'visible');
+    }
+
+    // Centrar suavemente en los cables iluminados si hay geometrías
+    try {
+      const bounds = new maplibregl.LngLatBounds();
+      features.forEach(f => {
+        if (f.geometry && f.geometry.type === 'LineString' && Array.isArray(f.geometry.coordinates)) {
+          f.geometry.coordinates.forEach(c => bounds.extend(c));
+        }
+      });
+      if (!bounds.isEmpty()) {
+        map.fitBounds(bounds, { padding: 90, maxZoom: 18, duration: 500 });
+      }
+    } catch (_) {}
+
+    // Sin bucles de animación continuos: ligero, estático, nítido y cero lag
+    if (_traceAnimId) {
+      cancelAnimationFrame(_traceAnimId);
+      _traceAnimId = null;
+    }
+  }
+
+  function limpiarTraza() {
+    if (_traceAnimId) {
+      cancelAnimationFrame(_traceAnimId);
+      _traceAnimId = null;
+    }
+    const map = getMap();
+    if (!map) return;
+    const srcId = 'ftth-trace-pulse-source';
+    const glowLayerId = 'ftth-trace-glow-layer';
+    const pulseLayerId = 'ftth-trace-pulse-layer';
+
+    if (map.getLayer(pulseLayerId)) {
+      try { map.removeLayer(pulseLayerId); } catch (_) {}
+    }
+    if (map.getLayer(glowLayerId)) {
+      map.setLayoutProperty(glowLayerId, 'visibility', 'none');
+    }
+    if (map.getSource(srcId)) {
+      map.getSource(srcId).setData({ type: 'FeatureCollection', features: [] });
+    }
+  }
+
   return {
     init,
     cargarTodosElementos,
@@ -2922,6 +3031,8 @@ const FTTHMapa = (() => {
     irAElemento,
     // Resaltado de un elemento desde paneles externos (inspector de fibra, etc.)
     resaltarElemento,
+    iluminarTraza,
+    limpiarTraza,
     // Capa lógica (F3): diagrama del nodo
     tieneDiagrama,
     abrirDiagramaDelElemento,
