@@ -726,6 +726,186 @@
     envolver('clearOrigin', 250);
     envolver('undoStep', 250);
     envolver('cancelSession', 250);
+
+    /* Lee las variables `let` del HTML v25 (no cuelgan de window). */
+    const v25 = {
+      lock: () => { try { return typeof torchLock !== 'undefined' ? torchLock : null; } catch (_) { return null; } },
+      conns: () => { try { return typeof connections !== 'undefined' ? connections : []; } catch (_) { return []; } },
+      energia: () => { try { return typeof energy !== 'undefined' ? energy : null; } catch (_) { return null; } },
+    };
+    const hiloDeEp = (ep) => {
+      if (!ep || ep.type !== 'CABLE') return null;
+      const m = /(\d+)/.exec(String(ep.port || ''));
+      return m ? { cableId: ep.eqId, hiloNum: Number(m[1]) } : null;
+    };
+    const origTorchLock = window.torchSetLock;
+    if (typeof origTorchLock === 'function') {
+      window.torchSetLock = function (target) {
+        const res = origTorchLock.apply(this, arguments);
+        // Si la luz la ordenó el mapa/caja (sincronización), NO se devuelve
+        // eco al padre: evita el bucle que pisaba el hilo elegido.
+        if (window.__luzDesdePadre) return res;
+        try {
+          const L = v25.lock();
+          if (L) {
+            const conns = v25.conns();
+            const cableIds = Array.from(L.cableIds || []).map(Number).filter(Number.isFinite);
+            const en = v25.energia();
+            const potVal = (en && L.originCid && en.get(L.originCid)) ? en.get(L.originCid).tx : null;
+            // Hilo exacto que pulsó el usuario dentro del armario
+            let hilo = null;
+            if (target && target.ep) hilo = hiloDeEp(target.ep);
+            if (!hilo && target && target.cid) {
+              const c = conns.find(x => x.id === target.cid);
+              if (c) hilo = hiloDeEp(c.from) || hiloDeEp(c.to);
+            }
+            let color = '#f59e0b';
+            if (hilo) {
+              const c = conns.find(x => (hiloDeEp(x.from) || {}).hiloNum === hilo.hiloNum && String(x.from.eqId) === String(hilo.cableId))
+                || conns.find(x => (hiloDeEp(x.to) || {}).hiloNum === hilo.hiloNum && String(x.to.eqId) === String(hilo.cableId));
+              if (c && typeof connColor === 'function') color = connColor(c);
+            }
+            const steps = (L.items || []).map(it => {
+              const c = conns.find(x => x.id === it.cid);
+              return c && typeof epLabel === 'function' ? `${epLabel(c.from)} → ${epLabel(c.to)}` : `Tramo ${it.cid}`;
+            });
+            post('torch-lock', {
+              dir: (typeof torch !== 'undefined' && torch.dir) || 'R',
+              origin: L.label || L.origin,
+              potVal,
+              color,
+              cableIds,
+              cableId: hilo ? Number(hilo.cableId) : null,
+              hiloNum: hilo ? hilo.hiloNum : null,
+              items: steps
+            });
+          }
+        } catch (e) {
+          console.warn('Error en puente torchSetLock:', e);
+        }
+        return res;
+      };
+    }
+
+    const origTorchClear = window.torchClear;
+    if (typeof origTorchClear === 'function') {
+      window.torchClear = function () {
+        const res = origTorchClear.apply(this, arguments);
+        if (!window.__luzDesdePadre) { try { post('torch-unlock', {}); } catch (_) {} }
+        return res;
+      };
+    }
+
+    const origToggleComm = window.toggleComm;
+    if (typeof origToggleComm === 'function') {
+      window.toggleComm = function () {
+        const res = origToggleComm.apply(this, arguments);
+        try { post('comm-toggle', { commOn: !!window.commOn }); } catch (_) {}
+        return res;
+      };
+    }
+  }
+
+
+  (function protegerTrazaExterna() {
+    const orig = window.torchSanitize;
+    if (typeof orig !== 'function') return;
+    window.torchSanitize = function () {
+      try { if (typeof torchLock !== 'undefined' && torchLock && torchLock.__externo) return; } catch (_) {}
+      return orig.apply(this, arguments);
+    };
+  })();
+
+  function sincronizarLuzDesdePadre(luzEstado) {
+    if (!luzEstado) {
+      if (window.parent && window.parent.FTTHLuzGlobal && typeof window.parent.FTTHLuzGlobal.getEstado === 'function') {
+        luzEstado = window.parent.FTTHLuzGlobal.getEstado();
+      }
+    }
+    const lockActual = (() => { try { return typeof torchLock !== 'undefined' ? torchLock : null; } catch (_) { return null; } })();
+    window.__luzDesdePadre = true;
+    try {
+      if (!luzEstado || !luzEstado.activa) {
+        if (lockActual && typeof torchClear === 'function') torchClear();
+        return;
+      }
+      // La luz nació dentro de este mismo armario: ya está pintada, no se toca.
+      if (luzEstado.fuente === 'armario' && lockActual) return;
+
+      const cableList = (typeof cables !== 'undefined' && Array.isArray(cables)) ? cables : [];
+      const connList = (typeof connections !== 'undefined' && Array.isArray(connections)) ? connections : [];
+      if (!connList.length || !cableList.length) return;
+
+      const cableIds = (luzEstado.cableIds || []).map(String);
+      const cableObjetivo = luzEstado.cableId != null ? String(luzEstado.cableId) : null;
+      const hiloNum = Number(luzEstado.hiloNum) || null;
+
+      // 1. Cable del armario: primero el cable exacto del hilo, luego los de la traza
+      let candidatos = cableObjetivo ? cableList.filter(c => String(c.id) === cableObjetivo) : [];
+      if (!candidatos.length) candidatos = cableList.filter(c => cableIds.includes(String(c.id)));
+      if (!candidatos.length) {
+        if (lockActual && typeof torchClear === 'function') torchClear();
+        return;
+      }
+
+      // 2. Hilo EXACTO. Sin número de hilo no se adivina (antes caía al Hilo 1 = azul).
+      let elegido = null;
+      for (const c of candidatos) {
+        const n = hiloNum;
+        if (!n) continue;
+        const ep = typeof hiloEp === 'function' ? hiloEp(c, n - 1) : null;
+        const conn = ep ? connList.find(cn => (cn.from && cn.from.key === ep.key) || (cn.to && cn.to.key === ep.key)) : null;
+        if (conn) { elegido = { conn, cable: c, hiloNum: n }; break; }
+      }
+      if (!elegido) {
+        if (lockActual && typeof torchClear === 'function') torchClear();
+        return;
+      }
+
+      // 3. Si ya está iluminado ese mismo tramo, no se repinta
+      if (lockActual && lockActual.ids && lockActual.ids.has(elegido.conn.id) && lockActual.__hilo === `${elegido.cable.id}:${elegido.hiloNum}`) return;
+
+      if (typeof torchSetLock === 'function') {
+        try { torchSetLock({ cid: elegido.conn.id }); } catch (_) {}
+      }
+      let L = (() => { try { return typeof torchLock !== 'undefined' ? torchLock : null; } catch (_) { return null; } })();
+      if (!L || !L.ids || !L.ids.has(elegido.conn.id)) {
+        // Sin origen local: se ilumina solo la cadena física de ESE hilo.
+        const ids = new Set(), items = [], eps = new Set(), eqIds = new Set(), cIds = new Set(), cabIds = new Set();
+        const cola = [elegido.conn.id];
+        const vis = new Set(cola);
+        while (cola.length) {
+          const cid = cola.shift();
+          const cn = connList.find(x => x.id === cid);
+          if (!cn) continue;
+          ids.add(cid);
+          items.push({ cid, src: cn.from.key, dst: cn.to.key, root: cid, parent: null, off: 0, len: 0 });
+          [cn.from, cn.to].forEach(ep => {
+            if (!ep) return;
+            eps.add(ep.key);
+            if (ep.type === 'CABLE') { cIds.add(String(ep.eqId)); return; }
+            eqIds.add(String(ep.eqId));
+            const partners = typeof partnersOf === 'function' ? partnersOf(ep) : [];
+            partners.forEach(opp => {
+              const oc = connList.find(c => c.from.key === opp.key || c.to.key === opp.key);
+              if (oc && !vis.has(oc.id)) { vis.add(oc.id); cola.push(oc.id); eps.add(opp.key); }
+            });
+          });
+        }
+        L = {
+          label: `${elegido.cable.nombre} · Hilo ${elegido.hiloNum}`,
+          origin: luzEstado.origen || 'Fibra óptica',
+          roots: new Set(), originCid: elegido.conn.id,
+          ids, items, eps, eqIds, cableIds: cIds, cabIds, __externo: true
+        };
+        try { torchLock = L; } catch (_) {}
+      }
+      if (L) L.__hilo = `${elegido.cable.id}:${elegido.hiloNum}`;
+      document.body.classList.add('torchlock');
+      if (typeof updateUI === 'function') updateUI();
+    } finally {
+      window.__luzDesdePadre = false;
+    }
   }
 
   window.addEventListener('message', (event) => {
@@ -740,6 +920,7 @@
       }
       applyMapOltData(payload);
       setTimeout(ensureSaveButton, 100);
+      setTimeout(() => { sincronizarLuzDesdePadre(); }, 250);
       return;
     }
     if (message.type === 'save-result') {
@@ -751,6 +932,11 @@
     }
     if (message.type === 'trigger-save') {
       pedirGuardado(document.getElementById('btnGuardarMapOlt'));
+      return;
+    }
+    if (message.type === 'sync-luz') {
+      sincronizarLuzDesdePadre(message.payload);
+      return;
     }
   });
 

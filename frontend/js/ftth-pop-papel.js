@@ -5,6 +5,20 @@
  * proceden del DTO real de Map OLT. Las conexiones se incorporan por fases.
  */
 const FTTHPopPapel = (() => {
+  const EIA598_BUFFERS = [
+    { num: 1, name: 'Azul', hex: '#2563eb' },
+    { num: 2, name: 'Naranja', hex: '#ea580c' },
+    { num: 3, name: 'Verde', hex: '#16a34a' },
+    { num: 4, name: 'Marrón', hex: '#854d0e' },
+    { num: 5, name: 'Gris', hex: '#64748b' },
+    { num: 6, name: 'Blanco', hex: '#f8fafc', border: '#cbd5e1' },
+    { num: 7, name: 'Rojo', hex: '#dc2626' },
+    { num: 8, name: 'Negro', hex: '#09090b' },
+    { num: 9, name: 'Amarillo', hex: '#eab308' },
+    { num: 10, name: 'Violeta', hex: '#9333ea' },
+    { num: 11, name: 'Rosa', hex: '#ec4899' },
+    { num: 12, name: 'Aqua', hex: '#06b6d4' }
+  ];
   let modal = null;
   let activeTab = 'rack';
   let zoom = 1;
@@ -20,11 +34,31 @@ const FTTHPopPapel = (() => {
   let closedBuffers = new Set();
   let connectionWaypoints = {};
   let activeLineKey = null;
+  let activeTool = null;
+  let activeTorchKeys = new Set();
+  let commOn = false;
+  const nodeCache = new Map();
+  let cachedCatalogPromise = null;
 
+  async function obtenerCatalogos() {
+    if (cachedCatalogPromise) return cachedCatalogPromise;
+    cachedCatalogPromise = (async () => {
+      const getT = cat => (window.FTTHTipos && window.FTTHTipos.getTipos ? window.FTTHTipos.getTipos(cat) : Promise.resolve([]));
+      const [splitter, olt, odf, switches] = await Promise.all([
+        getT('splitter'), getT('olt'), getT('odf'), getT('switches')
+      ]);
+      return {
+        splitter: Array.isArray(splitter) ? splitter : [],
+        olt: Array.isArray(olt) ? olt : [],
+        odf: Array.isArray(odf) ? odf : [],
+        switches: Array.isArray(switches) ? switches : []
+      };
+    })();
+    return cachedCatalogPromise;
+  }
   function storageKeyCaja() {
     return current && current.id ? `mapolt_pop_caja_state_${current.id}` : null;
   }
-
   function guardarEstadoCaja() {
     const key = storageKeyCaja();
     if (!key) return;
@@ -46,7 +80,6 @@ const FTTHPopPapel = (() => {
       console.warn('Error guardando estado de caja/manga:', e);
     }
   }
-
   function cargarEstadoCaja(id) {
     try {
       const raw = localStorage.getItem(`mapolt_pop_caja_state_${id}`);
@@ -54,13 +87,11 @@ const FTTHPopPapel = (() => {
     } catch (e) {}
     return null;
   }
-
   /* ── Persistencia del lienzo en el SERVIDOR ────────────────────────────────
      Lo guardado en el navegador se pierde al cambiar de equipo, de navegador o
      de origen (`localhost` ≠ `127.0.0.1`). Por eso el lienzo viaja también en
      `propiedades_instancia.diagrama_lienzo` del elemento, junto a sus datos. */
   let temporizadorLienzo = null;
-
   function lienzoPapel() {
     if (!current || !current.id) return null;
     return {
@@ -72,7 +103,6 @@ const FTTHPopPapel = (() => {
       guardado: new Date().toISOString(),
     };
   }
-
   async function guardarLienzo(lienzo) {
     if (!current || !current.id || !lienzo) return false;
     try {
@@ -87,7 +117,6 @@ const FTTHPopPapel = (() => {
       return false;
     }
   }
-
   /* El armario guarda su lienzo desde el puente del v25, no desde aquí. */
   function programarGuardadoLienzoPapel() {
     if (!current || !current.id) return;
@@ -95,7 +124,6 @@ const FTTHPopPapel = (() => {
     clearTimeout(temporizadorLienzo);
     temporizadorLienzo = setTimeout(() => guardarLienzo(lienzoPapel()), 1200);
   }
-
   /* Si el navegador no tiene nada guardado, se adopta lo que dejó el servidor. */
   function adoptarLienzoServidor(datos) {
     const props = (datos && datos.nodo && datos.nodo.propiedades_instancia) || {};
@@ -112,7 +140,6 @@ const FTTHPopPapel = (() => {
     if (escala) zoom = Math.min(2.5, Math.max(0.25, escala));
     return true;
   }
-
   /* Deja un solo punto cuando hay varios clavados en el mismo sitio (los que
      dejaba la versión anterior al pulsar sobre un codo). */
   function depurarPuntos() {
@@ -129,7 +156,6 @@ const FTTHPopPapel = (() => {
       else delete connectionWaypoints[k];
     });
   }
-
   /* Las anclas invisibles solo valen para la geometría con la que se crearon: al
      mover un aparato o un cable se sueltan y la línea se vuelve a trazar sola
      (los puntos de control del usuario se conservan). */
@@ -144,11 +170,9 @@ const FTTHPopPapel = (() => {
   let connectionSelection = null;
   let v25Frame = null;
   let v25MessageBound = false;
-
   const esc = value => String(value == null ? '' : value)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-
   function ensureModal() {
     if (modal) return modal;
     modal = document.createElement('div');
@@ -163,12 +187,10 @@ const FTTHPopPapel = (() => {
     });
     return modal;
   }
-
   function tituloCategoria(categoria) {
     const cat = String(categoria || '').toLowerCase();
     return cat === 'armario' ? 'POP / ARMARIO' : (cat === 'cajanap' ? 'CAJA NAP' : 'MANGA');
   }
-
   function render() {
     const root = ensureModal();
     const title = current ? (current.tipoNombre || tituloCategoria(current.categoria)) : 'PAPEL DINÁMICO';
@@ -193,7 +215,6 @@ const FTTHPopPapel = (() => {
       conectarV25(root.querySelector('.pop-paper-v25-frame'));
       return;
     }
-
     function conectarV25(frame) {
       v25Frame = frame;
       if (!v25MessageBound) {
@@ -211,13 +232,30 @@ const FTTHPopPapel = (() => {
         script.src = 'js/pop-v25-mapolt-bridge.js?v=' + Date.now();
         doc.body.appendChild(script);
       };
-      frame.addEventListener('load', inyectarPuente, { once: true });
-      // Si el iframe ya estaba cargado (caché), el evento `load` no vuelve.
+      const notificarLuzAFrame = () => {
+        if (frame && frame.contentWindow && window.FTTHLuzGlobal) {
+          const st = window.FTTHLuzGlobal.getEstado();
+          frame.contentWindow.postMessage({
+            source: 'mapolt-pop-v25-parent',
+            type: 'sync-luz',
+            payload: st
+          }, window.location.origin);
+        }
+      };
+
+      window.addEventListener('ftth:luz-actualizada', notificarLuzAFrame);
+      window.addEventListener('ftth:luz-apagada', notificarLuzAFrame);
+
+      frame.addEventListener('load', () => {
+        inyectarPuente();
+        setTimeout(notificarLuzAFrame, 400);
+      }, { once: true });
+
       if (frame.contentDocument && frame.contentDocument.readyState === 'complete') {
         inyectarPuente();
+        setTimeout(notificarLuzAFrame, 400);
       }
     }
-
     async function prepararDatosV25() {
       const response = await fetch(apiUrl(`/api/elementos/${current.id}/nodo`), { cache: 'no-store' });
       if (!response.ok) throw new Error('No se pudo cargar el armario para el HTML v25.');
@@ -232,13 +270,11 @@ const FTTHPopPapel = (() => {
       }
       return { ...nodo, armario_id: current.id, armario_nombre: current.tipoNombre || `Armario #${current.id}`, catalogos };
     }
-
     async function enviarDatosV25() {
       if (!v25Frame || !v25Frame.contentWindow) return;
       const datos = await prepararDatosV25();
       v25Frame.contentWindow.postMessage({ source: 'mapolt-pop-v25-parent', type: 'init', payload: datos }, window.location.origin);
     }
-
     /** Devuelve al HTML v25 el resultado REAL del guardado (ok / error). */
     function responderV25(requestId, payload) {
       if (!v25Frame || !v25Frame.contentWindow) return;
@@ -249,12 +285,33 @@ const FTTHPopPapel = (() => {
         payload: payload || {},
       }, window.location.origin);
     }
-
     async function recibirMensajeV25(event) {
       if (!v25Frame || event.source !== v25Frame.contentWindow || event.origin !== window.location.origin) return;
       const message = event.data || {};
       if (message.source !== 'mapolt-pop-v25') return;
       try {
+        if (message.type === 'torch-lock') {
+          const payload = message.payload || {};
+          if (window.FTTHLuzGlobal) {
+            window.FTTHLuzGlobal.activar({
+              direccion: payload.dir === 'L' ? 'left' : 'right',
+              origen: payload.origin || 'Armario OLT HUB',
+              potencia: payload.potVal,
+              color: payload.color || '#22c55e',
+              cableIds: payload.cableIds || [],
+              items: payload.items || []
+            });
+          }
+          return;
+        }
+        if (message.type === 'torch-unlock') {
+          if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.apagar();
+          return;
+        }
+        if (message.type === 'comm-toggle') {
+          if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.toggleComunicacion();
+          return;
+        }
         if (message.type === 'ready') {
           await enviarDatosV25();
           return;
@@ -322,7 +379,6 @@ const FTTHPopPapel = (() => {
         mostrarAviso(error.message, 'error');
       }
     }
-
     async function guardarEquipoV25(payload) {
       const tipo = String(payload.tipo || '').toUpperCase();
       const categoria = tipo === 'SWITCH' ? 'switches' : tipo.toLowerCase();
@@ -348,7 +404,6 @@ const FTTHPopPapel = (() => {
           || Number(propsPlantilla.cantidad_puertos)
           || Number(propsPlantilla.puertos)
           || (tipo === 'OLT' ? 8 : 24);
-
       const body = {
         tipo: tipo === 'SWITCH' ? 'switch' : tipo.toLowerCase(),
         tipo_id: tipoId,
@@ -367,7 +422,6 @@ const FTTHPopPapel = (() => {
       mostrarAviso('Equipo guardado en Map OLT.', 'success');
       return data;
     }
-
     async function borrarDispositivoV25(dispositivoId) {
       const id = Number(dispositivoId);
       if (!current || !current.id || !id) return false;
@@ -382,7 +436,6 @@ const FTTHPopPapel = (() => {
       mostrarAviso('Equipo eliminado en el backend.', 'success');
       return true;
     }
-
     /* El "cable" del armario es un elemento del MAPA anclado por un extremo: se
        suelta SOLO el extremo que apunta a este nodo (el cable sigue en el mapa). */
     async function desanclarCableV25(cableId) {
@@ -418,7 +471,6 @@ const FTTHPopPapel = (() => {
       mostrarAviso('Cable quitado del armario (sigue existiendo en el mapa).', 'success');
       return true;
     }
-
     async function sincronizarConexionesV25(payload) {
       const total = (payload.conexiones || []).length;
       const response = await fetch(apiUrl(`/api/elementos/${current.id}/conexiones-sincronizar`), {
@@ -439,7 +491,6 @@ const FTTHPopPapel = (() => {
       console.log('[v25-bridge] Conexiones sincronizadas:', data);
       return data;
     }
-
     async function guardarConexionV25(payload) {
       const from = payload.from || {};
       const to = payload.to || {};
@@ -447,7 +498,6 @@ const FTTHPopPapel = (() => {
       const portB = to.mapoltPortId ? Number(to.mapoltPortId) : null;
       const fiberA = from.mapoltFibraId ? Number(from.mapoltFibraId) : null;
       const fiberB = to.mapoltFibraId ? Number(to.mapoltFibraId) : null;
-
       let body;
       if (portA && portB) {
         body = {
@@ -484,7 +534,6 @@ const FTTHPopPapel = (() => {
       } else {
         throw new Error('La conexión v25 no corresponde a puertos o fibras válidas de Map OLT.');
       }
-
       const response = await fetch(apiUrl(`/api/elementos/${current.id}/empalmes`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -555,7 +604,6 @@ const FTTHPopPapel = (() => {
     applyZoom();
     dibujarConexiones();
   }
-
   function renderTab(category) {
     if (activeTab === 'matrix') {
       return renderMatrix();
@@ -569,7 +617,6 @@ const FTTHPopPapel = (() => {
         </div>
       </section>`;
     }
-
     function renderWorld(category) {
       const devices = nodeData && Array.isArray(nodeData.dispositivos) ? nodeData.dispositivos : [];
       const cables = agruparCables();
@@ -592,25 +639,72 @@ const FTTHPopPapel = (() => {
         const position = savedDevPos || (nodeData.posiciones && nodeData.posiciones[device.id]
           ? nodeData.posiciones[device.id]
           : { x: 470 + (index % 2) * 290, y: 120 + Math.floor(index / 2) * 360 });
-        const portRows = visualType === 'SPLITTER'
-          ? Array.from({ length: rows }, (_, row) => `<div class="pop-paper-port-row">
-              ${row === 0 ? `<span class="pop-paper-input-cell"><span>IN</span>${renderPort(input, 'left')}</span>` : '<span class="pop-paper-port-spacer"></span>'}
-              <span class="pop-paper-port-label">OUT ${row + 1}</span>${renderPort(outputs[row] || { direccion: 'OUT', puerto_no: row + 1, estado: 'libre' }, 'right')}
-            </div>`).join('')
-          : Array.from({ length: rows }, (_, row) => `<div class="pop-paper-port-row">
-              <span class="pop-paper-input-cell"><span>${visualType === 'OLT' ? (row < 8 ? 'PON' : 'UP') : visualType}</span></span>
-              <span class="pop-paper-port-label">${visualType === 'OLT' ? (row < 8 ? `PON ${row + 1}` : `UP ${row - 7}`) : `P ${row + 1}`}</span>
-              ${renderPort(outputs[row] || { direccion: 'OUT', puerto_no: row + 1, estado: 'libre' }, 'right')}
-            </div>`).join('');
+        if (visualType === 'SPLITTER') {
+          let claseSplitter = 'AF';
+          if (device.tipo_id) {
+            const catalogTipo = splitterTypes.find(t => t.id === device.tipo_id);
+            if (catalogTipo && esTipoAC(catalogTipo)) {
+              claseSplitter = 'AC';
+            }
+          }
+          if (device.propiedades && String(device.propiedades.clase || '').toUpperCase() === 'AC') {
+            claseSplitter = 'AC';
+          }
+          const pIn = inputs[0] || ports.find(p => String(p.direccion || '').toUpperCase() === 'IN') || { id: null, etiqueta: 'IN 1', direccion: 'IN', puerto_no: 1 };
+          const pInLit = pIn.potencia_dbm != null;
+          const pInPot = pInLit ? `${Number(pIn.potencia_dbm) > 0 ? '+' : ''}${Number(pIn.potencia_dbm).toFixed(2)} dBm` : 'IN';
+          const pInExtra = pInLit ? ` · Potencia: ${pInPot} (${esc(pIn.origen || 'PON')})` : '';
+          const titleIn = `Puerto Entrada ${esc(pIn.etiqueta || 'IN 1')}${pInExtra}`;
+          const outList = outputs.length ? outputs : ports.filter(p => String(p.direccion || '').toUpperCase() !== 'IN');
+          const outRows = outList.map((outPort, idx) => {
+            const color = EIA598_BUFFERS[idx % 12] || { name: 'Gris', hex: '#64748b' };
+            const pOutLit = outPort.potencia_dbm != null;
+            const pOutPot = pOutLit ? `${Number(outPort.potencia_dbm) > 0 ? '+' : ''}${Number(outPort.potencia_dbm).toFixed(2)} dBm` : '';
+            const pOutExtra = pOutLit ? ` · Potencia: ${pOutPot} (${esc(outPort.origen || 'Splitter')})` : '';
+            const titleOut = `Puerto Salida ${esc(outPort.etiqueta || `OUT ${idx + 1}`)}${pOutExtra}`;
+            return `<div class="pop-paper-cable-row" style="display:grid; grid-template-columns:12px 1fr 14px; align-items:center; gap:5px; min-height:19px; padding:0 7px; border-bottom:1px solid #eef2f7; font-size:8px;">
+              <span class="pop-paper-cable-color" style="background:${color.hex}; width:9px; height:9px; border:1px solid #475569; border-radius:2px;" title="${color.name}"></span>
+              <span style="font-weight:600; color:#1e293b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(outPort.etiqueta || `OUT ${idx + 1}`)}</span>
+              <span class="pop-paper-cable-port right" data-port-type="device" data-port-id="${outPort.id || ''}" data-device-id="${device.id}" data-color="${color.hex}" title="${esc(titleOut)}" style="justify-self:end; cursor:crosshair;"></span>
+            </div>`;
+          }).join('');
+          const divisionStr = device.division || (outList.length ? `1:${outList.length}` : '1:8');
+          const titulo = device.serie || `SPLITTER ${claseSplitter} ${divisionStr}`;
+          const subtitulo = `SPLITTER ${claseSplitter} · ${divisionStr} · ${device.atenuacion_db != null ? device.atenuacion_db + ' dB' : '14.0 dB'} · IN: ${pInPot}`;
+          return `<article class="pop-paper-cable pop-paper-cable--splitter" data-drag-item="device" data-item-id="${device.id}" style="left:${Number(position.x) || 0}px;top:${Number(position.y) || 0}px; width:220px; border-left:6px solid #e08600; position:absolute;">
+            <!-- Puerto IN centrado en el lateral izquierdo -->
+            <div style="position:absolute; left:-14px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; z-index:15;">
+              <span class="pop-paper-cable-port left" data-port-type="device" data-port-id="${pIn.id || ''}" data-device-id="${device.id}" data-color="#475569" title="${esc(titleIn)}" style="width:13px; height:13px; border:1.5px solid #000; background:#fff; cursor:crosshair; box-shadow:1px 1px 0 #000;"></span>
+              <span style="font-size:7px; font-weight:800; color:#000; background:#fde68a; border:1px solid #000; border-radius:2px; padding:0 2px; margin-top:2px;">IN</span>
+            </div>
+            <div class="pop-paper-cable-head">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                <b style="font-size:10px; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">▰ ${esc(titulo)}</b>
+                <div class="pop-paper-device-actions" style="position:static; display:flex; gap:3px;">
+                  <button type="button" class="pop-paper-device-edit" data-edit-device="${device.id}" title="Editar etiqueta o calibrar potencia de campo" style="cursor:pointer; background:#1f2937; color:#fff; border:1px solid #64748b; padding:1px 5px; font-size:11px; border-radius:2px;">✎</button>
+                  <button type="button" class="pop-paper-device-action is-danger" data-delete-device="${device.id}" title="Eliminar splitter (solo si está vacío)" style="cursor:pointer; background:#1f2937; color:#f87171; border:1px solid #ef4444; padding:1px 5px; font-size:11px; border-radius:2px;">×</button>
+                </div>
+              </div>
+              <small style="color:#d7dee8; font-size:8px;">${esc(subtitulo)}</small>
+            </div>
+            <div class="pop-paper-cable-body" style="max-height:none; overflow:visible; padding:3px 0;">
+              ${outRows || '<div class="pop-paper-cable-empty">Sin salidas</div>'}
+            </div>
+          </article>`;
+        }
+        const portRows = Array.from({ length: rows }, (_, row) => `<div class="pop-paper-port-row">
+            <span class="pop-paper-input-cell"><span>${visualType === 'OLT' ? (row < 8 ? 'PON' : 'UP') : visualType}</span></span>
+            <span class="pop-paper-port-label">${visualType === 'OLT' ? (row < 8 ? `PON ${row + 1}` : `UP ${row - 7}`) : `P ${row + 1}`}</span>
+            ${renderPort(outputs[row] || { direccion: 'OUT', puerto_no: row + 1, estado: 'libre' }, 'right')}
+          </div>`).join('');
         return `<article class="pop-paper-device pop-paper-device--${visualType.toLowerCase()}" data-drag-item="device" data-item-id="${device.id}" style="left:${Number(position.x) || 0}px;top:${Number(position.y) || 0}px">
             <div class="pop-paper-device-head">
-              <b>${esc(device.serie || `${visualType}${visualType === 'SPLITTER' ? ` 1x${rows}` : ''}`)}</b>
+              <b>${esc(device.serie || `${visualType} 1x${rows}`)}</b>
               <div class="pop-paper-device-actions">
                 <button type="button" class="pop-paper-device-edit" data-edit-device="${device.id}" title="Editar etiqueta o anotación">✎</button>
-                <button type="button" class="pop-paper-device-action" data-tool="cortar" title="Cortar">✂</button>
-                <button type="button" class="pop-paper-device-action is-danger" data-tool="delete" title="Eliminar">×</button>
+                <button type="button" class="pop-paper-device-action is-danger" data-delete-device="${device.id}" title="Eliminar">×</button>
               </div>
-              <small>${visualType}${visualType === 'SPLITTER' ? ` ${clase} 1:${rows}` : ''}<br>${device.atenuacion_db == null ? 'Sin pérdida' : `${device.atenuacion_db} dB`} · ${esc(division)}<br>Nodo #${esc(current.id)}<br>${device.estado === 'operativo' ? 'Implementado' : esc(device.estado || 'Implementado')}</small>
+              <small>${visualType} 1:${rows}<br>${device.atenuacion_db == null ? 'Sin pérdida' : `${device.atenuacion_db} dB`} · ${esc(division)}<br>Nodo #${esc(current.id)}<br>${device.estado === 'operativo' ? 'Implementado' : esc(device.estado || 'Implementado')}</small>
             </div>
             <div class="pop-paper-device-body">${portRows}</div>
           </article>`;
@@ -618,7 +712,6 @@ const FTTHPopPapel = (() => {
       const cableHtml = cables.map((cable, index) => renderCable(cable, index)).join('');
       return `<svg class="pop-paper-connections" aria-hidden="true"></svg>${cableHtml}${deviceHtml}`;
     }
-
     function agruparCables() {
       const grupos = new Map();
       (nodeData && nodeData.hilos || []).forEach(hilo => {
@@ -636,7 +729,6 @@ const FTTHPopPapel = (() => {
       });
       return Array.from(grupos.values());
     }
-
     function renderCable(cable, index) {
       const side = cable.lado === 'salida' ? 'salida' : 'entrada';
       const saved = cablePositions[cable.id];
@@ -644,22 +736,25 @@ const FTTHPopPapel = (() => {
       const x = saved ? saved.x : (side === 'entrada' ? 220 : 680);
       const y = saved ? saved.y : 70 + index * 190;
       const fibers = cable.fibras || [];
-
-      const EIA598_BUFFERS = [
-        { num: 1, name: 'Azul', hex: '#2563eb' },
-        { num: 2, name: 'Naranja', hex: '#ea580c' },
-        { num: 3, name: 'Verde', hex: '#16a34a' },
-        { num: 4, name: 'Marrón', hex: '#854d0e' },
-        { num: 5, name: 'Gris', hex: '#64748b' },
-        { num: 6, name: 'Blanco', hex: '#f8fafc', border: '#cbd5e1' },
-        { num: 7, name: 'Rojo', hex: '#dc2626' },
-        { num: 8, name: 'Negro', hex: '#09090b' },
-        { num: 9, name: 'Amarillo', hex: '#eab308' },
-        { num: 10, name: 'Violeta', hex: '#9333ea' },
-        { num: 11, name: 'Rosa', hex: '#ec4899' },
-        { num: 12, name: 'Aqua', hex: '#06b6d4' }
-      ];
-
+      // EIA598_BUFFERS tomado del módulo
+      function renderFilaFibra(fiber, label, port, color) {
+        const lit = fiber && (fiber.potencia_dbm != null || fiber.estado_luz === 'iluminado');
+        const potVal = lit ? Number(fiber.potencia_dbm).toFixed(2) : null;
+        const trazaRuta = (fiber && fiber.trazabilidad && Array.isArray(fiber.trazabilidad.ruta))
+          ? fiber.trazabilidad.ruta.join(' ➔ ')
+          : (fiber && fiber.origen ? `${fiber.origen} ➔ Este nodo` : '');
+        const tooltipFila = lit
+          ? `title="Hilo ${fiber.nombre || fiber.hilo_global_no} (${esc(fiber.color || '')})&#10;Potencia: +${potVal} dBm (${fiber.senal || 'PON'})&#10;Origen: ${esc(fiber.origen || '')}&#10;Ruta: ${esc(trazaRuta)}"`
+          : `title="Hilo ${fiber ? (fiber.nombre || fiber.hilo_global_no) : ''} (${esc(fiber ? (fiber.color || '') : '')})"`;
+        const portTitle = lit
+          ? `Punto de conexión ${esc(port)} · Potencia: +${potVal} dBm (${esc(fiber.origen || 'PON')})`
+          : `Punto de conexión ${esc(port)}`;
+        return `<div class="pop-paper-cable-row" ${tooltipFila}>
+          <span class="pop-paper-cable-color" style="background:${esc(color)}"></span>
+          <span>${label}</span>
+          <span class="pop-paper-cable-port" data-port-type="cable" data-cable-id="${cable.id}" data-fibra-id="${fiber.fibra_id}" data-color="${esc(color)}" title="${esc(portTitle)}"></span>
+        </div>`;
+      }
       let bodyContent = '';
       if (fibers.length >= 12 || (cable.cable_tipo && cable.cable_tipo.estructura === "con_buffer")) {
         const bufferSize = 12;
@@ -671,9 +766,7 @@ const FTTHPopPapel = (() => {
           const startHilo = b * bufferSize + 1;
           const endHilo = Math.min((b + 1) * bufferSize, fibers.length);
           const bKey = `${cable.id}-${bNum}`;
-          // Por defecto todos los buffers vienen desplegados (a menos que el usuario los haya cerrado)
           const isCollapsed = closedBuffers.has(bKey);
-
           const rows = bFibers.map((fiber, idx) => {
             const color = fiber.color_hex || EIA598_BUFFERS[idx % 12].hex;
             const globalNum = startHilo + idx;
@@ -681,14 +774,8 @@ const FTTHPopPapel = (() => {
             const padH = String(idx + 1).padStart(2, '0');
             const port = `${side === 'entrada' ? 'OUT' : 'IN'}-${globalNum}`;
             const label = `H${globalNum} (B${padB}-H${padH}) · ${esc(fiber.color || EIA598_BUFFERS[idx % 12].name)}`;
-            return `<div class="pop-paper-cable-row">
-              <span class="pop-paper-cable-color" style="background:${esc(color)}"></span>
-              <span>${label}</span>
-              <span class="pop-paper-cable-port" data-port-type="cable" data-cable-id="${cable.id}" data-fibra-id="${fiber.fibra_id}" title="Punto de conexión ${esc(port)}"></span>
-            </div>`;
+            return renderFilaFibra(fiber, label, port, color);
           }).join('');
-
-          // Franja continua de 6px en el borde izquierdo de todo el bloque del buffer
           bodyContent += `
             <div class="pop-paper-buffer-block" data-cable-id="${cable.id}" data-buffer="${bNum}" style="border-left: 6px solid ${bufInfo.hex}; border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; margin-bottom: -1.5px; background: #fff;">
               <div class="pop-paper-buffer-head ${isCollapsed ? 'collapsed' : ''}" style="border-bottom: ${isCollapsed ? 'none' : '1px solid #e2e8f0'};" onclick="FTTHPopPapel.toggleBufferUI(this)">
@@ -708,16 +795,12 @@ const FTTHPopPapel = (() => {
         const rows = fibers.map((fiber, row) => {
           const color = fiber.color_hex || '#94a3b8';
           const port = `${side === 'entrada' ? 'OUT' : 'IN'}-${fiber.global || row + 1}`;
-          return `<div class="pop-paper-cable-row">
-            <span class="pop-paper-cable-color" style="background:${esc(color)}"></span>
-            <span>${esc((fiber.nombre || "").replace(/^T(\\d+)-H(\\d+)/, "B$1-H$2") || `Hilo ${fiber.global || row + 1}`)}</span>
-            <span class="pop-paper-cable-port" data-port-type="cable" data-cable-id="${cable.id}" data-fibra-id="${fiber.fibra_id}" title="Punto de conexión ${esc(port)}"></span>
-          </div>`;
+          const label = esc((fiber.nombre || "").replace(/^T(\d+)-H(\d+)/, "B$1-H$2") || `Hilo ${fiber.global || row + 1}`);
+          return renderFilaFibra(fiber, label, port, color);
         }).join('');
         bodyContent = rows || '<span class="pop-paper-cable-empty">Sin hilos declarados</span>';
       }
-
-      return `<article class="pop-paper-cable pop-paper-cable--${side}" data-drag-item="cable" data-item-id="${cable.id}" style="left:${x}px;top:${y}px;width:260px">
+      return `<article class="pop-paper-cable pop-paper-cable--${side}" data-drag-item="cable" data-item-id="${cable.id}" style="left:${x}px;top:${y}px;width:250px;">
         <div class="pop-paper-cable-head">
           <b>▰ ${esc(cable.nombre)}</b>
           <small>CABLE REAL · ${fibers.length} HILOS · ${side.toUpperCase()}</small>
@@ -725,16 +808,19 @@ const FTTHPopPapel = (() => {
         <div class="pop-paper-cable-body" style="max-height:none; overflow:visible;">${bodyContent}</div>
       </article>`;
     }
-
     function renderPort(port, side) {
       const state = String(port.estado || 'libre').toLowerCase();
-      return `<span class="pop-paper-port ${side || ''} ${state !== 'libre' ? 'is-used' : ''}"
+      const lit = port && (port.potencia_dbm != null || port.estado_luz === 'iluminado');
+      const potVal = lit ? Number(port.potencia_dbm).toFixed(2) : null;
+      const extraTitle = lit ? ` · Potencia: +${potVal} dBm (${esc(port.origen || 'Señal activa')})` : '';
+      const portStyle = lit ? 'box-shadow:0 0 6px #22c55e, 0 0 10px #22c55e; background:#22c55e !important;' : '';
+      return `<span class="pop-paper-port ${side || ''} ${state !== 'libre' ? 'is-used' : ''}${lit ? ' is-lit' : ''}"
         data-port-type="device" data-port-id="${port.id || ''}" data-device-id="${port.dispositivo_id || ''}"
-        title="${esc(port.etiqueta || `${port.direccion}-${port.puerto_no}`)}"><i></i></span>`;
+        style="${portStyle}"
+        title="${esc(port.etiqueta || `${port.direccion}-${port.puerto_no}`)}${extraTitle}"><i></i></span>`;
     }
     return renderRack(category);
   }
-
   function renderRack(category) {
     const devices = nodeData && nodeData.dispositivos || [];
     const rows = devices.map((device, index) => {
@@ -752,7 +838,6 @@ const FTTHPopPapel = (() => {
       </div>
     </div></section>`;
   }
-
   function renderMatrix() {
     const devices = nodeData && nodeData.dispositivos || [];
     const cables = agruparCables();
@@ -766,7 +851,6 @@ const FTTHPopPapel = (() => {
       ${rows || '<div class="pop-paper-empty">No hay equipos instalados.</div>'}${cableRows || ''}
     </div></section>`;
   }
-
   function renderArmarioInventory() {
     const cablesById = new Map();
     (nodeData && nodeData.hilos || []).forEach(hilo => {
@@ -789,7 +873,6 @@ const FTTHPopPapel = (() => {
       ${cableRows || '<div class="pop-paper-empty">No hay cables en el POP.</div>'}
       ${deviceRows}`;
   }
-
   function agruparCables() {
     const grupos = new Map();
     (nodeData && nodeData.hilos || []).forEach(hilo => {
@@ -807,7 +890,6 @@ const FTTHPopPapel = (() => {
     });
     return Array.from(grupos.values());
   }
-
   function bind() {
     modal.querySelectorAll('[data-tab]').forEach(button => {
       button.addEventListener('click', () => {
@@ -819,18 +901,45 @@ const FTTHPopPapel = (() => {
     modal.querySelectorAll('[data-action="close"]').forEach(button => button.addEventListener('click', cerrar));
     modal.querySelectorAll('[data-action="add-equipment"]').forEach(button => button.addEventListener('click', mostrarSelectorEquipo));
     modal.querySelectorAll('[data-matrix-cable]').forEach(button => button.addEventListener('click', () => mostrarSelectorCable(button.dataset.matrixCable)));
-    modal.querySelectorAll('[data-edit-device]').forEach(button => button.addEventListener('click', () => editarDispositivo(button.dataset.editDevice)));
+    modal.querySelectorAll('[data-edit-device]').forEach(button => button.addEventListener('click', event => {
+      event.stopPropagation();
+      event.preventDefault();
+      editarDispositivo(button.dataset.editDevice);
+    }));
+    modal.querySelectorAll('[data-delete-device]').forEach(button => button.addEventListener('click', event => {
+      event.stopPropagation();
+      borrarDispositivo(Number(button.dataset.deleteDevice));
+    }));
     modal.querySelectorAll('[data-port-type]').forEach(point => point.addEventListener('click', event => {
-    event.stopPropagation();
-    manejarPuntoConexion(point);
+      event.stopPropagation();
+      if (torchDirection) {
+        const trace = trazarRutaOptica(point, torchDirection);
+        if (trace) {
+          activeTorchKeys = trace.connKeys;
+          if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(trace);
+          dibujarConexiones();
+          return;
+        }
+      }
+      manejarPuntoConexion(point);
     }));
     modal.querySelectorAll('[data-action="lamp"]').forEach(button => button.addEventListener('click', () => {
-      lampOn = !lampOn;
-      button.classList.toggle('is-on', lampOn);
-      dibujarConexiones();
-      if (window.FTTHTipos && window.FTTHTipos.showToast) {
-        window.FTTHTipos.showToast(lampOn ? 'Linterna visual activada; sin trazabilidad cargada.' : 'Linterna visual desactivada.', 'info');
+      if (torchDirection) {
+        torchDirection = null;
+        lampOn = false;
+        activeTorchKeys = new Set();
+        if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.apagar();
+      } else {
+        torchDirection = 'right';
+        lampOn = true;
       }
+      button.classList.toggle('is-on', lampOn);
+      modal.querySelectorAll('[data-tool="torch-left"], [data-tool="torch-right"]')
+        .forEach(item => item.classList.toggle('is-active', item.dataset.tool === `torch-${torchDirection}`));
+      modal.classList.toggle('torching-left', torchDirection === 'left');
+      modal.classList.toggle('torching-right', torchDirection === 'right');
+      dibujarConexiones();
+      mostrarAviso(torchDirection ? 'Linterna activa (hacia la derecha). Haz clic en un conector, puerto o fusión para proyectar la luz.' : 'Linterna apagada.', 'info');
     }));
     modal.querySelectorAll('[data-action="zoom-in"]').forEach(button => button.addEventListener('click', () => setZoom(zoom + 0.1)));
     modal.querySelectorAll('[data-action="zoom-out"]').forEach(button => button.addEventListener('click', () => setZoom(zoom - 0.1)));
@@ -845,14 +954,14 @@ const FTTHPopPapel = (() => {
         'cable-salida': 'Agregar cable de salida',
         'cable-entrada': 'Agregar cable de entrada',
         splitter: 'Agregar splitter',
-        cortar: 'Cortar elemento, splitter o fusión',
-        fusion: 'Agregar fusión',
+        cortar: 'Cortar conexión o elemento',
+        fusion: 'Fusión / Conexión',
         select: 'Seleccionar',
         delete: 'Eliminar elemento',
         undo: 'Deshacer',
         redo: 'Rehacer',
-        'torch-left': 'Pasar luz hacia la izquierda',
-        'torch-right': 'Pasar luz hacia la derecha',
+        'torch-left': 'Pasar luz hacia la izquierda (Armario)',
+        'torch-right': 'Pasar luz hacia la derecha (Clientes)',
       };
       if (tool === 'splitter') {
         mostrarSelectorSplitter();
@@ -862,20 +971,37 @@ const FTTHPopPapel = (() => {
         mostrarSelectorCable(tool === 'cable-salida' ? 'salida' : 'entrada');
         return;
       }
+      if (tool === 'cortar' || tool === 'delete' || tool === 'fusion' || tool === 'select') {
+        if (activeTool === tool) {
+          activeTool = null;
+          button.classList.remove('is-active');
+          modal.classList.remove('modo-cortar-activo');
+          mostrarAviso(`Herramienta ${tool} desactivada.`, 'info');
+        } else {
+          activeTool = tool;
+          modal.querySelectorAll('[data-tool]').forEach(item => item.classList.remove('is-active'));
+          button.classList.add('is-active');
+          modal.classList.toggle('modo-cortar-activo', tool === 'cortar' || tool === 'delete');
+          mostrarAviso(`${labels[tool] || tool} activa: haga clic en la conexión o elemento para operar.`, 'info');
+        }
+        return;
+      }
       if (tool === 'torch-left' || tool === 'torch-right') {
-        torchDirection = torchDirection === tool.replace('torch-', '') ? null : tool.replace('torch-', '');
+        const dir = tool.replace('torch-', '');
+        torchDirection = torchDirection === dir ? null : dir;
         modal.querySelectorAll('[data-tool="torch-left"], [data-tool="torch-right"]')
           .forEach(item => item.classList.toggle('is-active', item.dataset.tool === `torch-${torchDirection}`));
+        modal.classList.toggle('torching-left', torchDirection === 'left');
+        modal.classList.toggle('torching-right', torchDirection === 'right');
+        if (!torchDirection) {
+          activeTorchKeys = new Set();
+          if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.apagar();
+        }
+        dibujarConexiones();
+        mostrarAviso(torchDirection ? `Linterna ${torchDirection === 'left' ? 'izquierda (hacia origen)' : 'derecha (hacia clientes)'} activa. Haz clic en un hilo o puerto para fijar trazabilidad.` : 'Linterna apagada.', 'info');
+        return;
       }
-
-      modal.querySelectorAll('[data-tool].is-active').forEach(item => item.classList.remove('is-active'));
-      if (tool === 'cortar' || tool === 'delete') button.classList.add('is-active');
-      if (tool === 'torch-left' || tool === 'torch-right') {
-        modal.querySelectorAll(`[data-tool="torch-${torchDirection}"]`).forEach(item => item.classList.add('is-active'));
-      }
-      if (window.FTTHTipos && window.FTTHTipos.showToast) {
-        window.FTTHTipos.showToast(`${labels[tool] || 'Herramienta'}: preparada para conexiones reales.`, 'info');
-      }
+      mostrarAviso(`${labels[tool] || tool}: lista.`, 'info');
     }));
     const world = modal.querySelector('#pop-paper-world');
     if (world) {
@@ -884,8 +1010,24 @@ const FTTHPopPapel = (() => {
         setZoom(zoom + (event.deltaY < 0 ? 0.1 : -0.1));
       }, { passive: false });
       world.addEventListener('pointerdown', event => {
+        if (event.target.closest('button, input, select, textarea')) {
+          return;
+        }
+        if (torchDirection) {
+          const portOrRow = event.target.closest('[data-port-type], .pop-paper-cable-row, .pop-paper-cable-port, .pop-paper-port, path[data-conn-key], .conn-handle-wrap') || (event.target.parentElement && event.target.parentElement.querySelector && event.target.parentElement.querySelector('[data-port-type]'));
+          if (portOrRow) {
+            event.preventDefault();
+            event.stopPropagation();
+            const trace = trazarRutaOptica(portOrRow, torchDirection);
+            if (trace) {
+              activeTorchKeys = trace.connKeys;
+              if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(trace);
+              dibujarConexiones();
+            }
+            return;
+          }
+        }
         if (event.target.closest('[data-port-type]')) {
-          event.stopPropagation();
           return;
         }
         const item = event.target.closest('[data-drag-item]');
@@ -905,11 +1047,24 @@ const FTTHPopPapel = (() => {
           world.setPointerCapture(event.pointerId);
           return;
         }
+        if (window.getSelection) {
+          try { window.getSelection().removeAllRanges(); } catch (_) {}
+        }
+        event.preventDefault();
         dragging = { x: event.clientX, y: event.clientY, left: world.parentElement.scrollLeft, top: world.parentElement.scrollTop };
         world.setPointerCapture(event.pointerId);
       });
+      world.addEventListener('selectstart', event => {
+        if (!event.target.closest('input, textarea')) {
+          event.preventDefault();
+        }
+      });
       world.addEventListener('pointermove', event => {
         if (!dragging) return;
+        event.preventDefault();
+        if (window.getSelection) {
+          try { window.getSelection().removeAllRanges(); } catch (_) {}
+        }
         if (dragging.element) {
           const dx = (event.clientX - dragging.x) / zoom;
           const dy = (event.clientY - dragging.y) / zoom;
@@ -957,43 +1112,341 @@ const FTTHPopPapel = (() => {
       });
     }
   }
-
+  function mostrarPropiedadesFusion(empalme, connKey) {
+    if (!empalme) return;
+    let extremoATexto = 'Sin asignar';
+    let puertoA = null;
+    let devA = null;
+    let fibraA = null;
+    if (empalme.fibra_a_id && empalme.fibra_a_id > 0) {
+      fibraA = (nodeData && nodeData.hilos || []).find(h => h.fibra_id === empalme.fibra_a_id);
+      extremoATexto = fibraA ? `Cable #${fibraA.cable_id} · Hilo ${fibraA.nombre || fibraA.hilo_global_no} (${fibraA.color || ''})` : `Fibra #${empalme.fibra_a_id}`;
+    } else {
+      const pOrigId = empalme.puerto_origen_id || (empalme.fibra_a_id < 0 ? -empalme.fibra_a_id : null);
+      if (pOrigId) {
+        puertoA = (nodeData && nodeData.puertos || []).find(p => p.id === pOrigId);
+        devA = puertoA ? (nodeData && nodeData.dispositivos || []).find(d => d.id === puertoA.dispositivo_id) : null;
+        extremoATexto = `${devA ? (devA.serie || devA.tipo || 'Splitter') : 'Equipo'} · ${puertoA ? (puertoA.etiqueta || `Puerto #${puertoA.puerto_no}`) : `Puerto #${pOrigId}`}`;
+      }
+    }
+    let extremoBTexto = 'Sin asignar';
+    let puertoB = null;
+    let devB = null;
+    if (empalme.puerto_id) {
+      puertoB = (nodeData && nodeData.puertos || []).find(p => p.id === empalme.puerto_id);
+      devB = puertoB ? (nodeData && nodeData.dispositivos || []).find(d => d.id === puertoB.dispositivo_id) : null;
+      extremoBTexto = `${devB ? (devB.serie || devB.tipo || 'Equipo') : 'Dispositivo'} · ${puertoB ? (puertoB.etiqueta || `Puerto #${puertoB.puerto_no}`) : `Puerto #${empalme.puerto_id}`}`;
+    } else if (empalme.fibra_b_id) {
+      const fibraB = (nodeData && nodeData.hilos || []).find(h => h.fibra_id === empalme.fibra_b_id);
+      extremoBTexto = fibraB ? `Cable #${fibraB.cable_id} · Hilo ${fibraB.nombre || fibraB.hilo_global_no} (${fibraB.color || ''})` : `Fibra #${empalme.fibra_b_id}`;
+    }
+    const traza = (puertoB && puertoB.trazabilidad) || (puertoA && puertoA.trazabilidad) || (fibraA && fibraA.trazabilidad) || null;
+    const potencia = (puertoB && puertoB.potencia_dbm != null) ? puertoB.potencia_dbm : ((puertoA && puertoA.potencia_dbm != null) ? puertoA.potencia_dbm : (fibraA && fibraA.potencia_dbm != null ? fibraA.potencia_dbm : null));
+    const origen = (traza && traza.origen_resumen) || (puertoB && puertoB.origen) || (puertoA && puertoA.origen) || (fibraA && fibraA.origen) || 'No detectado';
+    const senal = (traza && traza.senal) || (fibraA && fibraA.senal) || 'PON';
+    const ruta = (traza && Array.isArray(traza.ruta)) ? traza.ruta : (origen !== 'No detectado' ? [`${origen} ➔ Nodo #${current.id}`] : ['Sin ruta de luz detectada']);
+    const existente = modal.querySelector('#pop-fusion-modal');
+    if (existente) existente.remove();
+    const dialog = document.createElement('div');
+    dialog.id = 'pop-fusion-modal';
+    dialog.className = 'pop-fusion-dialog';
+    dialog.style.cssText = `
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 440px;
+      max-width: 90vw;
+      background: #ffffff;
+      border: 1px solid #000;
+      box-shadow: 6px 6px 0 #000;
+      z-index: 500;
+      font-family: inherit;
+    `;
+    const rutaHtml = ruta.map(r => `<div style="padding:4px 0; border-bottom:1px dashed #e2e8f0; font-size:10px; color:#334155;">➔ ${esc(r)}</div>`).join('');
+    dialog.innerHTML = `
+      <div style="background:#0f172a; color:#fff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #000;">
+        <b style="font-size:11px; letter-spacing:0.04em; text-transform:uppercase;">Propiedades de Fusión · Trazabilidad</b>
+        <button type="button" data-close-fusion style="background:transparent; border:none; color:#94a3b8; font-size:16px; cursor:pointer; line-height:1;">&times;</button>
+      </div>
+      <div style="padding:14px; font-size:11px; display:flex; flex-direction:column; gap:10px;">
+        <div style="display:grid; grid-template-columns:120px 1fr; gap:6px; align-items:center;">
+          <b style="color:#64748b;">Extremo A:</b>
+          <span style="color:#0f172a; font-weight:600;">${extremoATexto}</span>
+          
+          <b style="color:#64748b;">Extremo B:</b>
+          <span style="color:#0f172a; font-weight:600;">${extremoBTexto}</span>
+          <b style="color:#64748b;">Tipo de Unión:</b>
+          <span style="color:#0f172a;">${esc(empalme.tipo || 'Fusión óptica')} (Pérdida típica: 0.10 dB)</span>
+          <b style="color:#64748b;">Potencia Óptica:</b>
+          <span style="color:#15803d; font-weight:700; font-size:12px;">${potencia != null ? `${Number(potencia) > 0 ? '+' : ''}${Number(potencia).toFixed(2)} dBm (${senal})` : '— dBm (Sin luz)'}</span>
+          <b style="color:#64748b;">Origen de la Señal:</b>
+          <span style="color:#0f172a;">${esc(origen)}</span>
+        </div>
+        <div style="margin-top:4px;">
+          <b style="color:#64748b; font-size:10px; text-transform:uppercase;">Ruta de Trazabilidad Óptica:</b>
+          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; padding:8px 10px; margin-top:4px; max-height:130px; overflow-y:auto;">
+            ${rutaHtml}
+          </div>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid #e2e8f0;">
+          <button type="button" data-cut-fusion class="pop-paper-btn" style="background:#fee2e2; color:#b91c1c; border-color:#ef4444; font-weight:700; padding:6px 12px; cursor:pointer;">✂ CORTAR FUSIÓN</button>
+          <button type="button" data-close-fusion class="pop-paper-btn" style="background:#f1f5f9; color:#0f172a; padding:6px 14px; cursor:pointer;">Cerrar</button>
+        </div>
+      </div>
+    `;
+    modal.querySelector('.pop-paper-shell').appendChild(dialog);
+    dialog.querySelectorAll('[data-close-fusion]').forEach(btn => btn.onclick = () => dialog.remove());
+    dialog.querySelector('[data-cut-fusion]').onclick = async () => {
+      dialog.remove();
+      await cortarConexionPorClave(connKey, empalme.id);
+    };
+  }
+  async function borrarDispositivo(deviceId) {
+    if (!current || !current.id || !deviceId) return;
+    // Verificar si el splitter tiene puertos ocupados o conexiones activas
+    const devPorts = (nodeData && nodeData.puertos || []).filter(p => p.dispositivo_id === deviceId);
+    const portIds = new Set(devPorts.map(p => p.id));
+    const conns = (nodeData && nodeData.empalmes || []).filter(e =>
+      portIds.has(e.puerto_id) ||
+      portIds.has(e.puerto_origen_id) ||
+      (e.fibra_a_id && portIds.has(-e.fibra_a_id)) ||
+      (e.fibra_b_id && portIds.has(-e.fibra_b_id))
+    );
+    if (conns.length > 0) {
+      alert(`⚠️ No se puede eliminar el splitter #${deviceId}:
+Tiene ${conns.length} conexión(es) activa(s) (hilos o jumpers conectados).
+Para proteger la red y evitar pérdida de trazabilidad, debe cortar primero todas sus conexiones para que el splitter quede completamente vacío.`);
+      return;
+    }
+    if (!window.confirm(`¿Desea eliminar este splitter (#${deviceId}) vacío de la base de datos?
+Esta acción quitará el equipo y sus puertos vacíos.`)) return;
+    try {
+      const response = await fetch(apiUrl(`/api/elementos/${current.id}/dispositivos/${deviceId}`), {
+        method: 'DELETE'
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || 'No se pudo eliminar el dispositivo.');
+      if (devicePositions[deviceId]) {
+        delete devicePositions[deviceId];
+        guardarEstadoCaja();
+      }
+      mostrarAviso('Splitter eliminado correctamente.', 'success');
+      await cargarNodo();
+    } catch (err) {
+      mostrarAviso(err.message, 'error');
+    }
+  }
+  async function cortarConexionPorClave(key, empId) {
+    if (!current || !current.id) return;
+    let id = empId;
+    if (!id && key && key.startsWith('emp_')) {
+      const parts = key.replace('emp_', '').split('_');
+      if (parts.length === 1 && !isNaN(Number(parts[0]))) {
+        id = Number(parts[0]);
+      }
+    }
+    if (!id) {
+      mostrarAviso('No se pudo identificar el empalme para cortar.', 'error');
+      return;
+    }
+    if (!window.confirm('¿Desea cortar esta conexión / fusión?')) return;
+    try {
+      const response = await fetch(apiUrl(`/api/elementos/${current.id}/empalmes/${id}`), {
+        method: 'DELETE'
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || 'No se pudo cortar el empalme.');
+      if (connectionWaypoints[key]) {
+        delete connectionWaypoints[key];
+        guardarEstadoCaja();
+      }
+      mostrarAviso('Conexión / fusión cortada con éxito.', 'success');
+      await cargarNodo();
+    } catch (err) {
+      mostrarAviso(err.message, 'error');
+    }
+  }
+  async function manejarPuntoConexion(point) {
+    if (!point) return;
+    const type = point.dataset.portType; // 'cable' o 'device'
+    const fibraId = point.dataset.fibraId ? Number(point.dataset.fibraId) : null;
+    const portId = point.dataset.portId ? Number(point.dataset.portId) : null;
+    if (activeTool === 'cortar' || activeTool === 'delete') {
+      const empalmes = (nodeData && nodeData.empalmes) || [];
+      const emp = empalmes.find(e =>
+        (fibraId && (e.fibra_a_id === fibraId || e.fibra_b_id === fibraId)) ||
+        (portId && (e.puerto_id === portId || e.puerto_origen_id === portId || e.fibra_a_id === -portId))
+      );
+      if (emp) {
+        await cortarConexionPorClave(`emp_${emp.id}`, emp.id);
+      } else {
+        mostrarAviso('Este punto no tiene ninguna conexión para cortar.', 'info');
+      }
+      return;
+    }
+    if (!connectionSelection) {
+      point.classList.add('is-selected');
+      connectionSelection = {
+        element: point,
+        type: type,
+        fibraId: fibraId,
+        portId: portId
+      };
+      const label = fibraId ? `Hilo #${fibraId}` : `Puerto #${portId}`;
+      mostrarAviso(`Seleccionado ${label}. Haga clic en el segundo extremo para completar la fusión o conexión.`, 'info');
+      return;
+    }
+    if (connectionSelection.element === point) {
+      point.classList.remove('is-selected');
+      connectionSelection = null;
+      mostrarAviso('Selección de conexión cancelada.', 'info');
+      return;
+    }
+    const p1 = connectionSelection;
+    const p2 = {
+      element: point,
+      type: type,
+      fibraId: fibraId,
+      portId: portId
+    };
+    p1.element.classList.remove('is-selected');
+    connectionSelection = null;
+    await crearConexionCaja(p1, p2);
+  }
+  async function crearConexionCaja(p1, p2) {
+    if (!current || !current.id) return;
+    let payload = null;
+    if (p1.fibraId && p2.portId) {
+      payload = { fibra_a_id: p1.fibraId, puerto_id: p2.portId, tipo: 'fusion' };
+    } else if (p2.fibraId && p1.portId) {
+      payload = { fibra_a_id: p2.fibraId, puerto_id: p1.portId, tipo: 'fusion' };
+    } else if (p1.fibraId && p2.fibraId) {
+      if (p1.fibraId === p2.fibraId) {
+        mostrarAviso('No se puede conectar un hilo consigo mismo.', 'warning');
+        return;
+      }
+      payload = { fibra_a_id: p1.fibraId, fibra_b_id: p2.fibraId, tipo: 'fusion' };
+    } else if (p1.portId && p2.portId) {
+      if (p1.portId === p2.portId) {
+        mostrarAviso('No se puede conectar un puerto consigo mismo.', 'warning');
+        return;
+      }
+      payload = { puerto_origen_id: p1.portId, puerto_id: p2.portId, tipo: 'jumper' };
+    } else {
+      mostrarAviso('Puntos de conexión incompatibles.', 'warning');
+      return;
+    }
+    try {
+      const response = await fetch(apiUrl(`/api/elementos/${current.id}/empalmes`), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.detail || 'No se pudo crear la conexión.');
+      mostrarAviso('Conexión / fusión realizada con éxito.', 'success');
+      await cargarNodo();
+    } catch (err) {
+      mostrarAviso(err.message, 'error');
+    }
+  }
   function apiUrl(path) {
     return `${window.location.origin}${path.startsWith('/') ? path : `/${path}`}`;
   }
-
   function editarDispositivo(deviceId) {
     const device = (nodeData && nodeData.dispositivos || []).find(item => String(item.id) === String(deviceId));
     if (!device) return;
+    const pIn = (nodeData && nodeData.puertos || []).find(p => p.dispositivo_id === device.id && String(p.direccion || '').toUpperCase() === 'IN');
+    const potActual = device.potencia_manual_dbm != null ? device.potencia_manual_dbm : (pIn && pIn.potencia_dbm != null ? pIn.potencia_dbm : '');
     const editor = document.createElement('div');
-    editor.className = 'pop-paper-note-picker';
-    editor.innerHTML = `<b>Etiqueta / anotación</b><textarea maxlength="180">${esc(device.serie || '')}</textarea>
-      <div><button type="button" data-note-cancel>Cancelar</button><button type="button" class="is-dark" data-note-save>Guardar</button></div>`;
-    modal.querySelector('.pop-paper-shell').appendChild(editor);
-    editor.querySelector('[data-note-cancel]').onclick = () => editor.remove();
-    editor.querySelector('[data-note-save]').onclick = () => {
-      const nota = editor.querySelector('textarea').value.trim();
-      fetch(apiUrl(`/api/elementos/${current.id}/dispositivos/${deviceId}`), {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ serie: nota }),
-      }).then(async response => {
+    editor.className = 'pop-fusion-dialog';
+    editor.style.cssText = `
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 400px;
+      max-width: 90vw;
+      background: #ffffff;
+      border: 1px solid #000;
+      box-shadow: 6px 6px 0 #000;
+      z-index: 500;
+      font-family: inherit;
+    `;
+    editor.innerHTML = `
+      <div style="background:#0f172a; color:#fff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #000;">
+        <b style="font-size:11px; letter-spacing:0.04em; text-transform:uppercase;">Editar Splitter · Calibración</b>
+        <button type="button" data-note-cancel style="background:transparent; border:none; color:#94a3b8; font-size:16px; cursor:pointer; line-height:1;">&times;</button>
+      </div>
+      <div style="padding:14px; font-size:11px; display:flex; flex-direction:column; gap:10px;">
+        <div>
+          <label style="display:block; font-weight:700; color:#334155; margin-bottom:4px;">Nombre / Etiqueta / Descripción:</label>
+          <input type="text" id="devEditSerie" value="${esc(device.serie || '')}" placeholder="Ej. Splitter AF 1:16 Poste 4" style="width:100%; box-sizing:border-box; border:1px solid #000; padding:6px; font-size:11px;" />
+        </div>
+        <div>
+          <label style="display:block; font-weight:700; color:#334155; margin-bottom:4px;">Atenuación de división (dB):</label>
+          <input type="number" step="0.1" id="devEditAtt" value="${device.atenuacion_db != null ? device.atenuacion_db : ''}" placeholder="Ej. 14.0 o 10.7" style="width:100%; box-sizing:border-box; border:1px solid #000; padding:6px; font-size:11px;" />
+        </div>
+        <div>
+          <label style="display:block; font-weight:700; color:#334155; margin-bottom:2px;">Potencia de Campo en entrada IN (dBm):</label>
+          <small style="display:block; color:#64748b; margin-bottom:5px; font-size:9.5px; line-height:1.3;">
+            Al ingresar un valor medido en campo, este prevalecerá sobre el teórico y propagará a todas las salidas y cajas siguientes.
+          </small>
+          <input type="number" step="0.01" id="devEditPotencia" value="${potActual !== '' ? Number(potActual).toFixed(2) : ''}" placeholder="Ej. +2.15 o -11.50 (dejar vacío para cálculo automático)" style="width:100%; box-sizing:border-box; border:1px solid #000; padding:6px; font-size:11px;" />
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:10px; border-top:1px solid #e2e8f0;">
+          <button type="button" data-note-cancel class="pop-paper-btn" style="background:#f1f5f9; color:#0f172a; padding:6px 14px; cursor:pointer;">Cancelar</button>
+          <button type="button" data-note-save class="pop-paper-btn is-dark" style="background:#0f172a; color:#fff; font-weight:700; padding:6px 14px; cursor:pointer;">Guardar Cambios</button>
+        </div>
+      </div>
+    `;
+    const existingModal = document.getElementById('pop-device-edit-modal-wrap');
+    if (existingModal) existingModal.remove();
+    const backdrop = document.createElement('div');
+    backdrop.id = 'pop-device-edit-modal-wrap';
+    backdrop.style.cssText = `
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.65);
+      z-index: 120000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    `;
+    backdrop.appendChild(editor);
+    document.body.appendChild(backdrop);
+    editor.querySelectorAll('[data-note-cancel]').forEach(b => b.onclick = () => backdrop.remove());
+    editor.querySelector('[data-note-save]').onclick = async () => {
+      const serie = editor.querySelector('#devEditSerie').value.trim();
+      const attVal = editor.querySelector('#devEditAtt').value.trim();
+      const potVal = editor.querySelector('#devEditPotencia').value.trim();
+      const payload = {
+        serie: serie,
+        atenuacion_db: attVal !== '' ? parseFloat(attVal) : null,
+        potencia_manual_dbm: potVal !== '' ? parseFloat(potVal) : -999.0
+      };
+      try {
+        const response = await fetch(apiUrl(`/api/elementos/${current.id}/dispositivos/${deviceId}`), {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.detail || 'No se pudo guardar la anotación.');
-        device.serie = data.serie;
-        editor.remove();
-        render();
-        mostrarAviso('Etiqueta/anotación guardada.', 'success');
-      }).catch(error => mostrarAviso(error.message, 'error'));
+        if (!response.ok) throw new Error(data.detail || 'No se pudo actualizar el dispositivo.');
+        backdrop.remove();
+        await cargarNodo();
+        alert('✓ Splitter actualizado: la nueva potencia calibrada prevalece y se ha propagado a todas las salidas.');
+      } catch (err) {
+        alert('Error al actualizar splitter: ' + err.message);
+      }
     };
   }
-
   function mostrarSelectorSplitter() {
     if (!window.FTTHTipos || !window.FTTHTipos.getTipos) {
       mostrarAviso('No está disponible el catálogo de tipos de splitter.', 'error');
       return;
     }
-
     window.FTTHTipos.getTipos('splitter').then(tipos => {
       const disponibles = Array.isArray(tipos) ? tipos : [];
       const af = disponibles.filter(tipo => !esTipoAC(tipo));
@@ -1034,12 +1487,10 @@ const FTTHPopPapel = (() => {
       };
     }).catch(error => mostrarAviso(error.message || 'No se pudo cargar el catálogo de splitters.', 'error'));
   }
-
   function esTipoAC(tipo) {
     const props = tipo && tipo.propiedades || {};
     return String(props.clase || '').toUpperCase() === 'AC' || props.cliente === true;
   }
-
   async function actualizarCable(cableId, payload) {
     const response = await fetch(apiUrl(`/api/elementos/${cableId}`), {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
@@ -1048,7 +1499,6 @@ const FTTHPopPapel = (() => {
     if (!response.ok) throw new Error(data.detail || 'No se pudo anclar el cable real.');
     return data;
   }
-
   async function dividirCable(cableId, item, lado) {
     const modo = window.confirm('El cable pasa por este nodo. ¿Desea sangrarlo en lugar de cortarlo?') ? 'sangrado' : 'corte';
     const response = await fetch(apiUrl(`/api/elementos/${current.id}/cables/${cableId}/dividir`), {
@@ -1059,7 +1509,6 @@ const FTTHPopPapel = (() => {
     if (!response.ok) throw new Error(data.detail || 'No se pudo incorporar el cable real.');
     return data;
   }
-
   function mostrarSelectorCable(lado) {
     const candidatos = (nodeData && nodeData.cables_divisibles || []).filter(item => item && item.accion);
     const selector = document.createElement('div');
@@ -1088,7 +1537,6 @@ const FTTHPopPapel = (() => {
       } catch (error) { mostrarAviso(error.message, 'error'); }
     };
   }
-
   function mostrarSelectorEquipo() {
     const catalogos = ['olt', 'odf', 'switches', 'splitter'];
     const selector = document.createElement('div');
@@ -1117,38 +1565,92 @@ const FTTHPopPapel = (() => {
       } catch (error) { mostrarAviso(error.message, 'error'); }
     };
   }
-
   function divisionTipo(tipo) {
     const props = tipo && tipo.propiedades || {};
     return props.relacion_division || props.division || (props.entradas && props.salidas ? `${props.entradas}x${props.salidas}` : '');
   }
-
   function mostrarAviso(message, type) {
     if (window.FTTHTipos && window.FTTHTipos.showToast) window.FTTHTipos.showToast(message, type || 'info');
   }
-
   async function cargarNodo() {
-    const [response, tipos, olt, odf, switches] = await Promise.all([
+    const catalogosPromise = obtenerCatalogos();
+    const [response, cats] = await Promise.all([
       fetch(apiUrl(`/api/elementos/${current.id}/nodo`), { cache: 'no-store' }),
-      window.FTTHTipos && window.FTTHTipos.getTipos
-        ? window.FTTHTipos.getTipos('splitter')
-        : Promise.resolve([]),
-      window.FTTHTipos && window.FTTHTipos.getTipos ? window.FTTHTipos.getTipos('olt') : Promise.resolve([]),
-      window.FTTHTipos && window.FTTHTipos.getTipos ? window.FTTHTipos.getTipos('odf') : Promise.resolve([]),
-      window.FTTHTipos && window.FTTHTipos.getTipos ? window.FTTHTipos.getTipos('switches') : Promise.resolve([]),
+      catalogosPromise
     ]);
     if (!response.ok) throw new Error('No se pudo cargar el diagrama del nodo.');
-    nodeData = await response.json();
+    const data = await response.json();
+    nodeData = data;
+    if (current && current.id) nodeCache.set(current.id, data);
     adoptarLienzoServidor(nodeData);
-    splitterTypes = Array.isArray(tipos) ? tipos : [];
-    catalogTypes = {
-      olt: Array.isArray(olt) ? olt : [],
-      odf: Array.isArray(odf) ? odf : [],
-      switches: Array.isArray(switches) ? switches : [],
-      splitter: Array.isArray(tipos) ? tipos : [],
-    };
+    splitterTypes = cats.splitter || [];
+    catalogTypes = cats || {};
     render();
-    setTimeout(centrarLienzo, 120);
+    sincronizarLuzGlobal();
+    setTimeout(centrarLienzo, 60);
+  }
+  function sincronizarLuzGlobal() {
+    if (!nodeData) return;
+    const luz = window.FTTHLuzGlobal && window.FTTHLuzGlobal.getEstado();
+    if (!luz || !luz.activa) {
+      lampOn = false;
+      torchDirection = null;
+      activeTorchKeys = new Set();
+      if (modal) {
+        modal.classList.remove('torchlock', 'torching-left', 'torching-right');
+        modal.querySelectorAll('[data-action="lamp"]').forEach(b => b.classList.remove('is-on'));
+        modal.querySelectorAll('[data-tool="torch-left"], [data-tool="torch-right"]').forEach(b => b.classList.remove('is-active'));
+      }
+      dibujarConexiones();
+      return;
+    }
+
+    torchDirection = luz.direccion || 'right';
+    lampOn = true;
+
+    const cableIdsLuz = new Set((luz.cableIds || []).map(Number).filter(Number.isFinite));
+    const hilos = nodeData.hilos || [];
+    activeTorchKeys = new Set();
+
+    // Selección del hilo EXACTO (por id de fibra o por cable + número de hilo).
+    // Antes se comparaba texto con includes('hilo 1') y, si no casaba, se tomaba
+    // el PRIMER hilo del cable: por eso la luz del naranja acababa en el azul.
+    let hiloSeleccionado = null;
+    if (luz.fibraId) {
+      hiloSeleccionado = hilos.find(h => Number(h.fibra_id || h.id) === Number(luz.fibraId)) || null;
+    }
+    if (!hiloSeleccionado && luz.cableId && luz.hiloNum) {
+      hiloSeleccionado = hilos.find(h => Number(h.cable_id) === Number(luz.cableId)
+        && numeroHiloEnCable(h) === Number(luz.hiloNum)) || null;
+    }
+    if (!hiloSeleccionado) {
+      const re = /\bhilo\s+(\d+)\b/i;
+      const m = re.exec(String(luz.origen || ''));
+      if (m) {
+        const n = Number(m[1]);
+        const cands = hilos.filter(h => cableIdsLuz.has(Number(h.cable_id)) && numeroHiloEnCable(h) === n);
+        if (cands.length === 1) hiloSeleccionado = cands[0];
+      }
+    }
+
+    if (hiloSeleccionado) {
+      const trace = trazarRutaOptica(null, torchDirection, hiloSeleccionado.fibra_id || hiloSeleccionado.id);
+      if (trace && trace.connKeys) {
+        activeTorchKeys = trace.connKeys;
+      }
+    }
+
+    if (modal) {
+      modal.classList.add('torchlock');
+      modal.classList.toggle('torching-left', torchDirection === 'left');
+      modal.classList.toggle('torching-right', torchDirection === 'right');
+      modal.querySelectorAll('[data-action="lamp"]').forEach(b => b.classList.add('is-on'));
+      modal.querySelectorAll('[data-tool="torch-left"], [data-tool="torch-right"]').forEach(b => {
+        b.classList.toggle('is-active', b.dataset.tool === `torch-${torchDirection}`);
+      });
+    }
+
+    dibujarConexiones();
   }
 
   function setZoom(value) {
@@ -1156,6 +1658,317 @@ const FTTHPopPapel = (() => {
     applyZoom();
     dibujarConexiones();
     guardarEstadoCaja();
+  }
+  function trazarRutaOptica(targetEl, dir, explicitFid = null, explicitPid = null) {
+    if (!nodeData) return null;
+    if (!targetEl && !explicitFid && !explicitPid) return null;
+    if (!targetEl || !nodeData) return null;
+    const hilos = nodeData.hilos || [];
+    const puertos = nodeData.puertos || [];
+    const cables = nodeData.cables || [];
+    const dispositivos = nodeData.dispositivos || [];
+    const empalmes = nodeData.empalmes || [];
+
+    const hiloMap = new Map(hilos.map(h => [Number(h.fibra_id || h.id), h]));
+    const puertoMap = new Map(puertos.map(p => [Number(p.id), p]));
+    const cableMap = new Map(cables.map(c => [Number(c.id), c]));
+    const devMap = new Map(dispositivos.map(d => [Number(d.id), d]));
+
+    let startFid = null;
+    let startPid = null;
+    let startConnKey = null;
+
+    // A. Si se pulsó una línea de fusión/conexión SVG (o su franja de impacto)
+    const pathEl = targetEl ? ((targetEl.closest && targetEl.closest('path[data-conn-key]')) || (targetEl.getAttribute && targetEl.getAttribute('data-conn-key') ? targetEl : null)) : null;
+    if (pathEl) {
+      startConnKey = pathEl.getAttribute('data-conn-key');
+      const empId = startConnKey.startsWith('emp_') ? Number(startConnKey.replace('emp_', '')) : null;
+      const emp = empalmes.find(e => e.id === empId || `emp_${e.id}` === startConnKey);
+      if (emp) {
+        if (dir === 'left' || dir === 'L') {
+          if (emp.fibra_a_id > 0) startFid = emp.fibra_a_id;
+          else if (emp.puerto_origen_id) startPid = emp.puerto_origen_id;
+          else if (emp.puerto_id) startPid = emp.puerto_id;
+          else if (emp.fibra_b_id > 0) startFid = emp.fibra_b_id;
+        } else {
+          if (emp.puerto_id) startPid = emp.puerto_id;
+          else if (emp.fibra_b_id > 0) startFid = emp.fibra_b_id;
+          else if (emp.fibra_a_id > 0) startFid = emp.fibra_a_id;
+          else if (emp.puerto_origen_id) startPid = emp.puerto_origen_id;
+        }
+      }
+    }
+
+    // B. Si se pulsó un punto de control / handle de la línea
+    if (!startFid && !startPid && !startConnKey && targetEl.closest) {
+      const hWrap = targetEl.closest('.conn-handle-wrap');
+      if (hWrap && hWrap.dataset && hWrap.dataset.key) {
+        startConnKey = hWrap.dataset.key;
+        const empId = startConnKey.startsWith('emp_') ? Number(startConnKey.replace('emp_', '')) : null;
+        const emp = empalmes.find(e => e.id === empId || `emp_${e.id}` === startConnKey);
+        if (emp) {
+          if (dir === 'left' || dir === 'L') {
+            if (emp.fibra_a_id > 0) startFid = emp.fibra_a_id;
+            else if (emp.puerto_origen_id) startPid = emp.puerto_origen_id;
+            else if (emp.puerto_id) startPid = emp.puerto_id;
+            else if (emp.fibra_b_id > 0) startFid = emp.fibra_b_id;
+          } else {
+            if (emp.puerto_id) startPid = emp.puerto_id;
+            else if (emp.fibra_b_id > 0) startFid = emp.fibra_b_id;
+            else if (emp.fibra_a_id > 0) startFid = emp.fibra_a_id;
+            else if (emp.puerto_origen_id) startPid = emp.puerto_origen_id;
+          }
+        }
+      }
+    }
+
+    // C. Si se pulsó un puerto, conector o cualquier punto de la fila del cable/equipo
+    if (!startFid && !startPid) {
+      const portEl = (targetEl.matches && targetEl.matches('[data-port-type]'))
+        ? targetEl
+        : (targetEl.querySelector && targetEl.querySelector('[data-port-type]'))
+        || (targetEl.closest && targetEl.closest('[data-port-type]'))
+        || (targetEl.parentElement && targetEl.parentElement.querySelector && targetEl.parentElement.querySelector('[data-port-type]'));
+
+      if (portEl && portEl.dataset) {
+        if (portEl.dataset.portType === 'cable' && portEl.dataset.fibraId) {
+          startFid = Number(portEl.dataset.fibraId);
+        } else if (portEl.dataset.portType === 'device' && portEl.dataset.portId) {
+          startPid = Number(portEl.dataset.portId);
+        }
+      }
+    }
+
+    // D. Si se pulsó en la fila del cable o del dispositivo directamente
+    if (!startFid && !startPid && targetEl.closest) {
+      const row = targetEl.closest('.pop-paper-cable-row, .pop-paper-row');
+      if (row) {
+        const pCable = row.querySelector('[data-port-type="cable"]');
+        if (pCable && pCable.dataset && pCable.dataset.fibraId) startFid = Number(pCable.dataset.fibraId);
+        const pDev = row.querySelector('[data-port-type="device"]');
+        if (pDev && pDev.dataset && pDev.dataset.portId) startPid = Number(pDev.dataset.portId);
+      }
+    }
+
+    if (!startFid && !startPid && !startConnKey) return null;
+
+    const cableIds = new Set();
+    const connKeys = new Set();
+    if (startConnKey) connKeys.add(startConnKey);
+    const steps = [];
+    let color = '#22c55e';
+    let potencia = null;
+    let originLabel = '';
+
+    const visitedFids = new Set();
+    const visitedPids = new Set();
+    const queue = [];
+
+    if (startFid) {
+      queue.push({ kind: 'fiber', id: startFid });
+      visitedFids.add(startFid);
+    } else if (startPid) {
+      queue.push({ kind: 'port', id: startPid });
+      visitedPids.add(startPid);
+    }
+
+    const isLeft = (dir === 'left' || dir === 'L');
+
+    while (queue.length > 0) {
+      const cur = queue.shift();
+      if (cur.kind === 'fiber') {
+        const h = hiloMap.get(cur.id);
+        let cableSide = 'entrada';
+        if (h) {
+          const cId = Number(h.cable_id || (h.cable && h.cable.id));
+          if (cId) cableIds.add(cId);
+          const c = cableMap.get(cId);
+          if (c && c.lado) cableSide = c.lado;
+          else if (h.lado) cableSide = h.lado;
+          const cNom = c ? (c.nombre || `Cable #${cId}`) : (h.cable || `Cable #${cId}`);
+          if (h.potencia_dbm != null && potencia == null) potencia = h.potencia_dbm;
+          if (h.color_hex) color = h.color_hex;
+          const hNum = h.hilo_global_no || h.fibra_id || cur.id;
+          const hColor = h.color || '';
+          const stepDesc = `${cNom} · Hilo ${hNum}${hColor ? ` (${hColor})` : ''}`;
+          if (!originLabel) originLabel = stepDesc;
+          steps.push(stepDesc);
+        }
+
+        const isEntrada = (cableSide !== 'salida');
+
+        // Reglas de sentido óptico físico:
+        // 1. Si es el hilo inicial donde el usuario puso la linterna:
+        //    - Cable de ENTRADA con linterna a la IZQUIERDA (← origen): viaja a la calle/central; NO entra a fusiones de la caja.
+        //    - Cable de SALIDA con linterna a la DERECHA (→ clientes): viaja a los clientes; NO entra a fusiones de la caja.
+        if (cur.id === startFid && !startConnKey) {
+          const saleHaciaExterior = (isEntrada && isLeft) || (!isEntrada && !isLeft);
+          if (saleHaciaExterior) {
+            continue; // Se ilumina solo este cable hacia el mapa exterior
+          }
+        } else if (cur.id !== startFid) {
+          // 2. Si llegamos navegando internamente:
+          //    - Al llegar a un cable de SALIDA y la luz va a la DERECHA: ya sale de la caja; termina traza interna.
+          if (!isEntrada && !isLeft) {
+            continue;
+          }
+          //    - Al llegar a un cable de ENTRADA y la luz va a la IZQUIERDA: ya sale a la central; termina traza interna.
+          if (isEntrada && isLeft) {
+            continue;
+          }
+        }
+
+        // Seguir empalmes ópticos hacia el interior del nodo
+        empalmes.forEach(emp => {
+          const k = `emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`;
+          const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
+          if (emp.fibra_a_id === cur.id) {
+            connKeys.add(k);
+            if (emp.fibra_b_id && !visitedFids.has(emp.fibra_b_id)) {
+              visitedFids.add(emp.fibra_b_id);
+              queue.push({ kind: 'fiber', id: emp.fibra_b_id });
+            } else if (emp.puerto_id && !visitedPids.has(emp.puerto_id)) {
+              visitedPids.add(emp.puerto_id);
+              queue.push({ kind: 'port', id: emp.puerto_id });
+            }
+          } else if (emp.fibra_b_id === cur.id) {
+            connKeys.add(k);
+            if (emp.fibra_a_id > 0 && !visitedFids.has(emp.fibra_a_id)) {
+              visitedFids.add(emp.fibra_a_id);
+              queue.push({ kind: 'fiber', id: emp.fibra_a_id });
+            } else if (pOrig && !visitedPids.has(pOrig)) {
+              visitedPids.add(pOrig);
+              queue.push({ kind: 'port', id: pOrig });
+            }
+          }
+        });
+      } else if (cur.kind === 'port') {
+        const p = puertoMap.get(cur.id);
+        if (p) {
+          const d = devMap.get(Number(p.dispositivo_id));
+          const dNom = d ? (d.nombre || d.tipo_nombre || `Equipo #${d.id}`) : 'Equipo';
+          const pEtq = p.etiqueta || `${p.direccion || ''}-${p.puerto_no || ''}`;
+          const stepDesc = `${dNom} · Puerto ${pEtq}`;
+          if (!originLabel) originLabel = stepDesc;
+          steps.push(stepDesc);
+          if (p.potencia_dbm != null && potencia == null) potencia = p.potencia_dbm;
+
+          const pDir = String(p.direccion || '').toUpperCase();
+          const dTipo = String(d ? (d.tipo || d.tipo_nombre) : '').toLowerCase();
+          const esSplitter = dTipo.includes('splitter');
+
+          // Conexiones físicas externas conectadas a este puerto
+          empalmes.forEach(emp => {
+            const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
+            const k = `emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`;
+            if (emp.puerto_id === cur.id) {
+              if (esSplitter && pDir === 'IN' && !isLeft && cur.id === startPid) {
+                return;
+              }
+              connKeys.add(k);
+              if (emp.fibra_a_id > 0 && !visitedFids.has(emp.fibra_a_id)) {
+                visitedFids.add(emp.fibra_a_id);
+                queue.push({ kind: 'fiber', id: emp.fibra_a_id });
+              } else if (pOrig && !visitedPids.has(pOrig)) {
+                visitedPids.add(pOrig);
+                queue.push({ kind: 'port', id: pOrig });
+              }
+            } else if (pOrig === cur.id) {
+              if (esSplitter && pDir === 'OUT' && isLeft && cur.id === startPid) {
+                return;
+              }
+              connKeys.add(k);
+              if (emp.fibra_b_id > 0 && !visitedFids.has(emp.fibra_b_id)) {
+                visitedFids.add(emp.fibra_b_id);
+                queue.push({ kind: 'fiber', id: emp.fibra_b_id });
+              } else if (emp.puerto_id && !visitedPids.has(emp.puerto_id)) {
+                visitedPids.add(emp.puerto_id);
+                queue.push({ kind: 'port', id: emp.puerto_id });
+              }
+            }
+          });
+
+          // Ramificación interna en splitters
+          if (esSplitter) {
+            if (pDir === 'IN' && !isLeft) {
+              // De entrada hacia clientes (derecha): abre todas las salidas
+              puertos.forEach(outP => {
+                if (outP.dispositivo_id === p.dispositivo_id && String(outP.direccion || '').toUpperCase() === 'OUT') {
+                  if (!visitedPids.has(outP.id)) {
+                    visitedPids.add(outP.id);
+                    empalmes.forEach(emp => {
+                      const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
+                      if (emp.puerto_id === outP.id || pOrig === outP.id) {
+                        connKeys.add(`emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`);
+                        const targetFid = emp.fibra_b_id || (emp.fibra_a_id > 0 ? emp.fibra_a_id : null);
+                        const targetPid = (emp.puerto_id && emp.puerto_id !== outP.id) ? emp.puerto_id : pOrig;
+                        if (targetFid && !visitedFids.has(targetFid)) {
+                          visitedFids.add(targetFid);
+                          queue.push({ kind: 'fiber', id: targetFid });
+                        } else if (targetPid && !visitedPids.has(targetPid)) {
+                          visitedPids.add(targetPid);
+                          queue.push({ kind: 'port', id: targetPid });
+                        }
+                      }
+                    });
+                  }
+                }
+              });
+            } else if (pDir === 'OUT' && isLeft) {
+              // De salida hacia origen (izquierda): retrocede al puerto IN
+              const inP = puertos.find(inp => inp.dispositivo_id === p.dispositivo_id && String(inp.direccion || '').toUpperCase() === 'IN');
+              if (inP && !visitedPids.has(inP.id)) {
+                visitedPids.add(inP.id);
+                empalmes.forEach(emp => {
+                  const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
+                  if (emp.puerto_id === inP.id || pOrig === inP.id) {
+                    connKeys.add(`emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`);
+                    const targetFid = emp.fibra_a_id > 0 ? emp.fibra_a_id : emp.fibra_b_id;
+                    if (targetFid && !visitedFids.has(targetFid)) {
+                      visitedFids.add(targetFid);
+                      queue.push({ kind: 'fiber', id: targetFid });
+                    }
+                  }
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+
+    // Hilo exacto donde se puso la linterna (lo usan el armario y el reingreso a la caja)
+    const hIni = startFid ? hiloMap.get(Number(startFid)) : null;
+    const cableIni = hIni ? Number(hIni.cable_id || (hIni.cable && hIni.cable.id)) : null;
+    const hiloNumIni = hIni ? numeroHiloEnCable(hIni) : null;
+    if (hIni) {
+      const tia = EIA598_BUFFERS[((hiloNumIni || 1) - 1) % 12];
+      color = hIni.color_hex || (tia && tia.hex) || color;
+    }
+    return {
+      direccion: dir,
+      origen: originLabel || (startConnKey ? 'Fusión óptica' : 'Hilo óptico'),
+      color,
+      potencia,
+      cableIds: Array.from(cableIds),
+      connKeys,
+      items: steps,
+      fibraId: startFid ? Number(startFid) : null,
+      cableId: cableIni,
+      hiloNum: hiloNumIni,
+      fuente: 'caja'
+    };
+  }
+  /** Posición 1..N del hilo dentro de su cable (igual que «Hilo N» del armario). */
+  function numeroHiloEnCable(h) {
+    if (!h) return null;
+    const n = Number(h.hilo_global_no || h.global || 0);
+    if (n) return n;
+    const cId = Number(h.cable_id);
+    const lista = (nodeData && nodeData.hilos || []).filter(x => Number(x.cable_id) === cId)
+      .sort((a, b) => Number(a.fibra_id || a.id) - Number(b.fibra_id || b.id));
+    const idx = lista.findIndex(x => Number(x.fibra_id || x.id) === Number(h.fibra_id || h.id));
+    return idx >= 0 ? idx + 1 : null;
   }
 
   function dibujarConexiones() {
@@ -1175,7 +1988,6 @@ const FTTHPopPapel = (() => {
 // ---------- LÓGICA DE LÍNEAS ORTOGONALES Y WAYPOINTS (Cajas y Mangas) ----------
     if (!svg.__routes) svg.__routes = {};
     const routesMap = svg.__routes;
-
     /* Une a→b con tramos a 90°. `oa`/`ob` = orientación con la que hay que salir
        de a / entrar en b ('h' horizontal · 'v' vertical). */
     const tramoOrtogonal = (a, oa, b, ob) => {
@@ -1190,7 +2002,6 @@ const FTTHPopPapel = (() => {
       const my = (a.y + b.y) / 2;
       return [{ x: a.x, y: my }, { x: b.x, y: my }, { x: b.x, y: b.y }];
     };
-
     /* Deja el trazo limpio: quita puntos repetidos, colineales y los «picos» de ida
        y vuelta que dejan las anclas cuando la geometría cambia. No altera la forma. */
     const limpiarTrazado = (pts, iv) => {
@@ -1210,7 +2021,6 @@ const FTTHPopPapel = (() => {
       }
       return iv ? { pts: salida, iv: ivSalida } : salida;
     };
-
     /* Arma la polilínea respetando la orientación de cada punto: el trazo pasa por
        donde estaba la línea y nunca «cae» en vertical sobre un aparato. `iv` dice,
        para cada tramo de `pts`, delante de qué punto interior se inserta uno nuevo. */
@@ -1227,7 +2037,6 @@ const FTTHPopPapel = (() => {
       }
       return limpiarTrazado(pts, iv);
     };
-
     /* Convierte cada codo del trazo en un punto interno (los del usuario se
        conservan). Así cualquier codo se puede agarrar sin descuadrar la forma. */
     const materializarCodos = (key) => {
@@ -1242,7 +2051,6 @@ const FTTHPopPapel = (() => {
       });
       if (nueva.length) connectionWaypoints[key] = nueva;
     };
-
     const addCajaWaypointAt = (key, wx, wy) => {
       const r = routesMap[key];
       if (!r) return -1;
@@ -1288,13 +2096,107 @@ const FTTHPopPapel = (() => {
       interior.splice(indice, 0, W);
       return indice;
     };
+    const colorDeExtremo = (el, fibraId, puertoId) => {
+      if (!el && !fibraId && !puertoId) return null;
+      if (el && el.dataset && el.dataset.color) return el.dataset.color;
+      const fId = Number((el && el.dataset && el.dataset.fibraId) || fibraId || 0);
+      if (fId > 0 && nodeData && nodeData.hilos) {
+        const hilo = nodeData.hilos.find(h => Number(h.fibra_id || h.id) === fId);
+        if (hilo) {
+          if (hilo.color_hex) return hilo.color_hex;
+          if (hilo.color) {
+            const found = EIA598_BUFFERS.find(b => b.name.toLowerCase() === String(hilo.color).toLowerCase());
+            if (found) return found.hex;
+          }
+          const num = Number(hilo.global || hilo.hilo_no || hilo.hilo_global_no || 1);
+          return EIA598_BUFFERS[(num - 1) % 12].hex;
+        }
+      }
+      const pId = Number((el && el.dataset && el.dataset.portId) || puertoId || 0);
+      if (pId > 0 && nodeData && nodeData.puertos) {
+        const puerto = nodeData.puertos.find(p => Number(p.id) === pId);
+        if (puerto) {
+          const dev = (nodeData.dispositivos || []).find(d => Number(d.id) === Number(puerto.dispositivo_id));
+          const tipo = String((dev && (dev.tipo || dev.tipo_nombre)) || '').toLowerCase();
+          if (tipo === 'splitter') {
+            if (String(puerto.direccion || '').toUpperCase() === 'IN') return '#475569';
+            const num = Number(puerto.puerto_no || String(puerto.etiqueta || '').replace(/\D+/g, '') || 1);
+            return EIA598_BUFFERS[(num - 1) % 12].hex;
+          }
+        }
+      }
+      if (el) {
+        const row = el.closest('.pop-paper-cable-row');
+        if (row) {
+          const swatch = row.querySelector('.pop-paper-cable-color');
+          if (swatch && swatch.style.background) return swatch.style.background;
+        }
+      }
+      return null;
+    };
 
-    const crearLinea = (a, b, activa, key) => {
+    const partirCadenaEnMitad = (chain) => {
+      let totalLength = 0;
+      const segLengths = [];
+      for (let i = 0; i < chain.length - 1; i++) {
+        const l = Math.hypot(chain[i+1].x - chain[i].x, chain[i+1].y - chain[i].y);
+        segLengths.push(l);
+        totalLength += l;
+      }
+      const half = totalLength / 2;
+      let current = 0;
+      const chain1 = [chain[0]];
+      const chain2 = [];
+      for (let i = 0; i < segLengths.length; i++) {
+        const l = segLengths[i];
+        if (current + l < half - 0.001) {
+          chain1.push(chain[i+1]);
+          current += l;
+        } else if (chain2.length === 0) {
+          const remain = half - current;
+          const ratio = l > 0 ? remain / l : 0;
+          const midPoint = {
+            x: chain[i].x + (chain[i+1].x - chain[i].x) * ratio,
+            y: chain[i].y + (chain[i+1].y - chain[i].y) * ratio
+          };
+          chain1.push(midPoint);
+          chain2.push(midPoint);
+          chain2.push(chain[i+1]);
+          current += l;
+        } else {
+          chain2.push(chain[i+1]);
+          current += l;
+        }
+      }
+      return { chain1, chain2 };
+    };
+
+    const puntosAD = (pts) => {
+      if (!pts || !pts.length) return '';
+      let str = `M${pts[0].x},${pts[0].y}`;
+      for (let i = 1; i < pts.length; i++) str += ` L${pts[i].x},${pts[i].y}`;
+      return str;
+    };
+
+    const getPortSide = (el) => {
+      if (!el) return 'right';
+      if (el.classList.contains('left')) return 'left';
+      if (el.classList.contains('right')) return 'right';
+      const card = el.closest('.pop-paper-cable, .pop-paper-device');
+      if (card) {
+        const cRect = card.getBoundingClientRect();
+        const pRect = el.getBoundingClientRect();
+        const cMid = cRect.left + cRect.width / 2;
+        const pMid = pRect.left + pRect.width / 2;
+        return (pMid < cMid) ? 'left' : 'right';
+      }
+      return 'right';
+    };
+
+    const crearLinea = (a, b, activa, key, empalme) => {
       if (!a || !b) return;
       const p1 = punto(a);
       const p2 = punto(b);
-      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-
       const wps = connectionWaypoints[key];
       let chain;
       if (wps && wps.length) {
@@ -1302,34 +2204,124 @@ const FTTHPopPapel = (() => {
         routesMap[key] = r;
         chain = r.pts;
       } else {
-        const mx = Math.round((p1.x + p2.x) / 2);
-        chain = [p1, { x: mx, y: p1.y }, { x: mx, y: p2.y }, p2];
+        const s1 = getPortSide(a);
+        const s2 = getPortSide(b);
+        const stub = 30;
+        const hash = Math.abs(String(key || '').split('').reduce((acc, c) => acc + c.charCodeAt(0), 0));
+        const shift = (hash % 4) * 7;
+
+        if (s1 === 'right' && s2 === 'right') {
+          // Ambos puertos miran hacia la derecha (hacia afuera, despejado para no estorbar)
+          const sameSideRightStub = 125 + (hash % 5) * 10;
+          const X = Math.max(p1.x, p2.x) + sameSideRightStub;
+          chain = [p1, { x: X, y: p1.y }, { x: X, y: p2.y }, p2];
+        } else if (s1 === 'left' && s2 === 'left') {
+          // Ambos puertos miran hacia la izquierda (hacia afuera)
+          const sameSideLeftStub = 125 + (hash % 5) * 10;
+          const X = Math.min(p1.x, p2.x) - sameSideLeftStub;
+          chain = [p1, { x: X, y: p1.y }, { x: X, y: p2.y }, p2];
+        } else if (s1 === 'right' && s2 === 'left') {
+          if (p1.x < p2.x) {
+            const mx = Math.round((p1.x + p2.x) / 2);
+            chain = [p1, { x: mx, y: p1.y }, { x: mx, y: p2.y }, p2];
+          } else {
+            const e1x = p1.x + stub + shift;
+            const e2x = p2.x - stub - shift;
+            const ym = Math.round((p1.y + p2.y) / 2);
+            chain = [p1, { x: e1x, y: p1.y }, { x: e1x, y: ym }, { x: e2x, y: ym }, { x: e2x, y: p2.y }, p2];
+          }
+        } else if (s1 === 'left' && s2 === 'right') {
+          if (p1.x > p2.x) {
+            const mx = Math.round((p1.x + p2.x) / 2);
+            chain = [p1, { x: mx, y: p1.y }, { x: mx, y: p2.y }, p2];
+          } else {
+            const e1x = p1.x - stub - shift;
+            const e2x = p2.x + stub + shift;
+            const ym = Math.round((p1.y + p2.y) / 2);
+            chain = [p1, { x: e1x, y: p1.y }, { x: e1x, y: ym }, { x: e2x, y: ym }, { x: e2x, y: p2.y }, p2];
+          }
+        } else {
+          const mx = Math.round((p1.x + p2.x) / 2);
+          chain = [p1, { x: mx, y: p1.y }, { x: mx, y: p2.y }, p2];
+        }
+
         routesMap[key] = { pts: chain, iv: chain.slice(1).map((_, s) => s) };
       }
 
-      let d = `M${chain[0].x},${chain[0].y}`;
-      for (let i = 1; i < chain.length; i++) {
-        d += ` L${chain[i].x},${chain[i].y}`;
-      }
-      path.setAttribute('d', d);
-      path.setAttribute('fill', 'none');
-      path.setAttribute('data-conn-key', key);
-      if (activa) path.classList.add('is-lit');
+      const fullD = puntosAD(chain);
 
-      // Franja invisible: hace fácil agarrar la línea con el botón izquierdo.
+      // Determinación de colores de cada extremo
+      const pOrigId = empalme ? (empalme.puerto_origen_id || (empalme.fibra_a_id < 0 ? -empalme.fibra_a_id : null)) : null;
+      const fIdA = empalme && empalme.fibra_a_id > 0 ? empalme.fibra_a_id : null;
+      const fIdB = empalme && empalme.fibra_b_id > 0 ? empalme.fibra_b_id : null;
+      const pIdB = empalme && empalme.puerto_id ? empalme.puerto_id : null;
+
+      const colorA = colorDeExtremo(a, fIdA, pOrigId) || '#64748b';
+      const colorB = colorDeExtremo(b, fIdB, pIdB) || '#64748b';
+
+      // Tooltip informativo para trazabilidad y potencia
+      const fDataA = fIdA ? (nodeData && nodeData.hilos || []).find(h => h.fibra_id === fIdA) : null;
+      const pDataA = pOrigId ? (nodeData && nodeData.puertos || []).find(p => p.id === pOrigId) : null;
+      const pDataB = pIdB ? (nodeData && nodeData.puertos || []).find(p => p.id === pIdB) : null;
+      const potVal = (pDataB && pDataB.potencia_dbm != null) ? pDataB.potencia_dbm : ((pDataA && pDataA.potencia_dbm != null) ? pDataA.potencia_dbm : (fDataA && fDataA.potencia_dbm != null ? fDataA.potencia_dbm : null));
+      const orig = (pDataB && pDataB.origen) || (pDataA && pDataA.origen) || (fDataA && fDataA.origen) || '';
+      const senal = (fDataA && fDataA.senal) || (pDataA && pDataA.senal) || (pDataB && pDataB.senal) || 'PON';
+
+      let tooltipText = 'Fusión / Conexión óptica';
+      if (potVal != null) {
+        const sign = Number(potVal) > 0 ? '+' : '';
+        tooltipText = `Fusión activa · Potencia: ${sign}${Number(potVal).toFixed(2)} dBm (${senal})${orig ? ` · Origen: ${orig}` : ''}\n(Clic derecho para ver trazabilidad o cortar)`;
+      } else {
+        tooltipText = `Fusión / Conexión óptica\n(Clic derecho para ver trazabilidad o cortar)`;
+      }
+
+      // 1. Franja invisible gruesa (hit) para interacción fácil (hover, clic, arrastre)
       const hit = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-      hit.setAttribute('d', d);
+      hit.setAttribute('d', fullD);
       hit.setAttribute('fill', 'none');
       hit.setAttribute('class', 'conn-hit');
       hit.setAttribute('data-conn-key', key);
+      const tNodeHit = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+      tNodeHit.textContent = tooltipText;
+      hit.appendChild(tNodeHit);
       svg.appendChild(hit);
 
-      svg.appendChild(path);
+      // 2. Renderizado de líneas visibles:
+      // Si ambos extremos tienen el mismo color (ej. Azul con Azul, o Gris con Gris) -> Línea continua de ese color
+      // Si tienen colores distintos (ej. Azul con Amarillo, o Naranja con Splitter) -> Mitad A del color A y Mitad B del color B
+      const mismoColor = (colorA.toLowerCase() === colorB.toLowerCase());
 
-      // Los puntos de control son INTERNOS: no se dibujan. La línea se agarra
-      // directamente con el botón izquierdo y se le da forma arrastrando.
+      const isPulse = (activeTorchKeys && activeTorchKeys.has(key)) || (commOn && activa);
+      const crearTramoVisible = (dStr, col, claseExtra) => {
+        const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        p.setAttribute('d', dStr);
+        p.setAttribute('fill', 'none');
+        p.setAttribute('stroke', col);
+        p.style.stroke = col;
+        p.style.strokeWidth = isPulse ? '4.5px' : (activa ? '3.5px' : '2.5px');
+        p.style.strokeLinecap = 'round';
+        p.style.strokeLinejoin = 'round';
+        p.setAttribute('data-conn-key', key);
+        p.setAttribute('vector-effect', 'non-scaling-stroke');
+        if (claseExtra) String(claseExtra).split(' ').filter(Boolean).forEach(c => p.classList.add(c));
+        if (activa) p.classList.add('is-lit');
+        if (isPulse) p.classList.add('is-pulse');
+        const tNode = document.createElementNS('http://www.w3.org/2000/svg', 'title');
+        tNode.textContent = tooltipText;
+        p.appendChild(tNode);
+        return p;
+      };
+
+      const colLuzA = isPulse ? '#f59e0b' : colorA;
+      const colLuzB = isPulse ? '#f59e0b' : colorB;
+      if (mismoColor || isPulse) {
+        svg.appendChild(crearTramoVisible(fullD, colLuzA, 'conn-line-single'));
+      } else {
+        const { chain1, chain2 } = partirCadenaEnMitad(chain);
+        svg.appendChild(crearTramoVisible(puntosAD(chain1), colLuzA, 'conn-line-halfA'));
+        svg.appendChild(crearTramoVisible(puntosAD(chain2), colLuzB, 'conn-line-halfB'));
+      }
     };
-
     if (!svg.__listenersAttached) {
       svg.__listenersAttached = true;
       svg.addEventListener('contextmenu', e => {
@@ -1348,21 +2340,19 @@ const FTTHPopPapel = (() => {
           }
           return;
         }
-
         const pathEl = e.target.closest('path[data-conn-key]');
         if (pathEl) {
-          // Sin puntos visibles, el clic derecho devuelve la línea al trazo automático.
           e.preventDefault(); e.stopPropagation();
           const k = pathEl.getAttribute('data-conn-key');
-          if (connectionWaypoints[k]) {
-            delete connectionWaypoints[k];
-            guardarEstadoCaja();
-            dibujarConexiones();
-            mostrarAviso('Forma de la línea restablecida (trazo automático).', 'info');
+          const empId = k.startsWith('emp_') ? Number(k.replace('emp_', '')) : null;
+          const emp = (nodeData && nodeData.empalmes || []).find(item => item.id === empId || `emp_${item.id}` === k);
+          if (emp) {
+            mostrarPropiedadesFusion(emp, k);
+          } else if (window.confirm('¿Desea CORTAR esta conexión o fusión?\n\n- Aceptar: CORTAR conexión\n- Cancelar: Mantener')) {
+            cortarConexionPorClave(k, empId);
           }
         }
       });
-
       let wpDrag = null;
       let puntoPendiente = null;   // clic izquierdo sobre la línea, aún sin arrastrar
       svg.addEventListener('mousedown', e => {
@@ -1386,6 +2376,19 @@ const FTTHPopPapel = (() => {
         if (pathEl) {
           e.preventDefault(); e.stopPropagation();
           const k = pathEl.getAttribute('data-conn-key');
+          if (torchDirection) {
+            const trace = trazarRutaOptica(pathEl, torchDirection);
+            if (trace) {
+              activeTorchKeys = trace.connKeys;
+              if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(trace);
+              dibujarConexiones();
+            }
+            return;
+          }
+          if (activeTool === 'cortar' || activeTool === 'delete') {
+            cortarConexionPorClave(k);
+            return;
+          }
           const wRect = world.getBoundingClientRect();
           const sc = zoom || 1;
           puntoPendiente = {
@@ -1395,7 +2398,6 @@ const FTTHPopPapel = (() => {
           };
         }
       });
-
       document.addEventListener('mousemove', e => {
         if (!svg.isConnected) return;          // trazo de un render viejo: no hacer nada
         if (puntoPendiente && !wpDrag) {
@@ -1432,7 +2434,6 @@ const FTTHPopPapel = (() => {
           }
           return;
         }
-
         // Hover effect: show points of hovered line
         const pathEl = e.target.closest('path[data-conn-key]');
         const k = pathEl ? pathEl.getAttribute('data-conn-key') : null;
@@ -1441,7 +2442,6 @@ const FTTHPopPapel = (() => {
           dibujarConexiones();
         }
       });
-
       document.addEventListener('mouseup', () => {
         if (!svg.isConnected) return;
         puntoPendiente = null;                 // clic sin arrastre: la línea no se toca
@@ -1454,7 +2454,6 @@ const FTTHPopPapel = (() => {
           dibujarConexiones();
         }
       });
-
       // Clic fuera para ocultar los puntos
       document.addEventListener('click', e => {
         if (!svg.isConnected) return;
@@ -1468,17 +2467,73 @@ const FTTHPopPapel = (() => {
     }
     // -------------------------------------------
     (nodeData && nodeData.empalmes || []).forEach(empalme => {
-      const fibra = world.querySelector(`[data-port-type="cable"][data-fibra-id="${empalme.fibra_a_id}"]`);
-      const puerto = empalme.puerto_id
-        ? world.querySelector(`[data-port-type="device"][data-port-id="${empalme.puerto_id}"]`)
-        : world.querySelector(`[data-port-type="cable"][data-fibra-id="${empalme.fibra_b_id}"]`);
+      let aEl = null;
+      if (empalme.fibra_a_id && empalme.fibra_a_id > 0) {
+        aEl = world.querySelector(`[data-port-type="cable"][data-fibra-id="${empalme.fibra_a_id}"]`);
+      } else {
+        const pOrigId = empalme.puerto_origen_id || (empalme.fibra_a_id < 0 ? -empalme.fibra_a_id : null);
+        if (pOrigId) aEl = world.querySelector(`[data-port-type="device"][data-port-id="${pOrigId}"]`);
+      }
+      let bEl = null;
+      if (empalme.puerto_id) {
+        bEl = world.querySelector(`[data-port-type="device"][data-port-id="${empalme.puerto_id}"]`);
+      } else if (empalme.fibra_b_id) {
+        bEl = world.querySelector(`[data-port-type="cable"][data-fibra-id="${empalme.fibra_b_id}"]`);
+      }
+      if (!aEl || !bEl) return;
+      const fDataA = (nodeData && nodeData.hilos || []).find(h => h.fibra_id === empalme.fibra_a_id);
+      const fDataB = (nodeData && nodeData.hilos || []).find(h => h.fibra_id === empalme.fibra_b_id);
       const connKey = `emp_${empalme.id || (empalme.fibra_a_id + '_' + (empalme.puerto_id || empalme.fibra_b_id))}`;
-      crearLinea(fibra, puerto, lampOn, connKey);
+      const tieneLuz = lampOn ||
+        (activeTorchKeys && activeTorchKeys.has(connKey)) ||
+        (fDataA && (fDataA.potencia_dbm != null || fDataA.estado_luz === 'iluminado')) ||
+        (fDataB && (fDataB.potencia_dbm != null || fDataB.estado_luz === 'iluminado'));
+      crearLinea(aEl, bEl, tieneLuz, connKey, empalme);
     });
+
+    // Contraste y destacados idénticos al Armario (v25) con persistencia global
+    const luzGlobal = window.FTTHLuzGlobal && window.FTTHLuzGlobal.getEstado();
+    const luzGlobalActiva = !!(luzGlobal && luzGlobal.activa);
+    const globalCableIds = new Set((luzGlobalActiva ? (luzGlobal.cableIds || []) : []).map(Number));
+    const torchActiva = (activeTorchKeys && activeTorchKeys.size > 0) || (luzGlobalActiva && globalCableIds.size > 0);
+    modal.classList.toggle('torchlock', torchActiva);
+
+    const litPorts = new Set();
+    if (torchActiva) {
+      (nodeData && nodeData.empalmes || []).forEach(emp => {
+        const k = `emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`;
+        if (activeTorchKeys.has(k)) {
+          if (emp.fibra_a_id > 0) litPorts.add(`c_${emp.fibra_a_id}`);
+          if (emp.fibra_b_id > 0) litPorts.add(`c_${emp.fibra_b_id}`);
+          if (emp.puerto_id) litPorts.add(`d_${emp.puerto_id}`);
+          const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
+          if (pOrig) litPorts.add(`d_${pOrig}`);
+        }
+      });
+    }
+
+    world.querySelectorAll('.pop-paper-cable').forEach(cEl => {
+      const cId = Number(cEl.dataset.itemId);
+      const cableHilos = (nodeData && nodeData.hilos || []).filter(h => Number(h.cable_id) === cId);
+      const hasTorchConn = cableHilos.some(h => litPorts.has(`c_${h.fibra_id || h.id}`));
+      const isGlobalCable = globalCableIds.has(cId);
+      const hasSig = !torchActiva || isGlobalCable || hasTorchConn;
+      cEl.classList.toggle('has-torch-signal', hasSig);
+      cEl.classList.toggle('tlit', torchActiva && (isGlobalCable || hasTorchConn));
+    });
+
+    world.querySelectorAll('.pop-paper-device').forEach(dEl => {
+      const dId = Number(dEl.dataset.itemId);
+      const devPorts = (nodeData && nodeData.puertos || []).filter(p => Number(p.dispositivo_id) === dId);
+      const hasTorchConn = devPorts.some(p => litPorts.has(`d_${p.id}`));
+      const hasSig = !torchActiva || hasTorchConn;
+      dEl.classList.toggle('has-torch-signal', hasSig);
+      dEl.classList.toggle('tlit', torchActiva && hasTorchConn);
+    });
+
     const label = modal && modal.querySelector('[data-zoom-label]');
     if (label) label.textContent = `${Math.round(zoom * 100)}%`;
   }
-
   function centrarLienzo() {
     const world = modal && modal.querySelector('#pop-paper-world');
     if (!world || !world.parentElement) return;
@@ -1493,7 +2548,6 @@ const FTTHPopPapel = (() => {
     // Si no hay posiciones guardadas por el usuario, reubicamos los elementos en el centro
     const items = Array.from(world.querySelectorAll('.pop-paper-cable, .pop-paper-device'));
     if (!items.length) return;
-
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
     items.forEach(el => {
       const x = parseFloat(el.style.left) || 0;
@@ -1505,21 +2559,17 @@ const FTTHPopPapel = (() => {
       if (x + w > maxX) maxX = x + w;
       if (y + h > maxY) maxY = y + h;
     });
-
     const contentCenterX = (minX + maxX) / 2;
     const contentCenterY = (minY + maxY) / 2;
     const viewW = scrollContainer.clientWidth || 1000;
     const viewH = scrollContainer.clientHeight || 700;
-
     scrollContainer.scrollLeft = Math.max(0, (contentCenterX * zoom) - (viewW / 2));
     scrollContainer.scrollTop = Math.max(0, (contentCenterY * zoom) - (viewH / 2));
   }
-
   function applyZoom() {
     const world = modal && modal.querySelector('#pop-paper-world');
     if (world) world.style.transform = `scale(${zoom})`;
   }
-
   function toggleBufferUI(headerEl) {
     const block = headerEl.closest('.pop-paper-buffer-block');
     if (!block) return;
@@ -1544,17 +2594,35 @@ const FTTHPopPapel = (() => {
     guardarEstadoCaja();
     dibujarConexiones();
   }
-
   function abrir(id, opciones = {}) {
     // Fase 1.4: con el interruptor apagado no se abre ningún diagrama.
     if (window.FTTH_FLAGS && window.FTTH_FLAGS.pop_v25_enabled === false) return;
     const esArmario = String(opciones.categoria || '').toLowerCase() === 'armario';
     current = { id, ...opciones };
     const saved = cargarEstadoCaja(id);
-    nodeData = null;
+
+    // Si ya existe en caché, cargar inmediatamente para 0ms de espera
+    const cachedData = !esArmario && nodeCache.get(id);
+    if (cachedData) {
+      nodeData = cachedData;
+    } else {
+      nodeData = null;
+    }
+
     activeTab = (saved && saved.activeTab) ? saved.activeTab : 'rack';
     zoom = (saved && saved.zoom) ? saved.zoom : 1;
-    torchDirection = null;
+
+    // Respetar estado global de linterna si el usuario la tiene activa
+    const luzGlobal = window.FTTHLuzGlobal && window.FTTHLuzGlobal.getEstado();
+    if (luzGlobal && luzGlobal.activa) {
+      torchDirection = luzGlobal.direccion || 'right';
+      lampOn = true;
+    } else {
+      torchDirection = null;
+      lampOn = false;
+      activeTorchKeys = new Set();
+    }
+
     cablePositions = (saved && saved.cablePositions) ? saved.cablePositions : {};
     devicePositions = (saved && saved.devicePositions) ? saved.devicePositions : {};
     closedBuffers = new Set((saved && saved.closedBuffers) ? saved.closedBuffers : []);
@@ -1563,16 +2631,40 @@ const FTTHPopPapel = (() => {
     activeLineKey = null;
     connectionSelection = null;
     ensureModal().classList.remove('hidden');
-    render();
+
+    if (nodeData) {
+      adoptarLienzoServidor(nodeData);
+      render();
+      sincronizarLuzGlobal();
+      setTimeout(centrarLienzo, 30);
+    } else {
+      render();
+    }
+
     cargarNodo().catch(error => mostrarAviso(error.message, 'error'));
   }
-
   function cerrar() {
     if (modal) modal.classList.add('hidden');
     dragging = null;
   }
+  window.addEventListener('ftth:luz-actualizada', () => {
+    if (modal && !modal.classList.contains('hidden')) {
+      sincronizarLuzGlobal();
+    }
+  });
 
-  return { abrir, cerrar, toggleBufferUI };
+  window.addEventListener('ftth:luz-apagada', () => {
+    lampOn = false;
+    torchDirection = null;
+    activeTorchKeys = new Set();
+    if (modal) {
+      modal.classList.remove('torchlock', 'torching-left', 'torching-right');
+      modal.querySelectorAll('[data-action="lamp"]').forEach(b => b.classList.remove('is-on'));
+      modal.querySelectorAll('[data-tool="torch-left"], [data-tool="torch-right"]').forEach(b => b.classList.remove('is-active'));
+    }
+    dibujarConexiones();
+  });
+
+    return { abrir, cerrar, toggleBufferUI };
 })();
-
 window.FTTHPopPapel = FTTHPopPapel;
