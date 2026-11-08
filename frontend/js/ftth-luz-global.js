@@ -13,6 +13,7 @@ const FTTHLuzGlobal = (() => {
     items: [],            // Pasos o saltos de la traza
     cableIds: [],         // IDs de cables físicos para el mapa
     nodosIds: [],         // IDs de nodos por los que cruza
+    hilosIluminados: [],  // [{cableId, hiloNum}] fibra exacta por la que viaja la luz
     commOn: false,        // Modo "Ver Comunicación"
   };
 
@@ -111,10 +112,18 @@ const FTTHLuzGlobal = (() => {
     estado.items = info.items || [];
     estado.cableIds = (info.cableIds || []).map(Number).filter(Number.isFinite);
     estado.nodosIds = (info.nodosIds || []).map(Number).filter(Number.isFinite);
+    estado.litFibers = Array.isArray(info.litFibers) ? info.litFibers.map(Number) : [];
+    estado.litPorts = Array.isArray(info.litPorts) ? info.litPorts.map(Number) : [];
     // Hilo EXACTO de la traza: lo usan armario/cajas para no adivinar (antes caía al hilo 1)
     estado.cableId = info.cableId != null ? Number(info.cableId) : null;
     estado.hiloNum = info.hiloNum != null ? Number(info.hiloNum) : null;
     estado.fibraId = info.fibraId != null ? Number(info.fibraId) : null;
+    // Todos los hilos por los que viaja la luz (fibra exacta, no el cable completo)
+    estado.hilosIluminados = Array.isArray(info.hilosIluminados)
+      ? info.hilosIluminados
+          .map((h) => ({ cableId: Number(h && h.cableId), hiloNum: Number(h && h.hiloNum) }))
+          .filter((h) => Number.isFinite(h.cableId) && Number.isFinite(h.hiloNum))
+      : [];
     estado.fuente = info.fuente || null;   // 'caja' | 'armario'
 
     // 1. Mostrar ventana emergente global (visible sobre mapa y modales)
@@ -137,9 +146,12 @@ const FTTHLuzGlobal = (() => {
     estado.items = [];
     estado.cableIds = [];
     estado.nodosIds = [];
+    estado.litFibers = [];
+    estado.litPorts = [];
     estado.cableId = null;
     estado.hiloNum = null;
     estado.fibraId = null;
+    estado.hilosIluminados = [];
     estado.fuente = null;
 
     // 1. Ocultar ventana emergente
@@ -176,6 +188,7 @@ const FTTHLuzGlobal = (() => {
         cableIds: p.cableIds || [],
         cableId: p.cableId,
         hiloNum: p.hiloNum,
+        hilosIluminados: p.hilosIluminados || [],
         fuente: 'armario',
         items: p.items || []
       });

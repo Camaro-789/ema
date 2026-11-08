@@ -97,6 +97,14 @@ button,select,input{font-size:11px}
 .odf-strip .pn{display:flex;flex-direction:column;align-items:center;gap:2px}
 .odf-strip .pn span.n{font-size:7.5px;color:#aab2c0;font-weight:600}
 .odfx{margin:0 26px 14px;padding:32px 10px;background:#23262c;border:1px solid #000;box-shadow:inset 0 2px 5px rgba(0,0,0,.7)}
+/* Bandejas horizontales de Slots para OLTs modulares */
+.olt-slots-chassis{display:flex;flex-direction:column;gap:6px;margin:4px 30px 10px;padding:8px 10px;background:#23262c;border:1px solid #000;box-shadow:inset 0 2px 5px rgba(0,0,0,.7)}
+.olt-slot-tray{display:flex;align-items:center;background:#1a1c22;border:1px solid #3a4050;padding:4px 8px;gap:8px}
+.olt-slot-h{display:flex;align-items:center;gap:6px;font:700 8.5px/1 var(--mono);color:#38bdf8;min-width:140px;letter-spacing:.05em}
+.olt-slot-edit{background:none;border:none;cursor:pointer;color:#94a3b8;font-size:11px;padding:1px 4px;line-height:1}
+.olt-slot-edit:hover{color:#38bdf8}
+.olt-slot-ports{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:1}
+.olt-slot-empty{color:#64748b;font-size:8.5px;font-style:italic}
 .grid16{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px}
 .col{display:flex;flex-direction:column;align-items:stretch;min-width:0}
 .cell{border:1px solid #000;background:#fff;height:38px;padding:3px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;font-size:7.5px;font-weight:700;text-align:center;min-width:0;overflow:hidden}
@@ -545,6 +553,16 @@ body.torchlock .conn:not(.lit){opacity:.25}
 #torchWin .tw-h button{border:1px solid #fff;background:#f59e0b;color:#000;font-weight:800;font-size:9.5px;padding:3px 8px;cursor:pointer}
 #torchWin .tw-ic svg{background:#fff;padding:1px}
 #torchWin .tw-b{padding:8px 10px;display:flex;flex-direction:column;gap:3px}
+#torchWin .tw-steps{max-height:150px;overflow:auto;border:1px solid #ddd;background:#fafafa}
+#torchWin .tw-step{display:flex;gap:5px;align-items:flex-start;padding:3px 5px;border-bottom:1px solid #eee;line-height:1.25}
+#torchWin .tw-step i{font-style:normal;font-weight:800;color:#fff;background:#111;min-width:14px;text-align:center;font-size:9px;padding:0 3px;flex-shrink:0}
+#torchWin .tw-step span{font-size:8.5px;font-weight:800;letter-spacing:.03em;color:#fff;background:#64748b;padding:0 4px;flex-shrink:0}
+#torchWin .tw-step span.fus{background:#f59e0b;color:#000}
+#torchWin .tw-step em{font-style:normal;font-size:9.5px;color:#334155;word-break:break-word}
+.fusmark rect{fill:#f59e0b;stroke:#111;stroke-width:1.3}
+.fusmark text{font-size:8.5px;font-weight:800;fill:#b45309;paint-order:stroke;stroke:#fff;stroke-width:2.6}
+.conn.fus .tg{stroke-width:6.5;opacity:1}
+.conn.fus .core{stroke-width:3.4}
 #torchWin .tw-b small{color:#64748b;font-size:9px;text-transform:uppercase;letter-spacing:.05em}
 #torchWin .tw-b b{font-size:11px;word-break:break-word}#torchWin .tw-b em{font-style:normal;color:#555;font-size:10px}
 
@@ -634,6 +652,7 @@ body.torchlock .conn:not(.lit){opacity:.25}
 
 <script>
 const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const FIBER_COLORS=[
  {nombre:'Azul',hex:'#3b82f6',t:'#fff'},{nombre:'Naranja',hex:'#f97316',t:'#000'},{nombre:'Verde',hex:'#16a34a',t:'#fff'},{nombre:'Marrón',hex:'#92400e',t:'#fff'},
  {nombre:'Gris',hex:'#9ca3af',t:'#000'},{nombre:'Blanco',hex:'#ffffff',t:'#000'},{nombre:'Rojo',hex:'#ef4444',t:'#fff'},{nombre:'Negro',hex:'#111111',t:'#fff'},
@@ -902,6 +921,7 @@ function addConnGroup(svg,pts,c,r,glowId,startKey){
   g.appendChild(svgEl('path',{d,fill:'none',stroke:color,'stroke-width':commOn&&en?3.6:2.6,'stroke-linejoin':'round',class:'core'}));
   if(torchLock&&torchLock.ids.has(c.id)){
     g.classList.add('lit');
+    if(torchLock.fusionIds&&torchLock.fusionIds.has(c.id))g.classList.add('fus');   // empalme de fibra
     g.insertBefore(svgEl('path',{d,fill:'none',stroke:'#f59e0b','stroke-width':5,'stroke-linejoin':'round',opacity:.9,class:'tg'}),g.children[1]);
   }
   if(commOn&&!en)g.style.opacity='.28';                       // "Ver comunicación": lo que no tiene señal se atenúa
@@ -914,6 +934,13 @@ function addConnGroup(svg,pts,c,r,glowId,startKey){
     const t=svgEl('text',{x:m.x,y:m.y+3.2,'text-anchor':'middle'});t.textContent=txt;ch.appendChild(t);CHIPS.push(ch);
   }
   svg.appendChild(g);
+  /* Fusión (empalme de fibra) por donde pasa la luz: se marca con un rombo y su nombre */
+  if(torchLock&&torchLock.fusionIds&&torchLock.fusionIds.has(c.id)){
+    const m=midPoint(pts),mk=svgEl('g',{class:'fusmark',transform:`translate(${Math.round(m.x)},${Math.round(m.y)})`});
+    mk.appendChild(svgEl('rect',{x:-6.5,y:-6.5,width:13,height:13,transform:'rotate(45)'}));
+    const tt=svgEl('text',{x:0,y:-11,'text-anchor':'middle'});tt.textContent='FUSIÓN';mk.appendChild(tt);
+    svg.appendChild(mk);
+  }
 }
 const clearSvg=svg=>Array.from(svg.children).forEach(c=>{if(c.tagName!=='defs'&&c.id!=='liveLine')c.remove();});
 const isFast=c=>c.from.type==='SWITCH'||c.to.type==='SWITCH';
@@ -1051,17 +1078,71 @@ const SCR='<span class="scr tl"></span><span class="scr tr"></span><span class="
 const rail=(lbl,n)=>`<div class="rail"><span class="u">${lbl}</span><div class="hs">${'<i></i>'.repeat(Math.max(1,n)*2)}</div></div>`;
 const pwBtn=item=>'';   // el lápiz de potencia vive en el Panel dinámico y la Matriz
 const eqBtns=item=>`<span class="eqact">${pwBtn(item)}<button title="Mover a otro gabinete" onclick="moveEquipment(${item.id})">⇄</button><button title="Eliminar equipo" onclick="deleteEquipment(${item.id})">✕</button></span>`;
+function oltChassis(item,lbl,tag,over){
+  const H=`min-height:${item.tamano*44}px`;
+  const handle='<div class="handle"></div>';
+  const esModular = (item.formato === 'modular' || (item.slots_detalle && item.slots_detalle.length > 1) || item.tamano > 1);
+  const nSfp = Number.isFinite(Number(item.sfp)) ? Number(item.sfp) : 2;
+  const nRj45 = Number.isFinite(Number(item.rj45)) ? Number(item.rj45) : 0;
+  const hasMgmt = item.mgmt !== false;
+  const hasConsole = item.console !== false;
+
+  let up = '';
+  for(let i=1; i<=nSfp; i++) up += `<span class="portnum">${i}${rport(mkEp(item.id,'OLT',`SFP+ ${i}`))}</span>`;
+  for(let i=1; i<=nRj45; i++) up += `<span class="portnum">${i}${rport(mkEp(item.id,'OLT',`RJ45 ${i}`))}</span>`;
+  if(hasMgmt) up += `<span class="portnum" style="color:#38bdf8">M${rport(mkEp(item.id,'OLT','RJ45 MGMT'))}</span>`;
+  if(hasConsole) up += `<span class="portnum" style="color:#94a3b8">C${rport(mkEp(item.id,'OLT','RJ45 CONSOLE'))}</span>`;
+  const upSection = `<div class="pgrp"><span>UPLINK / CTRL</span>${up}</div>`;
+
+  if(!esModular){
+    // Formato Pizza-Box (Compacto 1U)
+    const nPon = Math.max(1, Number(item.pon)||8);
+    let portsPon = '';
+    for(let i=1; i<=nPon; i++) portsPon += rport(mkEp(item.id,'OLT',`PON ${i}`));
+    const ports = `<div class="pgrp"><span>PON (${nPon})</span>${portsPon}</div>${upSection}`;
+    return `<div class="eqp${over?' over':''}" style="${H}">${rail(lbl,item.tamano)}<div class="fp">${SCR}<div class="eb"><div style="display:flex;align-items:center">${handle}${tag}<span class="ename">${item.nombre}</span>${eqBadges(item)}${eqBtns(item)}</div><div class="well">${ports}</div></div></div>${rail('',item.tamano)}</div>`;
+  }
+
+  // Formato Modular con Bandejas Horizontales de Slots
+  const slots = (item.slots_detalle && item.slots_detalle.length) ? item.slots_detalle : [
+    { slot: 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 },
+    { slot: 2, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 }
+  ];
+
+  let traysHtml = '';
+  let ponGlobal = 1;
+  slots.forEach((s, idx) => {
+    const sNum = s.slot !== undefined ? s.slot : (idx + 1);
+    const sName = s.tarjeta || (s.puertos === 0 ? 'Vacío' : `Tarjeta ${sNum}`);
+    const sPuertos = Number(s.puertos) || 0;
+    let slotPorts = '';
+    for(let p=1; p<=sPuertos; p++){
+      slotPorts += rport(mkEp(item.id,'OLT',`PON ${ponGlobal}`));
+      ponGlobal++;
+    }
+    const editBtn = `<button class="olt-slot-edit" title="Editar propiedades del Slot ${sNum}" onclick="editOltSlot(${item.id}, ${idx})">✎</button>`;
+    traysHtml += `
+      <div class="olt-slot-tray">
+        <div class="olt-slot-h"><span>SLOT ${sNum} · ${esc(sName)}</span>${editBtn}</div>
+        <div class="olt-slot-ports">${slotPorts || '<span class="olt-slot-empty">Slot libre / sin tarjeta</span>'}</div>
+      </div>`;
+  });
+
+  return `<div class="eqp${over?' over':''}" style="${H}">${rail(lbl,item.tamano)}<div class="fp">${SCR}
+    <div class="eb" style="padding-bottom:4px"><div style="display:flex;align-items:center">${handle}${tag}<span class="ename">${item.nombre}</span>${eqBadges(item)}${eqBtns(item)}</div><div class="well">${upSection}</div></div>
+    <div class="olt-slots-chassis">${traysHtml}</div>
+  </div>${rail('',item.tamano)}</div>`;
+}
+
 function chassis(item,lbl,over){
   const H=`min-height:${item.tamano*44}px`,tag=`<span class="tag" style="background:${TYPE_COLOR[item.tipo]}">${item.tipo}</span>`;
   if(item.tipo==='ODF')return odfChassis(item,lbl,tag,over);
+  if(item.tipo==='OLT')return oltChassis(item,lbl,tag,over);
   let ports='';
-  if(item.tipo==='OLT'){const nPon=Math.max(1,Number(item.pon)||8),nSfp=Number.isFinite(Number(item.sfp))?Number(item.sfp):2,nRj45=Number.isFinite(Number(item.rj45))?Number(item.rj45):1;
-    for(let i=1;i<=nPon;i++)ports+=rport(mkEp(item.id,'OLT',`PON ${i}`));ports=`<div class="pgrp"><span>PON</span>${ports}</div>`;let up='';for(let i=1;i<=nSfp;i++)up+=`<span class="portnum">${i}${rport(mkEp(item.id,'OLT',`SFP+ ${i}`))}</span>`;for(let i=1;i<=nRj45;i++)up+=`<span class="portnum">${i}${rport(mkEp(item.id,'OLT',`RJ45 ${i}`))}</span>`;ports+=`<div class="pgrp"><span>UPLINK</span>${up}</div>`;}
-  else if(item.tipo==='SWITCH'){let r='',sf='';for(let i=1;i<=4;i++)sf+=`<span class="portnum">${i}${rport(mkEp(item.id,'SWITCH',`SFP+ ${i}`))}</span>`;for(let i=1;i<=8;i++)r+=`<span class="portnum">${i}${rport(mkEp(item.id,'SWITCH',`RJ45 ${i}`))}</span>`;ports=`<div class="pgrp"><span>SFP+</span>${sf}</div><div class="pgrp"><span>RJ45</span>${r}</div>`;}
+  if(item.tipo==='SWITCH'){let r='',sf='';for(let i=1;i<=4;i++)sf+=`<span class="portnum">${i}${rport(mkEp(item.id,'SWITCH',`SFP+ ${i}`))}</span>`;for(let i=1;i<=8;i++)r+=`<span class="portnum">${i}${rport(mkEp(item.id,'SWITCH',`RJ45 ${i}`))}</span>`;ports=`<div class="pgrp"><span>SFP+</span>${sf}</div><div class="pgrp"><span>RJ45</span>${r}</div>`;}
   else{let o='';for(let i=1;i<=splitN(item.id);i++)o+=rport(mkEp(item.id,'SPLITTER',`OUT ${i}`));
     ports=`<div class="pgrp"><span>IN</span>${rport(mkEp(item.id,'SPLITTER','IN'))}</div><div class="pgrp"><span>OUT</span>${o}</div>`;}
-  const handle=item.tipo==='OLT'?'<div class="handle"></div>':'';
-  return `<div class="eqp${over?' over':''}" style="${H}">${rail(lbl,item.tamano)}<div class="fp">${SCR}<div class="eb"><div style="display:flex;align-items:center">${handle}${tag}<span class="ename">${item.nombre}</span>${eqBadges(item)}${eqBtns(item)}</div><div class="well">${ports}</div></div></div>${rail('',item.tamano)}</div>`;
+  return `<div class="eqp${over?' over':''}" style="${H}">${rail(lbl,item.tamano)}<div class="fp">${SCR}<div class="eb"><div style="display:flex;align-items:center">${tag}<span class="ename">${item.nombre}</span>${eqBadges(item)}${eqBtns(item)}</div><div class="well">${ports}</div></div></div>${rail('',item.tamano)}</div>`;
 }
 /* Reparto de un ODF: bandejas × puertos por bandeja = total. Si el tipo no trae
    el reparto (tipos viejos) se deduce para no dejar puertos sin bandeja. */
@@ -1225,10 +1306,33 @@ function renderDyn(){
       }
       sub=`ODF · ${f}/${rep.total} enlazados · ${rep.total*2} puntos · ${rep.n}×${rep.por} · ${eq.tamano}U`;
     }else if(eq.tipo==='OLT'){
-      const nPon=Math.max(1,Number(eq.pon)||8),nSfp=Number.isFinite(Number(eq.sfp))?Number(eq.sfp):2,nRj45=Number.isFinite(Number(eq.rj45))?Number(eq.rj45):1;
-      for(let i=1;i<=nPon;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT',`PON ${i}`),'left')}<span class="lbl">PON ${i}</span></div>`;
+      const esMod = (eq.formato === 'modular' || (eq.slots_detalle && eq.slots_detalle.length > 1) || eq.tamano > 1);
+      const nPon = Math.max(1, Number(eq.pon)||8), nSfp = Number.isFinite(Number(eq.sfp))?Number(eq.sfp):2, nRj45 = Number.isFinite(Number(eq.rj45))?Number(eq.rj45):0;
+      const hasMgmt = eq.mgmt !== false, hasConsole = eq.console !== false;
+
+      if(!esMod){
+        for(let i=1;i<=nPon;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT',`PON ${i}`),'left')}<span class="lbl">PON ${i}</span></div>`;
+      } else {
+        const slots = (eq.slots_detalle && eq.slots_detalle.length) ? eq.slots_detalle : [
+          { slot: 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 },
+          { slot: 2, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 }
+        ];
+        let pGlobal = 1;
+        slots.forEach((s, sIdx) => {
+          const sNum = s.slot !== undefined ? s.slot : (sIdx + 1);
+          const sName = s.tarjeta || (s.puertos === 0 ? 'Vacío' : `Tarjeta ${sNum}`);
+          const sPuertos = Number(s.puertos) || 0;
+          body += `<div class="dband" style="background:#1e293b; color:#38bdf8; justify-content:space-between"><span>SLOT ${sNum} · ${esc(sName)}</span><span class="n">${sPuertos} PON <button class="olt-slot-edit" onclick="editOltSlot(${eq.id}, ${sIdx})">✎</button></span></div>`;
+          for(let p=1; p<=sPuertos; p++){
+            body += `<div class="drow">${dport(mkEp(eq.id,'OLT',`PON ${pGlobal}`),'left')}<span class="lbl">Slot ${sNum} · PON ${pGlobal}</span></div>`;
+            pGlobal++;
+          }
+        });
+      }
       for(let i=1;i<=nSfp;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT',`SFP+ ${i}`),'left')}<span class="lbl">SFP+ ${i} · uplink</span></div>`;
       for(let i=1;i<=nRj45;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT',`RJ45 ${i}`),'left')}<span class="lbl">RJ45 ${i} · datos</span></div>`;
+      if(hasMgmt)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT','RJ45 MGMT'),'left')}<span class="lbl" style="color:#38bdf8">RJ45 MGMT · out-of-band</span></div>`;
+      if(hasConsole)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT','RJ45 CONSOLE'),'left')}<span class="lbl" style="color:#94a3b8">RJ45 CONSOLE · CLI</span></div>`;
     }
     else if(eq.tipo==='SWITCH'){for(let i=1;i<=4;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'SWITCH',`SFP+ ${i}`),'left')}<span class="lbl"><b class="numtag">${i}</b> SFP+ ${i}</span></div>`;for(let i=1;i<=8;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'SWITCH',`RJ45 ${i}`),'left')}<span class="lbl"><b class="numtag">${i}</b> RJ45 ${i}</span></div>`;}
     else{for(let i=1;i<=splitN(eq.id);i++)body+=`<div class="drow">${i===1?dport(mkEp(eq.id,'SPLITTER','IN'),'left'):''}<span class="lbl">${i===1?'IN':''}</span><span class="lbl r">OUT ${i}</span>${dport(mkEp(eq.id,'SPLITTER',`OUT ${i}`),'right')}</div>`;}
@@ -1500,23 +1604,77 @@ function setTorch(d){
   document.body.classList.toggle('torching',!!torch.dir);
 }
 const partnersOf=ep=>ep.type==='ODF'?[oppFace(ep)]:ep.type==='SPLITTER'?(ep.port==='IN'?Array.from({length:splitN(ep.eqId)},(_,i)=>mkEp(ep.eqId,'SPLITTER',`OUT ${i+1}`)):[mkEp(ep.eqId,'SPLITTER','IN')]):[];
+/* Nombres con el color del hilo, para que el recorrido de la luz se lea completo */
+const epLuz=ep=>{
+  if(ep.type==='CABLE'){
+    const k=cableById(ep.eqId),m=/(\d+)/.exec(String(ep.port));
+    if(k&&m){const h=hiloInfo(k,Number(m[1])-1);return `${k.nombre} · Hilo ${m[1]}${h&&h.nombre?' · '+h.nombre:''}`;}
+  }
+  return epLabel(ep);
+};
+/* ── PASAR LUZ **EXACTO** ─────────────────────────────────────────────────────
+   La luz sale del punto pulsado y recorre SOLO esa fibra:
+     · sus fusiones (las conexiones del dibujo),
+     · el paso interno del ODF (cara A ⇄ cara B),
+     · el paso del splitter (IN ⇄ OUT, en cualquier sentido).
+   No se ilumina la trazabilidad entera: si el hilo termina en una caja sin
+   empalme, la luz se apaga ahí. De cada tramo se guarda si es FUSIÓN o
+   CONECTOR para poder resaltar la fusión en el dibujo. */
 function torchFill(L){
-  L.items=pulseItems().filter(i=>L.roots.has(i.root));
-  L.ids=new Set(L.items.map(i=>i.cid));L.eps=new Set();L.eqIds=new Set();L.cableIds=new Set();L.cabIds=new Set();
-  const addEp=k=>{const e=EP.get(k);if(!e)return;L.eps.add(k);if(e.type==='CABLE'){L.cableIds.add(String(e.eqId));const kb=cableById(e.eqId);if(kb)L.cabIds.add(kb.cabId);}else{L.eqIds.add(String(e.eqId));const q=eqOf(e);if(q)L.cabIds.add(q.cabId);}};
-  L.items.forEach(i=>{addEp(i.src);addEp(i.dst);});
-  L.eps.forEach(k=>{partnersOf(EP.get(k)).forEach(pp=>{const pc=connOf(pp);if(pc&&L.ids.has(pc.id))L.eps.add(pp.key);});});
-  const oi=L.items.find(i=>i.cid===L.originCid),oc=connections.find(c=>c.id===L.originCid);L.origin=oc?epLabel(oc.from):'—';
+  const vistos=new Set(),vconn=new Set(),vpaso=new Set(),cola=[...(L.seeds||[])];
+  L.items=[];L.ids=new Set();L.eps=new Set();L.eqIds=new Set();L.cableIds=new Set();L.cabIds=new Set();
+  L.hilos=new Set();L.fusionIds=new Set();L.pasos=[];
+  const empuja=k=>{if(k&&!vistos.has(k))cola.push(k);};
+  const paso=(a,b,tipo,txt)=>{const kk=[a,b].sort().join('~');if(vpaso.has(kk))return;vpaso.add(kk);L.pasos.push({tipo,txt});};
+  while(cola.length){
+    const key=cola.shift();if(vistos.has(key))continue;vistos.add(key);
+    const ep=EP.get(key);if(!ep)continue;
+    L.eps.add(key);
+    if(ep.type==='CABLE'){
+      L.cableIds.add(String(ep.eqId));
+      const m=/(\d+)/.exec(String(ep.port));if(m)L.hilos.add(String(ep.eqId)+':'+Number(m[1]));
+      const kb=cableById(ep.eqId);if(kb)L.cabIds.add(kb.cabId);
+    }else{
+      L.eqIds.add(String(ep.eqId));const q=eqOf(ep);if(q)L.cabIds.add(q.cabId);
+      const nom=q?q.nombre:ep.type;
+      partnersOf(ep).forEach(pp=>{                       // ODF A⇄B · splitter IN⇄OUT
+        if(!connOf(pp))return;                           // el otro lado no tiene fibra: la luz se queda aquí
+        paso(key,pp.key,ep.type==='ODF'?'ODF':'SPLITTER',
+          ep.type==='ODF'?`${nom} · P${ep.port} · cara A ⇄ cara B`:`${nom} · ${ep.port} ⇄ ${pp.port}`);
+        empuja(pp.key);
+      });
+    }
+    connections.forEach(c=>{
+      if(c.from.key!==key&&c.to.key!==key)return;
+      const otro=c.from.key===key?c.to:c.from;
+      if(!vconn.has(c.id)){
+        vconn.add(c.id);L.ids.add(c.id);
+        const fus=ep.type==='CABLE'||otro.type==='CABLE';   // se empalma una fibra → FUSIÓN
+        if(fus)L.fusionIds.add(c.id);
+        L.items.push({cid:c.id,src:c.from.key,dst:c.to.key,root:c.id});
+        paso(key,otro.key,fus?'FUSIÓN':'CONECTOR',`${epLuz(ep)} ⇄ ${epLuz(otro)}`);
+      }
+      empuja(otro.key);
+    });
+  }
+  const all=pulseItems(),roots=new Set();
+  L.items.forEach(i=>{const it=all.find(x=>x.cid===i.cid);if(it)roots.add(it.root);});
+  L.roots=roots;
+  const oc=connections.find(c=>c.origin&&L.eps.has(c.from.key));
+  L.originCid=oc?oc.id:null;
 }
 function torchSetLock(target){
-  const cids=[];
-  if(target.cid)cids.push(target.cid);
-  else{const c=connOf(target.ep);if(c)cids.push(c.id);partnersOf(target.ep).forEach(pp=>{const pc=connOf(pp);if(pc)cids.push(pc.id);});}
-  const all=pulseItems(),roots=new Set();
-  cids.forEach(id=>{const it=all.find(x=>x.cid===id);if(it)roots.add(it.root);});
-  if(!roots.size){toast('Ese elemento no pertenece a una trazabilidad con origen: no hay desde dónde enviar la luz.','err');return;}
-  const label=target.cid?(()=>{const c=connections.find(x=>x.id===target.cid);return 'Línea · '+epLabel(c.from)+' ⇄ '+epLabel(c.to);})():(()=>{const e=target.ep;return (e.type==='CABLE'?'Hilo · ':'Puerto · ')+epLabel(e);})();
-  const L={label,roots,originCid:[...roots][0]};torchFill(L);torchLock=L;
+  const seeds=[];let label='';
+  if(target.cid){
+    const c=connections.find(x=>x.id===target.cid);if(!c)return;
+    seeds.push(c.from.key,c.to.key);label='Tramo · '+epLuz(c.from)+' ⇄ '+epLuz(c.to);
+  }else if(target.ep){
+    seeds.push(target.ep.key);label=(target.ep.type==='CABLE'?'Hilo · ':'Punto · ')+epLuz(target.ep);
+  }
+  if(!seeds.length)return;
+  const L={label,seeds};torchFill(L);
+  if(!L.ids.size&&!L.cableIds.size){toast('Ese punto no tiene fibra conectada: no hay por dónde pasar la luz.','err');return;}
+  L.origin=label;torchLock=L;
   L.cableIds.forEach(id=>matrixOpenPanels.add('cable-'+id));L.eqIds.forEach(id=>matrixOpenPanels.add(id));L.cabIds.forEach(id=>matrixOpenCabs.add(id));
   updateUI();
 }
@@ -1524,17 +1682,22 @@ function torchClear(){torchLock=null;updateUI();}
 function torchSanitize(){
   if(!torchLock)return;
   torchFill(torchLock);
-  if(!torchLock.ids.size)torchLock=null;
+  if(!torchLock.ids.size&&!torchLock.cableIds.size)torchLock=null;
 }
 const torchTrace=t=>!!(torchLock&&t.connIds.some(id=>torchLock.ids.has(id)));
 const tl=ep=>torchLock&&torchLock.eps.has(ep.key)?' tlit':'';
+const pasosHtml=L=>{
+  const list=(L.pasos||[]);
+  if(!list.length)return '<div class="tw-step"><em>Sin empalmes: la luz no pasa de este punto.</em></div>';
+  return list.map((p,i)=>`<div class="tw-step"><i>${i+1}</i><span class="${p.tipo==='FUSIÓN'?'fus':(p.tipo==='CONECTOR'?'con':'')}">${escapeMatrixText(p.tipo)}</span><em>${escapeMatrixText(p.txt)}</em></div>`).join('');
+};
 function renderTorchWin(){
   let w=$('torchWin');if(!w){w=document.createElement('div');w.id='torchWin';document.body.appendChild(w);}
   document.body.classList.toggle('torchlock',!!torchLock);
   if(!torchLock){w.classList.add('hidden');return;}
   const L=torchLock;
   w.classList.remove('hidden');
-  w.innerHTML=`<div class="tw-h"><span class="tw-ic">${torchSvg('R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · ORIGEN → FINAL</b><button onclick="torchClear()" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Elemento seleccionado</small><b>${escapeMatrixText(L.label)}</b><small>Sale desde el origen</small><b>${escapeMatrixText(L.origin)}</b>${(()=>{const d=chainDirection([...L.roots][0]);return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${L.eqIds.size+L.cableIds.size} equipo(s)/cable(s) · ${L.cabIds.size} gabinete(s)</em></div>`;
+  w.innerHTML=`<div class="tw-h"><span class="tw-ic">${torchSvg('R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · TRAMO EXACTO</b><button onclick="torchClear()" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Punto pulsado</small><b>${escapeMatrixText(L.label)}</b><small>Recorrido de la luz (solo esta fibra)</small><div class="tw-steps">${pasosHtml(L)}</div>${(()=>{const r=L.roots&&L.roots.size?[...L.roots][0]:null;const d=r!=null?chainDirection(r):null;return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${(L.fusionIds||new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)</em></div>`;
   lightEnsure();
 }
 function applyTorchMarks(){
@@ -1810,11 +1973,34 @@ function matrixEquipmentCard(eq){
     ports=`<div class="mx-face"><h4>CARA A · EQUIPOS</h4>${a}</div><div class="mx-face"><h4>CARA B · CABLES</h4>${b}</div>`;
     subtitle=`${rep.total} puertos · ${rep.n}×${rep.por} por cara · ${rep.total*2} puntos · ${eq.tamano}U`;
   }else if(eq.tipo==='OLT'){
-    const nPon=Math.max(1,Number(eq.pon)||8),nSfp=Number.isFinite(Number(eq.sfp))?Number(eq.sfp):2,nRj45=Number.isFinite(Number(eq.rj45))?Number(eq.rj45):1;
-    for(let i=1;i<=nPon;i++)ports+=matrixPort(mkEp(eq.id,'OLT',`PON ${i}`),`PON ${i} · origen`);
+    const esMod = (eq.formato === 'modular' || (eq.slots_detalle && eq.slots_detalle.length > 1) || eq.tamano > 1);
+    const nPon = Math.max(1, Number(eq.pon)||8), nSfp = Number.isFinite(Number(eq.sfp))?Number(eq.sfp):2, nRj45 = Number.isFinite(Number(eq.rj45))?Number(eq.rj45):0;
+    const hasMgmt = eq.mgmt !== false, hasConsole = eq.console !== false;
+
+    if(!esMod){
+      for(let i=1;i<=nPon;i++)ports+=matrixPort(mkEp(eq.id,'OLT',`PON ${i}`),`PON ${i} · origen`);
+    } else {
+      const slots = (eq.slots_detalle && eq.slots_detalle.length) ? eq.slots_detalle : [
+        { slot: 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 },
+        { slot: 2, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 }
+      ];
+      let pGlobal = 1;
+      slots.forEach((s, sIdx) => {
+        const sNum = s.slot !== undefined ? s.slot : (sIdx + 1);
+        const sName = s.tarjeta || (s.puertos === 0 ? 'Vacío' : `Tarjeta ${sNum}`);
+        const sPuertos = Number(s.puertos) || 0;
+        ports += `<div style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; padding:3px 6px; background:#1e293b; color:#38bdf8; font:700 9px var(--mono); margin-top:4px"><span>SLOT ${sNum} · ${esc(sName)} (${sPuertos} PON)</span><button class="olt-slot-edit" onclick="editOltSlot(${eq.id}, ${sIdx})">✎</button></div>`;
+        for(let p=1; p<=sPuertos; p++){
+          ports += matrixPort(mkEp(eq.id,'OLT',`PON ${pGlobal}`),`Slot ${sNum} · PON ${pGlobal}`);
+          pGlobal++;
+        }
+      });
+    }
     for(let i=1;i<=nSfp;i++)ports+=matrixPort(mkEp(eq.id,'OLT',`SFP+ ${i}`),`SFP+ ${i} · uplink`);
     for(let i=1;i<=nRj45;i++)ports+=matrixPort(mkEp(eq.id,'OLT',`RJ45 ${i}`),`RJ45 ${i} · datos`);
-    subtitle=`${nPon} PON · ${nSfp} SFP+ uplink · ${nRj45} RJ45 datos`;
+    if(hasMgmt)ports+=matrixPort(mkEp(eq.id,'OLT','RJ45 MGMT'),'RJ45 MGMT · out-of-band');
+    if(hasConsole)ports+=matrixPort(mkEp(eq.id,'OLT','RJ45 CONSOLE'),'RJ45 CONSOLE · CLI');
+    subtitle=`${nPon} PON · ${nSfp} SFP+ uplink · ${nRj45} RJ45 datos${esMod ? ' · Modular' : ''}`;
   }else if(eq.tipo==='SWITCH'){
     let sf='',rj='';
     for(let i=1;i<=4;i++)sf+=matrixPort(mkEp(eq.id,'SWITCH',`SFP+ ${i}`),`SFP+ ${i}`);
@@ -2250,24 +2436,49 @@ function openEditModal(id){
   const eq=eqById(id);if(!eq)return;const esc=escapeMatrixText;
   const ports=powerPorts(eq);
   const sp=eq.tipo==='SPLITTER';
+  const isOlt=eq.tipo==='OLT';
   const splitHtml=sp?`<div class="ed-sec"><b>Splitter</b>
     <div><label>Clase</label><select id="edClase">${Object.entries(SPLIT_CLASS).map(([k,v])=>`<option value="${k}" ${eq.clase===k?'selected':''}>${v}</option>`).join('')}</select></div>
     <div><label>Modelo (balanceado)</label><select id="edRatio">${SPLIT_MODELS.map(n=>`<option value="${n}" ${eq.ratio===n?'selected':''}>1:${n} · ${SPLIT_LOSS[n].toFixed(1)} dB predefinidos</option>`).join('')}</select></div>
     <div><label>Atenuación / pérdida (dB) <small id="edLossHint"></small></label><div style="display:flex;gap:6px"><input id="edLoss" type="number" step="0.1" min="0" max="40" value="${splitLoss(eq.id)}" style="flex:1"><button type="button" class="btn sm" id="edLossReset">RESTAURAR</button></div></div>
     <div><label>Nota / observaciones</label><textarea id="edNota" rows="2" style="border:1px solid #000;padding:6px;font:inherit">${esc(eq.nota||'')}</textarea></div></div>`:'';
+  const oltHtml=isOlt?`<div class="ed-sec"><b>Plantilla / Tipo de OLT</b>
+    <div><label>Tipo de OLT (Tipos de Objetos)</label>
+      <select id="edOltTipo" style="width:100%;border:1px solid #000;padding:6px;font-size:11px;">
+        <option value="">(Cargando tipos de OLT...)</option>
+      </select>
+    </div>
+  </div>`:'';
   const pwHtml=ports.length?`<div class="ed-sec"><b>Potencia de salida (dBm)</b><small style="color:#555">TX con la que cada puerto inicia una trazabilidad (−40 a +10 dBm).</small>${ports.map(ep=>`<label class="pwr-row"><b>${esc(ep.port)}</b><span>${portInfo(ep).kind==='PON'?'PON · acceso':'SFP · enlace'}</span><input type="number" step="0.1" min="-40" max="10" data-k="${ep.key}" value="${getTx(ep)}"><i>dBm</i></label>`).join('')}</div>`:'';
   openDynModal(`<div class="modal" style="width:470px;max-height:90vh;overflow:auto"><h2><span>✎ Editar · ${esc(eq.nombre)}</span><span style="cursor:pointer" onclick="closeDynModal()">✕</span></h2><div class="bd" style="gap:10px">
     <div><label>Nombre</label><input id="edNombre" value="${esc(eq.nombre)}"></div>
     <div><label>Etiqueta</label><input id="edEtiqueta" value="${esc(eq.etiqueta||'')}" placeholder="Ej. Nodo Norte"></div>
     <div><label>Estado</label><select id="edEstado">${ESTADOS.map(x=>`<option ${eq.estado===x?'selected':''}>${x}</option>`).join('')}</select></div>
-    ${splitHtml}${pwHtml}</div><div class="ft"><button class="btn" id="edNo">CANCELAR</button><button class="btn dark" id="edOk">GUARDAR</button></div></div>`);
+    ${oltHtml}${splitHtml}${pwHtml}</div><div class="ft"><button class="btn" id="edNo">CANCELAR</button><button class="btn dark" id="edOk">GUARDAR</button></div></div>`);
+  if(isOlt){
+    cargarCatalogoParaTipo('olt').then(list=>{
+      const sel=$('edOltTipo');
+      if(!sel)return;
+      const curTipoId = eq.tipo_id || eq.mapoltTipoId;
+      if(list&&list.length){
+        sel.innerHTML=list.map(item=>{
+          const p=item.propiedades||{};
+          const selAttr=(String(item.id)===String(curTipoId))?'selected':'';
+          const det=` (${p.puertos_pon||8} PON, ${p.puertos_sfp!==undefined?p.puertos_sfp:2} SFP · ${p.tamano||1}U)`;
+          return `<option value="${item.id}" ${selAttr}>${escapeMatrixText(item.nombre_id||p.codigo||('Tipo #'+item.id))}${det}</option>`;
+        }).join('');
+      } else {
+        sel.innerHTML='<option value="">(No hay plantillas de OLT en catálogo)</option>';
+      }
+    });
+  }
   if(sp){
     const hint=()=>{$('edLossHint').textContent=`(predefinido 1:${$('edRatio').value} = ${SPLIT_LOSS[$('edRatio').value].toFixed(1)} dB)`;};
     hint();$('edRatio').onchange=()=>{$('edLoss').value=SPLIT_LOSS[$('edRatio').value];hint();};
     $('edLossReset').onclick=()=>{$('edLoss').value=SPLIT_LOSS[$('edRatio').value];};
   }
   $('edNo').onclick=closeDynModal;
-  $('edOk').onclick=()=>{
+  $('edOk').onclick=async ()=>{
     const nombre=$('edNombre').value.trim();if(!nombre){toast('El nombre no puede estar vacío.','err');return;}
     if(sp){
       const ratio=parseInt($('edRatio').value),clase=$('edClase').value,loss=parseFloat($('edLoss').value);
@@ -2280,6 +2491,61 @@ function openEditModal(id){
     }
     document.querySelectorAll('#dynModal input[data-k]').forEach(i=>{const v=parseFloat(i.value);if(!isNaN(v)&&v>=-40&&v<=10)originTx[i.dataset.k]=v;});
     eq.nombre=nombre;eq.etiqueta=$('edEtiqueta').value.trim();eq.estado=$('edEstado').value;
+
+    let nuevoTipoId = null;
+    if(isOlt && $('edOltTipo') && $('edOltTipo').value){
+      const elegido = Number($('edOltTipo').value);
+      if(elegido && elegido !== Number(eq.tipo_id || eq.mapoltTipoId)){
+        // El servidor decide primero: si rechaza (puertos conectados incompatibles) no se cambia nada.
+        const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
+        if(popId && window.parent && window.parent.fetch){
+          try{
+            const r = await window.parent.fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ tipo_id: elegido })
+            });
+            if(!r.ok){
+              const d = await r.json().catch(()=>({}));
+              toast(d.mensaje_es || d.detail || 'No se pudo cambiar el tipo de OLT.','err');
+              return;
+            }
+          }catch(err){ toast('No se pudo cambiar el tipo de OLT: '+err.message,'err'); return; }
+        }
+        nuevoTipoId = elegido;
+        eq.tipo_id = elegido;
+        eq.mapoltTipoId = elegido;
+        const list=(window.catalogTypes&&window.catalogTypes['olt'])||[];
+        const tObj=list.find(x=>Number(x.id)===elegido);
+        if(tObj){
+          const p=tObj.propiedades||{};
+          eq.tamano=Number(p.tamano||1);
+          eq.formato=p.formato||(eq.tamano>1?'modular':'compacto');
+          eq.slots_detalle=p.slots_detalle||null;
+          eq.slots=Number(p.slots)||(Array.isArray(p.slots_detalle)?p.slots_detalle.length:1);
+          eq.pon=Number(p.puertos_pon)||(eq.slots_detalle?eq.slots_detalle.reduce((a,b)=>a+(Number(b.puertos)||0),0):8);
+          eq.sfp=p.puertos_sfp!==undefined?Number(p.puertos_sfp):2;
+          eq.rj45=p.puertos_rj45_datos!==undefined?Number(p.puertos_rj45_datos):0;
+          eq.mgmt=p.puerto_mgmt!==undefined?Boolean(p.puerto_mgmt):true;
+          eq.console=p.puerto_console!==undefined?Boolean(p.puerto_console):true;
+        }
+      }
+    }
+
+    // Persistir nombre/etiqueta/estado si estamos en MapOLT
+    if(window.parent && window.parent.fetch){
+      const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
+      if(popId && eq.id){
+        try{
+          await window.parent.fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nombre: eq.nombre, etiqueta: eq.etiqueta, estado: eq.estado })
+          });
+        }catch(err){ console.warn('Error al persistir cambios del equipo:', err); }
+      }
+    }
+
     closeDynModal();updateUI();toast(`${nombre} actualizado.`);
   };
 }
@@ -2431,6 +2697,80 @@ function toggleComm(){
   b.textContent=commOn?'VER COMUNICACIÓN ✓':'VER COMUNICACIÓN';b.classList.toggle('dark',commOn);
   renderCommLegend();redraw();lightEnsure();
 }
+function editOltSlot(eqId, slotIdx){
+  const eq = equipmentData.find(e => Number(e.id) === Number(eqId));
+  if(!eq) return;
+  const slots = (eq.slots_detalle && eq.slots_detalle.length) ? eq.slots_detalle : [
+    { slot: 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 },
+    { slot: 2, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 }
+  ];
+  const s = slots[slotIdx] || { slot: slotIdx + 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 };
+  const sNum = s.slot !== undefined ? s.slot : (slotIdx + 1);
+
+  const prevModal = $('editSlotModal');
+  if(prevModal) prevModal.remove();
+
+  const m = document.createElement('div');
+  m.id = 'editSlotModal';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:9999;display:flex;align-items:center;justify-content:center;';
+  m.innerHTML = `
+    <div style="background:#fff;border:2px solid #000;box-shadow:8px 8px 0 rgba(0,0,0,0.4);width:320px;padding:16px;">
+      <h3 style="font-size:13px;font-weight:700;margin-bottom:12px;border-bottom:1px solid #ddd;padding-bottom:6px;">Editar Propiedades Slot ${sNum}</h3>
+      <div style="margin-bottom:10px;">
+        <label style="display:block;font-size:10px;font-weight:700;color:#555;margin-bottom:3px;">Tarjeta / Modelo:</label>
+        <input type="text" id="slotTarjetaInput" value="${escapeMatrixText(s.tarjeta || 'GTGH 16P')}" style="width:100%;border:1px solid #000;padding:5px 7px;font-size:11px;">
+      </div>
+      <div style="margin-bottom:10px;">
+        <label style="display:block;font-size:10px;font-weight:700;color:#555;margin-bottom:3px;">Puertos PON del Slot:</label>
+        <input type="number" id="slotPuertosInput" value="${s.puertos !== undefined ? s.puertos : 16}" min="0" max="64" style="width:100%;border:1px solid #000;padding:5px 7px;font-size:11px;">
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="display:block;font-size:10px;font-weight:700;color:#555;margin-bottom:3px;">Potencia TX estándar (dBm):</label>
+        <input type="number" id="slotPotenciaInput" step="0.1" value="${s.potencia !== undefined ? s.potencia : 6}" style="width:100%;border:1px solid #000;padding:5px 7px;font-size:11px;">
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn sm" onclick="$('editSlotModal').remove()">Cancelar</button>
+        <button class="btn sm dark" id="btnGuardarSlot">Guardar Slot</button>
+      </div>
+    </div>`;
+  document.body.appendChild(m);
+
+  $('btnGuardarSlot').onclick = async () => {
+    const nuevaTarjeta = ($('slotTarjetaInput').value || '').trim() || 'Vacío';
+    const nuevosPuertos = Math.max(0, parseInt($('slotPuertosInput').value, 10) || 0);
+    const nuevaPotencia = parseFloat($('slotPotenciaInput').value) || 6;
+
+    s.tarjeta = nuevaTarjeta;
+    s.puertos = nuevosPuertos;
+    s.potencia = nuevaPotencia;
+    slots[slotIdx] = s;
+    eq.slots_detalle = slots;
+
+    // Recalcular el total de PON del equipo
+    let suma = 0;
+    slots.forEach(x => { suma += (Number(x.puertos) || 0); });
+    eq.pon = suma;
+
+    // Persistir si estamos bajo el puente MapOLT
+    if(window.parent && window.parent.fetch){
+      const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
+      if(popId && eq.id){
+        try{
+          await window.parent.fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slots_detalle: slots })
+          });
+        }catch(err){ console.warn('No se pudo sincronizar el slot con el backend:', err); }
+      }
+    }
+
+    $('editSlotModal').remove();
+    updateUI();
+    toast(`Slot ${sNum} actualizado: ${nuevaTarjeta} (${nuevosPuertos} PON)`);
+  };
+}
+
 ['eqTipo','eqClase','eqRatio'].forEach(id=>$(id).addEventListener('change',()=>{if(id!=='eqTipo'&&$('eqTipo').value==='SPLITTER')$('eqNombre').value=splitName($('eqClase').value,$('eqRatio').value);syncAddModal();}));
 window.onload=()=>{switchView('rack');updateUI();};
 </script>

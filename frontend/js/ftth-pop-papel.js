@@ -36,6 +36,7 @@ const FTTHPopPapel = (() => {
   let activeLineKey = null;
   let activeTool = null;
   let activeTorchKeys = new Set();
+  let activeTorchTrace = null;
   let commOn = false;
   const nodeCache = new Map();
   let cachedCatalogPromise = null;
@@ -268,7 +269,7 @@ const FTTHPopPapel = (() => {
         catalogTypes[categoria] = tipos;
         catalogos[categoria === 'switches' ? 'switch' : categoria] = tipos[0] || {};
       }
-      return { ...nodo, armario_id: current.id, armario_nombre: current.tipoNombre || `Armario #${current.id}`, catalogos };
+      return { ...nodo, armario_id: current.id, armario_nombre: current.tipoNombre || `Armario #${current.id}`, catalogTypes, catalogos };
     }
     async function enviarDatosV25() {
       if (!v25Frame || !v25Frame.contentWindow) return;
@@ -299,6 +300,9 @@ const FTTHPopPapel = (() => {
               potencia: payload.potVal,
               color: payload.color || '#22c55e',
               cableIds: payload.cableIds || [],
+              cableId: payload.cableId,
+              hiloNum: payload.hiloNum,
+              hilosIluminados: payload.hilosIluminados || [],
               items: payload.items || []
             });
           }
@@ -915,9 +919,11 @@ const FTTHPopPapel = (() => {
       if (torchDirection) {
         const trace = trazarRutaOptica(point, torchDirection);
         if (trace) {
+          activeTorchTrace = trace;
           activeTorchKeys = trace.connKeys;
           if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(trace);
           dibujarConexiones();
+          consultarContinuidadExterna(trace);
           return;
         }
       }
@@ -928,6 +934,7 @@ const FTTHPopPapel = (() => {
         torchDirection = null;
         lampOn = false;
         activeTorchKeys = new Set();
+        activeTorchTrace = null;
         if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.apagar();
       } else {
         torchDirection = 'right';
@@ -995,6 +1002,7 @@ const FTTHPopPapel = (() => {
         modal.classList.toggle('torching-right', torchDirection === 'right');
         if (!torchDirection) {
           activeTorchKeys = new Set();
+          activeTorchTrace = null;
           if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.apagar();
         }
         dibujarConexiones();
@@ -1014,15 +1022,17 @@ const FTTHPopPapel = (() => {
           return;
         }
         if (torchDirection) {
-          const portOrRow = event.target.closest('[data-port-type], .pop-paper-cable-row, .pop-paper-cable-port, .pop-paper-port, path[data-conn-key], .conn-handle-wrap') || (event.target.parentElement && event.target.parentElement.querySelector && event.target.parentElement.querySelector('[data-port-type]'));
+          const portOrRow = event.target.closest('[data-port-type], .pop-paper-cable-row, .pop-paper-cable-port, .pop-paper-port, path[data-conn-key], .conn-hit, .conn-handle-wrap');
           if (portOrRow) {
             event.preventDefault();
             event.stopPropagation();
             const trace = trazarRutaOptica(portOrRow, torchDirection);
             if (trace) {
+              activeTorchTrace = trace;
               activeTorchKeys = trace.connKeys;
               if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(trace);
               dibujarConexiones();
+              consultarContinuidadExterna(trace);
             }
             return;
           }
@@ -1596,6 +1606,7 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       lampOn = false;
       torchDirection = null;
       activeTorchKeys = new Set();
+      activeTorchTrace = null;
       if (modal) {
         modal.classList.remove('torchlock', 'torching-left', 'torching-right');
         modal.querySelectorAll('[data-action="lamp"]').forEach(b => b.classList.remove('is-on'));
@@ -1611,6 +1622,7 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     const cableIdsLuz = new Set((luz.cableIds || []).map(Number).filter(Number.isFinite));
     const hilos = nodeData.hilos || [];
     activeTorchKeys = new Set();
+    activeTorchTrace = null;
 
     // Selección del hilo EXACTO (por id de fibra o por cable + número de hilo).
     // Antes se comparaba texto con includes('hilo 1') y, si no casaba, se tomaba
@@ -1635,9 +1647,16 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
 
     if (hiloSeleccionado) {
       const trace = trazarRutaOptica(null, torchDirection, hiloSeleccionado.fibra_id || hiloSeleccionado.id);
-      if (trace && trace.connKeys) {
-        activeTorchKeys = trace.connKeys;
+      if (trace) {
+        activeTorchTrace = trace;
+        activeTorchKeys = trace.connKeys || new Set();
       }
+    } else if (luz.litFibers || luz.litPorts) {
+      activeTorchTrace = {
+        litFibers: luz.litFibers || [],
+        litPorts: luz.litPorts || [],
+        connKeys: new Set(),
+      };
     }
 
     if (modal) {
@@ -1662,7 +1681,6 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
   function trazarRutaOptica(targetEl, dir, explicitFid = null, explicitPid = null) {
     if (!nodeData) return null;
     if (!targetEl && !explicitFid && !explicitPid) return null;
-    if (!targetEl || !nodeData) return null;
     const hilos = nodeData.hilos || [];
     const puertos = nodeData.puertos || [];
     const cables = nodeData.cables || [];
@@ -1674,29 +1692,14 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     const cableMap = new Map(cables.map(c => [Number(c.id), c]));
     const devMap = new Map(dispositivos.map(d => [Number(d.id), d]));
 
-    let startFid = null;
-    let startPid = null;
+    let startFid = explicitFid ? Number(explicitFid) : null;
+    let startPid = explicitPid ? Number(explicitPid) : null;
     let startConnKey = null;
 
     // A. Si se pulsó una línea de fusión/conexión SVG (o su franja de impacto)
     const pathEl = targetEl ? ((targetEl.closest && targetEl.closest('path[data-conn-key]')) || (targetEl.getAttribute && targetEl.getAttribute('data-conn-key') ? targetEl : null)) : null;
     if (pathEl) {
       startConnKey = pathEl.getAttribute('data-conn-key');
-      const empId = startConnKey.startsWith('emp_') ? Number(startConnKey.replace('emp_', '')) : null;
-      const emp = empalmes.find(e => e.id === empId || `emp_${e.id}` === startConnKey);
-      if (emp) {
-        if (dir === 'left' || dir === 'L') {
-          if (emp.fibra_a_id > 0) startFid = emp.fibra_a_id;
-          else if (emp.puerto_origen_id) startPid = emp.puerto_origen_id;
-          else if (emp.puerto_id) startPid = emp.puerto_id;
-          else if (emp.fibra_b_id > 0) startFid = emp.fibra_b_id;
-        } else {
-          if (emp.puerto_id) startPid = emp.puerto_id;
-          else if (emp.fibra_b_id > 0) startFid = emp.fibra_b_id;
-          else if (emp.fibra_a_id > 0) startFid = emp.fibra_a_id;
-          else if (emp.puerto_origen_id) startPid = emp.puerto_origen_id;
-        }
-      }
     }
 
     // B. Si se pulsó un punto de control / handle de la línea
@@ -1704,21 +1707,6 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       const hWrap = targetEl.closest('.conn-handle-wrap');
       if (hWrap && hWrap.dataset && hWrap.dataset.key) {
         startConnKey = hWrap.dataset.key;
-        const empId = startConnKey.startsWith('emp_') ? Number(startConnKey.replace('emp_', '')) : null;
-        const emp = empalmes.find(e => e.id === empId || `emp_${e.id}` === startConnKey);
-        if (emp) {
-          if (dir === 'left' || dir === 'L') {
-            if (emp.fibra_a_id > 0) startFid = emp.fibra_a_id;
-            else if (emp.puerto_origen_id) startPid = emp.puerto_origen_id;
-            else if (emp.puerto_id) startPid = emp.puerto_id;
-            else if (emp.fibra_b_id > 0) startFid = emp.fibra_b_id;
-          } else {
-            if (emp.puerto_id) startPid = emp.puerto_id;
-            else if (emp.fibra_b_id > 0) startFid = emp.fibra_b_id;
-            else if (emp.fibra_a_id > 0) startFid = emp.fibra_a_id;
-            else if (emp.puerto_origen_id) startPid = emp.puerto_origen_id;
-          }
-        }
       }
     }
 
@@ -1754,7 +1742,8 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
 
     const cableIds = new Set();
     const connKeys = new Set();
-    if (startConnKey) connKeys.add(startConnKey);
+    const litFibers = new Set();
+    const litPorts = new Set();
     const steps = [];
     let color = '#22c55e';
     let potencia = null;
@@ -1764,27 +1753,66 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     const visitedPids = new Set();
     const queue = [];
 
-    if (startFid) {
-      queue.push({ kind: 'fiber', id: startFid });
-      visitedFids.add(startFid);
-    } else if (startPid) {
-      queue.push({ kind: 'port', id: startPid });
-      visitedPids.add(startPid);
-    }
-
     const isLeft = (dir === 'left' || dir === 'L');
+
+    // Inicializar según lo seleccionado exactamente por el usuario
+    if (startConnKey) {
+      connKeys.add(startConnKey);
+      const empId = startConnKey.startsWith('emp_') ? Number(startConnKey.replace('emp_', '')) : null;
+      const emp = empalmes.find(e => e.id === empId || `emp_${e.id}` === startConnKey);
+      if (emp) {
+        if (emp.fibra_a_id > 0) litFibers.add(emp.fibra_a_id);
+        if (emp.fibra_b_id > 0) litFibers.add(emp.fibra_b_id);
+        if (emp.puerto_id) litPorts.add(emp.puerto_id);
+        const pO = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
+        if (pO) litPorts.add(pO);
+
+        originLabel = (emp.tipo === 'jumper' ? 'Jumper óptico' : 'Fusión óptica') + (isLeft ? ' (hacia origen)' : ' (hacia clientes)');
+
+        // Propagar ÚNICAMENTE en la dirección elegida
+        if (isLeft) {
+          if (emp.fibra_a_id > 0) {
+            visitedFids.add(emp.fibra_a_id);
+            queue.push({ kind: 'fiber', id: emp.fibra_a_id, dir: 'left', fromConn: true });
+          } else if (pO) {
+            visitedPids.add(pO);
+            queue.push({ kind: 'port', id: pO, dir: 'left', fromConn: true });
+          }
+        } else {
+          if (emp.fibra_b_id > 0) {
+            visitedFids.add(emp.fibra_b_id);
+            queue.push({ kind: 'fiber', id: emp.fibra_b_id, dir: 'right', fromConn: true });
+          } else if (emp.puerto_id) {
+            visitedPids.add(emp.puerto_id);
+            queue.push({ kind: 'port', id: emp.puerto_id, dir: 'right', fromConn: true });
+          }
+        }
+      }
+    }
+    if (startFid && !visitedFids.has(startFid)) {
+      litFibers.add(startFid);
+      visitedFids.add(startFid);
+      queue.push({ kind: 'fiber', id: startFid, isStart: true, dir: isLeft ? 'left' : 'right' });
+    }
+    if (startPid && !visitedPids.has(startPid)) {
+      litPorts.add(startPid);
+      visitedPids.add(startPid);
+      queue.push({ kind: 'port', id: startPid, isStart: true, dir: isLeft ? 'left' : 'right' });
+    }
 
     while (queue.length > 0) {
       const cur = queue.shift();
       if (cur.kind === 'fiber') {
+        litFibers.add(cur.id);
         const h = hiloMap.get(cur.id);
-        let cableSide = 'entrada';
         if (h) {
           const cId = Number(h.cable_id || (h.cable && h.cable.id));
           if (cId) cableIds.add(cId);
+          // Si el hilo trae trazabilidad de la red externa (multisalto, ej. hacia el armario):
+          if (h.trazabilidad && Array.isArray(h.trazabilidad.cable_ids)) {
+            h.trazabilidad.cable_ids.forEach(cid => { if (Number(cid)) cableIds.add(Number(cid)); });
+          }
           const c = cableMap.get(cId);
-          if (c && c.lado) cableSide = c.lado;
-          else if (h.lado) cableSide = h.lado;
           const cNom = c ? (c.nombre || `Cable #${cId}`) : (h.cable || `Cable #${cId}`);
           if (h.potencia_dbm != null && potencia == null) potencia = h.potencia_dbm;
           if (h.color_hex) color = h.color_hex;
@@ -1793,60 +1821,63 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
           const stepDesc = `${cNom} · Hilo ${hNum}${hColor ? ` (${hColor})` : ''}`;
           if (!originLabel) originLabel = stepDesc;
           steps.push(stepDesc);
-        }
 
-        const isEntrada = (cableSide !== 'salida');
+          const hLado = String(h.lado || (c && c.lado) || 'entrada').toLowerCase();
+          const isEntrada = (hLado !== 'salida');
 
-        // Reglas de sentido óptico físico:
-        // 1. Si es el hilo inicial donde el usuario puso la linterna:
-        //    - Cable de ENTRADA con linterna a la IZQUIERDA (← origen): viaja a la calle/central; NO entra a fusiones de la caja.
-        //    - Cable de SALIDA con linterna a la DERECHA (→ clientes): viaja a los clientes; NO entra a fusiones de la caja.
-        if (cur.id === startFid && !startConnKey) {
-          const saleHaciaExterior = (isEntrada && isLeft) || (!isEntrada && !isLeft);
-          if (saleHaciaExterior) {
-            continue; // Se ilumina solo este cable hacia el mapa exterior
-          }
-        } else if (cur.id !== startFid) {
-          // 2. Si llegamos navegando internamente:
-          //    - Al llegar a un cable de SALIDA y la luz va a la DERECHA: ya sale de la caja; termina traza interna.
-          if (!isEntrada && !isLeft) {
-            continue;
-          }
-          //    - Al llegar a un cable de ENTRADA y la luz va a la IZQUIERDA: ya sale a la central; termina traza interna.
-          if (isEntrada && isLeft) {
-            continue;
-          }
-        }
-
-        // Seguir empalmes ópticos hacia el interior del nodo
-        empalmes.forEach(emp => {
-          const k = `emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`;
-          const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
-          if (emp.fibra_a_id === cur.id) {
-            connKeys.add(k);
-            if (emp.fibra_b_id && !visitedFids.has(emp.fibra_b_id)) {
-              visitedFids.add(emp.fibra_b_id);
-              queue.push({ kind: 'fiber', id: emp.fibra_b_id });
-            } else if (emp.puerto_id && !visitedPids.has(emp.puerto_id)) {
-              visitedPids.add(emp.puerto_id);
-              queue.push({ kind: 'port', id: emp.puerto_id });
+          if (cur.dir === 'left') {
+            if (cur.isStart && isEntrada) {
+              // Hacia origen en cable de entrada: viaja fuera de la caja al Armario HUB
+              steps.push(`${cNom} · Hilo ${hNum} ➔ Hacia Armario HUB (Origen)`);
+            } else {
+              // Propagar aguas arriba (buscar empalmes donde este hilo sea fibra_b_id)
+              empalmes.forEach(emp => {
+                if (emp.fibra_b_id === cur.id) {
+                  const k = `emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`;
+                  connKeys.add(k);
+                  const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
+                  if (emp.fibra_a_id > 0 && !visitedFids.has(emp.fibra_a_id)) {
+                    visitedFids.add(emp.fibra_a_id);
+                    queue.push({ kind: 'fiber', id: emp.fibra_a_id, dir: 'left' });
+                  } else if (pOrig && !visitedPids.has(pOrig)) {
+                    visitedPids.add(pOrig);
+                    queue.push({ kind: 'port', id: pOrig, dir: 'left' });
+                  }
+                }
+              });
             }
-          } else if (emp.fibra_b_id === cur.id) {
-            connKeys.add(k);
-            if (emp.fibra_a_id > 0 && !visitedFids.has(emp.fibra_a_id)) {
-              visitedFids.add(emp.fibra_a_id);
-              queue.push({ kind: 'fiber', id: emp.fibra_a_id });
-            } else if (pOrig && !visitedPids.has(pOrig)) {
-              visitedPids.add(pOrig);
-              queue.push({ kind: 'port', id: pOrig });
+          } else {
+            // cur.dir === 'right' (hacia clientes)
+            if (cur.isStart && !isEntrada) {
+              // Hacia clientes en cable de salida: viaja fuera hacia abonados
+              steps.push(`${cNom} · Hilo ${hNum} ➔ Hacia Clientes (Distribución)`);
+            } else {
+              // Propagar aguas abajo (buscar empalmes donde este hilo sea fibra_a_id)
+              empalmes.forEach(emp => {
+                if (emp.fibra_a_id === cur.id) {
+                  const k = `emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`;
+                  connKeys.add(k);
+                  if (emp.puerto_id && !visitedPids.has(emp.puerto_id)) {
+                    visitedPids.add(emp.puerto_id);
+                    queue.push({ kind: 'port', id: emp.puerto_id, dir: 'right' });
+                  } else if (emp.fibra_b_id > 0 && !visitedFids.has(emp.fibra_b_id)) {
+                    visitedFids.add(emp.fibra_b_id);
+                    queue.push({ kind: 'fiber', id: emp.fibra_b_id, dir: 'right' });
+                  }
+                }
+              });
             }
           }
-        });
+        }
       } else if (cur.kind === 'port') {
+        litPorts.add(cur.id);
         const p = puertoMap.get(cur.id);
         if (p) {
+          if (p.trazabilidad && Array.isArray(p.trazabilidad.cable_ids)) {
+            p.trazabilidad.cable_ids.forEach(cid => { if (Number(cid)) cableIds.add(Number(cid)); });
+          }
           const d = devMap.get(Number(p.dispositivo_id));
-          const dNom = d ? (d.nombre || d.tipo_nombre || `Equipo #${d.id}`) : 'Equipo';
+          const dNom = d ? (d.serie || d.nombre || d.tipo_nombre || `Equipo #${d.id}`) : 'Equipo';
           const pEtq = p.etiqueta || `${p.direccion || ''}-${p.puerto_no || ''}`;
           const stepDesc = `${dNom} · Puerto ${pEtq}`;
           if (!originLabel) originLabel = stepDesc;
@@ -1855,82 +1886,65 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
 
           const pDir = String(p.direccion || '').toUpperCase();
           const dTipo = String(d ? (d.tipo || d.tipo_nombre) : '').toLowerCase();
-          const esSplitter = dTipo.includes('splitter');
+          const esDivisor = dTipo.includes('splitter') || dTipo.includes('1x') || dTipo.includes('2x');
 
-          // Conexiones físicas externas conectadas a este puerto
-          empalmes.forEach(emp => {
-            const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
-            const k = `emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`;
-            if (emp.puerto_id === cur.id) {
-              if (esSplitter && pDir === 'IN' && !isLeft && cur.id === startPid) {
-                return;
+          if (cur.dir === 'left') {
+            if (esDivisor && pDir === 'OUT') {
+              // De OUT retrocede a IN del mismo divisor
+              const inP = puertos.find(inp => inp.dispositivo_id === p.dispositivo_id && String(inp.direccion || '').toUpperCase() === 'IN');
+              if (inP) {
+                litPorts.add(inP.id);
+                if (!visitedPids.has(inP.id)) {
+                  visitedPids.add(inP.id);
+                  queue.push({ kind: 'port', id: inP.id, dir: 'left' });
+                }
               }
-              connKeys.add(k);
-              if (emp.fibra_a_id > 0 && !visitedFids.has(emp.fibra_a_id)) {
-                visitedFids.add(emp.fibra_a_id);
-                queue.push({ kind: 'fiber', id: emp.fibra_a_id });
-              } else if (pOrig && !visitedPids.has(pOrig)) {
-                visitedPids.add(pOrig);
-                queue.push({ kind: 'port', id: pOrig });
-              }
-            } else if (pOrig === cur.id) {
-              if (esSplitter && pDir === 'OUT' && isLeft && cur.id === startPid) {
-                return;
-              }
-              connKeys.add(k);
-              if (emp.fibra_b_id > 0 && !visitedFids.has(emp.fibra_b_id)) {
-                visitedFids.add(emp.fibra_b_id);
-                queue.push({ kind: 'fiber', id: emp.fibra_b_id });
-              } else if (emp.puerto_id && !visitedPids.has(emp.puerto_id)) {
-                visitedPids.add(emp.puerto_id);
-                queue.push({ kind: 'port', id: emp.puerto_id });
-              }
-            }
-          });
-
-          // Ramificación interna en splitters
-          if (esSplitter) {
-            if (pDir === 'IN' && !isLeft) {
-              // De entrada hacia clientes (derecha): abre todas las salidas
-              puertos.forEach(outP => {
-                if (outP.dispositivo_id === p.dispositivo_id && String(outP.direccion || '').toUpperCase() === 'OUT') {
-                  if (!visitedPids.has(outP.id)) {
-                    visitedPids.add(outP.id);
-                    empalmes.forEach(emp => {
-                      const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
-                      if (emp.puerto_id === outP.id || pOrig === outP.id) {
-                        connKeys.add(`emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`);
-                        const targetFid = emp.fibra_b_id || (emp.fibra_a_id > 0 ? emp.fibra_a_id : null);
-                        const targetPid = (emp.puerto_id && emp.puerto_id !== outP.id) ? emp.puerto_id : pOrig;
-                        if (targetFid && !visitedFids.has(targetFid)) {
-                          visitedFids.add(targetFid);
-                          queue.push({ kind: 'fiber', id: targetFid });
-                        } else if (targetPid && !visitedPids.has(targetPid)) {
-                          visitedPids.add(targetPid);
-                          queue.push({ kind: 'port', id: targetPid });
-                        }
-                      }
-                    });
+            } else {
+              // Puerto IN o puerto genérico: buscar empalmes aguas arriba (donde emp.puerto_id sea este puerto)
+              empalmes.forEach(emp => {
+                if (emp.puerto_id === cur.id) {
+                  const k = `emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`;
+                  connKeys.add(k);
+                  const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
+                  if (emp.fibra_a_id > 0 && !visitedFids.has(emp.fibra_a_id)) {
+                    visitedFids.add(emp.fibra_a_id);
+                    queue.push({ kind: 'fiber', id: emp.fibra_a_id, dir: 'left' });
+                  } else if (pOrig && !visitedPids.has(pOrig)) {
+                    visitedPids.add(pOrig);
+                    queue.push({ kind: 'port', id: pOrig, dir: 'left' });
                   }
                 }
               });
-            } else if (pDir === 'OUT' && isLeft) {
-              // De salida hacia origen (izquierda): retrocede al puerto IN
-              const inP = puertos.find(inp => inp.dispositivo_id === p.dispositivo_id && String(inp.direccion || '').toUpperCase() === 'IN');
-              if (inP && !visitedPids.has(inP.id)) {
-                visitedPids.add(inP.id);
-                empalmes.forEach(emp => {
-                  const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
-                  if (emp.puerto_id === inP.id || pOrig === inP.id) {
-                    connKeys.add(`emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`);
-                    const targetFid = emp.fibra_a_id > 0 ? emp.fibra_a_id : emp.fibra_b_id;
-                    if (targetFid && !visitedFids.has(targetFid)) {
-                      visitedFids.add(targetFid);
-                      queue.push({ kind: 'fiber', id: targetFid });
-                    }
+            }
+          } else {
+            // cur.dir === 'right' (hacia clientes)
+            if (esDivisor && pDir === 'IN') {
+              // Entra por IN: se propaga a TODAS las salidas OUT del divisor
+              puertos.forEach(outP => {
+                if (outP.dispositivo_id === p.dispositivo_id && String(outP.direccion || '').toUpperCase() === 'OUT') {
+                  litPorts.add(outP.id);
+                  if (!visitedPids.has(outP.id)) {
+                    visitedPids.add(outP.id);
+                    queue.push({ kind: 'port', id: outP.id, dir: 'right' });
                   }
-                });
-              }
+                }
+              });
+            } else {
+              // Puerto OUT o puerto genérico: buscar empalmes aguas abajo (donde pOrig sea este puerto)
+              empalmes.forEach(emp => {
+                const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
+                if (pOrig === cur.id) {
+                  const k = `emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`;
+                  connKeys.add(k);
+                  if (emp.puerto_id && !visitedPids.has(emp.puerto_id)) {
+                    visitedPids.add(emp.puerto_id);
+                    queue.push({ kind: 'port', id: emp.puerto_id, dir: 'right' });
+                  } else if (emp.fibra_b_id > 0 && !visitedFids.has(emp.fibra_b_id)) {
+                    visitedFids.add(emp.fibra_b_id);
+                    queue.push({ kind: 'fiber', id: emp.fibra_b_id, dir: 'right' });
+                  }
+                }
+              });
             }
           }
         }
@@ -1952,6 +1966,8 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       potencia,
       cableIds: Array.from(cableIds),
       connKeys,
+      litFibers: Array.from(litFibers),
+      litPorts: Array.from(litPorts),
       items: steps,
       fibraId: startFid ? Number(startFid) : null,
       cableId: cableIni,
@@ -1969,6 +1985,35 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       .sort((a, b) => Number(a.fibra_id || a.id) - Number(b.fibra_id || b.id));
     const idx = lista.findIndex(x => Number(x.fibra_id || x.id) === Number(h.fibra_id || h.id));
     return idx >= 0 ? idx + 1 : null;
+  }
+
+  function consultarContinuidadExterna(trace) {
+    if (!trace) return;
+    const cId = trace.cableId || (trace.cableIds && trace.cableIds[0]);
+    const hNum = trace.hiloNum || 1;
+    if (!cId) return;
+    const nodoId = (current && current.id) ? current.id : 0;
+    fetch(apiUrl(`/api/continuidad-hilo?cable_id=${cId}&hilo_num=${hNum}&nodo_origen_id=${nodoId}`))
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (!data || !Array.isArray(data.cable_ids) || !data.cable_ids.length) return;
+        const setActual = new Set((trace.cableIds || []).map(Number));
+        let huboNuevos = false;
+        data.cable_ids.forEach(cid => {
+          const n = Number(cid);
+          if (n && !setActual.has(n)) {
+            setActual.add(n);
+            huboNuevos = true;
+          }
+        });
+        if (huboNuevos) {
+          trace.cableIds = Array.from(setActual);
+          if (window.FTTHLuzGlobal) {
+            window.FTTHLuzGlobal.activar(trace);
+          }
+        }
+      })
+      .catch(() => {});
   }
 
   function dibujarConexiones() {
@@ -2379,9 +2424,11 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
           if (torchDirection) {
             const trace = trazarRutaOptica(pathEl, torchDirection);
             if (trace) {
+              activeTorchTrace = trace;
               activeTorchKeys = trace.connKeys;
               if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(trace);
               dibujarConexiones();
+              consultarContinuidadExterna(trace);
             }
             return;
           }
@@ -2495,19 +2542,29 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     const luzGlobal = window.FTTHLuzGlobal && window.FTTHLuzGlobal.getEstado();
     const luzGlobalActiva = !!(luzGlobal && luzGlobal.activa);
     const globalCableIds = new Set((luzGlobalActiva ? (luzGlobal.cableIds || []) : []).map(Number));
-    const torchActiva = (activeTorchKeys && activeTorchKeys.size > 0) || (luzGlobalActiva && globalCableIds.size > 0);
+    const torchActiva = lampOn || (activeTorchKeys && activeTorchKeys.size > 0) || (luzGlobalActiva && (globalCableIds.size > 0 || (luzGlobal.litFibers && luzGlobal.litFibers.length > 0)));
     modal.classList.toggle('torchlock', torchActiva);
 
-    const litPorts = new Set();
+    const allLitFibers = new Set();
+    const allLitPorts = new Set();
+    if (activeTorchTrace) {
+      if (activeTorchTrace.litFibers) activeTorchTrace.litFibers.forEach(f => allLitFibers.add(Number(f)));
+      if (activeTorchTrace.litPorts) activeTorchTrace.litPorts.forEach(p => allLitPorts.add(Number(p)));
+      if (activeTorchTrace.fibraId) allLitFibers.add(Number(activeTorchTrace.fibraId));
+    }
+    if (luzGlobal && luzGlobal.fibraId) allLitFibers.add(Number(luzGlobal.fibraId));
+    if (luzGlobal && Array.isArray(luzGlobal.litFibers)) luzGlobal.litFibers.forEach(f => allLitFibers.add(Number(f)));
+    if (luzGlobal && Array.isArray(luzGlobal.litPorts)) luzGlobal.litPorts.forEach(p => allLitPorts.add(Number(p)));
+
     if (torchActiva) {
       (nodeData && nodeData.empalmes || []).forEach(emp => {
         const k = `emp_${emp.id || (emp.fibra_a_id + '_' + (emp.puerto_id || emp.fibra_b_id))}`;
-        if (activeTorchKeys.has(k)) {
-          if (emp.fibra_a_id > 0) litPorts.add(`c_${emp.fibra_a_id}`);
-          if (emp.fibra_b_id > 0) litPorts.add(`c_${emp.fibra_b_id}`);
-          if (emp.puerto_id) litPorts.add(`d_${emp.puerto_id}`);
+        if (activeTorchKeys && activeTorchKeys.has(k)) {
+          if (emp.fibra_a_id > 0) allLitFibers.add(Number(emp.fibra_a_id));
+          if (emp.fibra_b_id > 0) allLitFibers.add(Number(emp.fibra_b_id));
+          if (emp.puerto_id) allLitPorts.add(Number(emp.puerto_id));
           const pOrig = emp.puerto_origen_id || (emp.fibra_a_id < 0 ? -emp.fibra_a_id : null);
-          if (pOrig) litPorts.add(`d_${pOrig}`);
+          if (pOrig) allLitPorts.add(Number(pOrig));
         }
       });
     }
@@ -2515,20 +2572,57 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     world.querySelectorAll('.pop-paper-cable').forEach(cEl => {
       const cId = Number(cEl.dataset.itemId);
       const cableHilos = (nodeData && nodeData.hilos || []).filter(h => Number(h.cable_id) === cId);
-      const hasTorchConn = cableHilos.some(h => litPorts.has(`c_${h.fibra_id || h.id}`));
+      const hasTorchConn = cableHilos.some(h => allLitFibers.has(Number(h.fibra_id || h.id)));
       const isGlobalCable = globalCableIds.has(cId);
       const hasSig = !torchActiva || isGlobalCable || hasTorchConn;
       cEl.classList.toggle('has-torch-signal', hasSig);
       cEl.classList.toggle('tlit', torchActiva && (isGlobalCable || hasTorchConn));
     });
 
-    world.querySelectorAll('.pop-paper-device').forEach(dEl => {
+    world.querySelectorAll('.pop-paper-device, .pop-paper-cable--splitter').forEach(dEl => {
       const dId = Number(dEl.dataset.itemId);
       const devPorts = (nodeData && nodeData.puertos || []).filter(p => Number(p.dispositivo_id) === dId);
-      const hasTorchConn = devPorts.some(p => litPorts.has(`d_${p.id}`));
+      const hasTorchConn = devPorts.some(p => allLitPorts.has(Number(p.id)));
       const hasSig = !torchActiva || hasTorchConn;
       dEl.classList.toggle('has-torch-signal', hasSig);
       dEl.classList.toggle('tlit', torchActiva && hasTorchConn);
+    });
+
+    world.querySelectorAll('.pop-paper-cable-row').forEach(row => {
+      const pCable = row.querySelector('[data-port-type="cable"]');
+      const pDev = row.querySelector('[data-port-type="device"]');
+      let isRowLit = false;
+      if (pCable && pCable.dataset.fibraId) {
+        const fid = Number(pCable.dataset.fibraId);
+        if (torchActiva && allLitFibers.has(fid)) {
+          isRowLit = true;
+          pCable.classList.add('is-torched-port');
+        } else {
+          pCable.classList.remove('is-torched-port');
+        }
+      }
+      if (pDev && pDev.dataset.portId) {
+        const pid = Number(pDev.dataset.portId);
+        if (torchActiva && allLitPorts.has(pid)) {
+          isRowLit = true;
+          pDev.classList.add('is-torched-port');
+        } else {
+          pDev.classList.remove('is-torched-port');
+        }
+      }
+      row.classList.toggle('is-torched-row', torchActiva && isRowLit);
+    });
+
+    world.querySelectorAll('.pop-paper-cable-port.left[data-port-type="device"]').forEach(pIn => {
+      const pid = Number(pIn.dataset.portId);
+      const isLit = torchActiva && allLitPorts.has(pid);
+      pIn.classList.toggle('is-torched-port', isLit);
+    });
+
+    world.querySelectorAll('.pop-paper-port[data-port-type="device"]').forEach(pPort => {
+      const pid = Number(pPort.dataset.portId);
+      const isLit = torchActiva && allLitPorts.has(pid);
+      pPort.classList.toggle('is-torched-port', isLit);
     });
 
     const label = modal && modal.querySelector('[data-zoom-label]');
@@ -2621,6 +2715,7 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       torchDirection = null;
       lampOn = false;
       activeTorchKeys = new Set();
+      activeTorchTrace = null;
     }
 
     cablePositions = (saved && saved.cablePositions) ? saved.cablePositions : {};
@@ -2657,6 +2752,7 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     lampOn = false;
     torchDirection = null;
     activeTorchKeys = new Set();
+    activeTorchTrace = null;
     if (modal) {
       modal.classList.remove('torchlock', 'torching-left', 'torching-right');
       modal.querySelectorAll('[data-action="lamp"]').forEach(b => b.classList.remove('is-on'));
