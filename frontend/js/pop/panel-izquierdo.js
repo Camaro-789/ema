@@ -2,10 +2,10 @@
  * panel-izquierdo.js — Panel de CABLES del POP (Fase 4 y Paridad Estética v25).
  * Réplica exacta del inventario lateral de pop_gestor_v25.html:
  * Cabecera #e6edf5, lista de cables con hilos ordenados por código de colores,
- * swatch de fibra y estado de conexión claro.
+ * swatch de fibra y estado de conexión claro. Soporta efectos de iluminación óptica.
  */
 export function renderPanelIzquierdo(host, diagrama, opciones = {}) {
-  const { alAnclar, alPedirCables, alNuevoEquipo } = opciones;
+  const { alAnclar, alPedirCables, alNuevoEquipo, luzGlobal, rutaActiva } = opciones;
   const cables = diagrama.cables || [];
   const equipos = (diagrama.dispositivos || []).length;
   const conexiones = diagrama.conexiones || [];
@@ -18,16 +18,28 @@ export function renderPanelIzquierdo(host, diagrama, opciones = {}) {
     if (c.fibra_b_id && Number(c.fibra_b_id) > 0) fibrasConectadas.add(Number(c.fibra_b_id));
   });
 
+  // Set de fibras iluminadas por la traza
+  const litFibers = new Set();
+  if (rutaActiva && rutaActiva.cadena && Array.isArray(rutaActiva.cadena.puntos)) {
+    rutaActiva.cadena.puntos.forEach((pt) => {
+      if (pt.tipo === 'HILO') litFibers.add(Number(pt.id));
+    });
+  }
+  if (luzGlobal && Array.isArray(luzGlobal.litFibers)) {
+    luzGlobal.litFibers.forEach((id) => litFibers.add(Number(id)));
+  }
+
   const filas = cables.map((cable) => {
     const items = (cable.hilos && cable.hilos.items) || [];
     const filasHilo = items.map((hilo) => {
       const estaConectado = fibrasConectadas.has(Number(hilo.fibra_id));
+      const estaIluminado = litFibers.has(Number(hilo.fibra_id));
       const color = hilo.color_hex || '#94a3b8';
       return `
-        <li class="pop-cable-hilo ${estaConectado ? 'is-conectado' : ''}" data-fibra="${hilo.fibra_id}">
-          <i style="background:${color}" title="Color ${hilo.color || ''}"></i>
+        <li class="pop-cable-hilo ${estaIluminado ? 'is-lit is-conectado' : (estaConectado ? 'is-conectado' : '')}" data-fibra="${hilo.fibra_id}">
+          <i style="background:${estaIluminado ? '#f59e0b' : color}" title="Color ${hilo.color || ''}"></i>
           <span>${hilo.nombre || `Hilo ${hilo.numero || ''}`}</span>
-          <span class="hilo-estado">${estaConectado ? 'CONECTADO' : 'LIBRE'}</span>
+          <span class="hilo-estado" style="${estaIluminado ? 'background:#f59e0b;color:#000;font-weight:800;' : ''}">${estaIluminado ? '⚡ ILUMINADO' : (estaConectado ? 'CONECTADO' : 'LIBRE')}</span>
         </li>`;
     }).join('');
 

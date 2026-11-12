@@ -5,6 +5,7 @@
  * · Cada acción llama a la API y redibuja la respuesta del SERVIDOR.
  * · Si el servidor rechaza, se muestra `mensaje_es` y no cambia nada en pantalla.
  * · Si responde 409, se recarga el diagrama y se avisa.
+ * · Soporta sincronización de trazabilidad óptica bidireccional con Cajas NAP y Mapa.
  *
  * Uso:  import { abrir } from './pop/entrada.js';  abrir(21, { categoria: 'armario' });
  * También queda expuesto como `window.POPNativo`.
@@ -28,6 +29,7 @@ let vistaPapel = null;
 let contenedorId = null;
 let pestana = 'papel';
 let rutaActiva = null;
+let luzGlobalActiva = null;
 // Paso 5: origen/TX elegidos por el técnico y sentido del pulso (L/R).
 let origenClave = null;
 let txDbm = null;
@@ -37,7 +39,7 @@ function cargarCss() {
   if (document.querySelector('link[data-pop-diagrama]')) return;
   const enlace = document.createElement('link');
   enlace.rel = 'stylesheet';
-  enlace.href = 'css/pop-diagrama.css?v=202610280100';
+  enlace.href = 'css/pop-diagrama.css?v=' + Date.now();
   enlace.dataset.popDiagrama = '1';
   document.head.appendChild(enlace);
 }
@@ -88,15 +90,26 @@ function pintar(diagrama) {
   const centro = cuerpo.querySelector('.pop-centro');
   const derecha = cuerpo.querySelector('.pop-panel--der');
 
+  const opcionesCompartidas = {
+    alEditar: editar,
+    alEliminar: eliminar,
+    alNuevo: nuevoEquipo,
+    alMover: moverEquipo,
+    alConectar: () => aviso('Selecciona dos puertos en el papel dinámico para conectar.', 'aviso'),
+    alDesconectar: desconectar,
+    luzGlobal: luzGlobalActiva,
+    rutaActiva,
+    sentido,
+  };
+
   izquierda.addEventListener('pop-error', (evento) => aviso(evento.detail.message));
   renderPanelIzquierdo(izquierda, diagrama, {
+    ...opcionesCompartidas,
     alAnclar: anclarCable,
     alPedirCables: () => api.cables(contenedorId),
-    alNuevoEquipo: nuevoEquipo,
   });
 
   // Paso 5: potencia teórica desde el origen elegido (constantes del servidor).
-  // Es una pista visual: si el recorrido falla, el diagrama se pinta igual.
   let energia = { candidatos: [], origen: null, potencia: new Map(), tramos: [], tx: null };
   try {
     energia = recorrerEnergia(diagrama, { origenClave, txDbm });
@@ -118,16 +131,9 @@ function pintar(diagrama) {
   centro.innerHTML = '<div class="pop-vista"></div>';
   const host = centro.querySelector('.pop-vista');
 
-  if (pestana === 'rack') { renderRack(host, diagrama); return; }
+  if (pestana === 'rack') { renderRack(host, diagrama, opcionesCompartidas); return; }
   if (pestana === 'matriz') {
-    renderMatriz(host, diagrama, {
-      alEditar: editar,
-      alEliminar: eliminar,
-      alNuevo: nuevoEquipo,
-      alMover: moverEquipo,
-      alConectar: () => aviso('Selecciona dos puertos en el papel dinámico para conectar.', 'aviso'),
-      alDesconectar: desconectar,
-    });
+    renderMatriz(host, diagrama, opcionesCompartidas);
     return;
   }
 
@@ -232,7 +238,6 @@ function rutasDe(diagrama, energia) {
       estado: 'ok',
       cadena,
     };
-    // Paso 5: dBm teóricos al final de la traza, con el umbral del dominio.
     const dbm = dbmDeRuta(energia, ruta);
     if (dbm !== null) {
       ruta.dbm = dbm;
@@ -246,21 +251,89 @@ function rutasDe(diagrama, energia) {
   });
 }
 
-/** Paso 5: cambiar el ORIGEN de la potencia (puerto o hilo; el TX vuelve a su valor por defecto). */
+/** Sincronizar paso de luz originado fuera de este modal (ej. en una Caja NAP o el Mapa) */
+function sincronizarLuzExterna(luz) {
+  if (!luz || !luz.activa) {
+    if (rutaActiva || luzGlobalActiva) {
+      rutaActiva = null;
+      luzGlobalActiva = null;
+      pintar(store.diagramaActual());
+    }
+    return;
+  }
+  luzGlobalActiva = luz;
+  sentido = (luz.direccion === 'left' || luz.direccion === 'L') ? 'L' : 'R';
+  const diagrama = store.diagramaActual();
+  if (!diagrama) return;
+
+  const rutas = rutasDe(diagrama);
+  const litFibers = (luz.litFibers || []).map(Number);
+  const litPorts = (luz.litPorts || []).map(Number);
+
+  let rutaHallada = null;
+  for (const r of rutas) {
+    if (!r.cadena || !Array.isArray(r.cadena.puntos)) continue;
+    const coincide = r.cadena.puntos.some((pt) => {
+      if (pt.tipo === 'HILO' && litFibers.includes(Number(pt.id))) return true;
+      if (pt.tipo === 'PUERTO' && litPorts.includes(Number(pt.id))) return true;
+      return false;
+    });
+    if (coincide) {
+      rutaHallada = r;
+      break;
+    }
+  }
+
+  if (!rutaHallada && (litFibers.length || litPorts.length)) {
+    const puertos = (diagrama.puertos || []).filter((p) => litPorts.includes(Number(p.id)));
+    const cables = diagrama.cables || [];
+    const hilos = [];
+    cables.forEach((c) => {
+      (c.hilos && c.hilos.items ? c.hilos.items : []).forEach((h) => {
+        if (litFibers.includes(Number(h.fibra_id))) hilos.push({ cable: c, hilo: h });
+      });
+    });
+    if (puertos.length || hilos.length) {
+      const p1 = hilos[0] ? `${hilos[0].cable.nombre} · ${hilos[0].hilo.nombre || `H${hilos[0].hilo.numero}`}` : (puertos[0] ? puertos[0].etiqueta : 'Traza');
+      rutaHallada = {
+        id: 'traza-externa',
+        etiqueta: `Traza óptica externa · ${p1}`,
+        origen: luz.origen || 'Fibra externa',
+        direccion: sentido === 'L' ? '◄ ORIGEN' : '► CLIENTES',
+        pon: true,
+        tramos: 1,
+        equipos: 1,
+        dbm: luz.potencia != null ? luz.potencia : null,
+        estado: 'ok',
+        cadena: {
+          id: 'cadena-externa',
+          etiqueta: 'Luz externa',
+          puntos: [
+            ...hilos.map((h) => ({ clave: `H:${h.hilo.fibra_id}`, tipo: 'HILO', id: h.hilo.fibra_id, etiqueta: `${h.cable.nombre} · ${h.hilo.nombre}` })),
+            ...puertos.map((p) => ({ clave: `P:${p.id}`, tipo: 'PUERTO', id: p.id, etiqueta: p.etiqueta }))
+          ],
+          conexiones: []
+        }
+      };
+    }
+  }
+
+  rutaActiva = rutaHallada;
+  pintar(diagrama);
+}
+
 function cambiarClave(clave) {
   origenClave = String(clave);
   txDbm = null;
   pintar(store.diagramaActual());
 }
 
-/** Paso 5: TX manual en dBm (se conserva mientras no cambie el origen). */
 function cambiarTx(valor) {
   if (!Number.isFinite(valor)) return;
   txDbm = valor;
   pintar(store.diagramaActual());
 }
 
-/** Paso 5: sentido del pulso (L = final → origen · R = origen → final). */
 function cambiarSentido(direccion) {
   sentido = direccion === 'L' ? 'L' : 'R';
   pintar(store.diagramaActual());
@@ -269,14 +342,56 @@ function cambiarSentido(direccion) {
 function encenderRuta(ruta) {
   if (!ruta) return;
   rutaActiva = ruta;
-  if (pestana !== 'papel') pestana = 'papel';
   pintar(store.diagramaActual());
   aviso(`Luz encendida · ${ruta.etiqueta}`, 'ok');
+
+  if (window.FTTHLuzGlobal && !window.__luzDesdePadre) {
+    const diagrama = store.diagramaActual();
+    const cableIds = [];
+    const litFibers = [];
+    const litPorts = [];
+    if (ruta.cadena && Array.isArray(ruta.cadena.puntos)) {
+      ruta.cadena.puntos.forEach((pt) => {
+        if (pt.tipo === 'HILO') litFibers.push(Number(pt.id));
+        if (pt.tipo === 'PUERTO') litPorts.push(Number(pt.id));
+      });
+    }
+    if (diagrama && diagrama.cables) {
+      diagrama.cables.forEach((c) => {
+        const tieneHilo = (c.hilos && c.hilos.items ? c.hilos.items : []).some((h) => litFibers.includes(Number(h.fibra_id)));
+        if (tieneHilo) cableIds.push(Number(c.id));
+      });
+    }
+    window.__despachandoLuzNativa = true;
+    try {
+      window.FTTHLuzGlobal.activar({
+        origen: ruta.origen || ruta.etiqueta,
+        direccion: sentido === 'L' ? 'left' : 'right',
+        color: '#f59e0b',
+        potencia: ruta.dbm != null ? ruta.dbm : null,
+        cableIds,
+        litFibers,
+        litPorts,
+        fuente: 'armario'
+      });
+    } finally {
+      window.__despachandoLuzNativa = false;
+    }
+  }
 }
 
 function detenerRuta() {
   rutaActiva = null;
+  luzGlobalActiva = null;
   pintar(store.diagramaActual());
+  if (window.FTTHLuzGlobal && !window.__luzDesdePadre) {
+    window.__despachandoLuzNativa = true;
+    try {
+      window.FTTHLuzGlobal.apagar();
+    } finally {
+      window.__despachandoLuzNativa = false;
+    }
+  }
 }
 
 function alternarLinterna() {
@@ -323,12 +438,12 @@ async function moverEquipo(dispositivoId) {
       </footer>
     </div>`;
   host.appendChild(capa);
-  const cerrar = () => capa.remove();
-  capa.querySelector('[data-cerrar]').addEventListener('click', cerrar);
-  capa.querySelector('[data-cancelar]').addEventListener('click', cerrar);
+  const cerrarModal = () => capa.remove();
+  capa.querySelector('[data-cerrar]').addEventListener('click', cerrarModal);
+  capa.querySelector('[data-cancelar]').addEventListener('click', cerrarModal);
   capa.querySelector('[data-mover]').addEventListener('click', async () => {
     const destino = Number(capa.querySelector('[data-destino]').value);
-    cerrar();
+    cerrarModal();
     await ejecutar(
       (revision) => api.moverDispositivo(contenedorId, dispositivoId, destino, revision),
       'Equipo movido de gabinete.',
@@ -393,17 +508,16 @@ function construir() {
 export async function abrir(contenedor, opciones = {}) {
   contenedorId = Number(contenedor);
   const cat = String(opciones.categoria || '').toLowerCase();
-  // El armario corre 100% nativo con el motor fiel e idéntico de v25
-  if (cat === 'armario' || !opciones.categoria) {
-    abrirArmarioNativo(contenedorId, opciones);
-    return { contenedorId, revision: 1 };
-  }
   pestana = opciones.pestana || 'papel';
   await cargarReglas().catch(() => {});
   construir();
   modal.classList.remove('is-oculto');
   marcarPestana(pestana);
   await recargar();
+  if (window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.getEstado === 'function') {
+    const st = window.FTTHLuzGlobal.getEstado();
+    if (st && st.activa) sincronizarLuzExterna(st);
+  }
   return { contenedorId, revision: store.revisionVigente() };
 }
 
@@ -417,6 +531,20 @@ export function cerrar() {
 window.POPNativo = { abrir, cerrar, aviso };
 window.abrirPopNativo = abrir;
 
+window.addEventListener('ftth:luz-actualizada', (e) => {
+  if (window.__despachandoLuzNativa) return;
+  if (e.detail && e.detail.fuente === 'armario') return;
+  sincronizarLuzExterna(e.detail);
+});
+
+window.addEventListener('ftth:luz-apagada', () => {
+  if (window.__despachandoLuzNativa) return;
+  if (rutaActiva || luzGlobalActiva) {
+    rutaActiva = null;
+    luzGlobalActiva = null;
+    pintar(store.diagramaActual());
+  }
+});
 
 function hookPopPapel() {
   if (window.FTTHPopPapel && typeof window.FTTHPopPapel.abrir === 'function' && !window.FTTHPopPapel.__nativoHooked) {

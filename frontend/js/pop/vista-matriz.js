@@ -4,6 +4,7 @@
  * Acordeones por equipo con cabeceras de color, badges por tipo,
  * puertos organizados por caras (Frontal/Posterior o IN/OUT),
  * buscador reactivo, filtros Con enlaces/Sin enlaces, y badges de estado.
+ * Soporta efectos de trazabilidad óptica y resplandor ámbar (tlit / is-lit).
  */
 
 const TYPE_COLOR = {
@@ -27,7 +28,7 @@ function esc(texto) {
 }
 
 export function renderMatriz(host, diagrama, opciones = {}) {
-  const { alEditar, alEliminar, alMover, alNuevo, alDesconectar } = opciones;
+  const { alEditar, alEliminar, alMover, alNuevo, alDesconectar, luzGlobal, rutaActiva } = opciones;
   const contenedor = diagrama.contenedor || {};
   const dispositivos = diagrama.dispositivos || [];
   const puertos = diagrama.puertos || [];
@@ -40,6 +41,20 @@ export function renderMatriz(host, diagrama, opciones = {}) {
     dispositivos.forEach((d) => ABIERTOS.add(d.id));
   }
 
+  // Fibras y puertos iluminados en vivo
+  const litFibers = new Set();
+  const litPorts = new Set();
+  if (rutaActiva && rutaActiva.cadena && Array.isArray(rutaActiva.cadena.puntos)) {
+    rutaActiva.cadena.puntos.forEach((pt) => {
+      if (pt.tipo === 'HILO') litFibers.add(Number(pt.id));
+      if (pt.tipo === 'PUERTO') litPorts.add(Number(pt.id));
+    });
+  }
+  if (luzGlobal) {
+    (luzGlobal.litFibers || []).forEach((id) => litFibers.add(Number(id)));
+    (luzGlobal.litPorts || []).forEach((id) => litPorts.add(Number(id)));
+  }
+
   // Mapeos rápidos para nombres limpios (NUNCA null)
   const equipoPorId = new Map(dispositivos.map((d) => [d.id, d]));
   const puertoPorId = new Map(puertos.map((p) => [p.id, p]));
@@ -47,17 +62,17 @@ export function renderMatriz(host, diagrama, opciones = {}) {
   const fibraMap = new Map();
   cables.forEach((cable) => {
     (cable.hilos && cable.hilos.items ? cable.hilos.items : []).forEach((hilo) => {
-      fibraMap.set(hilo.fibra_id, { cable, hilo });
+      fibraMap.set(Number(hilo.fibra_id), { cable, hilo });
     });
   });
 
   const nombreEquipo = (id) => {
-    const eq = equipoPorId.get(id);
+    const eq = equipoPorId.get(Number(id));
     return eq ? (eq.nombre || eq.tipo.toUpperCase()) : `Equipo #${id}`;
   };
 
   const nombrePuerto = (id) => {
-    const p = puertoPorId.get(id);
+    const p = puertoPorId.get(Number(id));
     if (!p) return `Puerto #${id}`;
     const eqNom = nombreEquipo(p.dispositivo_id);
     const etiqueta = p.etiqueta || (p.numero ? `P${p.numero}` : `#${p.id}`);
@@ -72,9 +87,6 @@ export function renderMatriz(host, diagrama, opciones = {}) {
   };
 
   // Mapear cada conexión a los puertos de los equipos
-  // Conexión puede ser: puerto A <-> puerto B (fibra_a_id = -puerto_a, puerto_id = puerto_b)
-  // o cable <-> puerto (fibra_a_id = hilo, puerto_id = puerto)
-  // o hilo <-> hilo (fusión)
   const conexionesPorPuerto = new Map();
   const fusiones = [];
 
@@ -82,8 +94,9 @@ export function renderMatriz(host, diagrama, opciones = {}) {
     if (c.puerto_id) {
       conexionesPorPuerto.set(Number(c.puerto_id), c);
     }
-    // Si fibra_a_id < 0, representa -puerto_origen_id
-    if (c.fibra_a_id && Number(c.fibra_a_id) < 0) {
+    if (c.puerto_origen_id) {
+      conexionesPorPuerto.set(Number(c.puerto_origen_id), c);
+    } else if (c.fibra_a_id && Number(c.fibra_a_id) < 0) {
       const pOrigenId = -Number(c.fibra_a_id);
       conexionesPorPuerto.set(pOrigenId, c);
     }
@@ -95,13 +108,14 @@ export function renderMatriz(host, diagrama, opciones = {}) {
 
   function destinoDePuerto(p, conn) {
     if (!conn) return null;
+    const pId = Number(p.id);
     // Si el puerto actual es el destino (puerto_id)
-    if (Number(conn.puerto_id) === Number(p.id)) {
+    if (Number(conn.puerto_id) === pId) {
+      if (conn.puerto_origen_id) return nombrePuerto(conn.puerto_origen_id);
       if (conn.fibra_a_id && Number(conn.fibra_a_id) < 0) {
-        const pOrigenId = -Number(conn.fibra_a_id);
-        return nombrePuerto(pOrigenId);
+        return nombrePuerto(-Number(conn.fibra_a_id));
       }
-      const fInfo = fibraMap.get(conn.fibra_a_id);
+      const fInfo = fibraMap.get(Number(conn.fibra_a_id));
       if (fInfo) {
         const otroCont = Number(fInfo.cable.extremo_a_id) === Number(contenedor.id)
           ? fInfo.cable.extremo_b_id : fInfo.cable.extremo_a_id;
@@ -110,10 +124,12 @@ export function renderMatriz(host, diagrama, opciones = {}) {
       }
       return `Extremo #${conn.fibra_a_id}`;
     }
-    // Si el puerto actual es el origen (-fibra_a_id)
-    if (Number(conn.fibra_a_id) === -Number(p.id)) {
+    // Si el puerto actual es el origen
+    const esOrigen = (conn.puerto_origen_id && Number(conn.puerto_origen_id) === pId)
+      || (conn.fibra_a_id && Number(conn.fibra_a_id) === -pId);
+    if (esOrigen) {
       if (conn.puerto_id) return nombrePuerto(conn.puerto_id);
-      const fInfo = fibraMap.get(conn.fibra_b_id);
+      const fInfo = fibraMap.get(Number(conn.fibra_b_id));
       if (fInfo) return `${fInfo.cable.nombre} · ${fInfo.hilo.nombre || `H${fInfo.hilo.numero || ''}`}`;
       return `Extremo #${conn.fibra_b_id || '—'}`;
     }
@@ -122,43 +138,69 @@ export function renderMatriz(host, diagrama, opciones = {}) {
 
   // Generación de tarjetas por equipo
   const tarjetasHtml = dispositivos.map((dispositivo) => {
-    const eqId = dispositivo.id;
+    const eqId = Number(dispositivo.id);
     const tipo = (dispositivo.tipo || 'EQUIPO').toUpperCase();
     const colorTipo = TYPE_COLOR[tipo] || '#475569';
-    const abierto = ABIERTOS.has(eqId);
 
-    const puertosEq = puertos.filter((p) => Number(p.dispositivo_id) === Number(eqId));
+    const puertosEq = puertos.filter((p) => Number(p.dispositivo_id) === eqId);
     const totalPuertos = puertosEq.length;
     let conectados = 0;
+    let tieneLuz = false;
 
     puertosEq.forEach((p) => {
-      if (conexionesPorPuerto.has(Number(p.id))) conectados++;
+      const pId = Number(p.id);
+      const conn = conexionesPorPuerto.get(pId);
+      if (conn) conectados++;
+      if (litPorts.has(pId)) tieneLuz = true;
+      if (conn) {
+        const fa = Number(conn.fibra_a_id);
+        const fb = Number(conn.fibra_b_id);
+        if (fa > 0 && litFibers.has(fa)) tieneLuz = true;
+        if (fb > 0 && litFibers.has(fb)) tieneLuz = true;
+        if (fa < 0 && litPorts.has(-fa)) tieneLuz = true;
+        if (conn.puerto_origen_id && litPorts.has(Number(conn.puerto_origen_id))) tieneLuz = true;
+      }
     });
+
+    // Si el equipo tiene luz activa, se abre automáticamente para que el técnico lo vea
+    if (tieneLuz) ABIERTOS.add(eqId);
+    const abierto = ABIERTOS.has(eqId);
 
     let subtitulo = `${tipo}${dispositivo.division ? ` · ${dispositivo.division}` : ''} · ${dispositivo.estado || 'Implementado'}`;
     if (tipo === 'OLT') {
       subtitulo = `${puertosEq.filter((p) => String(p.etiqueta).startsWith('PON')).length} PON · ${puertosEq.filter((p) => String(p.etiqueta).startsWith('SFP')).length} SFP+`;
     } else if (tipo === 'ODF') {
-      subtitulo = `${totalPuertos} puertos · Cara Frontal / Posterior`;
+      subtitulo = `${totalPuertos} puertos · Cara Frontal (A) / Posterior (B)`;
     } else if (tipo === 'SPLITTER') {
       subtitulo = `Splitter 1:${Math.max(1, totalPuertos - 1)} · ${dispositivo.perdida_db != null ? dispositivo.perdida_db : '—'} dB`;
     }
 
     const renderFilaPuerto = (p) => {
-      const conn = conexionesPorPuerto.get(Number(p.id));
+      const pId = Number(p.id);
+      const conn = conexionesPorPuerto.get(pId);
       const conectado = !!conn;
       const destino = conectado ? destinoDePuerto(p, conn) : 'Puerto libre';
-      const etiqueta = p.etiqueta || (p.numero ? `Puerto ${p.numero}` : `#${p.id}`);
+      const etiqueta = p.etiqueta || (p.numero ? `P${p.numero}` : `#${p.id}`);
+
+      let esIluminado = litPorts.has(pId);
+      if (!esIluminado && conn) {
+        const fa = Number(conn.fibra_a_id);
+        const fb = Number(conn.fibra_b_id);
+        if (fa > 0 && litFibers.has(fa)) esIluminado = true;
+        if (fb > 0 && litFibers.has(fb)) esIluminado = true;
+        if (fa < 0 && litPorts.has(-fa)) esIluminado = true;
+        if (conn.puerto_origen_id && litPorts.has(Number(conn.puerto_origen_id))) esIluminado = true;
+      }
 
       return `
-        <div class="mx-port ${conectado ? 'is-linked' : ''}" data-puerto="${p.id}" data-linked="${conectado}">
-          <span class="pt ${conectado ? 'linked' : ''}" title="${conectado ? 'Conectado' : 'Libre'}"></span>
+        <div class="mx-port ${esIluminado ? 'is-lit tlit is-linked' : (conectado ? 'is-linked' : '')}" data-puerto="${p.id}" data-linked="${conectado}">
+          <span class="pt ${esIluminado ? 'linked is-lit' : (conectado ? 'linked' : '')}" title="${esIluminado ? 'Luz Óptica Activa' : (conectado ? 'Conectado' : 'Libre')}"></span>
           <div class="mx-port-text">
             <b>${esc(etiqueta)}</b>
             <small>${conectado ? `Conectado a: ${esc(destino)}` : 'Puerto libre'}</small>
           </div>
           ${conectado ? `<button type="button" class="mx-port-x" data-desconectar="${conn.id}" title="Desconectar enlace">✕</button>` : ''}
-          <span class="mx-status ${conectado ? '' : 'free'}">${conectado ? 'CONECTADO' : 'LIBRE'}</span>
+          <span class="mx-status ${esIluminado ? 'is-lit' : (conectado ? '' : 'free')}" style="${esIluminado ? 'background:#f59e0b;color:#000;font-weight:800;' : ''}">${esIluminado ? '⚡ ILUMINADO' : (conectado ? 'CONECTADO' : 'LIBRE')}</span>
         </div>`;
     };
 
@@ -171,11 +213,11 @@ export function renderMatriz(host, diagrama, opciones = {}) {
       cuerpoPuertos = `
         <div class="mx-device-ports two-faces">
           <div class="mx-face">
-            <h4>CARA A · EQUIPOS</h4>
+            <h4>CARA A · EQUIPOS (JUMPERS)</h4>
             ${caraA || '<div class="mx-port"><div class="mx-port-text"><small>Sin puertos</small></div></div>'}
           </div>
           <div class="mx-face">
-            <h4>CARA B · CABLES</h4>
+            <h4>CARA B · CABLES (EXTERIOR)</h4>
             ${caraB || '<div class="mx-port"><div class="mx-port-text"><small>Sin puertos</small></div></div>'}
           </div>
         </div>`;
@@ -187,12 +229,13 @@ export function renderMatriz(host, diagrama, opciones = {}) {
     }
 
     return `
-      <section class="mx-accordion" id="mx-acc-${eqId}" data-eq="${eqId}" data-linked="${conectados > 0}">
+      <section class="mx-accordion ${tieneLuz ? 'has-lit' : ''}" id="mx-acc-${eqId}" data-eq="${eqId}" data-linked="${conectados > 0}">
         <div class="mx-accordion-head ${abierto ? 'open' : ''}" data-toggle-eq="${eqId}">
           <span class="mx-acc-type" style="background:${colorTipo}">${esc(tipo)}</span>
           <span class="mx-acc-title">
             <b>${esc(dispositivo.nombre || tipo)}</b>
             <small>${esc(subtitulo)}</small>
+            ${tieneLuz ? '<span class="mx-acc-lit" style="background:#f59e0b;color:#000;font-weight:800;padding:2px 6px;border-radius:3px;font-size:10px;margin-left:6px;">⚡ LUZ ACTIVA</span>' : ''}
           </span>
           <span class="mx-acc-count">${conectados}/${totalPuertos} conectados</span>
           <span class="mx-acc-actions" onclick="event.stopPropagation()">
@@ -222,19 +265,20 @@ export function renderMatriz(host, diagrama, opciones = {}) {
       <div class="mx-accordion-body">
         <div class="mx-device-ports">
           ${fusiones.map((f) => {
-            const hA = fibraMap.get(f.fibra_a_id);
-            const hB = fibraMap.get(f.fibra_b_id);
+            const hA = fibraMap.get(Number(f.fibra_a_id));
+            const hB = fibraMap.get(Number(f.fibra_b_id));
             const txtA = hA ? `${hA.cable.nombre} · ${hA.hilo.nombre || `H${hA.hilo.numero}`}` : `Hilo #${f.fibra_a_id}`;
             const txtB = hB ? `${hB.cable.nombre} · ${hB.hilo.nombre || `H${hB.hilo.numero}`}` : `Hilo #${f.fibra_b_id}`;
+            const fIluminada = litFibers.has(Number(f.fibra_a_id)) || litFibers.has(Number(f.fibra_b_id));
             return `
-              <div class="mx-port is-linked">
-                <span class="pt linked" style="background:#a855f7"></span>
+              <div class="mx-port ${fIluminada ? 'is-lit tlit is-linked' : 'is-linked'}">
+                <span class="pt linked" style="background:${fIluminada ? '#f59e0b' : '#a855f7'}"></span>
                 <div class="mx-port-text">
                   <b>${esc(txtA)} ➔ ${esc(txtB)}</b>
                   <small>Empalme directo por fusión (0.1 dB)</small>
                 </div>
                 <button type="button" class="mx-port-x" data-desconectar="${f.id}" title="Desconectar fusión">✕</button>
-                <span class="mx-status">FUSIÓN</span>
+                <span class="mx-status" style="${fIluminada ? 'background:#f59e0b;color:#000;font-weight:800;' : ''}">${fIluminada ? '⚡ ILUMINADO' : 'FUSIÓN'}</span>
               </div>`;
           }).join('')}
         </div>

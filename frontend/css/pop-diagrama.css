@@ -589,3 +589,44 @@ body.torchlock .conn:not(.lit){opacity:.25}
 #dynScroll{cursor:grab}body.panning #dynScroll{cursor:grabbing}body.panning *{user-select:none}
 #dynScroll .dnode,#dynScroll .dport{cursor:default}
 </style>
+
+/* ===== EFECTOS DE ILUMINACIÓN ÓPTICA (MATRIZ, RACK Y PANELES) ===== */
+@keyframes popPulseGlow {
+  0% { box-shadow: 0 0 4px #f59e0b; opacity: 0.9; }
+  50% { box-shadow: 0 0 14px #f59e0b, 0 0 20px rgba(245, 158, 11, 0.6); opacity: 1; }
+  100% { box-shadow: 0 0 4px #f59e0b; opacity: 0.9; }
+}
+
+@keyframes popPulseBg {
+  0% { background: rgba(245, 158, 11, 0.12); border-color: #f59e0b; }
+  50% { background: rgba(245, 158, 11, 0.28); border-color: #d97706; }
+  100% { background: rgba(245, 158, 11, 0.12); border-color: #f59e0b; }
+}
+
+.mx-port.is-lit, .mx-port.tlit {
+  border: 2px solid #f59e0b !important;
+  animation: popPulseBg 1.5s infinite ease-in-out !important;
+  box-shadow: 0 0 10px rgba(245, 158, 11, 0.45) !important;
+}
+
+.mx-port.is-lit .pt, .mx-port.tlit .pt {
+  background: #f59e0b !important;
+  box-shadow: 0 0 8px #f59e0b !important;
+  animation: popPulseGlow 1.2s infinite ease-in-out !important;
+}
+
+.pop-cable-hilo.is-lit {
+  border-left: 4px solid #f59e0b !important;
+  background: rgba(245, 158, 11, 0.2) !important;
+  box-shadow: inset 0 0 8px rgba(245, 158, 11, 0.4) !important;
+}
+
+.pop-cable-hilo.is-lit i {
+  box-shadow: 0 0 8px #f59e0b !important;
+  animation: popPulseGlow 1.2s infinite ease-in-out !important;
+}
+
+.pop-ruta.is-on {
+  border-left: 4px solid #f59e0b !important;
+  background: rgba(245, 158, 11, 0.15) !important;
+}

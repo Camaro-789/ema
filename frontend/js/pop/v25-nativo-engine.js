@@ -3243,6 +3243,24 @@ window.onload=()=>{switchView('rack');updateUI();};
       if (cableObjetivo && hiloNum) {
         paresCandidatos.push({ cableId: cableObjetivo, hiloNum });
       }
+      const litFibers = (luzEstado.litFibers || []).map(Number);
+      const litPorts = (luzEstado.litPorts || []).map(Number);
+      const connKeys = (luzEstado.connKeys || []).map(String);
+
+      if (litFibers.length) {
+        cableList.forEach(c => {
+          (c.fibras || []).forEach((f, idx) => {
+            const fid = Number(f.fibra_id || f.id);
+            if (fid && litFibers.includes(fid)) {
+              const hNum = Number(f.global || f.hilo_global_no || (idx + 1));
+              if (!paresCandidatos.some(p => p.cableId === String(c.id) && p.hiloNum === hNum)) {
+                paresCandidatos.push({ cableId: String(c.id), hiloNum: hNum });
+              }
+            }
+          });
+        });
+      }
+
       cableIds.forEach(cid => {
         if (hiloNum && !paresCandidatos.some(p => p.cableId === cid && p.hiloNum === hiloNum)) {
           paresCandidatos.push({ cableId: cid, hiloNum });
@@ -3259,10 +3277,34 @@ window.onload=()=>{switchView('rack');updateUI();};
           break;
         }
       }
+
+      if (!elegido && (connKeys.length || litPorts.length || litFibers.length)) {
+        for (const cn of connList) {
+          const empKey = 'emp_' + cn.id;
+          if (connKeys.includes(empKey) || connKeys.includes(String(cn.id))) {
+            elegido = { conn: cn, cable: cableList[0] || { id: 0, nombre: 'Empalme' }, hiloNum: 1 };
+            break;
+          }
+          const pA = cn.from && cn.from.extra && (cn.from.extra.mapoltPortId || cn.from.extra.mapoltFibraId);
+          const pB = cn.to && cn.to.extra && (cn.to.extra.mapoltPortId || cn.to.extra.mapoltFibraId);
+          if (pA && (litPorts.includes(pA) || litFibers.includes(pA))) {
+            elegido = { conn: cn, cable: cableList[0] || { id: 0, nombre: 'Traza' }, hiloNum: 1 };
+            break;
+          }
+          if (pB && (litPorts.includes(pB) || litFibers.includes(pB))) {
+            elegido = { conn: cn, cable: cableList[0] || { id: 0, nombre: 'Traza' }, hiloNum: 1 };
+            break;
+          }
+        }
+      }
+
       if (!elegido) {
         if (lockActual && typeof torchClear === 'function') torchClear();
         return;
       }
+
+      const dirLuz = (luzEstado.direccion === 'left' || luzEstado.dir === 'L') ? 'L' : 'R';
+      if (typeof torch !== 'undefined') torch.dir = dirLuz;
 
       // 3. Si ya está iluminado ese mismo tramo, no se repinta
       if (lockActual && lockActual.ids && lockActual.ids.has(elegido.conn.id) && lockActual.__hilo === `${elegido.cable.id}:${elegido.hiloNum}`) return;
