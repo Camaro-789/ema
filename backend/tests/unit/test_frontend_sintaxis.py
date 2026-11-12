@@ -26,7 +26,7 @@ def _check(path: Path, modulo: bool = False):
     assert r.returncode == 0, f"{path.name}: {r.stderr[:400]}"
 
 
-CLASICOS = sorted(p for p in (FRONTEND / "js").glob("*.js"))
+CLASICOS = sorted(p for p in (FRONTEND / "js").rglob("*.js") if "pop" not in p.parts)
 MODULOS = sorted(p for p in (FRONTEND / "js" / "pop").glob("*.js"))
 
 
