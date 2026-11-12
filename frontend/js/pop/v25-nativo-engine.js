@@ -1,5 +1,5 @@
 // --- MOTOR GRAFICO Y CONEXIONES DE POP_GESTOR_V25.HTML ---
-const $=id=>document.getElementById(id);
+const $=id=>((document.getElementById("popModalV25Native")&&document.getElementById("popModalV25Native").querySelector("#"+id))||document.getElementById(id));
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const FIBER_COLORS=[
  {nombre:'Azul',hex:'#3b82f6',t:'#fff'},{nombre:'Naranja',hex:'#f97316',t:'#000'},{nombre:'Verde',hex:'#16a34a',t:'#fff'},{nombre:'Marrón',hex:'#92400e',t:'#fff'},
@@ -3913,5 +3913,6 @@ window.onload=()=>{switchView('rack');updateUI();};
   setTimeout(aplicarLimpiezaUI, 200);
 
   post('ready');
+  window.applyMapOltData = applyMapOltData;
   window.MapOltV25 = { applyMapOltData, sendAllConnections, ensureSaveButton, pedirGuardado };
 })();
