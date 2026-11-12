@@ -1,0 +1,86 @@
+archivo,clasificacion,evidencia_o_motivo
+1.4/.git/COMMIT_EDITMSG,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/FETCH_HEAD,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/HEAD,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/config,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/description,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/applypatch-msg.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/commit-msg.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/fsmonitor-watchman.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/post-update.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/pre-applypatch.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/pre-commit.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/pre-merge-commit.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/pre-push.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/pre-rebase.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/pre-receive.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/prepare-commit-msg.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/push-to-checkout.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/sendemail-validate.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/hooks/update.sample,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/index,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/info/exclude,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/logs/HEAD,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/logs/refs/heads/main,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/logs/refs/remotes/origin/HEAD,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/logs/refs/remotes/origin/main,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/objects/6f/9509c88bed7080d496fc5e1d87a9315e30549d,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/objects/df/bd74064741c697f8e94099a5f2d3bd22bfd40b,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/objects/df/e0770424b2a19faf507a501ebfc23be8f54e7b,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/refs/heads/main,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/refs/remotes/origin/HEAD,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.git/refs/remotes/origin/main,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+1.4/.gitattributes,LEGADO,Subcarpeta residual version 1.4 desvinculada del proyecto activo
+backend/app/routers/ai.py,LEGADO,Router experimental /api/v1/ai sin llamadas en frontend ni tests
+backend/app/routers/formats.py,LEGADO,Router Carto export/import de formatos vectoriales sin uso en interfaz FTTH
+backend/app/routers/layers.py,LEGADO,Router Carto de capas vectoriales sin uso en interfaz FTTH
+backend/app/routers/maps.py,LEGADO,Router Carto de proyectos de mapas sin uso en interfaz FTTH
+backend/app/routers/types.py,LEGADO,Router Carto /api/v1/object-types reemplazado por ftth_tipos.py
+backend/scripts/crear_base_prueba.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/diagnostico_capa_logica.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/ejecutar_prueba.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/limpiar_datos_prueba.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/limpiar_huerfanos.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/medir_nodo.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/migrar.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/prueba_cable_estructura.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/prueba_cable_extremos_bidireccional.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/prueba_capa_logica.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/prueba_contenedores.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/prueba_diagrama_posiciones.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/prueba_frontend_capas.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/prueba_frontend_diagrama.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/prueba_frontend_hilos.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/prueba_nodo.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/prueba_nodo_snapshot.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/prueba_plantilla_v25.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/prueba_splitter_plantilla.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/snapshot_nodo.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/scripts/versiones_entorno.py,SCRIPT-MANUAL,Script de ejecucion manual/mantenimiento en base de datos
+backend/tachira_maps_respaldo_20260923_232539.db,DUPLICADO,Copia de respaldo SQLite historica almacenada dentro del repositorio
+backend/tachira_maps_respaldo_20260923_232613.db,DUPLICADO,Copia de respaldo SQLite historica almacenada dentro del repositorio
+backend/tests/conftest.py,SOLO-PRUEBAS,Suite de pruebas Pytest
+backend/tests/herramientas/generar_vectores.py,SOLO-PRUEBAS,Suite de pruebas Pytest
+backend/tests/herramientas/prueba_pop_playwright.py,SOLO-PRUEBAS,Suite de pruebas Pytest
+backend/tests/test_cables.py,SOLO-PRUEBAS,Suite de pruebas Pytest
+backend/tests/test_frontend_sintaxis.py,SOLO-PRUEBAS,Suite de pruebas Pytest
+backend/tests/test_integridad.py,SOLO-PRUEBAS,Suite de pruebas Pytest
+backend/tests/test_olt_hibrido.py,SOLO-PRUEBAS,Suite de pruebas Pytest
+backend/tests/test_reglas_vectores.py,SOLO-PRUEBAS,Suite de pruebas Pytest
+backend/tests/test_trazabilidad_multisalto.py,SOLO-PRUEBAS,Suite de pruebas Pytest
+docs/referencias/Splitter1x8.htm,DOCUMENTACIÓN,Documento tecnico o paleta de referencia no cargado en runtime
+docs/referencias/fibra_propiedades1.0.html,DOCUMENTACIÓN,Documento tecnico o paleta de referencia no cargado en runtime
+frontend/js/plantillas-visuales/Fibra_propiedades.htm,HUÉRFANO,Plantilla HTML suelta sin script_src ni fetch de inclusión
+frontend/js/pop/api.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
+frontend/js/pop/dialogo-equipo.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
+frontend/js/pop/energia.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
+frontend/js/pop/entrada.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
+frontend/js/pop/linterna.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
+frontend/js/pop/panel-derecho.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
+frontend/js/pop/panel-izquierdo.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
+frontend/js/pop/reglas.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
+frontend/js/pop/store.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
+frontend/js/pop/trazabilidad.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
+frontend/js/pop/vista-matriz.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
+frontend/js/pop/vista-papel.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
+frontend/js/pop/vista-rack.js,LEGADO,Suite ES6 POP Nativo importada en index.html pero inactivada en runtime
