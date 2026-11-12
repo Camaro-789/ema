@@ -1,0 +1,477 @@
+{
+  "fuente": "frontend/pop_gestor_v25.html",
+  "sha256_plantilla": "33cba4318d4c5faf2c02cdf9fa55ef6d42a94e36b6094469a9e3c71352c91acc",
+  "generado": "2026-11-12T02:32:54+00:00",
+  "total": 12,
+  "casos": [
+    {
+      "id": "cad_001",
+      "nombre": "Lazo cerrado entre splitters OUT e IN",
+      "conexiones_previas": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "OUT 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 8,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": false,
+          "signal": null
+        }
+      ],
+      "a": {
+        "tipo": "SPLITTER",
+        "eq_id": 8,
+        "puerto": "OUT 1",
+        "cara": null
+      },
+      "b": {
+        "tipo": "SPLITTER",
+        "eq_id": 4,
+        "puerto": "IN",
+        "cara": null
+      },
+      "opciones": {},
+      "splitters_info": {
+        "4": {
+          "puertos_out": 16
+        },
+        "8": {
+          "puertos_out": 8
+        }
+      },
+      "esperado": {
+        "ok": false,
+        "mensaje": "Esta conexión cerraría un lazo dentro de la misma cadena."
+      }
+    },
+    {
+      "id": "cad_002",
+      "nombre": "Segundo origen rechazado en cadena que ya tiene PON",
+      "conexiones_previas": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null
+        },
+        {
+          "id": 2,
+          "from": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "OUT 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "ODF",
+            "eq_id": 3,
+            "puerto": "ODF-01",
+            "cara": "A"
+          },
+          "origin": false,
+          "signal": null
+        }
+      ],
+      "a": {
+        "tipo": "CABLE",
+        "eq_id": 7,
+        "puerto": "HILO 1",
+        "cara": null
+      },
+      "b": {
+        "tipo": "ODF",
+        "eq_id": 3,
+        "puerto": "ODF-01",
+        "cara": "B"
+      },
+      "opciones": {
+        "es_origen": true,
+        "senal": "ACCESO"
+      },
+      "splitters_info": {},
+      "esperado": {
+        "ok": false,
+        "mensaje": "Ya existe un origen en esta cadena (OLT 1 (Huawei) · PON 1). Solo un origen inicia la potencia."
+      }
+    },
+    {
+      "id": "cad_003",
+      "nombre": "Conexión válida de cable hacia ODF en cadena existente sin asOrigin",
+      "conexiones_previas": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null
+        },
+        {
+          "id": 2,
+          "from": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "OUT 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "ODF",
+            "eq_id": 3,
+            "puerto": "ODF-01",
+            "cara": "A"
+          },
+          "origin": false,
+          "signal": null
+        }
+      ],
+      "a": {
+        "tipo": "CABLE",
+        "eq_id": 7,
+        "puerto": "HILO 1",
+        "cara": null
+      },
+      "b": {
+        "tipo": "ODF",
+        "eq_id": 3,
+        "puerto": "ODF-01",
+        "cara": "B"
+      },
+      "opciones": {
+        "es_origen": false
+      },
+      "splitters_info": {},
+      "esperado": {
+        "ok": true,
+        "mensaje": ""
+      }
+    },
+    {
+      "id": "cad_004",
+      "nombre": "Unir dos orígenes distintos rechazado",
+      "conexiones_previas": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "CABLE",
+            "eq_id": 7,
+            "puerto": "HILO 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "ODF",
+            "eq_id": 3,
+            "puerto": "ODF-01",
+            "cara": "B"
+          },
+          "origin": true,
+          "signal": "ACCESO"
+        },
+        {
+          "id": 2,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null
+        }
+      ],
+      "a": {
+        "tipo": "ODF",
+        "eq_id": 3,
+        "puerto": "ODF-01",
+        "cara": "A"
+      },
+      "b": {
+        "tipo": "SPLITTER",
+        "eq_id": 4,
+        "puerto": "OUT 1",
+        "cara": null
+      },
+      "opciones": {
+        "es_origen": false
+      },
+      "splitters_info": {},
+      "esperado": {
+        "ok": false,
+        "mensaje": "Esta conexión uniría dos orígenes distintos. Solo un origen inicia la potencia."
+      }
+    },
+    {
+      "id": "cad_005",
+      "nombre": "Switch SFP conectado a Splitter OUT rechazado",
+      "conexiones_previas": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null
+        }
+      ],
+      "a": {
+        "tipo": "SWITCH",
+        "eq_id": 2,
+        "puerto": "SFP 1",
+        "cara": null
+      },
+      "b": {
+        "tipo": "SPLITTER",
+        "eq_id": 4,
+        "puerto": "OUT 1",
+        "cara": null
+      },
+      "opciones": {},
+      "splitters_info": {},
+      "esperado": {
+        "ok": false,
+        "mensaje": "Un splitter solo se conecta a puertos PON, a otros splitters y a ODF (o a un cable de calle con señal PON). No se conecta a switches, routers ni a puertos SFP/RJ45."
+      }
+    },
+    {
+      "id": "cad_006",
+      "nombre": "PON hacia Splitter AC rechazado",
+      "conexiones_previas": [],
+      "a": {
+        "tipo": "OLT",
+        "eq_id": 1,
+        "puerto": "PON 1",
+        "cara": null
+      },
+      "b": {
+        "tipo": "SPLITTER",
+        "eq_id": 11,
+        "puerto": "IN",
+        "cara": null
+      },
+      "opciones": {
+        "es_origen": true
+      },
+      "splitters_info": {},
+      "esperado": {
+        "ok": true,
+        "mensaje": ""
+      }
+    },
+    {
+      "id": "cad_007",
+      "nombre": "Splitter OUT a Splitter OUT rechazado",
+      "conexiones_previas": [],
+      "a": {
+        "tipo": "SPLITTER",
+        "eq_id": 4,
+        "puerto": "OUT 1",
+        "cara": null
+      },
+      "b": {
+        "tipo": "SPLITTER",
+        "eq_id": 8,
+        "puerto": "OUT 1",
+        "cara": null
+      },
+      "opciones": {},
+      "splitters_info": {},
+      "esperado": {
+        "ok": false,
+        "mensaje": "Entre splitters conecta una salida OUT con una entrada IN."
+      }
+    },
+    {
+      "id": "cad_008",
+      "nombre": "Splitter IN a Splitter IN rechazado",
+      "conexiones_previas": [],
+      "a": {
+        "tipo": "SPLITTER",
+        "eq_id": 4,
+        "puerto": "IN",
+        "cara": null
+      },
+      "b": {
+        "tipo": "SPLITTER",
+        "eq_id": 8,
+        "puerto": "IN",
+        "cara": null
+      },
+      "opciones": {},
+      "splitters_info": {},
+      "esperado": {
+        "ok": false,
+        "mensaje": "Entre splitters conecta una salida OUT con una entrada IN."
+      }
+    },
+    {
+      "id": "cad_009",
+      "nombre": "RJ45 unido a SFP en mismo switch rechazado",
+      "conexiones_previas": [],
+      "a": {
+        "tipo": "SWITCH",
+        "eq_id": 2,
+        "puerto": "RJ45 1",
+        "cara": null
+      },
+      "b": {
+        "tipo": "SWITCH",
+        "eq_id": 2,
+        "puerto": "SFP 1",
+        "cara": null
+      },
+      "opciones": {},
+      "splitters_info": {},
+      "esperado": {
+        "ok": false,
+        "mensaje": "Combinación no válida: ODF 1 (Patch 16P) · RJ45 1 ↔ ODF 1 (Patch 16P) · SFP 1. Usa cable → ODF cara B y ODF cara A → equipo."
+      }
+    },
+    {
+      "id": "cad_010",
+      "nombre": "RJ45 unido a RJ45 entre switches aceptado",
+      "conexiones_previas": [],
+      "a": {
+        "tipo": "SWITCH",
+        "eq_id": 2,
+        "puerto": "RJ45 1",
+        "cara": null
+      },
+      "b": {
+        "tipo": "SWITCH",
+        "eq_id": 5,
+        "puerto": "RJ45 1",
+        "cara": null
+      },
+      "opciones": {},
+      "splitters_info": {},
+      "esperado": {
+        "ok": true,
+        "mensaje": ""
+      }
+    },
+    {
+      "id": "cad_011",
+      "nombre": "Puerto ya ocupado rechazado",
+      "conexiones_previas": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null
+        }
+      ],
+      "a": {
+        "tipo": "OLT",
+        "eq_id": 1,
+        "puerto": "PON 2",
+        "cara": null
+      },
+      "b": {
+        "tipo": "SPLITTER",
+        "eq_id": 4,
+        "puerto": "IN",
+        "cara": null
+      },
+      "opciones": {},
+      "splitters_info": {},
+      "esperado": {
+        "ok": false,
+        "mensaje": "Splitter 1x16 · IN ya está conectado con OLT 1 (Huawei) · PON 1. Desconéctalo primero (clic sobre la línea)."
+      }
+    },
+    {
+      "id": "cad_012",
+      "nombre": "Conexión en cadena multi-salto válida",
+      "conexiones_previas": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null
+        }
+      ],
+      "a": {
+        "tipo": "SPLITTER",
+        "eq_id": 4,
+        "puerto": "OUT 1",
+        "cara": null
+      },
+      "b": {
+        "tipo": "ODF",
+        "eq_id": 3,
+        "puerto": "ODF-01",
+        "cara": "A"
+      },
+      "opciones": {},
+      "splitters_info": {},
+      "esperado": {
+        "ok": true,
+        "mensaje": ""
+      }
+    }
+  ]
+}

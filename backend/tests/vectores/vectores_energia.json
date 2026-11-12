@@ -1,0 +1,608 @@
+{
+  "fuente": "frontend/pop_gestor_v25.html",
+  "sha256_plantilla": "33cba4318d4c5faf2c02cdf9fa55ef6d42a94e36b6094469a9e3c71352c91acc",
+  "generado": "2026-11-12T02:32:54+00:00",
+  "total": 12,
+  "casos": [
+    {
+      "id": "pwr_001",
+      "nombre": "PON a ODF (3.0 - 0.3 = 2.7 dBm)",
+      "conexiones": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "ODF",
+            "eq_id": 3,
+            "puerto": "ODF-01",
+            "cara": "A"
+          },
+          "origin": true,
+          "signal": null,
+          "tx_dbm": 3
+        }
+      ],
+      "splitters_info": {},
+      "perdidas_editadas": {},
+      "esperado": {
+        "1": {
+          "conn_id": 1,
+          "power": 2.7,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        }
+      }
+    },
+    {
+      "id": "pwr_002",
+      "nombre": "PON a ODF a Cable (pass ODF -0.1)",
+      "conexiones": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "ODF",
+            "eq_id": 3,
+            "puerto": "ODF-01",
+            "cara": "A"
+          },
+          "origin": true,
+          "signal": null,
+          "tx_dbm": 3
+        },
+        {
+          "id": 2,
+          "from": {
+            "tipo": "CABLE",
+            "eq_id": 7,
+            "puerto": "HILO 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "ODF",
+            "eq_id": 3,
+            "puerto": "ODF-01",
+            "cara": "B"
+          },
+          "origin": false,
+          "signal": null,
+          "tx_dbm": null
+        }
+      ],
+      "splitters_info": {},
+      "perdidas_editadas": {},
+      "esperado": {
+        "1": {
+          "conn_id": 1,
+          "power": 2.7,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        },
+        "2": {
+          "conn_id": 2,
+          "power": 2.3,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        }
+      }
+    },
+    {
+      "id": "pwr_003",
+      "nombre": "PON a Splitter 1x16 a ODF",
+      "conexiones": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null,
+          "tx_dbm": 3
+        },
+        {
+          "id": 2,
+          "from": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "OUT 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "ODF",
+            "eq_id": 3,
+            "puerto": "ODF-01",
+            "cara": "A"
+          },
+          "origin": false,
+          "signal": null,
+          "tx_dbm": null
+        }
+      ],
+      "splitters_info": {
+        "4": {
+          "division": "1x16",
+          "puertos_out": 16,
+          "perdida_db": 14
+        }
+      },
+      "perdidas_editadas": {},
+      "esperado": {
+        "1": {
+          "conn_id": 1,
+          "power": 2.7,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        },
+        "2": {
+          "conn_id": 2,
+          "power": -11.6,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        }
+      }
+    },
+    {
+      "id": "pwr_004",
+      "nombre": "PON a Splitter 1x2",
+      "conexiones": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 20,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null,
+          "tx_dbm": 3
+        }
+      ],
+      "splitters_info": {
+        "20": {
+          "division": "1x2",
+          "perdida_db": 3.7,
+          "puertos_out": 2
+        }
+      },
+      "perdidas_editadas": {},
+      "esperado": {
+        "1": {
+          "conn_id": 1,
+          "power": 2.7,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        }
+      }
+    },
+    {
+      "id": "pwr_005",
+      "nombre": "PON a Splitter 1x4",
+      "conexiones": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 21,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null,
+          "tx_dbm": 3
+        }
+      ],
+      "splitters_info": {
+        "21": {
+          "division": "1x4",
+          "perdida_db": 7.3,
+          "puertos_out": 4
+        }
+      },
+      "perdidas_editadas": {},
+      "esperado": {
+        "1": {
+          "conn_id": 1,
+          "power": 2.7,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        }
+      }
+    },
+    {
+      "id": "pwr_006",
+      "nombre": "PON a Splitter 1x8",
+      "conexiones": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 22,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null,
+          "tx_dbm": 3
+        }
+      ],
+      "splitters_info": {
+        "22": {
+          "division": "1x8",
+          "perdida_db": 10.7,
+          "puertos_out": 8
+        }
+      },
+      "perdidas_editadas": {},
+      "esperado": {
+        "1": {
+          "conn_id": 1,
+          "power": 2.7,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        }
+      }
+    },
+    {
+      "id": "pwr_007",
+      "nombre": "PON a Splitter 1x32",
+      "conexiones": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 23,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null,
+          "tx_dbm": 3
+        }
+      ],
+      "splitters_info": {
+        "23": {
+          "division": "1x32",
+          "perdida_db": 17.5,
+          "puertos_out": 32
+        }
+      },
+      "perdidas_editadas": {},
+      "esperado": {
+        "1": {
+          "conn_id": 1,
+          "power": 2.7,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        }
+      }
+    },
+    {
+      "id": "pwr_008",
+      "nombre": "PON a Splitter 1x64",
+      "conexiones": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 24,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null,
+          "tx_dbm": 3
+        }
+      ],
+      "splitters_info": {
+        "24": {
+          "division": "1x64",
+          "perdida_db": 21,
+          "puertos_out": 64
+        }
+      },
+      "perdidas_editadas": {},
+      "esperado": {
+        "1": {
+          "conn_id": 1,
+          "power": 2.7,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        }
+      }
+    },
+    {
+      "id": "pwr_009",
+      "nombre": "Cascada de splitters atenuacion baja < -28 dBm (state low)",
+      "conexiones": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null,
+          "tx_dbm": 3
+        },
+        {
+          "id": 2,
+          "from": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "OUT 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 8,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": false,
+          "signal": null,
+          "tx_dbm": null
+        },
+        {
+          "id": 3,
+          "from": {
+            "tipo": "SPLITTER",
+            "eq_id": 8,
+            "puerto": "OUT 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "ODF",
+            "eq_id": 3,
+            "puerto": "ODF-01",
+            "cara": "A"
+          },
+          "origin": false,
+          "signal": null,
+          "tx_dbm": null
+        }
+      ],
+      "splitters_info": {
+        "4": {
+          "division": "1x64",
+          "perdida_db": 21,
+          "puertos_out": 64
+        },
+        "8": {
+          "division": "1x16",
+          "perdida_db": 14,
+          "puertos_out": 16
+        }
+      },
+      "perdidas_editadas": {},
+      "esperado": {
+        "1": {
+          "conn_id": 1,
+          "power": 2.7,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        },
+        "2": {
+          "conn_id": 2,
+          "power": -18.6,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        },
+        "3": {
+          "conn_id": 3,
+          "power": -32.9,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "low"
+        }
+      }
+    },
+    {
+      "id": "pwr_010",
+      "nombre": "Enlace Switch SFP normal (state ok)",
+      "conexiones": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "SWITCH",
+            "eq_id": 2,
+            "puerto": "SFP 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "ODF",
+            "eq_id": 3,
+            "puerto": "ODF-01",
+            "cara": "A"
+          },
+          "origin": true,
+          "signal": null,
+          "tx_dbm": -2
+        }
+      ],
+      "splitters_info": {},
+      "perdidas_editadas": {},
+      "esperado": {
+        "1": {
+          "conn_id": 1,
+          "power": -2.3,
+          "domain": "ENLACE",
+          "copper": false,
+          "state": "ok"
+        }
+      }
+    },
+    {
+      "id": "pwr_011",
+      "nombre": "Enlace RJ45 cobre (state ok)",
+      "conexiones": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "SWITCH",
+            "eq_id": 2,
+            "puerto": "RJ45 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SWITCH",
+            "eq_id": 5,
+            "puerto": "RJ45 1",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null,
+          "tx_dbm": 0
+        }
+      ],
+      "splitters_info": {},
+      "perdidas_editadas": {},
+      "esperado": {
+        "1": {
+          "conn_id": 1,
+          "power": -0.3,
+          "domain": "ENLACE",
+          "copper": true,
+          "state": "ok"
+        }
+      }
+    },
+    {
+      "id": "pwr_012",
+      "nombre": "Splitter con perdida personalizada 11.5 dB",
+      "conexiones": [
+        {
+          "id": 1,
+          "from": {
+            "tipo": "OLT",
+            "eq_id": 1,
+            "puerto": "PON 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "IN",
+            "cara": null
+          },
+          "origin": true,
+          "signal": null,
+          "tx_dbm": 3
+        },
+        {
+          "id": 2,
+          "from": {
+            "tipo": "SPLITTER",
+            "eq_id": 4,
+            "puerto": "OUT 1",
+            "cara": null
+          },
+          "to": {
+            "tipo": "ODF",
+            "eq_id": 3,
+            "puerto": "ODF-01",
+            "cara": "A"
+          },
+          "origin": false,
+          "signal": null,
+          "tx_dbm": null
+        }
+      ],
+      "splitters_info": {
+        "4": {
+          "division": "1x8",
+          "perdida_db": 11.5,
+          "puertos_out": 8
+        }
+      },
+      "perdidas_editadas": {
+        "4": 11.5
+      },
+      "esperado": {
+        "1": {
+          "conn_id": 1,
+          "power": 2.7,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        },
+        "2": {
+          "conn_id": 2,
+          "power": -9.1,
+          "domain": "ACCESO",
+          "copper": false,
+          "state": "ok"
+        }
+      }
+    }
+  ]
+}

@@ -3470,7 +3470,19 @@ def traza_fibra(fibra_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
 
 @router.post("/elementos/{elem_id}/conexiones-sincronizar", summary="Sincronizar en bloque todas las conexiones de un contenedor/armario")
 def sincronizar_conexiones_nodo(elem_id: int, payload: Dict[str, Any], db: Session = Depends(get_db)):
+    from app.config import POP_V25_ENABLED
+    if not POP_V25_ENABLED:
+        raise HTTPException(
+            status_code=410,
+            detail="El endpoint de sincronización masiva del puente v25 está desactivado (POP_V25_ENABLED=False). Usa la API nativa de conexiones."
+        )
     caja = _nodo_para_conmutar(elem_id, db)
+    base_revision = payload.get("base_revision")
+    if base_revision is not None and int(base_revision) != int(getattr(caja, "revision", 0) or 0):
+        raise HTTPException(
+            status_code=409,
+            detail=f"Conflicto de revisión: el contenedor está en revisión {getattr(caja, 'revision', 0)} y se envió {base_revision}."
+        )
     lista = payload.get("conexiones") or []
 
     # Resolución de extremos (el frontend manda IDs reales y, si no, la

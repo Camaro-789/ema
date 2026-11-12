@@ -110,6 +110,11 @@ def validar_conexion(a: dict, b: dict, contexto: Optional[dict] = None) -> dict:
         raise _error("rj45_solo_rj45")
 
     ocupados = set(contexto.get("ocupados") or [])
+    for c in (contexto.get("conexiones") or []):
+        if c.get("from"):
+            ocupados.add(clave(c["from"]))
+        if c.get("to"):
+            ocupados.add(clave(c["to"]))
     for extremo in (a, b):
         if clave(extremo) in ocupados:
             raise _error("puerto_libre", clave(extremo))
@@ -175,13 +180,60 @@ def validar_conexion(a: dict, b: dict, contexto: Optional[dict] = None) -> dict:
                 codigo="senal_requerida",
             )
 
+    # Validación de lazo y orígenes sobre el grafo de la cadena (P-009)
+    conexiones = contexto.get("conexiones")
+    if conexiones is not None:
+        splitters_info = contexto.get("splitters_info") or {}
+        cad_a = cadena_de(a, conexiones, splitters_info)
+        cad_b = cadena_de(b, conexiones, splitters_info)
+
+        # 1. Lazo cerrado dentro de la misma cadena
+        if clave(b) in cad_a:
+            raise _error("sin_lazos")
+
+        # 2. Orígenes en la cadena
+        es_origen = bool(contexto.get("es_origen", False))
+        origenes_cad = origenes_en([a, b], conexiones, splitters_info)
+        if es_origen:
+            if origenes_cad:
+                raise _error("un_solo_origen")
+        else:
+            if len(origenes_cad) > 1:
+                raise _error("un_solo_origen")
+
+        # 3. Dominios no se mezclan
+        doms = set(dominios_activos(a, conexiones, splitters_info))
+        doms.update(dominios_activos(b, conexiones, splitters_info))
+        if es_origen:
+            dA = info_puerto(a["tipo"], a.get("puerto")).get("dominio") or contexto.get("senal")
+            if dA:
+                doms.add(dA)
+        else:
+            dA = dominio_de_cadena(a, conexiones, splitters_info)
+            if dA:
+                doms.add(dA)
+        dB = dominio_de_cadena(b, conexiones, splitters_info)
+        if dB:
+            doms.add(dB)
+
+        if len(doms) > 1:
+            raise _error("dominios_no_se_mezclan", sorted(doms))
+
+        # 4. Splitters en enlaces de datos
+        if "ENLACE" in doms:
+            tiene_splitter = any(
+                ":SPLITTER:" in k for k in (cad_a | cad_b)
+            ) or a["tipo"] == "SPLITTER" or b["tipo"] == "SPLITTER"
+            if tiene_splitter:
+                raise _error("splitter_solo_optico")
+
+        return {"ok": True, "dominio": next(iter(doms), None), "extension": extension}
+
     cadena = set(contexto.get("cadena") or [])
     if clave(b) in cadena and clave(a) in cadena:
         raise _error("sin_lazos")
 
     dominios = set(contexto.get("dominios") or [])
-    # El HTML hace `pi.domain || signal`: la señal solo aporta dominio cuando el
-    # puerto de origen no tiene uno propio (es el caso del hilo de cable).
     if contexto.get("senal") and not dominio_de(a):
         dominios.add(contexto["senal"])
     for extremo in (a, b):
@@ -197,6 +249,215 @@ def validar_conexion(a: dict, b: dict, contexto: Optional[dict] = None) -> dict:
         raise _error("un_solo_origen")
 
     return {"ok": True, "dominio": next(iter(dominios), None), "extension": extension}
+
+
+def cadena_de(extremo: dict, conexiones: list, splitters_info: Optional[dict] = None) -> set:
+    splitters_info = splitters_info or {}
+    start_key = clave(extremo)
+    seen = {start_key}
+    queue = [dict(extremo)]
+
+    def _otro_extremo(ep: dict) -> Optional[dict]:
+        k = clave(ep)
+        for c in conexiones:
+            cf = c.get("from") or {}
+            ct = c.get("to") or {}
+            if clave(cf) == k:
+                return ct
+            if clave(ct) == k:
+                return cf
+        return None
+
+    def _agregar(ep: dict):
+        k = clave(ep)
+        if k not in seen:
+            seen.add(k)
+            queue.append(dict(ep))
+
+    while queue:
+        cur = queue.pop(0)
+        otro = _otro_extremo(cur)
+        if otro:
+            _agregar(otro)
+        tipo = cur.get("tipo")
+        if tipo == "ODF":
+            cara_actual = (cur.get("cara") or "A").upper()
+            otra_cara = "B" if cara_actual == "A" else "A"
+            _agregar({
+                "tipo": "ODF",
+                "eq_id": cur["eq_id"],
+                "puerto": cur["puerto"],
+                "cara": otra_cara,
+                "fibra_id": cur.get("fibra_id"),
+                "puerto_id": cur.get("puerto_id"),
+            })
+        elif tipo == "SPLITTER":
+            puerto = str(cur.get("puerto") or "").upper()
+            eq_id = cur["eq_id"]
+            num_outs = 8
+            info = splitters_info.get(eq_id) or splitters_info.get(str(eq_id)) or {}
+            if info.get("puertos_out"):
+                num_outs = int(info["puertos_out"])
+            if puerto == "IN":
+                for i in range(1, num_outs + 1):
+                    _agregar({
+                        "tipo": "SPLITTER",
+                        "eq_id": eq_id,
+                        "puerto": f"OUT {i}",
+                        "cara": None,
+                    })
+            elif puerto.startswith("OUT"):
+                _agregar({
+                    "tipo": "SPLITTER",
+                    "eq_id": eq_id,
+                    "puerto": "IN",
+                    "cara": None,
+                })
+    return seen
+
+
+def origenes_en(extremos: list, conexiones: list, splitters_info: Optional[dict] = None) -> list:
+    out = {}
+    for ep in extremos:
+        cad = cadena_de(ep, conexiones, splitters_info)
+        for c in conexiones:
+            if c.get("origin"):
+                cf = c.get("from") or {}
+                kf = clave(cf)
+                if kf in cad and kf not in out:
+                    out[kf] = cf
+    return list(out.values())
+
+
+def dominio_de_origen(c: dict) -> Optional[str]:
+    cf = c.get("from") or {}
+    info = info_puerto(cf.get("tipo", ""), cf.get("puerto"))
+    return info.get("dominio") or c.get("signal") or None
+
+
+def conexion_origen_de(ep: dict, conexiones: list, splitters_info: Optional[dict] = None) -> Optional[dict]:
+    cad = cadena_de(ep, conexiones, splitters_info)
+    for c in conexiones:
+        if c.get("origin"):
+            kf = clave(c.get("from") or {})
+            if kf in cad:
+                return c
+    return None
+
+
+def dominio_de_cadena(ep: dict, conexiones: list, splitters_info: Optional[dict] = None) -> Optional[str]:
+    oc = conexion_origen_de(ep, conexiones, splitters_info)
+    return dominio_de_origen(oc) if oc else None
+
+
+def dominios_activos(ep: dict, conexiones: list, splitters_info: Optional[dict] = None) -> set:
+    doms = set()
+    cad = cadena_de(ep, conexiones, splitters_info)
+    for c in conexiones:
+        for end in (c.get("from") or {}, c.get("to") or {}):
+            if clave(end) in cad:
+                info = info_puerto(end.get("tipo", ""), end.get("puerto"))
+                if info.get("activo") and info.get("dominio"):
+                    doms.add(info["dominio"])
+    return doms
+
+
+def calcular_energia(
+    conexiones: list,
+    splitters_info: Optional[dict] = None,
+    perdidas_editadas: Optional[dict] = None,
+) -> dict:
+    splitters_info = splitters_info or {}
+    perdidas_editadas = perdidas_editadas or {}
+    loss_conn = 0.3
+    loss_splice = 0.1
+
+    res = {}
+
+    def _conn_of(cur_ep: dict):
+        k = clave(cur_ep)
+        for c in conexiones:
+            kf = clave(c.get("from") or {})
+            kt = clave(c.get("to") or {})
+            if kf == k or kt == k:
+                return c
+        return None
+
+    def _split_loss(eq_id: Any) -> float:
+        if eq_id in perdidas_editadas and perdidas_editadas[eq_id] is not None:
+            return float(perdidas_editadas[eq_id])
+        if str(eq_id) in perdidas_editadas and perdidas_editadas[str(eq_id)] is not None:
+            return float(perdidas_editadas[str(eq_id)])
+        info = splitters_info.get(eq_id) or splitters_info.get(str(eq_id)) or {}
+        if info.get("perdida_db") is not None:
+            return float(info["perdida_db"])
+        div = str(info.get("division") or "").strip().lower().replace(":", "x")
+        return perdida_splitter(div)
+
+    def _split_n(eq_id: Any) -> int:
+        info = splitters_info.get(eq_id) or splitters_info.get(str(eq_id)) or {}
+        return int(info.get("puertos_out") or 8)
+
+    def _tx_de(ep: dict, override_tx: Optional[float] = None) -> float:
+        if override_tx is not None:
+            return float(override_tx)
+        kind = _kind(ep)
+        tabla = reglas()["tx_por_defecto_dbm"]
+        return float(tabla.get(kind, 0.0))
+
+    def _walk(cur: dict, p: float, seen: set, dom: Optional[str], cu: bool):
+        c = _conn_of(cur)
+        if not c or c["id"] in seen:
+            return
+        seen.add(c["id"])
+        is_from = (clave(c.get("from") or {}) == clave(cur))
+        end = c.get("to") if is_from else c.get("from")
+        pw = round(p - loss_conn, 2)
+
+        cid = c["id"]
+        if cid not in res:
+            res[cid] = {
+                "conn_id": cid,
+                "power": pw,
+                "domain": dom,
+                "copper": cu,
+                "state": estado_potencia(dom, pw, cu),
+                "start": cur,
+                "end": end,
+            }
+
+        if end.get("tipo") == "ODF":
+            cara_actual = (end.get("cara") or "A").upper()
+            otra_cara = "B" if cara_actual == "A" else "A"
+            opp = {
+                "tipo": "ODF",
+                "eq_id": end["eq_id"],
+                "puerto": end["puerto"],
+                "cara": otra_cara,
+            }
+            _walk(opp, pw - loss_splice, seen, dom, cu)
+        elif end.get("tipo") == "SPLITTER" and str(end.get("puerto", "")).upper() == "IN":
+            loss = _split_loss(end["eq_id"])
+            n_outs = _split_n(end["eq_id"])
+            for i in range(1, n_outs + 1):
+                out_ep = {
+                    "tipo": "SPLITTER",
+                    "eq_id": end["eq_id"],
+                    "puerto": f"OUT {i}",
+                    "cara": None,
+                }
+                _walk(out_ep, pw - loss, seen, dom, cu)
+
+    for oc in conexiones:
+        if oc.get("origin"):
+            from_ep = oc.get("from") or {}
+            info = info_puerto(from_ep.get("tipo", ""), from_ep.get("puerto"))
+            dom = info.get("dominio") or oc.get("signal")
+            cu = (info.get("medio") == "cobre" or info.get("kind") == "RJ45")
+            tx = _tx_de(from_ep, oc.get("tx_dbm"))
+            _walk(from_ep, tx, set(), dom, cu)
+
+    return res
 
 
 def validar_origen(extremo: dict, senal: Optional[str], contexto: Optional[dict] = None) -> str:

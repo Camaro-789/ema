@@ -292,6 +292,7 @@ def diagrama(
         ],
         "posiciones": posiciones,
         "relacionados": relacionados,
+        "energia": servicios.calcular_energia_contenedor(db, elemento.id),
         "hilos_por_cable": hilos_por_cable,
     }
 
@@ -400,5 +401,3 @@ def anclar_cable(contenedor_id: int, datos: CableAncla,
         db, datos, contenedor_id, "anclar_cable",
         lambda: servicios.anclar_cable(db, contenedor_id, carga))
     return {**resultado, "idempotente": repetida}
-
-
