@@ -77,3 +77,9 @@ emanuel/
 - `POST /api/v1/ai/analyze` - Ejecutar análisis IA
 - `POST /api/v1/maps/projects` - Crear proyecto de mapa
 - `GET /api/v1/maps/projects` - Listar proyectos
+
+## Documentación del Proyecto
+- [Arquitectura Backend](docs/arquitectura/ARCHITECTURE_BACKEND.md)
+- [Diseño de Capa Lógica](docs/arquitectura/DISENO_CAPA_LOGICA.md)
+- [Guía de Entorno](docs/arquitectura/ENTORNO.md)
+- [Informe de Estructura](docs/informe/INFORME_ESTRUCTURA.md)
