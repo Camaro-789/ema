@@ -1,6 +1,6 @@
 # Estructura del Proyecto Map OLT
 
-Este documento describe la arquitectura de carpetas resultante tras la reorganización de estructura (Etapas 0 a 6).
+Este documento describe la arquitectura de carpetas del proyecto Map OLT tras la reorganización de estructura y la auditoría y restauración de routers en uso.
 
 ---
 
@@ -12,11 +12,16 @@ MapOLT/
 │   ├── alembic.ini                   # Configuración de migraciones Alembic
 │   ├── app/
 │   │   ├── api/                      # Endpoints HTTP FastAPI (antes routers/)
+│   │   │   ├── ai.py                 # API de análisis asistido y salud
 │   │   │   ├── contenedores.py       # API de contenedores (cajas, mangas, armarios)
+│   │   │   ├── formats.py            # Importación y exportación GeoJSON/Shapefile
 │   │   │   ├── ftth_carpetas.py      # Jerarquía de carpetas
 │   │   │   ├── ftth_elementos.py     # CRUD de elementos sobre mapa
 │   │   │   ├── ftth_logica.py        # Núcleo FTTH (cables, empalmes, trazabilidad)
-│   │   │   └── ftth_tipos.py         # Catálogo de tipos FTTH
+│   │   │   ├── ftth_tipos.py         # Catálogo de tipos FTTH
+│   │   │   ├── layers.py             # Capas vectoriales del visor
+│   │   │   ├── maps.py               # Gestión de proyectos cartográficos
+│   │   │   └── types.py              # Tipos cartográficos base
 │   │   ├── config.py                 # Configuración del servidor y flags
 │   │   ├── database.py               # Sesión y motor SQLAlchemy
 │   │   ├── domain/                   # Lógica pura de negocio y reglas ópticas
@@ -26,13 +31,7 @@ MapOLT/
 │   │   │   ├── servicios.py          # Servicios de dispositivos y conexiones
 │   │   │   └── trazabilidad_optica.py# Motor de cálculo y linterna óptica
 │   │   ├── esquema.py                # DDL aditivo y revisiones
-│   │   ├── legado/                   # Routers legados archivados (desacoplados)
-│   │   │   ├── ai.py                 # Endpoints experimentales Carto
-│   │   │   ├── formats.py            # Formatos vectoriales legados
-│   │   │   ├── layers.py             # Capas vectoriales Carto
-│   │   │   ├── maps.py               # Proyectos Carto legados
-│   │   │   └── types.py              # Tipos cartográficos legados
-│   │   ├── main.py                   # Punto de entrada de la aplicación FastAPI
+│   │   ├── main.py                   # Punto de entrada de la aplicación FastAPI (59 rutas)
 │   │   ├── models/                   # Modelos de datos SQLAlchemy
 │   │   │   ├── ftth_logica.py        # Modelos lógicos de fibra, cables y fusiones
 │   │   │   ├── ftth_models.py        # Modelos físicos de red FTTH
@@ -41,18 +40,19 @@ MapOLT/
 │   ├── migrations/                   # Cadena de versiones Alembic (0001 a 0004)
 │   ├── scripts/                      # Utilidades manuales y scripts de diagnóstico
 │   │   └── README.md                 # Guía de scripts (cuáles tocan BD real y cuáles no)
-│   ├── tachira_maps.db               # Base de datos SQLite real de desarrollo
+│   ├── tachira_maps.db               # Base de datos SQLite real de desarrollo (CONGELADA)
 │   └── tests/                        # Suite de pruebas automatizadas Pytest
 │       ├── conftest.py               # Configuración global y BD sintética de pruebas
 │       ├── e2e/                      # Pruebas End-to-End con Playwright
 │       │   ├── herramientas/         # Generadores de vectores y runner E2E
-│       │   └── test_etapa5_ui.py     # Verificación de carga y apertura de nodos
-│       ├── integracion/              # Pruebas con base de datos sintética
+│       │   └── test_etapa5_ui.py     # Verificación de proyectos, tipos y nodos
+│       ├── integracion/              # Pruebas de integración con BD de prueba
 │       │   ├── test_cables.py
 │       │   ├── test_integridad.py
 │       │   ├── test_olt_hibrido.py
 │       │   └── test_trazabilidad_multisalto.py
 │       ├── unit/                     # Pruebas unitarias y de guardia sintáctica
+│       │   ├── test_frontend_llama_rutas_existentes.py # Guardia: frontend vs OpenAPI
 │       │   ├── test_frontend_sintaxis.py
 │       │   └── test_referencia_no_se_carga.py
 │       └── vectores/                 # Pruebas de matriz de conectividad (540 casos)
@@ -61,7 +61,7 @@ MapOLT/
 ├── data/                             # Bases de datos locales de prueba (ignorado por Git)
 ├── docs/                             # Documentación técnica organizada
 │   ├── arquitectura/                 # Guías de diseño, backend y entorno
-│   ├── informe/                      # Informes de auditoría, reorganización y OpenAPI
+│   ├── informe/                      # Informes, OpenAPI, auditoría CSV y capturas
 │   ├── paridad/                      # Comparativas visuales de paridad
 │   └── referencias/                  # Tablas de colores y especificaciones de fibra
 ├── frontend/                         # Aplicación Web SPA
@@ -84,7 +84,7 @@ MapOLT/
 │   │   ├── ftth-iconos.js            # SVG e iconografía FTTH
 │   │   ├── ftth-plantillas.js        # Registro de plantillas visuales
 │   │   ├── ftth-pop-papel.js         # [CONGELADO] Motor nativo caja/manga y anfitrión v25
-│   │   ├── ftth-proyectos.js         # Selector de proyecto
+│   │   ├── ftth-proyectos.js         # Selector y creador de proyectos
 │   │   ├── mapa/                     # Controlador geográfico
 │   │   │   └── ftth-mapa.js          # Control de capas, postes y cables MapLibre GL
 │   │   ├── pop/                      # [CONGELADO] Módulos ES POP Nativo alternativo
@@ -100,11 +100,22 @@ MapOLT/
 
 ---
 
-## 2. Archivos Congelados y Justificación
+## 2. Aclaración Crítica: Routers Activos en `backend/app/api/`
+
+Los 5 routers `maps.py`, `types.py`, `layers.py`, `formats.py` y `ai.py` **NO son legados ni archivables en este momento**:
+- `ftth-proyectos.js` requiere activamente `/api/v1/maps/projects` para listar y crear proyectos; sin este endpoint, el selector de proyectos queda inoperativo y no se asocia `window.currentProjectId`.
+- El catálogo de tipos (`ftth-tipos.js`) requiere un proyecto activo seleccionado para consultar y materializar plantillas (`/api/tipos/{categoria}`).
+- `app.js` utiliza `/api/v1/formats/export/{format}` para la descarga de capas geográficas.
+
+Por ende, residen en `backend/app/api/` y forman parte del contrato OpenAPI activo (59 rutas). Queda pendiente para fases posteriores unificar o migrar la gestión de proyectos y formatos bajo endpoints nativos `/api/proyectos`.
+
+---
+
+## 3. Archivos Congelados y Justificación
 
 | Archivo | Estado | Justificación |
 | :--- | :--- | :--- |
 | `backend/tachira_maps.db` | **CONGELADO** | Base de datos SQLite real de desarrollo. No debe modificarse directamente por reorganizaciones estructurales ni commitearse en Git. |
 | `frontend/pop_gestor_v25.html` | **CONGELADO** | Monolito de 213.8 KB con SHA-256 `33cba4318d4c5faf2c02cdf9fa55ef6d42a94e36b6094469a9e3c71352c91acc`. Sirve como motor visual exclusivo para la gestión de Armarios/Racks OLT mientras se completa la transición a POP Nativo. |
 | `frontend/js/pop-v25-mapolt-bridge.js` | **CONGELADO** | Puente JS (78.5 KB) inyectado dinámicamente dentro del iframe de `pop_gestor_v25.html`. Conecta eventos del DOM v25 con la API `/conexiones-sincronizar`. |
-| `frontend/js/ftth-pop-papel.js` | **CONGELADO** | Archivo multifunción (146.6 KB): actúa como anfitrión del iframe para armarios y a su vez contiene el motor Canvas/DOM nativo para Cajas NAP y Mangas. Se desacoplará en una tarea posterior. |
+| `frontend/js/ftth-pop-papel.js` | **CONGELADO** | Archivo multifunción (146.6 KB): actúa como anfitrión del iframe para armarios y a su vez contiene el motor Canvas/DOM nativo para Cajas NAP y Mangas. |
