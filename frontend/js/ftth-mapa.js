@@ -1049,9 +1049,13 @@ const FTTHMapa = (() => {
   function abrirDiagramaGlobal(id, categoria, tipoNombre) {
     if (_activePopup) _activePopup.remove();
     if (!diagramaHabilitado()) return;
-    if (['cajanap', 'manga', 'armario'].includes(String(categoria || '').toLowerCase())
-        && window.FTTHPopPapel && window.FTTHPopPapel.abrir) {
-      window.FTTHPopPapel.abrir(id, { categoria, tipoNombre });
+    if (['cajanap', 'manga', 'armario'].includes(String(categoria || '').toLowerCase())) {
+      // Nunca se cae en silencio a la vista antigua: si el visor v25 no cargo, se avisa.
+      if (window.FTTHPopPapel && window.FTTHPopPapel.abrir) {
+        window.FTTHPopPapel.abrir(id, { categoria, tipoNombre });
+      } else {
+        alert('El visor HTML v25 no se cargo (error de JavaScript en ftth-pop-papel.js). Recarga con Ctrl+Shift+R y revisa la consola.');
+      }
       return;
     }
     if (window.FTTHDiagrama && window.FTTHDiagrama.abrir) {

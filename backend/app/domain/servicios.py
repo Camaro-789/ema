@@ -392,7 +392,83 @@ def crear_dispositivo(db: Session, contenedor_id: int, datos: Dict[str, Any]) ->
             "revision": revision(elemento)}
 
 
-CAMPOS_EDITABLES = ("nombre", "etiqueta", "estado", "perdida_db", "division", "bandeja_id")
+def _secuencia_puertos_olt(props: Dict[str, Any], salidas_fallback: int = 8) -> List[tuple]:
+    """Orden real de los puertos de una OLT: PON, SFP, RJ45, MGMT, CONSOLE."""
+    pon = int(props.get("puertos_pon") or 0)
+    if not pon and props.get("slots_detalle"):
+        pon = sum(int(s.get("puertos", 0) or 0) for s in props["slots_detalle"])
+    pon = pon or salidas_fallback
+    sfp = int(props.get("puertos_sfp") if props.get("puertos_sfp") is not None else 2)
+    rj45 = int(props.get("puertos_rj45_datos") if props.get("puertos_rj45_datos") is not None else 0)
+    seq = [("PON", f"PON {i}", "SC/UPC") for i in range(1, pon + 1)]
+    seq += [("SFP", f"SFP {i}", "SFP") for i in range(1, sfp + 1)]
+    seq += [("RJ45", f"RJ45 {i}", "RJ45") for i in range(1, rj45 + 1)]
+    if bool(props.get("puerto_mgmt", True)):
+        seq.append(("MGMT", "RJ45 MGMT", "RJ45"))
+    if bool(props.get("puerto_console", True)):
+        seq.append(("CONSOLE", "RJ45 CONSOLE", "RJ45"))
+    return seq
+
+
+def _recomponer_puertos_olt(db: Session, elemento, equipo, tipo_nuevo) -> None:
+    """Adapta los puertos de la OLT a su nuevo tipo SIN perder conexiones.
+
+    Los puertos existentes conservan su id (y por tanto sus conexiones). Si un
+    puerto conectado cambiaría de familia (p. ej. PON → SFP) se rechaza el cambio
+    con un mensaje claro y no se toca nada.
+    """
+    puertos = (db.query(logica.FtthPuerto)
+               .filter(logica.FtthPuerto.dispositivo_id == equipo.id)
+               .order_by(logica.FtthPuerto.puerto_no, logica.FtthPuerto.id).all())
+    tipo_viejo = (db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == equipo.tipo_id).first()
+                  if equipo.tipo_id else None)
+    seq_viejo = _secuencia_puertos_olt((tipo_viejo.propiedades or {}) if tipo_viejo else {},
+                                       equipo.puertos_out or 8)
+    seq_nuevo = _secuencia_puertos_olt(tipo_nuevo.propiedades or {}, equipo.puertos_out or 8)
+
+    usados = set()
+    for emp in db.query(logica.FtthEmpalme).filter(logica.FtthEmpalme.nodo_id == elemento.id).all():
+        if emp.puerto_id:
+            usados.add(int(emp.puerto_id))
+        if emp.fibra_a_id and emp.fibra_a_id < 0:
+            usados.add(-int(emp.fibra_a_id))
+        if emp.fibra_b_id and emp.fibra_b_id < 0:
+            usados.add(-int(emp.fibra_b_id))
+        for clave in ("puerto_origen_id", "puerto_destino_id"):
+            valor = (emp.propiedades or {}).get(clave)
+            if valor:
+                usados.add(int(valor))
+
+    for idx, puerto in enumerate(puertos):
+        if puerto.id not in usados:
+            continue
+        fam_vieja = seq_viejo[idx][0] if idx < len(seq_viejo) else "PON"
+        fam_nueva = seq_nuevo[idx][0] if idx < len(seq_nuevo) else None
+        if fam_nueva is None or fam_nueva != fam_vieja:
+            raise ErrorRegla(
+                f"No se puede cambiar el tipo: el puerto #{idx + 1} está conectado como {fam_vieja} "
+                f"y en «{tipo_nuevo.nombre_id}» sería "
+                f"{'inexistente' if fam_nueva is None else fam_nueva}. "
+                "Desconéctalo o elige un tipo con puertos compatibles.",
+                codigo="olt_tipo_incompatible")
+
+    for idx, (_fam, etiqueta, conector) in enumerate(seq_nuevo):
+        if idx < len(puertos):
+            puertos[idx].etiqueta = etiqueta
+            puertos[idx].puerto_no = idx + 1
+            puertos[idx].tipo_conector = conector
+        else:
+            db.add(logica.FtthPuerto(
+                proyecto_id=elemento.proyecto_id, dispositivo_id=equipo.id,
+                elemento_id=elemento.id, direccion="OUT", puerto_no=idx + 1,
+                estado="libre", etiqueta=etiqueta, tipo_conector=conector))
+    for puerto in puertos[len(seq_nuevo):]:
+        db.delete(puerto)
+    equipo.puertos_out = len(seq_nuevo)
+    db.flush()
+
+
+CAMPOS_EDITABLES = ("nombre", "etiqueta", "estado", "perdida_db", "division", "bandeja_id", "slots_detalle", "tipo_id")
 
 
 def editar_dispositivo(db: Session, contenedor_id: int, dispositivo_id: int,
@@ -408,6 +484,16 @@ def editar_dispositivo(db: Session, contenedor_id: int, dispositivo_id: int,
         raise ErrorNoEncontrado(
             f"El dispositivo #{dispositivo_id} no está en el contenedor #{contenedor_id}.")
     aplicados = {}
+    if "tipo_id" in cambios and cambios["tipo_id"] is not None:
+        nuevo_tipo_id = int(cambios["tipo_id"])
+        if nuevo_tipo_id != equipo.tipo_id:
+            tipo_obj = db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == nuevo_tipo_id).first()
+            if not tipo_obj:
+                raise ErrorNoEncontrado(f"El tipo de objeto #{nuevo_tipo_id} no existe.")
+            if equipo.tipo == "olt":
+                _recomponer_puertos_olt(db, elemento, equipo, tipo_obj)
+            equipo.tipo_id = nuevo_tipo_id
+            aplicados["tipo_id"] = nuevo_tipo_id
     if "nombre" in cambios:
         equipo.serie = cambios.get("nombre") or None
         aplicados["nombre"] = equipo.serie
@@ -436,6 +522,16 @@ def editar_dispositivo(db: Session, contenedor_id: int, dispositivo_id: int,
     if "etiqueta" in cambios:
         aplicados["etiqueta"] = cambios["etiqueta"]
         equipo.serie = cambios["etiqueta"] or equipo.serie
+    if "slots_detalle" in cambios and equipo.tipo == "olt":
+        if equipo.tipo_id:
+            tipo_obj = db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == equipo.tipo_id).first()
+            if tipo_obj:
+                props = dict(tipo_obj.propiedades or {})
+                props["slots_detalle"] = cambios["slots_detalle"]
+                tipo_obj.propiedades = props
+                from sqlalchemy.orm.attributes import flag_modified
+                flag_modified(tipo_obj, "propiedades")
+        aplicados["slots_detalle"] = cambios["slots_detalle"]
     db.flush()
     return {"dispositivo": _dto_equipo(equipo), "cambios": aplicados,
             "revision": revision(elemento)}

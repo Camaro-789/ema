@@ -855,14 +855,17 @@
               const c = conns.find(x => x.id === it.cid);
               return c && typeof epLabel === 'function' ? `${epLabel(c.from)} → ${epLabel(c.to)}` : `Tramo ${it.cid}`;
             });
-            post('torch-lock', {
-              dir: (typeof torch !== 'undefined' && torch.dir) || 'R',
+            const dirTorch = (L && L.dir) || (typeof torch !== 'undefined' && torch.dir) || 'R';
+            const fibraReal = hilo ? fibraDe({ type: 'CABLE', eqId: hilo.cableId, port: `Hilo ${hilo.hiloNum}` }) : null;
+            const basePayload = {
+              dir: dirTorch,
               origin: L.label || L.origin,
               potVal,
               color,
               cableIds,
               cableId: hilo ? Number(hilo.cableId) : null,
               hiloNum: hilo ? hilo.hiloNum : null,
+              fibraId: fibraReal ? Number(fibraReal.fibraId) : null,
               // TODOS los hilos por los que viaja la luz (cadena exacta), para que
               // el mapa y las demás cajas iluminen justo esa fibra y no el cable entero
               hilosIluminados: Array.from(L.hilos || []).map((s) => {
@@ -870,7 +873,54 @@
                 return { cableId: Number(p[0]), hiloNum: Number(p[1]) };
               }).filter((h) => Number.isFinite(h.cableId) && Number.isFinite(h.hiloNum)),
               items: steps
-            });
+            };
+            post('torch-lock', basePayload);
+
+            // Consultar al servidor la continuidad multi-caja (ej. cable -> NAP -> cable 12H -> Caja #41 -> splitters)
+            let puertoRealId = null;
+            if (!fibraReal) {
+              if (target && target.ep && target.ep.type !== 'CABLE') puertoRealId = puertoIdDe(target.ep);
+              if (!puertoRealId && L.eps && typeof EP !== 'undefined') {
+                for (const k of L.eps) {
+                  const epObj = EP.get(k);
+                  if (epObj && epObj.type !== 'CABLE') {
+                    puertoRealId = puertoIdDe(epObj);
+                    if (puertoRealId) break;
+                  }
+                }
+              }
+            }
+            if ((fibraReal && fibraReal.fibraId) || puertoRealId) {
+              const q = new URLSearchParams({ direccion: dirTorch === 'L' ? 'left' : 'right' });
+              if (fibraReal && fibraReal.fibraId) q.set('fibra_id', fibraReal.fibraId);
+              else q.set('puerto_id', puertoRealId);
+              const url = (window.parent && typeof window.parent.apiUrl === 'function')
+                ? window.parent.apiUrl('/api/traza-luz?' + q.toString())
+                : ('/api/traza-luz?' + q.toString());
+              const lockRef = L;
+              fetch(url)
+                .then((r) => (r.ok ? r.json() : null))
+                .then((data) => {
+                  if (!data || v25.lock() !== lockRef) return;
+                  const mergedCables = Array.from(new Set([
+                    ...basePayload.cableIds,
+                    ...((data.cable_ids || []).map(Number).filter(Number.isFinite))
+                  ]));
+                  const mergedItems = (data.pasos && data.pasos.length)
+                    ? Array.from(new Set([...steps, ...data.pasos]))
+                    : steps;
+                  post('torch-lock', {
+                    ...basePayload,
+                    cableIds: mergedCables,
+                    nodosIds: data.nodos_ids || [],
+                    litFibers: data.fibras_ids || [],
+                    litPorts: data.puertos_ids || [],
+                    connKeys: (data.empalmes_ids || []).map((id) => `emp_${id}`),
+                    items: mergedItems
+                  });
+                })
+                .catch(() => {});
+            }
           }
         } catch (e) {
           console.warn('Error en puente torchSetLock:', e);
@@ -1389,7 +1439,7 @@
             const ep = hiloEp(k, i);
             const padB = String(b).padStart(2, '0');
             const padH = String((i % 12) + 1).padStart(2, '0');
-            rowsInBuf += `<div class="drow" style="background:#fff;"><span class="sw" style="background:${h.hex}"></span><span class="lbl">H${i + 1} (B${padB}-H${padH}) · ${h.nombre.split(' ')[0]}</span>${dport(ep, 'right')}</div>`;
+            rowsInBuf += `<div class="drow" style="background:#fff;">${dport(ep, 'left')}<span class="sw" style="background:${h.hex}"></span><span class="lbl">H${i + 1} (B${padB}-H${padH}) · ${h.nombre.split(' ')[0]}</span></div>`;
           }
         }
 

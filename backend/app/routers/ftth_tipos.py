@@ -191,10 +191,27 @@ def _normalizar_propiedades(categoria: str, propiedades: Dict[str, Any]) -> Dict
 
     if cat == "splitter":
         _validar_propiedades(cat, props)
+        clase_raw = str(props.get("clase") or "").strip().upper()
+        if clase_raw in ("AF", "AC"):
+            es_ac = clase_raw == "AC"
+        elif "cliente" in props:
+            es_ac = bool(props.get("cliente"))
+        else:
+            es_ac = False
+        props["clase"] = "AC" if es_ac else "AF"
+        props["cliente"] = bool(es_ac)
         return props
 
     if cat == "odf":
         return _normalizar_odf(props)
+
+    if cat == "olt":
+        formato = str(props.get("formato") or "compacto").strip().lower()
+        slots_detalle = props.get("slots_detalle")
+        if formato == "modular" and isinstance(slots_detalle, list) and slots_detalle:
+            suma_pon = sum(int(s.get("puertos") or 0) for s in slots_detalle if isinstance(s, dict))
+            props["puertos_pon"] = suma_pon
+        return props
 
     if cat == "cables":
         try:

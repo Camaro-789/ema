@@ -869,8 +869,24 @@ class DispositivoCreate(BaseModel):
 
 class DispositivoNota(BaseModel):
     serie: Optional[str] = None
+    tipo_id: Optional[int] = None
     atenuacion_db: Optional[float] = None
     potencia_manual_dbm: Optional[float] = None
+    observaciones: Optional[str] = None
+    implantado: Optional[bool] = None
+    cliente: Optional[bool] = None
+    clase: Optional[str] = None
+
+
+class PuertoUpdate(BaseModel):
+    potencia_instalacion: Optional[float] = None
+    potencia_actual: Optional[float] = None
+    bloqueado: Optional[bool] = None
+    etiquetas: Optional[str] = None
+    observacion: Optional[str] = None
+    atenuacion_db: Optional[float] = None
+    limpiar_potencia_instalacion: Optional[bool] = False
+    limpiar_potencia_actual: Optional[bool] = False
 
 
 def _parsear_division(division) -> Optional[tuple]:
@@ -1080,18 +1096,39 @@ def crear_dispositivo(elem_id: int, payload: DispositivoCreate, db: Session = De
 def _persistir_dispositivo(elemento, elem_id, tipo, division, entradas, salidas, atenuacion,
                            bandeja_id, payload, props, advertencias, db: Session) -> Dict[str, Any]:
     """Crea el dispositivo y genera sus puertos a partir de la división (invariante I13)."""
+    serie_auto = (payload.serie or "").strip() or None
+    if not serie_auto and tipo == "splitter":
+        total_splitters = (
+            db.query(logica.FtthDispositivo)
+            .filter(
+                logica.FtthDispositivo.elemento_id == elem_id,
+                logica.FtthDispositivo.tipo == "splitter",
+            )
+            .count()
+        )
+        serie_auto = f"Splitter {total_splitters + 1}"
+
+    es_ac = str((props or {}).get("clase") or "").strip().upper() == "AC" or bool((props or {}).get("cliente"))
+    props_instancia = {
+        "implantado": True,
+        "cliente": bool(es_ac),
+        "clase": "AC" if es_ac else "AF",
+    }
+
     dispositivo = logica.FtthDispositivo(
         proyecto_id=elemento.proyecto_id,
         elemento_id=elem_id,
         bandeja_id=bandeja_id,
         tipo_id=payload.tipo_id,
         tipo=tipo,
-        serie=payload.serie,
+        serie=serie_auto,
         division=division,
         puertos_in=entradas,
         puertos_out=salidas,
         atenuacion_db=atenuacion,
         estado=(payload.estado or "operativo"),
+        observaciones=None,
+        propiedades=props_instancia,
     )
     db.add(dispositivo)
     db.flush()
@@ -1666,6 +1703,7 @@ def obtener_nodo(elem_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
             "hilo_b": ({"fibra_id": emp.fibra_b_id, "nombre": nombre_por_fibra.get(emp.fibra_b_id)}
                        if emp.fibra_b_id else None),
             "waypoints": props_emp.get("waypoints") or [],
+            "atenuacion_db": props_emp.get("atenuacion_db"),
             "etiqueta": emp.etiqueta,
             "propiedades": props_emp,
         })
@@ -1730,11 +1768,43 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
     for e in empalmes:
         por_bandeja.setdefault(e.get("bandeja_id"), []).append(e)
 
-    dispositivos_lista = [
-        {
+    tipos_disp_ids = {d.tipo_id for d in dispositivos_db if d.tipo_id}
+    tipos_disp_map = {}
+    if db is not None and tipos_disp_ids:
+        tipos_disp_map = {
+            t.id: t
+            for t in db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id.in_(tipos_disp_ids)).all()
+        }
+
+    dispositivos_lista = []
+    for d in dispositivos_db:
+        t_disp = tipos_disp_map.get(d.tipo_id)
+        p_disp = dict(getattr(t_disp, "propiedades", None) or {})
+        props_inst = dict(getattr(d, "propiedades", None) or {})
+        if "cliente" in props_inst and props_inst["cliente"] is not None:
+            es_ac = bool(props_inst["cliente"])
+        elif "clase" in props_inst and props_inst["clase"]:
+            es_ac = str(props_inst["clase"]).strip().upper() == "AC"
+        else:
+            es_ac = str(p_disp.get("clase") or "").strip().upper() == "AC" or bool(p_disp.get("cliente"))
+
+        implantado_val = bool(props_inst.get("implantado", True))
+        creado_str = d.creado_en.isoformat() if getattr(d, "creado_en", None) and hasattr(d.creado_en, "isoformat") else (str(d.creado_en) if getattr(d, "creado_en", None) else None)
+        actualizado_str = d.actualizado_en.isoformat() if getattr(d, "actualizado_en", None) and hasattr(d.actualizado_en, "isoformat") else (str(d.actualizado_en) if getattr(d, "actualizado_en", None) else creado_str)
+
+        dispositivos_lista.append({
             "id": d.id,
             "tipo": d.tipo,
             "tipo_id": d.tipo_id,
+            "tipo_nombre": getattr(t_disp, "nombre_id", None),
+            "propiedades_tipo": p_disp,
+            "propiedades": props_inst,
+            "clase": "AC" if es_ac else "AF",
+            "cliente": bool(es_ac),
+            "implantado": implantado_val,
+            "observaciones": getattr(d, "observaciones", None) or "",
+            "creado_en": creado_str,
+            "actualizado_en": actualizado_str,
             "division": d.division,
             "serie": d.serie,
             "puertos_in": d.puertos_in,
@@ -1744,12 +1814,12 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
             "estado": d.estado,
             # Orden del lienzo (None = aún sin mover: el frontend lo rejilla solo)
             **_posicion_diagrama(posiciones, d.id),
-        }
-        for d in dispositivos_db
-    ]
+        })
 
-    puertos_lista = [
-        {
+    puertos_lista = []
+    for p in puertos_db:
+        p_props = dict(getattr(p, "propiedades", None) or {})
+        puertos_lista.append({
             "id": p.id,
             "dispositivo_id": p.dispositivo_id,
             "direccion": p.direccion,
@@ -1758,9 +1828,14 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
             "tipo_conector": p.tipo_conector,
             "estado": p.estado,
             "cliente": None,
-        }
-        for p in puertos_db
-    ]
+            "propiedades": p_props,
+            "potencia_instalacion": p_props.get("potencia_instalacion"),
+            "potencia_actual": p_props.get("potencia_actual"),
+            "bloqueado": bool(p_props.get("bloqueado", False)),
+            "etiquetas": p_props.get("etiquetas") or "",
+            "observacion": p_props.get("observacion") or "",
+            "atenuacion_db": p_props.get("atenuacion_db"),
+        })
 
     if db is not None:
         try:
@@ -1943,7 +2018,7 @@ def restablecer_posiciones_diagrama(elem_id: int, db: Session = Depends(get_db))
 
 @router.patch(
     "/elementos/{elem_id}/dispositivos/{dispositivo_id}",
-    summary="Actualizar etiqueta o anotación de un dispositivo",
+    summary="Actualizar propiedades, plantilla, etiqueta o anotación de un dispositivo",
 )
 def actualizar_dispositivo(
     elem_id: int,
@@ -1951,6 +2026,8 @@ def actualizar_dispositivo(
     payload: DispositivoNota,
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
+    from sqlalchemy.orm.attributes import flag_modified
+
     elemento = _nodo_para_conmutar(elem_id, db)
     dispositivo = (
         db.query(logica.FtthDispositivo)
@@ -1962,10 +2039,101 @@ def actualizar_dispositivo(
     )
     if not dispositivo:
         raise HTTPException(404, f"El dispositivo #{dispositivo_id} no esta en el elemento #{elem_id}.")
+
+    props_inst = dict(getattr(dispositivo, "propiedades", None) or {})
+
+    # Si cambia la plantilla (tipo_id) del dispositivo (splitter, olt, odf, etc.)
+    if payload.tipo_id is not None and payload.tipo_id != dispositivo.tipo_id:
+        nueva_plantilla = db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == payload.tipo_id).first()
+        if not nueva_plantilla:
+            raise HTTPException(404, f"La plantilla de tipo #{payload.tipo_id} no existe.")
+        p_new = dict(getattr(nueva_plantilla, "propiedades", None) or {})
+
+        if dispositivo.tipo == "splitter":
+            div_raw = p_new.get("division") or dispositivo.division
+            parsed = _parsear_division(div_raw)
+            new_in, new_out = parsed if parsed else (dispositivo.puertos_in or 1, dispositivo.puertos_out or 8)
+            new_div = f"{new_in}x{new_out}"
+
+            # Si cambia la cantidad de puertos, verificar que no tenga empalmes activos
+            if (new_in != dispositivo.puertos_in) or (new_out != dispositivo.puertos_out):
+                puertos_actuales = db.query(logica.FtthPuerto).filter(logica.FtthPuerto.dispositivo_id == dispositivo.id).all()
+                ids_puertos = [p.id for p in puertos_actuales]
+                if ids_puertos:
+                    emp_activos = db.query(logica.FtthEmpalme).filter(
+                        logica.FtthEmpalme.nodo_id == elem_id,
+                        or_(
+                            logica.FtthEmpalme.puerto_id.in_(ids_puertos),
+                            logica.FtthEmpalme.fibra_a_id.in_([-pid for pid in ids_puertos]),
+                        )
+                    ).count()
+                    if emp_activos > 0:
+                        raise HTTPException(
+                            400,
+                            f"No se puede cambiar a un tipo con diferente número de puertos ({new_div}) "
+                            f"porque este splitter tiene {emp_activos} conexión(es) activa(s). Desconéctalas primero."
+                        )
+                    for p in puertos_actuales:
+                        db.delete(p)
+                    db.flush()
+
+                conector = p_new.get("tipo_conector")
+                for i in range(1, (new_in or 0) + 1):
+                    db.add(logica.FtthPuerto(
+                        proyecto_id=elemento.proyecto_id,
+                        dispositivo_id=dispositivo.id,
+                        elemento_id=elem_id,
+                        direccion="IN",
+                        puerto_no=i,
+                        tipo_conector=conector,
+                        estado="libre",
+                        etiqueta=f"IN {i}",
+                    ))
+                for i in range(1, (new_out or 0) + 1):
+                    db.add(logica.FtthPuerto(
+                        proyecto_id=elemento.proyecto_id,
+                        dispositivo_id=dispositivo.id,
+                        elemento_id=elem_id,
+                        direccion="OUT",
+                        puerto_no=i,
+                        tipo_conector=conector,
+                        estado="libre",
+                        etiqueta=f"OUT {i}",
+                    ))
+                dispositivo.puertos_in = new_in
+                dispositivo.puertos_out = new_out
+                dispositivo.division = new_div
+
+            aten_tpl = _to_float(p_new.get("atenuacion"), None) or ATENUACION_SPLITTER.get(new_div)
+            if payload.atenuacion_db is None and aten_tpl is not None:
+                dispositivo.atenuacion_db = aten_tpl
+
+            es_ac_tpl = str(p_new.get("clase") or "").strip().upper() == "AC" or bool(p_new.get("cliente"))
+            if payload.cliente is None and payload.clase is None:
+                props_inst["cliente"] = bool(es_ac_tpl)
+                props_inst["clase"] = "AC" if es_ac_tpl else "AF"
+
+        dispositivo.tipo_id = nueva_plantilla.id
+
     if payload.serie is not None:
         dispositivo.serie = (payload.serie or "").strip() or None
     if payload.atenuacion_db is not None:
         dispositivo.atenuacion_db = payload.atenuacion_db
+    if payload.observaciones is not None:
+        dispositivo.observaciones = payload.observaciones
+    if payload.implantado is not None:
+        props_inst["implantado"] = bool(payload.implantado)
+    if payload.cliente is not None:
+        props_inst["cliente"] = bool(payload.cliente)
+        props_inst["clase"] = "AC" if payload.cliente else "AF"
+    elif payload.clase is not None:
+        es_ac_req = str(payload.clase).strip().upper() == "AC"
+        props_inst["clase"] = "AC" if es_ac_req else "AF"
+        props_inst["cliente"] = bool(es_ac_req)
+
+    dispositivo.propiedades = props_inst
+    flag_modified(dispositivo, "propiedades")
+    dispositivo.actualizado_en = func.now()
 
     if payload.potencia_manual_dbm is not None:
         p_in = db.query(logica.FtthPuerto).filter_by(dispositivo_id=dispositivo.id, direccion="IN").first()
@@ -1974,20 +2142,103 @@ def actualizar_dispositivo(
             if payload.potencia_manual_dbm <= -900:  # Borrar calibración
                 if meta:
                     db.delete(meta)
-            elif not meta:
-                meta = logica.FtthConexionMeta(
-                    contenedor_id=elemento.id,
-                    puerto_id=p_in.id,
-                    tx_dbm=payload.potencia_manual_dbm,
-                    senal="ACCESO",
-                    origen_tipo="CALIBRACION"
-                )
-                db.add(meta)
             else:
-                meta.tx_dbm = payload.potencia_manual_dbm
+                val_neg = -abs(float(payload.potencia_manual_dbm)) if float(payload.potencia_manual_dbm) != 0 else 0.0
+                if not meta:
+                    meta = logica.FtthConexionMeta(
+                        contenedor_id=elemento.id,
+                        puerto_id=p_in.id,
+                        tx_dbm=val_neg,
+                        senal="ACCESO",
+                        origen_tipo="CALIBRACION"
+                    )
+                    db.add(meta)
+                else:
+                    meta.tx_dbm = val_neg
 
     db.commit()
-    return {"id": dispositivo.id, "serie": dispositivo.serie, "atenuacion_db": dispositivo.atenuacion_db}
+    db.refresh(dispositivo)
+    return {
+        "id": dispositivo.id,
+        "serie": dispositivo.serie,
+        "tipo_id": dispositivo.tipo_id,
+        "division": dispositivo.division,
+        "atenuacion_db": dispositivo.atenuacion_db,
+        "observaciones": dispositivo.observaciones,
+        "propiedades": dispositivo.propiedades,
+    }
+
+
+@router.patch(
+    "/elementos/{elem_id}/puertos/{puerto_id}",
+    summary="Actualizar configuración individual de un puerto de splitter o dispositivo",
+)
+def actualizar_puerto_dispositivo(
+    elem_id: int,
+    puerto_id: int,
+    payload: PuertoUpdate,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    from sqlalchemy.orm.attributes import flag_modified
+
+    elemento = _nodo_para_conmutar(elem_id, db)
+    puerto = (
+        db.query(logica.FtthPuerto)
+        .filter(
+            logica.FtthPuerto.id == puerto_id,
+            logica.FtthPuerto.elemento_id == elemento.id,
+        )
+        .first()
+    )
+    if not puerto:
+        raise HTTPException(404, f"El puerto #{puerto_id} no existe en el elemento #{elem_id}.")
+
+    p_props = dict(getattr(puerto, "propiedades", None) or {})
+
+    if payload.limpiar_potencia_instalacion:
+        p_props.pop("potencia_instalacion", None)
+    elif payload.potencia_instalacion is not None:
+        p_props["potencia_instalacion"] = float(payload.potencia_instalacion)
+
+    if payload.limpiar_potencia_actual:
+        p_props.pop("potencia_actual", None)
+    elif payload.potencia_actual is not None:
+        val_act = float(payload.potencia_actual)
+        p_props["potencia_actual"] = -abs(val_act) if val_act != 0 else 0.0
+
+    if payload.bloqueado is not None:
+        p_props["bloqueado"] = bool(payload.bloqueado)
+
+    if payload.etiquetas is not None:
+        p_props["etiquetas"] = payload.etiquetas.strip()
+
+    if payload.observacion is not None:
+        p_props["observacion"] = payload.observacion.strip()
+
+    if payload.atenuacion_db is not None:
+        p_props["atenuacion_db"] = float(payload.atenuacion_db)
+
+    puerto.propiedades = p_props
+    flag_modified(puerto, "propiedades")
+
+    dispositivo = db.query(logica.FtthDispositivo).filter(logica.FtthDispositivo.id == puerto.dispositivo_id).first()
+    if dispositivo:
+        dispositivo.actualizado_en = func.now()
+
+    db.commit()
+    db.refresh(puerto)
+    return {
+        "id": puerto.id,
+        "dispositivo_id": puerto.dispositivo_id,
+        "puerto_no": puerto.puerto_no,
+        "direccion": puerto.direccion,
+        "propiedades": puerto.propiedades or {},
+        "potencia_instalacion": p_props.get("potencia_instalacion"),
+        "potencia_actual": p_props.get("potencia_actual"),
+        "bloqueado": bool(p_props.get("bloqueado", False)),
+        "etiquetas": p_props.get("etiquetas") or "",
+        "observacion": p_props.get("observacion") or "",
+    }
 
 
 # ── Bajas del diagrama (F3) ─────────────────────────────────────────────────
@@ -2094,16 +2345,37 @@ def quitar_cable_del_nodo(
         .all()
     ]
 
+    # Comprobar si el cable tiene conexiones o fusiones activas en este nodo
+    if ids_fibras:
+        conns_activas = (
+            db.query(logica.FtthEmpalme)
+            .filter(
+                logica.FtthEmpalme.nodo_id == elemento.id,
+                or_(
+                    logica.FtthEmpalme.fibra_a_id.in_(ids_fibras),
+                    logica.FtthEmpalme.fibra_b_id.in_(ids_fibras),
+                ),
+            )
+            .all()
+        )
+        if conns_activas:
+            raise HTTPException(
+                400,
+                f"El cable #{cable_id} tiene {len(conns_activas)} conexión(es) o fusión(es) activa(s) en este nodo. "
+                "Para proteger la red, debe cortar primero todas sus conexiones antes de quitarlo.",
+            )
+
     consulta = db.query(logica.FtthFibraExtremo).filter(
         logica.FtthFibraExtremo.nodo_id == elemento.id
     )
     if ids_fibras:
         consulta = consulta.filter(logica.FtthFibraExtremo.fibra_id.in_(ids_fibras))
     anclados = consulta.all()
-    if not anclados:
+    esta_anclado_extremo = (cable.extremo_A_id == elemento.id) or (cable.extremo_B_id == elemento.id)
+    if not anclados and not esta_anclado_extremo:
         raise HTTPException(
             404,
-            f"La fibra #{cable_id} no está anclada al nodo #{elem_id}.",
+            f"El cable #{cable_id} no está anclado al nodo #{elem_id}.",
         )
 
     resumen = {
@@ -2115,6 +2387,17 @@ def quitar_cable_del_nodo(
     }
     for fila in anclados:
         db.delete(fila)
+
+    # Desanclar el extremo físico del cable en el contenedor
+    props = dict(cable.propiedades_instancia or {})
+    if cable.extremo_A_id == elemento.id:
+        cable.extremo_A_id = None
+        props["lado_A"] = None
+    if cable.extremo_B_id == elemento.id:
+        cable.extremo_B_id = None
+        props["lado_B"] = None
+    cable.propiedades_instancia = props
+
     db.commit()
     return resumen
 
@@ -2719,6 +3002,30 @@ class FusionesSync(BaseModel):
     fusiones: List[FusionItem] = []
 
 
+def _es_splitter_ac(dispositivo, db: Session) -> bool:
+    """Devuelve True si el dispositivo es un splitter de clientes (AC)."""
+    if not dispositivo or str(dispositivo.tipo or "").lower() != "splitter":
+        return False
+    props_inst = dict(getattr(dispositivo, "propiedades", None) or {})
+    if "cliente" in props_inst and props_inst["cliente"] is not None:
+        return bool(props_inst["cliente"])
+    if "clase" in props_inst and props_inst["clase"]:
+        return str(props_inst["clase"]).strip().upper() == "AC"
+    if not dispositivo.tipo_id:
+        return False
+    plantilla = db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == dispositivo.tipo_id).first()
+    props = dict(getattr(plantilla, "propiedades", None) or {})
+    return str(props.get("clase") or "").strip().upper() == "AC" or bool(props.get("cliente"))
+
+
+def _puerto_esta_bloqueado(puerto) -> bool:
+    """Devuelve True si el puerto tiene la marca bloqueado=True en sus propiedades."""
+    if not puerto:
+        return False
+    props = dict(getattr(puerto, "propiedades", None) or {})
+    return bool(props.get("bloqueado", False))
+
+
 @router.post("/elementos/{elem_id}/empalmes", summary="Crear un empalme manual (hilo↔hilo o hilo↔puerto)")
 def crear_empalme_manual(
     elem_id: int, payload: EmpalmeCreate, db: Session = Depends(get_db)
@@ -2729,6 +3036,26 @@ def crear_empalme_manual(
     if payload.puerto_origen_id and payload.puerto_id:
         p_origen = int(payload.puerto_origen_id)
         p_destino = int(payload.puerto_id)
+        p1 = db.query(logica.FtthPuerto).filter(logica.FtthPuerto.id == p_origen).first()
+        p2 = db.query(logica.FtthPuerto).filter(logica.FtthPuerto.id == p_destino).first()
+        if _puerto_esta_bloqueado(p1) or _puerto_esta_bloqueado(p2):
+            raise HTTPException(400, "No se puede conectar un puerto que está marcado como Bloqueado.")
+        if p1 and p2:
+            d1 = db.query(logica.FtthDispositivo).filter(logica.FtthDispositivo.id == p1.dispositivo_id).first()
+            d2 = db.query(logica.FtthDispositivo).filter(logica.FtthDispositivo.id == p2.dispositivo_id).first()
+            if d1 and d2 and str(d1.tipo or "").lower() == "splitter" and str(d2.tipo or "").lower() == "splitter":
+                dir1 = str(p1.direccion or "").upper()
+                dir2 = str(p2.direccion or "").upper()
+                if dir1 == dir2:
+                    raise HTTPException(400, "Entre splitters solo se puede conectar una salida (OUT) con una entrada (IN).")
+                p_out = p1 if dir1 == "OUT" else p2
+                d_out = d1 if dir1 == "OUT" else d2
+                if _es_splitter_ac(d_out, db):
+                    raise HTTPException(
+                        400,
+                        "No se puede conectar la salida (OUT) de un Splitter de Cliente (AC) hacia otro splitter. "
+                        "De un Splitter AC solo se conectan acometidas de clientes; usa un Splitter AF para alimentar otro splitter."
+                    )
         nuevo_jumper = logica.FtthEmpalme(
             proyecto_id=caja.proyecto_id,
             nodo_id=elem_id,
@@ -2775,6 +3102,15 @@ def crear_empalme_manual(
         ).first()
         if not puerto:
             raise HTTPException(404, f"El puerto #{payload.puerto_id} no pertenece al nodo #{elem_id}.")
+        if _puerto_esta_bloqueado(puerto):
+            raise HTTPException(400, f"El puerto #{puerto.puerto_no} está marcado como Bloqueado y no admite conexiones.")
+        disp_puerto = db.query(logica.FtthDispositivo).filter(logica.FtthDispositivo.id == puerto.dispositivo_id).first()
+        if disp_puerto and _es_splitter_ac(disp_puerto, db) and str(puerto.direccion or "").upper() == "OUT":
+            raise HTTPException(
+                400,
+                "Las salidas (OUT) de un Splitter de Cliente (AC) son exclusivas para conectar clientes. "
+                "No se pueden fusionar con hilos de cables de red; utiliza un Splitter AF para fusionar con hilos o splitters."
+            )
 
     # Unicidad estricta 1 a 1 por extremo en este nodo
     existente_a = db.query(logica.FtthEmpalme).filter(
@@ -2921,9 +3257,11 @@ def actualizar_empalme(
     if payload.etiqueta is not None:
         empalme.etiqueta = payload.etiqueta
     if payload.propiedades is not None:
+        from sqlalchemy.orm.attributes import flag_modified
         props = dict(empalme.propiedades or {})
         props.update(payload.propiedades)
         empalme.propiedades = props
+        flag_modified(empalme, "propiedades")
 
     db.commit()
     db.refresh(empalme)
@@ -3433,3 +3771,36 @@ def sincronizar_conexiones_nodo(elem_id: int, payload: Dict[str, Any], db: Sessi
 
     db.commit()
     return {"status": "ok", "guardadas": len(guardados), "total": len(lista)}
+
+
+@router.get("/continuidad-hilo", summary="Obtener la cadena completa de cables e hilos fusionados de un hilo")
+def obtener_continuidad_hilo(
+    cable_id: int,
+    hilo_num: int,
+    nodo_origen_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    from app.domain.trazabilidad_optica import trazar_continuidad_externa
+    fib = (
+        db.query(logica.FtthCableFibra)
+        .filter(
+            logica.FtthCableFibra.elemento_id == cable_id,
+            logica.FtthCableFibra.hilo_global_no == hilo_num,
+        )
+        .first()
+    )
+    if not fib:
+        return {"cable_ids": [cable_id], "hilos": [], "pasos": []}
+    return trazar_continuidad_externa(db, fib.id, nodo_origen_id or 0)
+
+
+@router.get("/traza-luz", summary="Paso de luz direccional (left=hacia la OLT, right=hacia clientes)")
+def traza_luz(
+    direccion: str = "right",
+    fibra_id: Optional[int] = None,
+    puerto_id: Optional[int] = None,
+    empalme_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    from app.domain.trazabilidad_optica import trazar_luz_direccional
+    return trazar_luz_direccional(db, fibra_id, puerto_id, empalme_id, direccion)

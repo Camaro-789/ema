@@ -1273,7 +1273,7 @@ function loadDynLayout(){
     if(raw){const l=JSON.parse(raw);if(l&&typeof l==='object'){Object.assign(dyn.layout,l);dyn.hasSavedLayout=Object.keys(l).length>0;}}
   }catch(e){}
 }
-const COLX={cable:30,odf:380,dev:780};
+const COLX={dev:30,odf:380,cable:780};
 function dport(ep,side){const c=connOf(ep);return `<div class="dport ${side} ${c?'linked':''}${tl(ep)} ${isOriginEp(ep)?'is-origin':''} ${(forcedOrigin&&forcedOrigin.key===ep.key)||(session&&session.origin.key===ep.key&&!connOf(ep))?'org':''}" data-ep="${ep.key}" data-ctx="dyn" data-side="${side}" style="--pc:${c?connColor(c):'#fff'}"></div>`;}
 function dnode(id,title,sub,color,body,w,cc,acts){return `<div class="dnode" data-node="${id}" style="width:${w}px;border-left:6px solid ${cc||'#000'}"><div class="dhead"><div class="dt" style="background:${color}"></div><div style="flex:1;min-width:0"><b>${title}</b><small>${sub}</small></div>${acts?`<span class="dacts">${acts}</span>`:''}</div>${body}</div>`;}
 function selectDynCab(id){dynCab=id;renderDyn();}
@@ -1286,13 +1286,13 @@ function renderDyn(){
   let html='';
   cables.filter(k=>dynCab==='all'||k.cabId===dynCab).forEach(k=>{
     html+=dnode(k.id,k.nombre,`${k.sub||'Cable'} · ${k.hilos} hilos · ${cabNameOf(k.cabId)}`,TYPE_COLOR.CABLE,
-      Array.from({length:k.hilos},(_,i)=>{const h=hiloInfo(k,i),ep=hiloEp(k,i);return `<div class="drow"><span class="sw" style="background:${h.hex}"></span><span class="lbl">Hilo ${i+1} · ${h.nombre}</span>${dport(ep,'right')}</div>`;}).join(''),220,cabColorOf(k.cabId),`<button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Eliminar cable" onclick="deleteCable('${k.id}')">✕</button>`);
+      Array.from({length:k.hilos},(_,i)=>{const h=hiloInfo(k,i),ep=hiloEp(k,i);return `<div class="drow">${dport(ep,'left')}<span class="sw" style="background:${h.hex}"></span><span class="lbl">Hilo ${i+1} · ${h.nombre}</span></div>`;}).join(''),220,cabColorOf(k.cabId),`<button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Eliminar cable" onclick="deleteCable('${k.id}')">✕</button>`);
   });
   equipmentData.filter(e=>dynCab==='all'||e.cabId===dynCab).forEach(eq=>{
     let body='',sub=`${eq.tipo}${eq.tipo==='SPLITTER'?' '+eq.clase+' 1:'+eq.ratio+' · '+splitLoss(eq.id).toFixed(1)+' dB':''} · ${eq.tamano}U · ${cabNameOf(eq.cabId)} · ${eqMeta(eq)}`;
     if(eq.tipo==='ODF'){
       const rep=repartoOdf(eq);
-      body=`<div class="dcols"><span>◀ CARA B · CABLES</span><span>CARA A · EQUIPOS ▶</span></div>`;let f=0,hechos=0;
+      body=`<div class="dcols"><span>◀ CARA A · EQUIPOS</span><span>CARA B · CABLES ▶</span></div>`;let f=0,hechos=0;
       for(let t=1;t<=rep.n;t++){
         const desde=hechos+1,hasta=Math.min(rep.total,hechos+rep.por);
         const cerrada=dyn.bandejasCerradas.has(eq.id+':'+t);
@@ -1301,7 +1301,7 @@ function renderDyn(){
           const n=++hechos;
           const eB=mkEp(eq.id,'ODF',n,'B',{name:eq.nombre}),eA=mkEp(eq.id,'ODF',n,'A',{name:eq.nombre});const both=otherEnd(eB)&&otherEnd(eA);if(both)f++;
           if(cerrada)continue;
-          body+=`<div class="drow">${dport(eB,'left')}<span class="lbl c">P${n}${both?' ●':''}</span>${dport(eA,'right')}</div>`;
+          body+=`<div class="drow">${dport(eA,'left')}<span class="lbl c">P${n}${both?' ●':''}</span>${dport(eB,'right')}</div>`;
         }
       }
       sub=`ODF · ${f}/${rep.total} enlazados · ${rep.total*2} puntos · ${rep.n}×${rep.por} · ${eq.tamano}U`;
@@ -1311,7 +1311,7 @@ function renderDyn(){
       const hasMgmt = eq.mgmt !== false, hasConsole = eq.console !== false;
 
       if(!esMod){
-        for(let i=1;i<=nPon;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT',`PON ${i}`),'left')}<span class="lbl">PON ${i}</span></div>`;
+        for(let i=1;i<=nPon;i++)body+=`<div class="drow"><span class="lbl">PON ${i}</span>${dport(mkEp(eq.id,'OLT',`PON ${i}`),'right')}</div>`;
       } else {
         const slots = (eq.slots_detalle && eq.slots_detalle.length) ? eq.slots_detalle : [
           { slot: 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 },
@@ -1324,17 +1324,17 @@ function renderDyn(){
           const sPuertos = Number(s.puertos) || 0;
           body += `<div class="dband" style="background:#1e293b; color:#38bdf8; justify-content:space-between"><span>SLOT ${sNum} · ${esc(sName)}</span><span class="n">${sPuertos} PON <button class="olt-slot-edit" onclick="editOltSlot(${eq.id}, ${sIdx})">✎</button></span></div>`;
           for(let p=1; p<=sPuertos; p++){
-            body += `<div class="drow">${dport(mkEp(eq.id,'OLT',`PON ${pGlobal}`),'left')}<span class="lbl">Slot ${sNum} · PON ${pGlobal}</span></div>`;
+            body += `<div class="drow"><span class="lbl">Slot ${sNum} · PON ${pGlobal}</span>${dport(mkEp(eq.id,'OLT',`PON ${pGlobal}`),'right')}</div>`;
             pGlobal++;
           }
         });
       }
-      for(let i=1;i<=nSfp;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT',`SFP+ ${i}`),'left')}<span class="lbl">SFP+ ${i} · uplink</span></div>`;
-      for(let i=1;i<=nRj45;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT',`RJ45 ${i}`),'left')}<span class="lbl">RJ45 ${i} · datos</span></div>`;
-      if(hasMgmt)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT','RJ45 MGMT'),'left')}<span class="lbl" style="color:#38bdf8">RJ45 MGMT · out-of-band</span></div>`;
-      if(hasConsole)body+=`<div class="drow">${dport(mkEp(eq.id,'OLT','RJ45 CONSOLE'),'left')}<span class="lbl" style="color:#94a3b8">RJ45 CONSOLE · CLI</span></div>`;
+      for(let i=1;i<=nSfp;i++)body+=`<div class="drow"><span class="lbl">SFP+ ${i} · uplink</span>${dport(mkEp(eq.id,'OLT',`SFP+ ${i}`),'right')}</div>`;
+      for(let i=1;i<=nRj45;i++)body+=`<div class="drow"><span class="lbl">RJ45 ${i} · datos</span>${dport(mkEp(eq.id,'OLT',`RJ45 ${i}`),'right')}</div>`;
+      if(hasMgmt)body+=`<div class="drow"><span class="lbl" style="color:#38bdf8">RJ45 MGMT · out-of-band</span>${dport(mkEp(eq.id,'OLT','RJ45 MGMT'),'right')}</div>`;
+      if(hasConsole)body+=`<div class="drow"><span class="lbl" style="color:#94a3b8">RJ45 CONSOLE · CLI</span>${dport(mkEp(eq.id,'OLT','RJ45 CONSOLE'),'right')}</div>`;
     }
-    else if(eq.tipo==='SWITCH'){for(let i=1;i<=4;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'SWITCH',`SFP+ ${i}`),'left')}<span class="lbl"><b class="numtag">${i}</b> SFP+ ${i}</span></div>`;for(let i=1;i<=8;i++)body+=`<div class="drow">${dport(mkEp(eq.id,'SWITCH',`RJ45 ${i}`),'left')}<span class="lbl"><b class="numtag">${i}</b> RJ45 ${i}</span></div>`;}
+    else if(eq.tipo==='SWITCH'){for(let i=1;i<=4;i++)body+=`<div class="drow"><span class="lbl"><b class="numtag">${i}</b> SFP+ ${i}</span>${dport(mkEp(eq.id,'SWITCH',`SFP+ ${i}`),'right')}</div>`;for(let i=1;i<=8;i++)body+=`<div class="drow"><span class="lbl"><b class="numtag">${i}</b> RJ45 ${i}</span>${dport(mkEp(eq.id,'SWITCH',`RJ45 ${i}`),'right')}</div>`;}
     else{for(let i=1;i<=splitN(eq.id);i++)body+=`<div class="drow">${i===1?dport(mkEp(eq.id,'SPLITTER','IN'),'left'):''}<span class="lbl">${i===1?'IN':''}</span><span class="lbl r">OUT ${i}</span>${dport(mkEp(eq.id,'SPLITTER',`OUT ${i}`),'right')}</div>`;}
     html+=dnode(eq.id,eq.nombre,sub,TYPE_COLOR[eq.tipo],body,eq.tipo==='ODF'?250:200,cabColorOf(eq.cabId),eqActions(eq));
   });
@@ -1620,38 +1620,79 @@ const epLuz=ep=>{
    No se ilumina la trazabilidad entera: si el hilo termina en una caja sin
    empalme, la luz se apaga ahí. De cada tramo se guarda si es FUSIÓN o
    CONECTOR para poder resaltar la fusión en el dibujo. */
+function epRank(ep){
+  if(!ep)return 9;
+  if(ep.type==='OLT')return 0;
+  if(ep.type==='SWITCH')return 1;
+  if(ep.type==='ODF')return ep.face==='A'?2:3;
+  if(ep.type==='SPLITTER')return ep.port==='IN'?4:5;
+  return 6;
+}
+function connFlow(c){
+  const en=energy.get(c.id);
+  if(en&&en.start&&en.end)return[en.start,en.end];
+  if(c.origin)return[c.from,c.to];
+  const rf=epRank(c.from),rt=epRank(c.to);
+  if(rf!==rt)return rf<rt?[c.from,c.to]:[c.to,c.from];
+  return portXEst(c.from)<=portXEst(c.to)?[c.from,c.to]:[c.to,c.from];
+}
 function torchFill(L){
+  const dir=(L.dir==='L'||L.dir==='R')?L.dir:((typeof torch!=='undefined'&&torch.dir)||'R');
+  const isLeft=dir==='L';
   const vistos=new Set(),vconn=new Set(),vpaso=new Set(),cola=[...(L.seeds||[])];
   L.items=[];L.ids=new Set();L.eps=new Set();L.eqIds=new Set();L.cableIds=new Set();L.cabIds=new Set();
   L.hilos=new Set();L.fusionIds=new Set();L.pasos=[];
   const empuja=k=>{if(k&&!vistos.has(k))cola.push(k);};
   const paso=(a,b,tipo,txt)=>{const kk=[a,b].sort().join('~');if(vpaso.has(kk))return;vpaso.add(kk);L.pasos.push({tipo,txt});};
-  while(cola.length){
-    const key=cola.shift();if(vistos.has(key))continue;vistos.add(key);
-    const ep=EP.get(key);if(!ep)continue;
-    L.eps.add(key);
+  const markEp=ep=>{
+    if(!ep)return;
+    L.eps.add(ep.key);
     if(ep.type==='CABLE'){
       L.cableIds.add(String(ep.eqId));
       const m=/(\d+)/.exec(String(ep.port));if(m)L.hilos.add(String(ep.eqId)+':'+Number(m[1]));
       const kb=cableById(ep.eqId);if(kb)L.cabIds.add(kb.cabId);
     }else{
       L.eqIds.add(String(ep.eqId));const q=eqOf(ep);if(q)L.cabIds.add(q.cabId);
-      const nom=q?q.nombre:ep.type;
-      partnersOf(ep).forEach(pp=>{                       // ODF A⇄B · splitter IN⇄OUT
-        if(!connOf(pp))return;                           // el otro lado no tiene fibra: la luz se queda aquí
-        paso(key,pp.key,ep.type==='ODF'?'ODF':'SPLITTER',
-          ep.type==='ODF'?`${nom} · P${ep.port} · cara A ⇄ cara B`:`${nom} · ${ep.port} ⇄ ${pp.port}`);
-        empuja(pp.key);
-      });
+    }
+  };
+  if(L.directConnId){
+    const dc=connections.find(x=>x.id===L.directConnId);
+    if(dc){
+      const[up,down]=connFlow(dc);
+      vconn.add(dc.id);L.ids.add(dc.id);
+      const fus=up.type==='CABLE'||down.type==='CABLE';
+      if(fus)L.fusionIds.add(dc.id);
+      L.items.push({cid:dc.id,src:up.key,dst:down.key,root:dc.id});
+      paso(up.key,down.key,fus?'FUSIÓN':'CONECTOR',`${epLuz(up)} ⇄ ${epLuz(down)}`);
+      markEp(up);markEp(down);
+    }
+  }
+  while(cola.length){
+    const key=cola.shift();if(vistos.has(key))continue;vistos.add(key);
+    const ep=EP.get(key);if(!ep)continue;
+    markEp(ep);
+    if(ep.type!=='CABLE'){
+      const q=eqOf(ep),nom=q?q.nombre:ep.type;
+      const canCross=ep.type==='ODF'?(isLeft?ep.face==='B':ep.face==='A'):(ep.type==='SPLITTER'?(isLeft?ep.port!=='IN':ep.port==='IN'):false);
+      if(canCross){
+        partnersOf(ep).forEach(pp=>{                       // ODF A->B (R) / B->A (L) · splitter IN->OUT (R) / OUT->IN (L)
+          if(!connOf(pp))return;
+          paso(key,pp.key,ep.type==='ODF'?'ODF':'SPLITTER',
+            ep.type==='ODF'?`${nom} · P${ep.port} · cara ${ep.face} ➔ cara ${pp.face}`:`${nom} · ${ep.port} ➔ ${pp.port}`);
+          empuja(pp.key);
+        });
+      }
     }
     connections.forEach(c=>{
-      if(c.from.key!==key&&c.to.key!==key)return;
-      const otro=c.from.key===key?c.to:c.from;
+      const[up,down]=connFlow(c);
+      const match=isLeft?(down.key===key):(up.key===key);
+      if(!match)return;
+      const otro=isLeft?up:down;
       if(!vconn.has(c.id)){
         vconn.add(c.id);L.ids.add(c.id);
         const fus=ep.type==='CABLE'||otro.type==='CABLE';   // se empalma una fibra → FUSIÓN
         if(fus)L.fusionIds.add(c.id);
-        L.items.push({cid:c.id,src:c.from.key,dst:c.to.key,root:c.id});
+        L.items.push({cid:c.id,src:up.key,dst:down.key,root:c.id});
         paso(key,otro.key,fus?'FUSIÓN':'CONECTOR',`${epLuz(ep)} ⇄ ${epLuz(otro)}`);
       }
       empuja(otro.key);
@@ -1664,16 +1705,20 @@ function torchFill(L){
   L.originCid=oc?oc.id:null;
 }
 function torchSetLock(target){
-  const seeds=[];let label='';
+  const dir=(typeof torch!=='undefined'&&torch.dir)||'R';
+  const seeds=[];let label='';let directConnId=null;
   if(target.cid){
     const c=connections.find(x=>x.id===target.cid);if(!c)return;
-    seeds.push(c.from.key,c.to.key);label='Tramo · '+epLuz(c.from)+' ⇄ '+epLuz(c.to);
+    const[up,down]=connFlow(c);
+    seeds.push(dir==='L'?up.key:down.key);
+    directConnId=c.id;
+    label='Tramo · '+epLuz(up)+' ⇄ '+epLuz(down);
   }else if(target.ep){
     seeds.push(target.ep.key);label=(target.ep.type==='CABLE'?'Hilo · ':'Punto · ')+epLuz(target.ep);
   }
   if(!seeds.length)return;
-  const L={label,seeds};torchFill(L);
-  if(!L.ids.size&&!L.cableIds.size){toast('Ese punto no tiene fibra conectada: no hay por dónde pasar la luz.','err');return;}
+  const L={label,seeds,dir,directConnId};torchFill(L);
+  if(!L.ids.size&&!L.cableIds.size){toast('Ese punto no tiene fibra conectada hacia esa dirección.','err');return;}
   L.origin=label;torchLock=L;
   L.cableIds.forEach(id=>matrixOpenPanels.add('cable-'+id));L.eqIds.forEach(id=>matrixOpenPanels.add(id));L.cabIds.forEach(id=>matrixOpenCabs.add(id));
   updateUI();
@@ -1697,7 +1742,7 @@ function renderTorchWin(){
   if(!torchLock){w.classList.add('hidden');return;}
   const L=torchLock;
   w.classList.remove('hidden');
-  w.innerHTML=`<div class="tw-h"><span class="tw-ic">${torchSvg('R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · TRAMO EXACTO</b><button onclick="torchClear()" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Punto pulsado</small><b>${escapeMatrixText(L.label)}</b><small>Recorrido de la luz (solo esta fibra)</small><div class="tw-steps">${pasosHtml(L)}</div>${(()=>{const r=L.roots&&L.roots.size?[...L.roots][0]:null;const d=r!=null?chainDirection(r):null;return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${(L.fusionIds||new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)</em></div>`;
+  w.innerHTML=`<div class="tw-h"><span class="tw-ic">${torchSvg(L.dir||'R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · TRAMO EXACTO</b><button onclick="torchClear()" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Punto pulsado</small><b>${escapeMatrixText(L.label)}</b><small>Recorrido de la luz (solo esta fibra)</small><div class="tw-steps">${pasosHtml(L)}</div>${(()=>{const r=L.roots&&L.roots.size?[...L.roots][0]:null;const d=r!=null?chainDirection(r):null;return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${(L.fusionIds||new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)</em></div>`;
   lightEnsure();
 }
 function applyTorchMarks(){
@@ -2114,7 +2159,7 @@ function traceNodes(t){
 function portXEst(ep){
   const id=String(ep.eqId),eq=eqById(id),isCable=ep.type==='CABLE',col=isCable?'cable':eq&&eq.tipo==='ODF'?'odf':'dev';
   const w=isCable?220:col==='odf'?250:200,x0=dyn.layout[id]?dyn.layout[id].x:COLX[col];
-  const right=isCable||(ep.type==='ODF'&&ep.face==='A')||(ep.type==='SPLITTER'&&/^OUT/.test(String(ep.port)));
+  const right=(!isCable&&ep.type!=='ODF'&&ep.type!=='SPLITTER')||(ep.type==='ODF'&&ep.face==='B')||(ep.type==='SPLITTER'&&/^OUT/.test(String(ep.port)));
   return right?x0+w:x0;
 }
 /* sentido de la comunicación de una cadena: origen → final, izquierda o derecha en el Panel dinámico */

@@ -61,6 +61,10 @@ const FTTHTipos = (() => {
       { v: 'conector_fusion', t: 'Conector / Fusión' },
       { v: 'conector_conector', t: 'Conector / Conector' }
     ],
+    claseSplitter: [
+      { v: 'AF', t: 'AF · Primario / Alimentador (Fusión a splitters o hilos)' },
+      { v: 'AC', t: 'AC · Clientes / Acceso (Solo conexión de clientes)' }
+    ],
     // Divisiones validas de un splitter PLC (entradas x salidas). Son las mismas
     // que tabula el backend (ATENUACION_SPLITTER): el formulario no deja crear un
     // splitter que luego no se pueda materializar.
@@ -102,35 +106,117 @@ const FTTHTipos = (() => {
       potencia: 6,
       tamano: 1,
       numSlots: 1,
-      slots_detalle: [{ slot: 1, puertos: 8, indice: 1 }],
+      slots_detalle: [{ slot: 1, tarjeta: 'GPON 8P', puertos: 8, indice: 1, potencia: 6 }],
       descripcion: ''
     },
+    // ── MINI OLTs ──
     {
-      id: 'vsol_1600g0b',
-      nombre: 'V-SOL V1600G0-B (4P GPON, 1U)',
-      marca: 'V-SOL',
-      modelo: 'V1600G0-B',
-      codigo: 'VSOL-V1600G0-B',
+      id: 'mini_gpon_1p',
+      nombre: 'Mini OLT GPON 1P (1U Compacto)',
+      marca: 'Generic / OEM',
+      modelo: 'MINI-GPON-1P',
+      codigo: 'MINI-GPON-1P',
       tecnologia: 'GPON',
       formato: 'compacto',
-      puertos_pon: 4,
-      puertos_sfp: 4,
-      puertos_rj45_datos: 2,
+      puertos_pon: 1,
+      puertos_sfp: 1,
+      puertos_rj45_datos: 1,
       puerto_mgmt: true,
       puerto_console: true,
       maxClientes: 128,
       potencia: 6,
       tamano: 1,
       numSlots: 1,
-      slots_detalle: [{ slot: 1, puertos: 4, indice: 1 }],
-      descripcion: 'OLT Pizza-box 1U GPON 4 puertos PON (hasta 512 ONUs), 4 SFP (2 GE + 2 10GE SFP+), 2 GE RJ45, 1 CONSOLE + 1 MGMT'
+      slots_detalle: [{ slot: 1, tarjeta: 'GPON 1P', puertos: 1, indice: 1, potencia: 6 }],
+      descripcion: 'Mini OLT GPON 1 puerto PON (hasta 128 ONUs), 1 GE SFP, 1 GE RJ45, 1 MGMT + 1 CONSOLE'
     },
     {
-      id: 'vsol_1600g1b',
-      nombre: 'V-SOL V1600G1-B (8P GPON, 1U)',
-      marca: 'V-SOL',
-      modelo: 'V1600G1-B',
-      codigo: 'VSOL-V1600G1-B',
+      id: 'mini_epon_2p',
+      nombre: 'Mini OLT EPON 2P (1U Compacto)',
+      marca: 'Generic / OEM',
+      modelo: 'MINI-EPON-2P',
+      codigo: 'MINI-EPON-2P',
+      tecnologia: 'EPON',
+      formato: 'compacto',
+      puertos_pon: 2,
+      puertos_sfp: 2,
+      puertos_rj45_datos: 2,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 64,
+      potencia: 4,
+      tamano: 1,
+      numSlots: 1,
+      slots_detalle: [{ slot: 1, tarjeta: 'EPON 2P', puertos: 2, indice: 1, potencia: 4 }],
+      descripcion: 'Mini OLT EPON 2 puertos PON (hasta 128 ONUs), 2 GE SFP, 2 GE RJ45, 1 MGMT + 1 CONSOLE'
+    },
+    // ── HSGQ / HGS ──
+    {
+      id: 'hsgq_e04r',
+      nombre: 'HSGQ-E04R (4P EPON, 1U)',
+      marca: 'HSGQ',
+      modelo: 'HSGQ-E04R',
+      codigo: 'HSGQ-E04R',
+      tecnologia: 'EPON',
+      formato: 'compacto',
+      puertos_pon: 4,
+      puertos_sfp: 4,
+      puertos_rj45_datos: 4,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 64,
+      potencia: 4,
+      tamano: 1,
+      numSlots: 1,
+      slots_detalle: [{ slot: 1, tarjeta: 'EPON 4P', puertos: 4, indice: 1, potencia: 4 }],
+      descripcion: 'OLT 1U Pizza-box EPON 4 puertos PON (hasta 256 ONUs), 4 GE SFP, 4 GE RJ45, 1 MGMT + 1 CONSOLE'
+    },
+    {
+      id: 'hsgq_e08r',
+      nombre: 'HSGQ-E08R (8P EPON, 1U)',
+      marca: 'HSGQ',
+      modelo: 'HSGQ-E08R',
+      codigo: 'HSGQ-E08R',
+      tecnologia: 'EPON',
+      formato: 'compacto',
+      puertos_pon: 8,
+      puertos_sfp: 4,
+      puertos_rj45_datos: 4,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 64,
+      potencia: 4,
+      tamano: 1,
+      numSlots: 1,
+      slots_detalle: [{ slot: 1, tarjeta: 'EPON 8P', puertos: 8, indice: 1, potencia: 4 }],
+      descripcion: 'OLT 1U Pizza-box EPON 8 puertos PON (hasta 512 ONUs), 4 GE SFP, 4 GE RJ45, 1 MGMT + 1 CONSOLE'
+    },
+    {
+      id: 'hsgq_g04r',
+      nombre: 'HSGQ-G04R (4P GPON, 1U)',
+      marca: 'HSGQ',
+      modelo: 'HSGQ-G04R',
+      codigo: 'HSGQ-G04R',
+      tecnologia: 'GPON',
+      formato: 'compacto',
+      puertos_pon: 4,
+      puertos_sfp: 4,
+      puertos_rj45_datos: 4,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 128,
+      potencia: 6,
+      tamano: 1,
+      numSlots: 1,
+      slots_detalle: [{ slot: 1, tarjeta: 'GPON 4P', puertos: 4, indice: 1, potencia: 6 }],
+      descripcion: 'OLT 1U Pizza-box GPON 4 puertos PON (hasta 512 ONUs), 4 SFP/SFP+, 4 GE RJ45, 1 MGMT + 1 CONSOLE'
+    },
+    {
+      id: 'hsgq_g08r',
+      nombre: 'HSGQ-G08R (8P GPON, 1U)',
+      marca: 'HSGQ',
+      modelo: 'HSGQ-G08R',
+      codigo: 'HSGQ-G08R',
       tecnologia: 'GPON',
       formato: 'compacto',
       puertos_pon: 8,
@@ -142,15 +228,15 @@ const FTTHTipos = (() => {
       potencia: 6,
       tamano: 1,
       numSlots: 1,
-      slots_detalle: [{ slot: 1, puertos: 8, indice: 1 }],
-      descripcion: 'OLT Pizza-box 1U GPON 8 puertos PON (hasta 1024 ONUs), 4 SFP/SFP+, 4 GE RJ45, 1 CONSOLE + 1 MGMT'
+      slots_detalle: [{ slot: 1, tarjeta: 'GPON 8P', puertos: 8, indice: 1, potencia: 6 }],
+      descripcion: 'OLT 1U Pizza-box GPON 8 puertos PON (hasta 1024 ONUs), 4 SFP (2 GE + 2 10GE SFP+), 4 GE RJ45, 1 MGMT + 1 CONSOLE'
     },
     {
-      id: 'vsol_1600g2b',
-      nombre: 'V-SOL V1600G2-B (16P GPON, 1U)',
-      marca: 'V-SOL',
-      modelo: 'V1600G2-B',
-      codigo: 'VSOL-V1600G2-B',
+      id: 'hsgq_g16r',
+      nombre: 'HSGQ-G16R (16P GPON, 1U)',
+      marca: 'HSGQ',
+      modelo: 'HSGQ-G16R',
+      codigo: 'HSGQ-G16R',
       tecnologia: 'GPON',
       formato: 'compacto',
       puertos_pon: 16,
@@ -162,8 +248,29 @@ const FTTHTipos = (() => {
       potencia: 6,
       tamano: 1,
       numSlots: 1,
-      slots_detalle: [{ slot: 1, puertos: 16, indice: 1 }],
-      descripcion: 'OLT Pizza-box 1U GPON 16 puertos PON (hasta 2048 ONUs), 4 10GE SFP+, 4 GE RJ45, 1 CONSOLE + 1 MGMT'
+      slots_detalle: [{ slot: 1, tarjeta: 'GPON 16P', puertos: 16, indice: 1, potencia: 6 }],
+      descripcion: 'OLT 1U Pizza-box GPON 16 puertos PON (hasta 2048 ONUs), 4 10GE SFP+, 4 GE RJ45, 1 MGMT + 1 CONSOLE'
+    },
+    // ── V-SOL EPON / GPON ──
+    {
+      id: 'vsol_1600d_mini',
+      nombre: 'V-SOL V1600D-MINI (4P EPON, 1U)',
+      marca: 'V-SOL',
+      modelo: 'V1600D-MINI',
+      codigo: 'VSOL-V1600D-MINI',
+      tecnologia: 'EPON',
+      formato: 'compacto',
+      puertos_pon: 4,
+      puertos_sfp: 0,
+      puertos_rj45_datos: 4,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 64,
+      potencia: 4,
+      tamano: 1,
+      numSlots: 1,
+      slots_detalle: [{ slot: 1, tarjeta: 'EPON 4P', puertos: 4, indice: 1, potencia: 4 }],
+      descripcion: 'Mini OLT 1U EPON 4 puertos PON (hasta 256 ONUs), 4 GE RJ45 Uplink directo, 1 CONSOLE + 1 MGMT'
     },
     {
       id: 'vsol_1600d4',
@@ -182,8 +289,8 @@ const FTTHTipos = (() => {
       potencia: 4,
       tamano: 1,
       numSlots: 1,
-      slots_detalle: [{ slot: 1, puertos: 4, indice: 1 }],
-      descripcion: 'OLT Pizza-box 1U EPON 4 puertos PON (hasta 256 ONUs), 4 GE SFP, 4 GE RJ45, 1 CONSOLE + 1 MGMT'
+      slots_detalle: [{ slot: 1, tarjeta: 'EPON 4P', puertos: 4, indice: 1, potencia: 4 }],
+      descripcion: 'OLT Pizza-box 1U EPON 4 puertos PON (hasta 256 ONUs), 4 10GE SFP+, 4 GE RJ45, 1 CONSOLE + 1 MGMT'
     },
     {
       id: 'vsol_1600d8',
@@ -194,43 +301,101 @@ const FTTHTipos = (() => {
       tecnologia: 'EPON',
       formato: 'compacto',
       puertos_pon: 8,
-      puertos_sfp: 4,
-      puertos_rj45_datos: 4,
+      puertos_sfp: 8,
+      puertos_rj45_datos: 8,
       puerto_mgmt: true,
       puerto_console: true,
       maxClientes: 64,
       potencia: 4,
       tamano: 1,
       numSlots: 1,
-      slots_detalle: [{ slot: 1, puertos: 8, indice: 1 }],
-      descripcion: 'OLT Pizza-box 1U EPON 8 puertos PON (hasta 512 ONUs), 4 GE SFP, 4 GE RJ45, 1 CONSOLE + 1 MGMT'
+      slots_detalle: [{ slot: 1, tarjeta: 'EPON 8P', puertos: 8, indice: 1, potencia: 4 }],
+      descripcion: 'OLT Pizza-box 1U EPON 8 puertos PON (hasta 512 ONUs), 8 SFP (4 GE + 4 10GE SFP+), 8 GE RJ45, 1 CONSOLE + 1 MGMT'
     },
     {
-      id: 'zte_c320',
-      nombre: 'ZTE C320 (Chasis Modular 2 Slots, 2U)',
-      marca: 'ZTE',
-      modelo: 'ZTE C320',
-      codigo: 'ZTE C320',
+      id: 'vsol_1600g0b',
+      nombre: 'V-SOL V1600G0-B (4P GPON, 1U)',
+      marca: 'V-SOL',
+      modelo: 'V1600G0-B',
+      codigo: 'VSOL-V1600G0-B',
       tecnologia: 'GPON',
-      formato: 'modular',
-      puertos_pon: 32,
-      puertos_sfp: 4,
+      formato: 'compacto',
+      puertos_pon: 4,
+      puertos_sfp: 2,
       puertos_rj45_datos: 2,
       puerto_mgmt: true,
       puerto_console: true,
       maxClientes: 128,
       potencia: 6,
-      tamano: 2,
-      numSlots: 2,
-      slots_detalle: [
-        { slot: 1, puertos: 16, indice: 1 },
-        { slot: 2, puertos: 16, indice: 1 }
-      ],
-      descripcion: 'Chasis OLT 2U modular ZTE C320 con 2 slots de servicio (hasta 32 PON GPON)'
+      tamano: 1,
+      numSlots: 1,
+      slots_detalle: [{ slot: 1, tarjeta: 'GPON 4P', puertos: 4, indice: 1, potencia: 6 }],
+      descripcion: 'OLT Pizza-box 1U GPON 4 puertos PON (hasta 512 ONUs), 2 10GE SFP+, 2 GE RJ45, 1 CONSOLE + 1 MGMT'
+    },
+    {
+      id: 'vsol_1600g1b',
+      nombre: 'V-SOL V1600G1-B (8P GPON, 1U)',
+      marca: 'V-SOL',
+      modelo: 'V1600G1-B',
+      codigo: 'VSOL-V1600G1-B',
+      tecnologia: 'GPON',
+      formato: 'compacto',
+      puertos_pon: 8,
+      puertos_sfp: 4,
+      puertos_rj45_datos: 4,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 128,
+      potencia: 6,
+      tamano: 1,
+      numSlots: 1,
+      slots_detalle: [{ slot: 1, tarjeta: 'GPON 8P', puertos: 8, indice: 1, potencia: 6 }],
+      descripcion: 'OLT Pizza-box 1U GPON 8 puertos PON (hasta 1024 ONUs), 4 SFP (2 GE + 2 10GE SFP+), 4 GE RJ45, 1 CONSOLE + 1 MGMT'
+    },
+    {
+      id: 'vsol_1600g2b',
+      nombre: 'V-SOL V1600G2-B (16P GPON, 1U)',
+      marca: 'V-SOL',
+      modelo: 'V1600G2-B',
+      codigo: 'VSOL-V1600G2-B',
+      tecnologia: 'GPON',
+      formato: 'compacto',
+      puertos_pon: 16,
+      puertos_sfp: 4,
+      puertos_rj45_datos: 4,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 128,
+      potencia: 6,
+      tamano: 1,
+      numSlots: 1,
+      slots_detalle: [{ slot: 1, tarjeta: 'GPON 16P', puertos: 16, indice: 1, potencia: 6 }],
+      descripcion: 'OLT Pizza-box 1U GPON 16 puertos PON (hasta 2048 ONUs), 4 10GE SFP+, 4 GE RJ45, 1 CONSOLE + 1 MGMT'
+    },
+    // ── HUAWEI ──
+    {
+      id: 'huawei_ea5801e',
+      nombre: 'Huawei EA5801E-GP16 (16P GPON, 1U Pizza-box)',
+      marca: 'Huawei',
+      modelo: 'EA5801E-GP16',
+      codigo: 'HUAWEI-EA5801E-GP16',
+      tecnologia: 'GPON',
+      formato: 'compacto',
+      puertos_pon: 16,
+      puertos_sfp: 4,
+      puertos_rj45_datos: 0,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 128,
+      potencia: 6,
+      tamano: 1,
+      numSlots: 1,
+      slots_detalle: [{ slot: 1, tarjeta: 'GPON 16P', puertos: 16, indice: 1, potencia: 6 }],
+      descripcion: 'OLT Pizza-box 1U Huawei 16 puertos GPON, 4 10GE/GE SFP+, 1 ETH MGMT + 1 CONSOLE'
     },
     {
       id: 'huawei_ma5608t',
-      nombre: 'Huawei SmartAX MA5608T (Chasis Modular 2 Slots, 2U)',
+      nombre: 'Huawei SmartAX MA5608T (Modular 2 Slots, 2U)',
       marca: 'Huawei',
       modelo: 'MA5608T',
       codigo: 'HUAWEI-MA5608T',
@@ -246,10 +411,191 @@ const FTTHTipos = (() => {
       tamano: 2,
       numSlots: 2,
       slots_detalle: [
-        { slot: 1, puertos: 16, indice: 1 },
-        { slot: 2, puertos: 16, indice: 1 }
+        { slot: 1, tarjeta: 'GPFD 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 2, tarjeta: 'GPFD 16P', puertos: 16, indice: 1, potencia: 6 }
       ],
-      descripcion: 'Chasis OLT Mini 2U Huawei MA5608T con 2 slots de servicio para tarjetas GPBD/GPFD (16/32 PON)'
+      descripcion: 'Chasis OLT Mini 2U Huawei MA5608T con 2 slots de servicio para tarjetas GPBD/GPFD (hasta 32 PON)'
+    },
+    {
+      id: 'huawei_ma5800_x2',
+      nombre: 'Huawei SmartAX MA5800-X2 (Modular 2 Slots, 2U)',
+      marca: 'Huawei',
+      modelo: 'MA5800-X2',
+      codigo: 'HUAWEI-MA5800-X2',
+      tecnologia: 'GPON',
+      formato: 'modular',
+      puertos_pon: 32,
+      puertos_sfp: 8,
+      puertos_rj45_datos: 2,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 128,
+      potencia: 6,
+      tamano: 2,
+      numSlots: 2,
+      slots_detalle: [
+        { slot: 1, tarjeta: 'GPHF 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 2, tarjeta: 'GPHF 16P', puertos: 16, indice: 1, potencia: 6 }
+      ],
+      descripcion: 'Chasis OLT 2U Huawei MA5800-X2 distribuido con 2 slots para tarjetas GPON/XGS-PON (hasta 32 PON)'
+    },
+    {
+      id: 'huawei_ma5800_x7',
+      nombre: 'Huawei SmartAX MA5800-X7 (Modular 7 Slots, 6U)',
+      marca: 'Huawei',
+      modelo: 'MA5800-X7',
+      codigo: 'HUAWEI-MA5800-X7',
+      tecnologia: 'GPON',
+      formato: 'modular',
+      puertos_pon: 64,
+      puertos_sfp: 8,
+      puertos_rj45_datos: 2,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 128,
+      potencia: 6,
+      tamano: 6,
+      numSlots: 7,
+      slots_detalle: [
+        { slot: 1, tarjeta: 'GPHF 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 2, tarjeta: 'GPHF 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 3, tarjeta: 'GPHF 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 4, tarjeta: 'GPHF 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 5, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 6, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 7, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 }
+      ],
+      descripcion: 'Chasis OLT 6U Huawei MA5800-X7 con 7 slots universales de servicio (hasta 112 PON)'
+    },
+    // ── ZTE ──
+    {
+      id: 'zte_c610',
+      nombre: 'ZTE ZXA10 C610 (16P GPON, 1U Pizza-box)',
+      marca: 'ZTE',
+      modelo: 'ZXA10 C610',
+      codigo: 'ZTE-C610',
+      tecnologia: 'GPON',
+      formato: 'compacto',
+      puertos_pon: 16,
+      puertos_sfp: 4,
+      puertos_rj45_datos: 0,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 128,
+      potencia: 6,
+      tamano: 1,
+      numSlots: 1,
+      slots_detalle: [{ slot: 1, tarjeta: 'GPON 16P', puertos: 16, indice: 1, potencia: 6 }],
+      descripcion: 'OLT 1U Pizza-box ZTE TITAN C610 con 16 puertos PON, 4 10GE SFP+, 1 MGMT + 1 CONSOLE'
+    },
+    {
+      id: 'zte_c320',
+      nombre: 'ZTE ZXA10 C320 (Modular 2 Slots, 2U)',
+      marca: 'ZTE',
+      modelo: 'ZXA10 C320',
+      codigo: 'ZTE-C320',
+      tecnologia: 'GPON',
+      formato: 'modular',
+      puertos_pon: 32,
+      puertos_sfp: 4,
+      puertos_rj45_datos: 2,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 128,
+      potencia: 6,
+      tamano: 2,
+      numSlots: 2,
+      slots_detalle: [
+        { slot: 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 2, tarjeta: 'GTGH 16P', puertos: 16, indice: 1, potencia: 6 }
+      ],
+      descripcion: 'Chasis OLT 2U modular ZTE C320 con 2 slots de servicio para tarjetas GTGH/GTGO (hasta 32 PON GPON)'
+    },
+    {
+      id: 'zte_c620',
+      nombre: 'ZTE ZXA10 C620 (Modular 2 Slots, 2U TITAN)',
+      marca: 'ZTE',
+      modelo: 'ZXA10 C620',
+      codigo: 'ZTE-C620',
+      tecnologia: 'GPON',
+      formato: 'modular',
+      puertos_pon: 32,
+      puertos_sfp: 8,
+      puertos_rj45_datos: 2,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 128,
+      potencia: 6,
+      tamano: 2,
+      numSlots: 2,
+      slots_detalle: [
+        { slot: 1, tarjeta: 'GFGH 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 2, tarjeta: 'GFGH 16P', puertos: 16, indice: 1, potencia: 6 }
+      ],
+      descripcion: 'Chasis OLT 2U modular ZTE TITAN C620 con 2 slots de servicio (hasta 32 PON GPON/XGS-PON)'
+    },
+    {
+      id: 'zte_c650',
+      nombre: 'ZTE ZXA10 C650 (Modular 7 Slots, 6U TITAN)',
+      marca: 'ZTE',
+      modelo: 'ZXA10 C650',
+      codigo: 'ZTE-C650',
+      tecnologia: 'GPON',
+      formato: 'modular',
+      puertos_pon: 64,
+      puertos_sfp: 8,
+      puertos_rj45_datos: 2,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 128,
+      potencia: 6,
+      tamano: 6,
+      numSlots: 7,
+      slots_detalle: [
+        { slot: 1, tarjeta: 'GFGH 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 2, tarjeta: 'GFGH 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 3, tarjeta: 'GFGH 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 4, tarjeta: 'GFGH 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 5, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 6, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 7, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 }
+      ],
+      descripcion: 'Chasis OLT 6U modular ZTE TITAN C650 con 7 slots de servicio (hasta 112 PON)'
+    },
+    {
+      id: 'zte_c300',
+      nombre: 'ZTE ZXA10 C300 (Modular 14 Slots, 10U)',
+      marca: 'ZTE',
+      modelo: 'ZXA10 C300',
+      codigo: 'ZTE-C300',
+      tecnologia: 'GPON',
+      formato: 'modular',
+      puertos_pon: 64,
+      puertos_sfp: 8,
+      puertos_rj45_datos: 4,
+      puerto_mgmt: true,
+      puerto_console: true,
+      maxClientes: 128,
+      potencia: 6,
+      tamano: 10,
+      numSlots: 14,
+      slots_detalle: [
+        { slot: 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 2, tarjeta: 'GTGH 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 3, tarjeta: 'GTGH 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 4, tarjeta: 'GTGH 16P', puertos: 16, indice: 1, potencia: 6 },
+        { slot: 5, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 6, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 7, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 8, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 9, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 10, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 11, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 12, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 13, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 },
+        { slot: 14, tarjeta: 'Vacío', puertos: 0, indice: 1, potencia: 0 }
+      ],
+      descripcion: 'Chasis OLT 10U gran capacidad ZTE C300 con 14 slots de servicio (hasta 224 PON)'
     }
   ];
   OP.presetsOlt = PRESETS_OLT.map(p => ({ v: p.id, t: p.nombre }));
@@ -526,14 +872,15 @@ const FTTHTipos = (() => {
     {
       clave: 'splitter', titulo: 'Splitters', color: '#06b6d4', campoClave: 'codigo', campoDesc: 'desc', singular: 'splitter',
       campos: [
-        { id: 'codigo', label: 'Código', type: 'text', ph: 'Código del tipo de splitter', w: 'full' },
+        { id: 'codigo', label: 'Código', type: 'text', ph: 'Código del tipo de splitter (ej. 01x08 AF)', w: 'half' },
+        { id: 'clase', label: 'Clase / Función del splitter', type: 'select', options: OP.claseSplitter, def: 'AF', onchange: 'FTTHTipos.sincronizarClaseSplitter(this)', w: 'half' },
         { id: 'marca', label: 'Marca', type: 'text', ph: 'Marca del tipo de splitter', w: 'half' },
         { id: 'modelo', label: 'Modelo', type: 'text', ph: 'Modelo del tipo de splitter', w: 'half' },
         { id: 'prefijo', label: 'Prefijo', type: 'text', ph: 'Prefijo para la nomenclatura', w: 'half' },
         { id: 'tamano', label: 'Tamaño (U de rack)', type: 'number', ph: '1', min: 1, max: 16, step: '1', w: 'half' },
         { id: 'tipoIO', label: 'Tipo de entrada/salida', type: 'select', options: OP.tipoIO, placeholderOption: 'Seleccione opción...', w: 'half' },
-        { id: 'balanceado', label: 'Splitter balanceado', type: 'checkbox', w: 'half' },
-        { id: 'cliente', label: 'Permite conexión del cliente', type: 'checkbox', w: 'half' },
+        { id: 'balanceado', label: 'Splitter balanceado', type: 'checkbox', def: true, w: 'half' },
+        { id: 'cliente', label: 'Permite conexión del cliente', type: 'checkbox', onchange: 'FTTHTipos.sincronizarCheckClienteSplitter(this)', w: 'half' },
         { id: 'division', label: 'División (salidas)', type: 'select', options: OP.divisionSplitter, def: '1x8', onchange: 'FTTHTipos.sugerirAtenuacion(this)', w: 'half' },
         { id: 'atenuacion', label: 'Atenuación (dB)', type: 'number', ph: 'Vacío = la nominal', step: '0.01', min: 0, max: 40, w: 'half' },
         { id: 'desc', label: 'Descripción', type: 'textarea', ph: 'Descripción...', w: 'full' }
@@ -630,7 +977,7 @@ const FTTHTipos = (() => {
    *   Color · <identidad: Código / Nombre> · Modelo (si el tipo lo tiene) · Descripción · Acciones
    * El resto de las propiedades del tipo se ven y editan en el formulario.
    */
-  const COLS_RESUMEN = ['modelo'];
+  const COLS_RESUMEN = ['clase', 'modelo'];
 
   function columnasDe(cfg) {
     const planos = camposPlanos(cfg);
@@ -876,7 +1223,7 @@ const FTTHTipos = (() => {
     const id = 'f_' + f.id;
 
     if (f.type === 'checkbox') {
-      return `<div class="checkbox-group"><input type="checkbox" class="apple-checkbox" id="${id}" ${val ? 'checked' : ''}>`
+      return `<div class="checkbox-group"><input type="checkbox" class="apple-checkbox" id="${id}" ${val ? 'checked' : ''}${f.onchange ? ` onchange="${f.onchange}"` : ''}>`
         + `<label for="${id}">${f.label}</label></div>`;
     }
 
@@ -1029,14 +1376,37 @@ const FTTHTipos = (() => {
     let count = parseInt(numSlots, 10);
     if (!Number.isFinite(count) || count < 1) count = 1;
     if (count > 32) count = 32;
+
     for (let i = 1; i <= count; i++) {
       const d = (detalle && detalle[i - 1]) || {};
       const row = document.createElement('tr');
       row.innerHTML = `
-        <td><input type="number" value="${d.slot !== undefined ? d.slot : i}" min="1"></td>
-        <td><input type="number" value="${d.puertos !== undefined ? d.puertos : 16}" placeholder="16"></td>
-        <td><input type="number" value="${d.indice !== undefined ? d.indice : 1}" placeholder="1"></td>`;
+        <td><input type="number" class="slot-num" value="${d.slot !== undefined ? d.slot : i}" min="1" style="width:50px"></td>
+        <td><input type="text" class="slot-tarjeta" value="${escapeHtml(d.tarjeta || (d.puertos === 0 ? 'Vacío' : 'GPON 16P'))}" placeholder="Ej: GTGH 16P" style="width:110px"></td>
+        <td><input type="number" class="slot-puertos" value="${d.puertos !== undefined ? d.puertos : 16}" min="0" max="64" placeholder="16" style="width:65px" oninput="FTTHTipos.sincronizarPuertosOltDesdeSlots()"></td>
+        <td><input type="number" class="slot-indice" value="${d.indice !== undefined ? d.indice : 1}" min="1" placeholder="1" style="width:55px"></td>
+        <td><input type="number" class="slot-potencia" value="${d.potencia !== undefined ? d.potencia : 6}" step="0.1" placeholder="6" style="width:60px"></td>`;
       tbody.appendChild(row);
+    }
+    sincronizarPuertosOltDesdeSlots();
+  }
+
+  function sincronizarPuertosOltDesdeSlots() {
+    const form = document.getElementById('dynamic-form');
+    if (!form) return;
+    const formatoEl = form.querySelector('#f_formato');
+    if (formatoEl && formatoEl.value !== 'modular') return;
+
+    const tbody = document.getElementById('slots-table-body');
+    if (!tbody) return;
+    let sumaPon = 0;
+    tbody.querySelectorAll('.slot-puertos').forEach(inp => {
+      const v = Number(inp.value);
+      if (Number.isFinite(v) && v > 0) sumaPon += v;
+    });
+    const ponInp = form.querySelector('#f_puertos_pon');
+    if (ponInp) {
+      ponInp.value = String(sumaPon || 0);
     }
   }
 
@@ -1187,6 +1557,20 @@ const FTTHTipos = (() => {
     return nominal;
   }
 
+  /** Sincroniza el check "Permite conexión del cliente" cuando cambia la Clase (AF/AC). */
+  function sincronizarClaseSplitter(select) {
+    const clase = select && select.value ? String(select.value).toUpperCase() : 'AF';
+    const chkCliente = document.getElementById('f_cliente');
+    if (chkCliente) chkCliente.checked = (clase === 'AC');
+  }
+
+  /** Sincroniza el selector Clase (AF/AC) cuando cambia el check "Permite conexión del cliente". */
+  function sincronizarCheckClienteSplitter(checkbox) {
+    const esCliente = Boolean(checkbox && checkbox.checked);
+    const selClase = document.getElementById('f_clase');
+    if (selClase) selClase.value = esCliente ? 'AC' : 'AF';
+  }
+
   function renderFormFields(clave, data) {
     const cfg = CATS_MAP[clave];
     const cont = document.getElementById('dynamic-form');
@@ -1204,6 +1588,14 @@ const FTTHTipos = (() => {
       const sinAtenuacion = datos.atenuacion === undefined
         || datos.atenuacion === null || datos.atenuacion === '';
       if (!esEdicion || sinAtenuacion) datos.atenuacion = nominalDe(division);
+      const claseDeclarada = String(datos.clase || '').trim().toUpperCase();
+      if (claseDeclarada === 'AC' || datos.cliente === true) {
+        datos.clase = 'AC';
+        datos.cliente = true;
+      } else {
+        datos.clase = 'AF';
+        datos.cliente = false;
+      }
     }
     if (clave === 'cables' && String(datos.estructura || '') === 'drop') {
       // Un drop guarda el total en `fibras`, pero el formulario lo enseña en el
@@ -1228,13 +1620,15 @@ const FTTHTipos = (() => {
     if (cfg.slots) {
       html += `
         <div id="olt-slots-container" class="olt-slots-wrapper">
-          <label style="font-weight:600; font-size:12px; margin-top:10px; display:block;">Distribución de Slots (Equipos Modulares):</label>
-          <table class="slots-table">
+          <label style="font-weight:600; font-size:12px; margin-top:10px; display:block;">Distribución de Slots (Bandejas Horizontales de Servicio):</label>
+          <table class="slots-table" style="width:100%; font-size:11px; margin-top:5px; border-collapse:collapse;">
             <thead>
-              <tr>
-                <th>Número de Slot</th>
-                <th>Número de puertos</th>
-                <th>Índice inicial de puertos</th>
+              <tr style="background:#f1f5f9; text-align:left;">
+                <th style="padding:4px 6px;">Slot #</th>
+                <th style="padding:4px 6px;">Tarjeta / Modelo</th>
+                <th style="padding:4px 6px;">Puertos PON</th>
+                <th style="padding:4px 6px;">Índice Inicial</th>
+                <th style="padding:4px 6px;">Potencia TX (dBm)</th>
               </tr>
             </thead>
             <tbody id="slots-table-body"></tbody>
@@ -1305,12 +1699,12 @@ const FTTHTipos = (() => {
     const tbody = document.getElementById('slots-table-body');
     if (!tbody) return [];
     return Array.from(tbody.querySelectorAll('tr')).map(tr => {
-      const ins = tr.querySelectorAll('input');
-      const leer = idx => {
-        const v = ins[idx] ? Number(ins[idx].value) : 0;
-        return Number.isFinite(v) ? v : 0;
-      };
-      return { slot: leer(0), puertos: leer(1), indice: leer(2) };
+      const slotNum = Number((tr.querySelector('.slot-num') || {}).value) || 1;
+      const tarjeta = String((tr.querySelector('.slot-tarjeta') || {}).value || '').trim() || 'Vacío';
+      const puertos = Math.max(0, Number((tr.querySelector('.slot-puertos') || {}).value) || 0);
+      const indice = Math.max(1, Number((tr.querySelector('.slot-indice') || {}).value) || 1);
+      const potencia = Number((tr.querySelector('.slot-potencia') || {}).value) || 6;
+      return { slot: slotNum, tarjeta, puertos, indice, potencia };
     });
   }
 
@@ -1465,6 +1859,19 @@ const FTTHTipos = (() => {
       valores.relacion_division = division;
       valores.entradas = entradas;
       valores.salidas = salidas;
+      const clase = String(valores.clase || (valores.cliente ? 'AC' : 'AF')).trim().toUpperCase() === 'AC' ? 'AC' : 'AF';
+      valores.clase = clase;
+      valores.cliente = (clase === 'AC');
+    }
+
+    // ── OLT Híbrida: si es modular, el total de puertos PON se calcula desde los slots ──
+    if (cfg.clave === 'olt') {
+      const formato = String(valores.formato || 'compacto').toLowerCase();
+      if (formato === 'modular' && detallesSlots && detallesSlots.length > 0) {
+        let sumaPon = 0;
+        detallesSlots.forEach(s => { sumaPon += (Number(s.puertos) || 0); });
+        valores.puertos_pon = sumaPon;
+      }
     }
 
     // ── ODF: bandejas × puertos por bandeja = total ─────────────────────────
@@ -1712,6 +2119,7 @@ const FTTHTipos = (() => {
     handleSave,
     resetFormToCreateMode,
     updateSlotsTable,
+    sincronizarPuertosOltDesdeSlots,
     cargarPresetOlt,
     cargarPresetOdf,
     actualizarTotalOdf,
@@ -1725,6 +2133,8 @@ const FTTHTipos = (() => {
     divisionDe,
     nominalDe,
     sugerirAtenuacion,
+    sincronizarClaseSplitter,
+    sincronizarCheckClienteSplitter,
     NOMINAL_SPLITTER,
     // extras del nuevo diseño
     seleccionar,

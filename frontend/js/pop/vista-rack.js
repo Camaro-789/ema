@@ -135,61 +135,81 @@ export function renderRack(host, diagrama) {
     const puertos = (diagrama.puertos || []).filter((p) => p.dispositivo_id === dispositivo.id);
 
     if (tipo === 'OLT') {
+      const props = dispositivo.propiedades || {};
+      const esModular = props.formato === 'modular' || tamano > 1 || (props.slots_detalle && props.slots_detalle.length > 1);
       const puertosOlt = (diagrama.puertos || []).filter((p) => p.dispositivo_id === dispositivo.id);
-      if (puertosOlt.length > 0) {
-        const pons = puertosOlt.filter((p) => (p.etiqueta || '').startsWith('PON'));
-        const sfps = puertosOlt.filter((p) => (p.etiqueta || '').startsWith('SFP'));
-        const rj45s = puertosOlt.filter((p) => (p.etiqueta || '').startsWith('RJ45') && !p.etiqueta.includes('MGMT') && !p.etiqueta.includes('CONSOLE'));
-        const mgmt = puertosOlt.find((p) => (p.etiqueta || '').includes('MGMT'));
-        const consolePt = puertosOlt.find((p) => (p.etiqueta || '').includes('CONSOLE'));
+      
+      const sfps = puertosOlt.filter((p) => (p.etiqueta || '').startsWith('SFP'));
+      const rj45s = puertosOlt.filter((p) => (p.etiqueta || '').startsWith('RJ45') && !p.etiqueta.includes('MGMT') && !p.etiqueta.includes('CONSOLE'));
+      const mgmt = puertosOlt.find((p) => (p.etiqueta || '').includes('MGMT'));
+      const consolePt = puertosOlt.find((p) => (p.etiqueta || '').includes('CONSOLE'));
 
+      let sfpHtml = '';
+      sfps.forEach((p, idx) => {
+        const num = idx + 1;
+        const linked = p.estado && p.estado !== 'libre';
+        sfpHtml += `<span class="portnum">${num}<span class="pt${linked ? ' linked' : ''}" style="--pb:${PORT_BG.SFP}" title="${esc(p.etiqueta || `SFP+ ${num}`)}"></span></span>`;
+      });
+
+      let rj45Html = '';
+      rj45s.forEach((p, idx) => {
+        const num = idx + 1;
+        const linked = p.estado && p.estado !== 'libre';
+        rj45Html += `<span class="portnum">${num}<span class="pt${linked ? ' linked' : ''}" style="--pb:${PORT_BG.RJ45}" title="${esc(p.etiqueta || `RJ45 ${num}`)}"></span></span>`;
+      });
+
+      let ctrlHtml = '';
+      if (mgmt) {
+        ctrlHtml += `<span class="portnum" style="color:#38bdf8">M<span class="pt" style="--pb:#0284c7" title="MGMT (100M Out-of-band)"></span></span>`;
+      }
+      if (consolePt) {
+        ctrlHtml += `<span class="portnum" style="color:#94a3b8">C<span class="pt" style="--pb:#475569" title="CONSOLE (RS-232 CLI)"></span></span>`;
+      }
+
+      let upGrupos = [];
+      if (sfpHtml) upGrupos.push(`<div class="pgrp"><span>SFP+ (${sfps.length})</span>${sfpHtml}</div>`);
+      if (rj45Html) upGrupos.push(`<div class="pgrp"><span>GE (${rj45s.length})</span>${rj45Html}</div>`);
+      if (ctrlHtml) upGrupos.push(`<div class="pgrp"><span>CTRL</span>${ctrlHtml}</div>`);
+      const upSection = upGrupos.join('');
+
+      if (!esModular) {
+        // Pizza-box OLT compacto (1U)
+        const pons = puertosOlt.filter((p) => (p.etiqueta || '').startsWith('PON'));
         let ponsHtml = '';
         pons.forEach((p, idx) => {
           const num = idx + 1;
           const linked = p.estado && p.estado !== 'libre';
           ponsHtml += `<span class="pt${linked ? ' linked' : ''}" style="--pb:${PORT_BG.PON}" title="${esc(p.etiqueta || `PON ${num}`)}"></span>`;
         });
-
-        let sfpHtml = '';
-        sfps.forEach((p, idx) => {
-          const num = idx + 1;
-          const linked = p.estado && p.estado !== 'libre';
-          sfpHtml += `<span class="portnum">${num}<span class="pt${linked ? ' linked' : ''}" style="--pb:${PORT_BG.SFP}" title="${esc(p.etiqueta || `SFP+ ${num}`)}"></span></span>`;
-        });
-
-        let rj45Html = '';
-        rj45s.forEach((p, idx) => {
-          const num = idx + 1;
-          const linked = p.estado && p.estado !== 'libre';
-          rj45Html += `<span class="portnum">${num}<span class="pt${linked ? ' linked' : ''}" style="--pb:${PORT_BG.RJ45}" title="${esc(p.etiqueta || `RJ45 ${num}`)}"></span></span>`;
-        });
-
-        let ctrlHtml = '';
-        if (mgmt) {
-          ctrlHtml += `<span class="portnum" style="color:#38bdf8">M<span class="pt" style="--pb:#0284c7" title="MGMT (100M Out-of-band)"></span></span>`;
-        }
-        if (consolePt) {
-          ctrlHtml += `<span class="portnum" style="color:#94a3b8">C<span class="pt" style="--pb:#475569" title="CONSOLE (RS-232 CLI)"></span></span>`;
-        }
-
-        let grupos = [];
-        if (ponsHtml) grupos.push(`<div class="pgrp"><span>PON (${pons.length})</span>${ponsHtml}</div>`);
-        if (sfpHtml) grupos.push(`<div class="pgrp"><span>SFP+ (${sfps.length})</span>${sfpHtml}</div>`);
-        if (rj45Html) grupos.push(`<div class="pgrp"><span>GE (${rj45s.length})</span>${rj45Html}</div>`);
-        if (ctrlHtml) grupos.push(`<div class="pgrp"><span>CTRL</span>${ctrlHtml}</div>`);
-
-        portsHtml = grupos.join('');
+        portsHtml = `<div class="pgrp"><span>PON (${pons.length || 8})</span>${ponsHtml}</div>${upSection}`;
       } else {
-        let pons = '';
-        for (let i = 1; i <= 8; i++) {
-          pons += `<span class="pt" style="--pb:${PORT_BG.PON}" title="PON ${i}"></span>`;
-        }
-        let uplink = '';
-        for (let i = 1; i <= 2; i++) {
-          uplink += `<span class="portnum">${i}<span class="pt" style="--pb:${PORT_BG.SFP}" title="SFP+ ${i}"></span></span>`;
-        }
-        uplink += `<span class="portnum">1<span class="pt" style="--pb:${PORT_BG.RJ45}" title="RJ45 1"></span></span>`;
-        portsHtml = `<div class="pgrp"><span>PON</span>${pons}</div><div class="pgrp"><span>UPLINK</span>${uplink}</div>`;
+        // Modular con Bandejas Horizontales de Slots
+        const slots = (props.slots_detalle && props.slots_detalle.length) ? props.slots_detalle : [
+          { slot: 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 },
+          { slot: 2, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 }
+        ];
+        let traysHtml = '';
+        let ponGlobal = 1;
+        slots.forEach((s, sIdx) => {
+          const sNum = s.slot !== undefined ? s.slot : (sIdx + 1);
+          const sName = s.tarjeta || (s.puertos === 0 ? 'Vacío' : `Tarjeta ${sNum}`);
+          const sPuertos = Number(s.puertos) || 0;
+          let slotPorts = '';
+          for (let p = 1; p <= sPuertos; p++) {
+            const pEtiqueta = `PON ${ponGlobal}`;
+            const puertoDb = puertosOlt.find(x => x.etiqueta === pEtiqueta);
+            const linked = puertoDb && puertoDb.estado && puertoDb.estado !== 'libre';
+            slotPorts += `<span class="pt${linked ? ' linked' : ''}" style="--pb:${PORT_BG.PON}" title="${pEtiqueta}"></span>`;
+            ponGlobal++;
+          }
+          const editBtn = `<button class="olt-slot-edit" title="Editar propiedades del Slot ${sNum}" style="background:none;border:none;cursor:pointer;color:#38bdf8;font-size:11px;margin-left:4px" onclick="if(window.editOltSlot)window.editOltSlot(${dispositivo.id},${sIdx})">✎</button>`;
+          traysHtml += `
+            <div style="display:flex;align-items:center;background:#1a1c22;border:1px solid #3a4050;padding:4px 8px;gap:8px;margin-bottom:4px">
+              <div style="display:flex;align-items:center;gap:4px;font:700 8.5px monospace;color:#38bdf8;min-width:135px"><span>SLOT ${sNum} · ${esc(sName)}</span>${editBtn}</div>
+              <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:1">${slotPorts || '<span style="color:#64748b;font-size:8.5px">Slot libre / sin tarjeta</span>'}</div>
+            </div>`;
+        });
+        portsHtml = `<div style="display:flex;flex-direction:column;width:100%"><div style="display:flex;justify-content:flex-end;margin-bottom:4px">${upSection}</div><div style="background:#23262c;border:1px solid #000;padding:6px">${traysHtml}</div></div>`;
       }
     } else if (tipo === 'SWITCH') {
       let sfps = '';

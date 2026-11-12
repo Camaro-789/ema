@@ -112,6 +112,7 @@ const FTTHLuzGlobal = (() => {
     estado.items = info.items || [];
     estado.cableIds = (info.cableIds || []).map(Number).filter(Number.isFinite);
     estado.nodosIds = (info.nodosIds || []).map(Number).filter(Number.isFinite);
+    estado.connKeys = info.connKeys ? Array.from(info.connKeys) : [];
     estado.litFibers = Array.isArray(info.litFibers) ? info.litFibers.map(Number) : [];
     estado.litPorts = Array.isArray(info.litPorts) ? info.litPorts.map(Number) : [];
     // Hilo EXACTO de la traza: lo usan armario/cajas para no adivinar (antes caía al hilo 1)
@@ -186,8 +187,13 @@ const FTTHLuzGlobal = (() => {
         color: p.color || '#f59e0b',
         potencia: p.potVal,
         cableIds: p.cableIds || [],
+        nodosIds: p.nodosIds || [],
         cableId: p.cableId,
         hiloNum: p.hiloNum,
+        fibraId: p.fibraId || null,
+        litFibers: p.litFibers || [],
+        litPorts: p.litPorts || [],
+        connKeys: p.connKeys || [],
         hilosIluminados: p.hilosIluminados || [],
         fuente: 'armario',
         items: p.items || []
