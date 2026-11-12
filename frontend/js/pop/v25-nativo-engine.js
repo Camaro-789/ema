@@ -1,0 +1,3917 @@
+// --- MOTOR GRAFICO Y CONEXIONES DE POP_GESTOR_V25.HTML ---
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const FIBER_COLORS=[
+ {nombre:'Azul',hex:'#3b82f6',t:'#fff'},{nombre:'Naranja',hex:'#f97316',t:'#000'},{nombre:'Verde',hex:'#16a34a',t:'#fff'},{nombre:'Marrón',hex:'#92400e',t:'#fff'},
+ {nombre:'Gris',hex:'#9ca3af',t:'#000'},{nombre:'Blanco',hex:'#ffffff',t:'#000'},{nombre:'Rojo',hex:'#ef4444',t:'#fff'},{nombre:'Negro',hex:'#111111',t:'#fff'},
+ {nombre:'Amarillo',hex:'#facc15',t:'#000'},{nombre:'Violeta',hex:'#a855f7',t:'#fff'},{nombre:'Rosa',hex:'#f472b6',t:'#000'},{nombre:'Cian',hex:'#22d3ee',t:'#000'},
+ {nombre:'Reserva',hex:'#cbd5e1',t:'#000'},{nombre:'Reserva',hex:'#cbd5e1',t:'#000'},{nombre:'Reserva',hex:'#cbd5e1',t:'#000'},{nombre:'Reserva',hex:'#cbd5e1',t:'#000'}];
+/* ---- gabinetes y cables (POP → Gabinete → Equipo) ---- */
+const CAB_CATALOG=[{tipo:'Rack de piso 19"',sizes:[42,24,12]},{tipo:'Rack mural',sizes:[12,9,6]},{tipo:'Gabinete exterior / poste',sizes:[6,4]}];
+const CAB_COLORS=['#111111','#2563eb','#d97706','#16a34a','#7c3aed','#db2777','#0891b2'];
+const CABLE_SIZES=[4,8,12,16,24,48,96];
+let cabinets=[{id:'g1',nombre:'Gabinete 1',tipo:'Rack de piso 19"',u:12}];
+let cables=[{id:'C-GEN',nombre:'C-GEN_1X16',hilos:16,cabId:'g1',sub:'Loose 1 · entrada calle'}];
+let currentCabId='g1',currentCableId='C-GEN',matrixCab='all',dynCab='all';
+const TYPE_COLOR={CABLE:'#e08600',OLT:'#1d1d1f',SWITCH:'#1fa84f',SPLITTER:'#e08600',ODF:'#0071e3'};
+const LINE_COLOR={SWITCH:'#0071e3',OLT:'#1fa84f',SPLITTER:'#e08600'};
+const PORT_BG={OLT:'#d9f2e4',SWITCH:'#d6ebfb',SPLITTER:'#fde9c4',ODF:'#e3ecff'};
+
+let equipmentData=[
+ {id:1,tipo:'OLT',nombre:'OLT 1 (Huawei)',tamano:2},
+ {id:2,tipo:'ODF',nombre:'ODF 1 (Patch 16P)',tamano:1,faceBExpanded:true},
+ {id:3,tipo:'SWITCH',nombre:'Switch Core',tamano:1},
+ {id:4,tipo:'SPLITTER',nombre:'Splitter 1x16',tamano:1}];
+equipmentData.forEach(e=>{e.cabId='g1';e.etiqueta='';e.estado='Implementado';});
+/* ---- catálogo de splitters: AF = primario (feeder, recibe de PON/calle) · AC = cliente (cuelga de un AF) ---- */
+const SPLIT_CLASS={AF:'AF · Primario (feeder)',AC:'AC · Cliente'};
+const SPLIT_LOSS={2:3.7,4:7.3,8:10.7,16:14.0,32:17.5,64:21.0};   // dB típicos de splitter PLC balanceado 1:N (editables por equipo)
+const SPLIT_MODELS=[2,4,8,16,32,64];
+const ESTADOS=['Implementado','En proyecto','Certificado'];
+{const sp=equipmentData.find(e=>e.tipo==='SPLITTER');if(sp){sp.clase='AF';sp.ratio=16;sp.loss=null;sp.nota='';}}
+const eqById=id=>equipmentData.find(e=>String(e.id)===String(id));
+const splitN=id=>{const e=eqById(id);return e&&e.ratio?e.ratio:8;};
+const splitLoss=id=>{const e=eqById(id);return e?(e.loss!=null?e.loss:(SPLIT_LOSS[e.ratio]??LOSS.splitter)):LOSS.splitter;};
+const splitName=(clase,ratio)=>`Splitter ${clase} 1:${ratio}`;
+const eqBadges=e=>`${e.etiqueta?`<span class="eqtag">${escapeMatrixText(e.etiqueta)}</span>`:''}<span class="est e-${(e.estado||'Implementado').replace(/\s/g,'')}">${escapeMatrixText(e.estado||'Implementado')}</span>`;
+const eqMeta=e=>`${e.estado||'Implementado'}${e.etiqueta?' · '+e.etiqueta:''}`;
+let EQUIP_COLOR='#dae2e1';   // un solo color para todo lo que va del origen / cara A hacia equipos (editable arriba)
+const LOSS={conn:0.3,splice:0.1,splitter:10.7};          // dB teóricos (editables)
+const TX_DEFAULT={OLT:3,SWITCH:-2,SPLITTER:0,ODF:0,CABLE:0};   // dBm por defecto en un origen
+const originTx={};
+let energy=new Map();
+let connections=[],connSeq=0,selectedEndpoint=null,forcedOrigin=null,currentView='rack';
+
+/* ---------- modelo ---------- */
+const EP=new Map();
+function mkEp(eqId,type,port,face=null,extra={}){const key=`${eqId}|${type}|${face||'-'}|${port}`;const ep={eqId,type,port,face,extra,key};EP.set(key,ep);return ep;}
+const eqOf=ep=>equipmentData.find(e=>String(e.id)===String(ep.eqId));
+const cableById=id=>cables.find(c=>String(c.id)===String(id));
+const cabById=id=>cabinets.find(c=>c.id===id);
+const cabNameOf=id=>{const c=cabById(id);return c?c.nombre:'—';};
+const cabColorOf=id=>CAB_COLORS[Math.max(0,cabinets.findIndex(c=>c.id===id))%CAB_COLORS.length];
+const eqsOf=cabId=>equipmentData.filter(e=>e.cabId===cabId);
+const cabUsed=id=>eqsOf(id).reduce((n,e)=>n+e.tamano,0);
+function hiloInfo(cable,i){
+  if(cable.hilos===16)return FIBER_COLORS[i];                       // cable original: 12 colores + 4 reserva
+  const c=FIBER_COLORS[i%12],tubo=Math.floor(i/12)+1;                // TIA-598: 12 colores, se repite por tubo
+  return{nombre:c.nombre+(cable.hilos>12?` · Tubo ${tubo}`:''),hex:c.hex,t:c.t};
+}
+function hiloEp(cable,i){const h=hiloInfo(cable,i);return mkEp(cable.id,'CABLE',`Hilo ${i+1}`,null,{name:cable.nombre,hex:h.hex});}
+/* Identificador global de gabinete de un extremo: cable → su gabinete dueño · equipo → su gabinete */
+const rackIdOf=ep=>{if(!ep)return null;if(ep.type==='CABLE'){const k=cableById(ep.eqId);return k?k.cabId:null;}const e=eqOf(ep);return e?e.cabId:null;};
+const connMeta=c=>{const s=rackIdOf(c.from),t=rackIdOf(c.to);return{source_rack_id:s,target_rack_id:t,inter:!!(s&&t&&s!==t)};};
+const cableUsedCount=k=>connections.filter(c=>(c.from.type==='CABLE'&&String(c.from.eqId)===String(k.id))||(c.to.type==='CABLE'&&String(c.to.eqId)===String(k.id))).length;
+function epLabel(ep){
+  if(ep.type==='CABLE')return `${cableById(ep.eqId)?cableById(ep.eqId).nombre:'Cable'} · ${ep.port}`;
+  const eq0=eqOf(ep),n=(cabinets.length>1&&eq0&&cabById(eq0.cabId)?cabById(eq0.cabId).nombre+' › ':'')+(eq0?eq0.nombre:ep.type);
+  return ep.type==='ODF'?`${n} · P${ep.port} cara ${ep.face}`:`${n} · ${ep.port}`;
+}
+const connOf=ep=>connections.find(c=>c.from.key===ep.key||c.to.key===ep.key)||null;
+const otherEnd=ep=>{const c=connOf(ep);return c?(c.from.key===ep.key?c.to:c.from):null};
+const typeColor=ep=>ep.type==='CABLE'&&ep.extra.hex?ep.extra.hex:TYPE_COLOR[ep.type]||'#666';
+function baseColor(a,b){
+  for(const t of ['SWITCH','OLT','SPLITTER']) if(a.type===t||b.type===t) return LINE_COLOR[t];
+  if(a.type==='CABLE'&&a.extra.hex) return a.extra.hex;
+  if(b.type==='CABLE'&&b.extra.hex) return b.extra.hex;
+  return '#666';
+}
+function connColor(c){const ce=cableEnd(c);return ce?ce.extra.hex:EQUIP_COLOR;}   // hilo→cara B: color del hilo · resto: color de equipos
+const TX_KIND={PON:3,SFP:-2,RJ45:0,HILO:-2};   // dBm por defecto en un origen según el tipo de puerto
+const getTx=ep=>originTx[ep.key]!==undefined?originTx[ep.key]:(TX_KIND[portInfo(ep).kind]??0);
+const fmt=v=>`${v>0?'+':''}${v.toFixed(1)}`;
+const isOriginEp=ep=>connections.some(c=>c.origin&&c.from.key===ep.key);
+/* Recorre la red desde cada puerto marcado ORIGEN y calcula la potencia que llega a cada tramo */
+function computeEnergy(){
+  const res=new Map();
+  const walk=(cur,p,seen,dom,cu)=>{
+    const c=connOf(cur);if(!c||seen.has(c.id))return;seen.add(c.id);
+    const end=c.from.key===cur.key?c.to:c.from,pw=p-LOSS.conn;
+    if(!res.has(c.id))res.set(c.id,{start:cur,end,power:pw,domain:dom,copper:cu});
+    if(end.type==='ODF')walk(mkEp(end.eqId,'ODF',end.port,end.face==='A'?'B':'A',end.extra),pw-LOSS.splice,seen,dom,cu);
+    else if(end.type==='SPLITTER'&&end.port==='IN')for(let i=1;i<=splitN(end.eqId);i++)walk(mkEp(end.eqId,'SPLITTER',`OUT ${i}`),pw-splitLoss(end.eqId),seen,dom,cu);
+  };
+  connections.filter(c=>c.origin).forEach(oc=>walk(oc.from,getTx(oc.from),new Set(),domainOfOrigin(oc),portInfo(oc.from).media==='cobre'));
+  return res;
+}
+/* cadena = todo lo alcanzable: conexiones + paso interno ODF (A↔B) + splitter (IN↔OUT) */
+function chainOf(ep){
+  const seen=new Set([ep.key]),q=[ep],add=e=>{if(!seen.has(e.key)){seen.add(e.key);q.push(e);}};
+  while(q.length){const e=q.pop(),o=otherEnd(e);if(o)add(o);
+    if(e.type==='ODF')add(mkEp(e.eqId,'ODF',e.port,e.face==='A'?'B':'A',e.extra));
+    if(e.type==='SPLITTER'){if(e.port==='IN'){for(let i=1;i<=splitN(e.eqId);i++)add(mkEp(e.eqId,'SPLITTER',`OUT ${i}`));}else add(mkEp(e.eqId,'SPLITTER','IN'));}}
+  return seen;
+}
+const originsIn=(...eps)=>{const out=new Map();eps.forEach(ep=>{const s=chainOf(ep);connections.filter(c=>c.origin&&s.has(c.from.key)).forEach(c=>out.set(c.from.key,c.from));});return[...out.values()];};
+/* =====================================================================
+   NÚCLEO DE CONEXIONES  (sin DOM · portable a Map OLT)
+   1) PORT_TABLE: rol y dominio de cada puerto  → agregar un equipo/marca = agregar filas aquí
+   2) validateStep(a,b,opt): ÚNICO validador (hover, clic, arrastre, edición, carga de proyecto)
+   3) dominios: ACCESO (PON) y ENLACE (datos). Una cadena hereda el dominio de su origen.
+   ===================================================================== */
+const PORT_TABLE=[
+ {type:'OLT',   match:/^PON/,  kind:'PON',  domain:'ACCESO',active:true, origin:true, media:'fibra'},
+ {type:'OLT',   match:/^SFP/,  kind:'SFP',  domain:'ENLACE',active:true, origin:true, media:'fibra'},
+ {type:'OLT',   match:/^RJ45/, kind:'RJ45', domain:'ENLACE',active:true, origin:true, media:'cobre'},
+ {type:'SWITCH',match:/^SFP/,  kind:'SFP',  domain:'ENLACE',active:true, origin:true, media:'fibra'},
+ {type:'SWITCH',match:/^RJ45/, kind:'RJ45', domain:'ENLACE',active:true, origin:true, media:'cobre'},
+ {type:'CABLE', match:/./,     kind:'HILO', domain:null,    active:false,origin:true, needsSignal:true},
+ {type:'ODF',   match:/./,     kind:'ODF',  domain:null,    active:false,origin:false},
+ {type:'SPLITTER',match:/./,   kind:'SPLITTER',domain:null, active:false,origin:false}];
+const portInfo=ep=>PORT_TABLE.find(r=>r.type===ep.type&&r.match.test(String(ep.port)))||{kind:'?',domain:null,active:false,origin:false};
+/* umbrales de potencia por dominio (dBm): fuera de rango = chip rojo */
+const DOMAIN={ACCESO:{label:'ACCESO · PON',min:-28,max:null},ENLACE:{label:'ENLACE · datos',min:-14.4,max:0.5}};
+const DOMAIN_MSG='No se pueden mezclar señales de ACCESO (PON) con ENLACE de datos. Una PON nunca va directo al switch/core: el core solo recibe señal de los SFP de la OLT.';
+const bad=msg=>({ok:false,msg});
+function powerState(en){
+  if(!en||en.copper)return'ok';const t=DOMAIN[en.domain]||DOMAIN.ACCESO;
+  if(t.min!=null&&en.power<t.min)return'low';if(t.max!=null&&en.power>t.max)return'high';return'ok';
+}
+function originConnOf(ep){const s=chainOf(ep);return connections.find(c=>c.origin&&s.has(c.from.key))||null;}
+const domainOfOrigin=oc=>portInfo(oc.from).domain||oc.signal||null;
+const chainDomain=ep=>{const oc=originConnOf(ep);return oc?domainOfOrigin(oc):null;};
+function activeDomains(ep){const out=new Set();chainOf(ep).forEach(k=>{const e=EP.get(k);if(e){const pi=portInfo(e);if(pi.active&&pi.domain)out.add(pi.domain);}});return out;}
+function canBeOrigin(ep,signal){
+  const pi=portInfo(ep);
+  if(!pi.origin)return bad('El origen debe ser una PON/SFP/RJ45 de OLT o switch, o un hilo de cable. El ODF y el splitter solo transmiten la señal.');
+  if(isOriginEp(ep))return{ok:true};
+  const o=originsIn(ep);if(o.length)return bad(`Ya existe un origen en esta cadena (${epLabel(o[0])}). Solo un origen inicia la potencia.`);
+  if(pi.needsSignal&&!signal)return bad('Indica qué tipo de señal entra por este hilo (acceso o enlace).');
+  const d=pi.domain||signal,act=activeDomains(ep);
+  if(d&&[...act].some(x=>x!==d))return bad(DOMAIN_MSG);
+  return{ok:true};
+}
+const cableEnd=c=>c.from.type==='CABLE'?c.from:c.to.type==='CABLE'?c.to:null;
+const odfPortColor=(id,n)=>{const c=connOf(mkEp(id,'ODF',n,'B'))||connOf(mkEp(id,'ODF',n,'A'));return c?connColor(c):null};
+const role=ep=>ep.type==='CABLE'?'cable':ep.type==='ODF'?(ep.face==='B'?'odfB':'odfA'):'dev';
+const rank=ep=>({cable:1,dev:2,odfB:3,odfA:4})[role(ep)];
+function validateStep(a,b,opt={}){
+  const asOrigin=!!opt.asOrigin;
+  if(a.key===b.key)return bad('Origen y destino son el mismo puerto.');
+  const pa=portInfo(a),pb=portInfo(b);
+  const pair=[role(a),role(b)].sort().join('+');
+  const okPair=['cable+odfB','dev+odfA','cable+dev'].includes(pair)||(pair==='dev+dev'&&String(a.eqId)!==String(b.eqId));
+  if(!okPair)return bad(`Combinación no válida: ${epLabel(a)} ↔ ${epLabel(b)}. Usa cable → ODF cara B y ODF cara A → equipo.`);
+  {const ka=pa.kind,kb=pb.kind;
+   if((ka==='RJ45'||kb==='RJ45')&&ka!==kb)return bad('Un puerto RJ45 (cobre) solo se conecta con otro RJ45. No se puede unir con un SFP, un ODF, un hilo ni un splitter.');}
+  for(const ep of[a,b]){const o=otherEnd(ep);if(o)return bad(`${epLabel(ep)} ya está conectado con ${epLabel(o)}. Desconéctalo primero (clic sobre la línea).`);}
+  const spl=[a,b].filter(e=>e.type==='SPLITTER');
+  if(spl.length){
+    const okOther=ep=>ep.type==='SPLITTER'||ep.type==='ODF'||ep.type==='CABLE'||(ep.type==='OLT'&&portInfo(ep).kind==='PON');
+    if(!okOther(a)||!okOther(b))return bad('Un splitter solo se conecta a puertos PON, a otros splitters y a ODF (o a un cable de calle con señal PON). No se conecta a switches, routers ni a puertos SFP/RJ45.');
+    const isIn=ep=>ep.type==='SPLITTER'&&ep.port==='IN';
+    for(const x of spl){const y=x===a?b:a;
+      if((y.type==='CABLE'||portInfo(y).kind==='PON')&&!isIn(x))return bad('La PON o el cable de calle entran por la entrada IN del splitter.');
+      if(portInfo(y).kind==='PON'){const q=eqOf(x);if(q&&q.clase==='AC')return bad('Una PON solo puede conectarse a un splitter AF (primario), no a un AC (cliente).');}}
+    if(spl.length===2&&isIn(a)===isIn(b))return bad('Entre splitters conecta una salida OUT con una entrada IN.');
+  }
+  if(pb.kind==='PON'){   // la PON solo puede ser destino en "vista de subida": traza que nace en un hilo de ACCESO
+    const oc=originConnOf(a);
+    const upstream=asOrigin?(pa.kind==='HILO'&&opt.signal==='ACCESO'):!!(oc&&portInfo(oc.from).kind==='HILO'&&chainDomain(a)==='ACCESO');
+    if(!upstream)return bad('Una PON es origen. Solo puede recibir una conexión en vista de subida: la trazabilidad debe nacer en un hilo marcado como señal de ACCESO.');
+  }
+  if(pa.kind==='PON'&&!asOrigin)return bad('Una PON siempre es origen: inicia la edición desde ella.');
+  if(asOrigin){const co=canBeOrigin(a,opt.signal);if(!co.ok)return co;}
+  if(chainOf(a).has(b.key))return bad('Esta conexión cerraría un lazo dentro de la misma cadena.');
+  const doms=new Set([...activeDomains(a),...activeDomains(b)]);
+  const dA=asOrigin?(pa.domain||opt.signal||null):chainDomain(a),dB=chainDomain(b);
+  if(dA)doms.add(dA);if(dB)doms.add(dB);
+  if(doms.size>1)return bad(DOMAIN_MSG);
+  if(doms.has('ENLACE')&&[a,b].some(ep=>[...chainOf(ep)].some(k=>{const e=EP.get(k);return e&&e.type==='SPLITTER';})))return bad('Los splitters solo transportan señal PON (ACCESO). No se pueden usar en una cadena de enlace de datos.');
+  if(asOrigin){const ex=originsIn(a,b);if(ex.length)return bad(`Ya existe un origen en esta cadena (${epLabel(ex[0])}). Solo un origen inicia la potencia.`);}
+  else if(originsIn(a,b).length>1)return bad('Esta conexión uniría dos orígenes distintos. Solo un origen inicia la potencia.');
+  return{ok:true};
+}
+const canConnect=(a,b,asOrigin=false)=>validateStep(a,b,{asOrigin});
+function tryConnect(a,b,asOrigin=false,opt={}){
+  if(!asOrigin&&!opt.keepDir){   // una PON siempre es origen, aunque el usuario la toque en segundo lugar
+    if(portInfo(b).kind==='PON'&&portInfo(a).kind!=='PON'){const t=a;a=b;b=t;asOrigin=true;}
+    else if(portInfo(a).kind==='PON')asOrigin=true;
+  }
+  const r=validateStep(a,b,{asOrigin,signal:opt.signal});if(!r.ok)return r;
+  let from=a,to=b;if(!opt.keepDir&&!asOrigin&&rank(a)>rank(b)){from=b;to=a;}
+  const c={id:++connSeq,from,to,origin:asOrigin};
+  if(asOrigin&&portInfo(from).needsSignal)c.signal=opt.signal||null;
+  connections.push(c);
+  if(!opt.silent)logTrace('add',c);
+  return{ok:true,conn:c,msg:`Conectado: ${epLabel(from)} → ${epLabel(to)}${asOrigin?` · origen TX ${fmt(getTx(from))} dBm`:''}`};
+}
+function logTrace(kind,c){traceLog.push({n:++traceN,kind,ts:new Date(),connId:c.id,origin:!!c.origin,from:epLabel(c.from),to:epLabel(c.to),fromKey:c.from.key,fromType:c.from.type,toType:c.to.type,tx:c.origin?getTx(c.from):null});}
+const traceLog=[];let traceN=0;
+const removeConnection=id=>{
+  const c=connections.find(x=>x.id===id);if(c)logTrace('del',c);
+  connections=connections.filter(x=>x.id!==id);
+  traces.forEach(t=>{t.connIds=t.connIds.filter(x=>x!==id);if(c)[c.from,c.to].forEach(e=>{if(e.type==='CABLE')delete t.ext[e.key];});});
+  for(let i=traces.length-1;i>=0;i--)if(!traces[i].connIds.length&&!(session&&session.trace===traces[i]))traces.splice(i,1);
+};
+
+/* ---------- UI común ---------- */
+function toast(msg,kind='ok'){const t=$('toast');t.textContent=msg;t.className=kind==='err'?'err':'';clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.add('hidden'),3800);}
+let lastMenu={id:0,x:0,y:0};
+function setOrigin(id,which){
+  const c=connections.find(k=>k.id===id);if(!c)return;
+  const cand=which==='to'?c.to:c.from,pi=portInfo(cand);
+  const go=sig=>{
+    const ck=canBeOrigin(cand,sig);if(!ck.ok){toast(ck.msg,'err');return;}
+    if(which==='to'){const t=c.from;c.from=c.to;c.to=t;}
+    c.origin=true;if(sig)c.signal=sig;hideLineMenu();toast(`Origen marcado: ${epLabel(c.from)} · TX ${fmt(getTx(c.from))} dBm`);updateUI();
+  };
+  if(pi.needsSignal&&!pi.origin===false&&!isOriginEp(cand))askSignal(cand,(sg,tx)=>{originTx[cand.key]=tx;go(sg);});else go(null);
+}
+function clearOrigin(id){const c=connections.find(k=>k.id===id);if(c){c.origin=false;hideLineMenu();toast('Origen quitado');updateUI();}}
+function mkBtn(txt,fn,cls=''){const b=document.createElement('button');b.className='btn sm '+cls;b.textContent=txt;b.onclick=fn;return b;}
+function showLineMenu(id,x,y){
+  const c=connections.find(k=>k.id===id);if(!c)return;lastMenu={id,x,y};
+  const en=energy.get(id);
+  $('lineMenuTxt').innerHTML=`${epLabel(c.from)}<br><span style="color:#888">↓</span><br>${epLabel(c.to)}`+
+    (en?`<div style="margin-top:6px;font-weight:700;color:#0a74ff">${en.copper?'Enlace de datos (cobre)':`Potencia que llega al destino: ${fmt(en.power)} dBm`} · ${(DOMAIN[en.domain]||{label:''}).label}</div>`:`<div style="margin-top:6px;color:#888">Sin origen aguas arriba: sin potencia</div>`);
+  const ex=$('lineMenuExtra');ex.innerHTML='';
+  if(c.origin){
+    const l=document.createElement('label');l.textContent='TX DEL ORIGEN (dBm, + o −)';
+    const inp=document.createElement('input');inp.type='number';inp.step='0.1';inp.value=getTx(c.from);
+    inp.onchange=()=>{const v=parseFloat(inp.value);if(!isNaN(v)){originTx[c.from.key]=v;updateUI();showLineMenu(id,lastMenu.x,lastMenu.y);}};
+    ex.append(l,inp,mkBtn('QUITAR ORIGEN',()=>clearOrigin(id)));
+  }else{
+    const l=document.createElement('label');l.textContent='MARCAR ORIGEN EN…';
+    ex.append(l,mkBtn(epLabel(c.from),()=>setOrigin(id,'from')),mkBtn(epLabel(c.to),()=>setOrigin(id,'to')));
+  }
+  $('lineMenuDel').onclick=()=>{removeConnection(id);hideLineMenu();toast('Conexión eliminada');updateUI();};
+  const m=$('lineMenu');m.classList.remove('hidden');
+  m.style.left=Math.min(x+8,innerWidth-m.offsetWidth-8)+'px';m.style.top=Math.min(y+8,innerHeight-m.offsetHeight-8)+'px';
+}
+const hideLineMenu=()=>$('lineMenu').classList.add('hidden');
+const selCls=ep=>`${tl(ep)} ${isOriginEp(ep)?'is-origin':''} ${selectedEndpoint&&selectedEndpoint.key===ep.key?'sel':''} ${(forcedOrigin&&forcedOrigin.key===ep.key)||(session&&session.origin.key===ep.key&&!connOf(ep))?'org':''} ${connOf(ep)?'linked':''}`;
+const lcStyle=ep=>{const c=connOf(ep);return c?`--lc:${connColor(c)};`:''};
+
+/* ---------- línea ortogonal con esquinas redondeadas, borde negro ---------- */
+function roundedPath(pts,r=6){
+  const p=[pts[0]];for(let i=1;i<pts.length;i++)if(Math.hypot(pts[i].x-p[p.length-1].x,pts[i].y-p[p.length-1].y)>.5)p.push(pts[i]);
+  let d=`M ${p[0].x} ${p[0].y}`;
+  for(let i=1;i<p.length;i++) d+=` L ${p[i].x} ${p[i].y}`;
+  return d;
+}
+const NS='http://www.w3.org/2000/svg';
+const svgEl=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;};
+function midPoint(pts){   // centro del tramo recto más largo (no cae en una esquina)
+  let best=0,bi=1;for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);if(l>best){best=l;bi=i;}}
+  return{x:(pts[bi-1].x+pts[bi].x)/2,y:(pts[bi-1].y+pts[bi].y)/2};
+}
+const CHIPS=[];
+const flushChips=svg=>{CHIPS.splice(0).forEach(ch=>svg.appendChild(ch));};
+/* pts siempre en el sentido ORIGEN → DESTINO cuando hay potencia, así los paquetes avanzan hacia el destino */
+function addConnGroup(svg,pts,c,r,glowId,startKey){
+  const en=energy.get(c.id);let sk=startKey||c.from.key;      // sk = extremo donde EMPIEZA el trazo (pts[0])
+  if(en&&sk!==en.start.key){pts=[...pts].reverse();sk=sk===c.from.key?c.to.key:c.from.key;}   // el trazo siempre empieza donde entra la señal
+  const d=roundedPath(pts,r),color=connColor(c),g=svgEl('g',{class:'conn','data-id':c.id});
+  g.appendChild(svgEl('path',{d,fill:'none',stroke:'transparent','stroke-width':14,class:'hit'}));
+  if(connMeta(c).inter){g.classList.add('xc');g.appendChild(svgEl('path',{d,fill:'none',stroke:'#f59e0b','stroke-width':11,'stroke-linejoin':'round',opacity:.38,class:'xglow'}));}
+  g.appendChild(svgEl('path',{d,fill:'none',stroke:'#111','stroke-width':commOn&&en?5.4:4.6,'stroke-linejoin':'round',opacity:.9,class:'under'}));
+  g.appendChild(svgEl('path',{d,fill:'none',stroke:color,'stroke-width':commOn&&en?3.6:2.6,'stroke-linejoin':'round',class:'core'}));
+  if(torchLock&&torchLock.ids.has(c.id)){
+    g.classList.add('lit');
+    if(torchLock.fusionIds&&torchLock.fusionIds.has(c.id))g.classList.add('fus');   // empalme de fibra
+    g.insertBefore(svgEl('path',{d,fill:'none',stroke:'#f59e0b','stroke-width':5,'stroke-linejoin':'round',opacity:.9,class:'tg'}),g.children[1]);
+  }
+  if(commOn&&!en)g.style.opacity='.28';                       // "Ver comunicación": lo que no tiene señal se atenúa
+  if(commOn&&en)g.appendChild(svgEl('path',{d,fill:'none',stroke:'#fff','stroke-width':3.8,'stroke-linecap':'round','stroke-linejoin':'round',class:'sw','data-cid':c.id,'data-rev':sk!==en.start.key?'1':'0','stroke-dasharray':`${PULSE_LEN} 99999`,style:'visibility:hidden'}));
+  [pts[0],pts[pts.length-1]].forEach(p=>g.appendChild(svgEl('circle',{cx:p.x,cy:p.y,r:3.6,fill:color,stroke:'#111','stroke-width':1.2})));
+  if(en){
+    const m=midPoint(pts),txt=en.copper?'ETH':`${fmt(en.power)} dBm`,w=txt.length*5.4+10,bad=powerState(en)!=='ok';
+    const ch=svgEl('g',{class:'chip'+(bad?' bad':'')});
+    ch.appendChild(svgEl('rect',{x:m.x-w/2,y:m.y-8,width:w,height:16}));
+    const t=svgEl('text',{x:m.x,y:m.y+3.2,'text-anchor':'middle'});t.textContent=txt;ch.appendChild(t);CHIPS.push(ch);
+  }
+  svg.appendChild(g);
+  /* Fusión (empalme de fibra) por donde pasa la luz: se marca con un rombo y su nombre */
+  if(torchLock&&torchLock.fusionIds&&torchLock.fusionIds.has(c.id)){
+    const m=midPoint(pts),mk=svgEl('g',{class:'fusmark',transform:`translate(${Math.round(m.x)},${Math.round(m.y)})`});
+    mk.appendChild(svgEl('rect',{x:-6.5,y:-6.5,width:13,height:13,transform:'rotate(45)'}));
+    const tt=svgEl('text',{x:0,y:-11,'text-anchor':'middle'});tt.textContent='FUSIÓN';mk.appendChild(tt);
+    svg.appendChild(mk);
+  }
+}
+const clearSvg=svg=>Array.from(svg.children).forEach(c=>{if(c.tagName!=='defs'&&c.id!=='liveLine')c.remove();});
+const isFast=c=>c.from.type==='SWITCH'||c.to.type==='SWITCH';
+const lineR=c=>isFast(c)?8:(energy.has(c.id)&&!cableEnd(c)?16:36);
+
+/* ---------- eventos globales ---------- */
+function handleEndpointClick(ep,isRight,ev){
+  if(isRight)return rightClickEndpoint(ep);
+  if(session)return sessionClick(ep,ev);
+  const c=connOf(ep);if(c)return showLineMenu(c.id,ev.clientX,ev.clientY);
+  rightClickEndpoint(ep);   // todo clic parte de una trazabilidad: el primer punto debe ser un origen
+}
+document.addEventListener('click',e=>{
+  hideCableConnMenu();
+  const xt=e.target.closest&&e.target.closest('.xtag');
+  if(xt){if(xt.dataset.cab){currentCabId=xt.dataset.cab;}if(xt.dataset.cable){const k=cableById(xt.dataset.cable);if(k){currentCabId=k.cabId;currentCableId=k.id;}}updateUI();return;}
+  const g=e.target.closest&&e.target.closest('.conn');
+  if(g&&(currentView==='rack'||torch.dir))return;      // en el Rack las conexiones no se manipulan · con la linterna activa tampoco
+  if(g){
+    if(dyn._ignorarMenuLinea){dyn._ignorarMenuLinea=false;return;}   // vengo de dar forma a la línea
+    showLineMenu(+g.getAttribute('data-id'),e.clientX,e.clientY);return;
+  }
+  if(e.target.closest('#lineMenu')||e.target.closest('.dport'))return;
+  hideLineMenu();
+  const el=e.target.closest('[data-ctx="rack"][data-ep]');if(el&&!el.closest('#viewRack,#leftPanel'))handleEndpointClick(EP.get(el.dataset.ep),false,e);
+});
+document.addEventListener('contextmenu',e=>{
+  const el=e.target.closest('[data-ep]');
+  if(el&&el.closest('#viewRack,#leftPanel')){e.preventDefault();return;}
+  if(el&&EP.get(el.dataset.ep)){
+    e.preventDefault();
+    const ep=EP.get(el.dataset.ep);
+    /* Matriz (panel izquierdo de cables y paneles): sobre un punto CON conexión
+       se abre el menú de la conexión; si está libre, el de siempre. */
+    if(el.closest('#treeViewList')&&connOf(ep))return showCableConnMenu(ep,e.clientX,e.clientY);
+    rightClickEndpoint(ep);
+    return;
+  }
+  if(currentView==='dyn'){
+    const wpWrap=e.target.closest('.conn-handle-wrap');
+    if(wpWrap){
+      e.preventDefault();e.stopPropagation();
+      const wk=wpWrap.dataset.wk,idx=+wpWrap.dataset.idx;
+      if(dyn.waypoints[wk]){
+        dyn.waypoints[wk].splice(idx,1);
+        // Si solo quedan anclas invisibles, la conexión vuelve al trazo automático.
+        if(!dyn.waypoints[wk].some(w=>!w.auto))delete dyn.waypoints[wk];
+        saveWaypoints();drawDyn();toast('Punto de control eliminado.');
+      }
+      return;
+    }
+    const g=e.target.closest('.conn');
+    if(g){
+      e.preventDefault();e.stopPropagation();
+      // Con los puntos invisibles, el clic derecho es la forma de «deshacer» la forma:
+      // devuelve la conexión a su trazo automático.
+      const key=keyOfId(+g.getAttribute('data-id'));
+      if(key&&dyn.waypoints[key]){
+        delete dyn.waypoints[key];saveWaypoints();drawDyn();
+        toast('Forma de la línea restablecida (trazo automático).');
+      }
+      return;
+    }
+  }
+});
+document.addEventListener('keydown',e=>{
+  const typing=/INPUT|TEXTAREA|SELECT|BUTTON/.test((e.target&&e.target.tagName)||'');
+  if(e.key==='Escape'){
+    if($('cableConnMenu')){hideCableConnMenu();return;}
+    if(torch.dir){setTorch(torch.dir);return;}
+    if($('dynModal')){closeDynModal();return;}
+    if($('sigModal')){closeSignal();return;}
+    if(session){if(!session.steps.length)cancelSession();else toast('Hay tramos sin guardar: pulsa TERMINAR para conservarlos o CANCELAR para descartarlos.','err');return;}
+    selectedEndpoint=null;forcedOrigin=null;hideLineMenu();cancelLink();updateUI();
+  }else if(session&&e.key==='Enter'&&!typing&&!$('sigModal')){finishSession();}
+  else if(session&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'&&!typing){e.preventDefault();undoStep();}
+});
+
+/* =================== RACK =================== */
+function cableDestinations(k){
+  const m=new Map();
+  connections.forEach(c=>{[[c.from,c.to],[c.to,c.from]].forEach(([a,b])=>{
+    if(a.type==='CABLE'&&String(a.eqId)===String(k.id)&&b.type!=='CABLE'){const e=eqOf(b);if(!e)return;const nm=e.cabId===k.cabId?e.nombre:`${cabNameOf(e.cabId)} › ${e.nombre}`;m.set(nm,(m.get(nm)||0)+1);}});});
+  return[...m.entries()].map(([n,c])=>`<span class="dchip">${escapeMatrixText(n)} × ${c}</span>`).join('');
+}
+/* chip [↗ Gabinete 2 ➔ ODF-02:P4] con el destino de cada hilo conectado; clic = saltar a ese gabinete */
+function hiloChip(ep){
+  const c=connOf(ep);if(!c)return '';
+  const peer=c.from.key===ep.key?c.to:c.from;if(peer.type==='CABLE')return '';
+  const eq=eqOf(peer);if(!eq)return '';
+  const own=cableById(ep.eqId),inter=own&&own.cabId!==eq.cabId;
+  const port=peer.type==='ODF'?`P${peer.port}${peer.face||''}`:String(peer.port).replace(/\s+/g,'');
+  const short=n=>{const m=/^gabinete\s*(\d+)$/i.exec(n);return m?'Gab'+m[1]:n;};
+  const txt=`${inter?'↗ '+short(cabNameOf(eq.cabId))+' ➔ ':'➔ '}${eq.nombre.replace(/\s*\(.*\)$/,'')}:${port}`;
+  return `<em class="hchip${inter?' x':''}" title="${escapeMatrixText(cabNameOf(eq.cabId)+' › '+eq.nombre+' · '+peer.port)}" onclick="event.stopPropagation();goCab('${eq.cabId}')">${escapeMatrixText(txt)}</em>`;
+}
+const goCab=id=>{currentCabId=id;updateUI();};
+function renderCables(){
+  const cab=cabById(currentCabId),list=$('cablesList'),prev=list.scrollTop,esc=escapeMatrixText;
+  const mine=cables.filter(c=>c.cabId===currentCabId);
+  if(!mine.find(c=>c.id===currentCableId))currentCableId=mine[0]?mine[0].id:null;
+  $('cablesHead').innerHTML=`<span>Cables · ${esc(cab.nombre)}</span><button class="btn sm" onclick="openCableModal()">+ CABLE</button>`;
+  if(!mine.length){list.innerHTML=`<div class="cable"><small>Este gabinete no tiene cables de entrada. Crea uno con + CABLE, o mueve un equipo que esté conectado a un cable.</small></div>`;return;}
+  const cur=cableById(currentCableId);
+  const tabs=mine.map(c=>`<button class="ctab ${c.id===currentCableId?'on':''}${torchLock&&torchLock.cableIds.has(String(c.id))?' tlit':''}" onclick="selectCable('${c.id}')">${esc(c.nombre)}<i>${cableUsedCount(c)}/${c.hilos}</i></button>`).join('');
+  const rows=Array.from({length:cur.hilos},(_,i)=>{const h=hiloInfo(cur,i),ep=hiloEp(cur,i);
+    return `<div class="hl ${selCls(ep)}" data-ep="${ep.key}" data-ctx="rack" style="${lcStyle(ep)}"><span class="sw" style="background:${h.hex}"></span><span class="hlt"><span>Hilo ${i+1} · ${h.nombre}</span>${hiloChip(ep)}</span><span class="pp"></span></div>`;}).join('');
+  list.innerHTML=`<div class="ctabs">${tabs}</div><div class="cable"><b>${esc(cur.nombre)}</b><small>${esc(cur.sub||'Cable de entrada')} · ${cur.hilos} hilos</small>
+    <div class="cdest"><small>VA A:</small> ${cableDestinations(cur)||'<em>sin conexiones todavía</em>'}</div>
+    <div class="cact"><button onclick="moveCable('${cur.id}')">⇄ MOVER</button><button onclick="deleteCable('${cur.id}')">✕ ELIMINAR</button></div>
+    <div class="hilos">${rows}</div></div>`;
+  list.scrollTop=prev;
+}
+const selectCable=id=>{currentCableId=id;renderCables();redraw();};
+function selectCab(id){currentCabId=id;updateUI();}
+function renderCabBar(){
+  const esc=escapeMatrixText;
+  $('cabBar').innerHTML=`<div class="cabtabs">${cabinets.map((c,i)=>{const u=cabUsed(c.id);return `<button class="cabtab ${c.id===currentCabId?'on':''}${torchLock&&torchLock.cabIds.has(c.id)?' tlit':''}" style="--cc:${CAB_COLORS[i%CAB_COLORS.length]}" onclick="selectCab('${c.id}')"><b>${esc(c.nombre)}</b><i class="${u>c.u?'over':''}">${u}/${c.u}U</i></button>`;}).join('')}</div>
+   <div class="cabact"><button class="btn sm dark" onclick="openCabModal()">+ GABINETE</button><button class="btn sm" onclick="openCabModal(currentCabId)">EDITAR</button><button class="btn sm red" onclick="deleteCabinet(currentCabId)">ELIMINAR</button></div>`;
+}
+function rport(ep){return `<span class="pt ${selCls(ep)}" data-ep="${ep.key}" data-ctx="rack" style="--pb:${PORT_BG[ep.type]};${lcStyle(ep)}" title="${ep.port}"></span>`;}
+function renderRackView(){
+  const cab=cabById(currentCabId)||cabinets[0],esc=escapeMatrixText;
+  let used=0,html='';
+  eqsOf(cab.id).forEach(item=>{
+    const top=cab.u-used,lo=top-item.tamano+1,over=lo<1;
+    const lbl=over?'EXCEDE':(item.tamano>1?`${top}–${lo}U`:`${top}U`);used+=item.tamano;
+    html+=chassis(item,lbl,over);
+  });
+  if(used<cab.u)html+=`<div class="free">${cab.u-used}U LIBRES</div>`;
+  $('rackUnitsList').innerHTML=html;
+  $('rackHead').innerHTML=`<b><span class="led"></span>${esc(cab.nombre)} · ${esc(cab.tipo)} · ${cab.u}U</b><small${used>cab.u?' style="color:#dc2626;font-weight:800"':''}>${used}/${cab.u}U en uso${used>cab.u?` · ⚠ excede ${used-cab.u}U`:''}</small>`;
+}
+const SCR='<span class="scr tl"></span><span class="scr tr"></span><span class="scr bl"></span><span class="scr br"></span>';
+const rail=(lbl,n)=>`<div class="rail"><span class="u">${lbl}</span><div class="hs">${'<i></i>'.repeat(Math.max(1,n)*2)}</div></div>`;
+const pwBtn=item=>'';   // el lápiz de potencia vive en el Panel dinámico y la Matriz
+const eqBtns=item=>`<span class="eqact">${pwBtn(item)}<button title="Mover a otro gabinete" onclick="moveEquipment(${item.id})">⇄</button><button title="Eliminar equipo" onclick="deleteEquipment(${item.id})">✕</button></span>`;
+function oltChassis(item,lbl,tag,over){
+  const H=`min-height:${item.tamano*44}px`;
+  const handle='<div class="handle"></div>';
+  const esModular = (item.formato === 'modular' || (item.slots_detalle && item.slots_detalle.length > 1) || item.tamano > 1);
+  const nSfp = Number.isFinite(Number(item.sfp)) ? Number(item.sfp) : 2;
+  const nRj45 = Number.isFinite(Number(item.rj45)) ? Number(item.rj45) : 0;
+  const hasMgmt = item.mgmt !== false;
+  const hasConsole = item.console !== false;
+
+  let up = '';
+  for(let i=1; i<=nSfp; i++) up += `<span class="portnum">${i}${rport(mkEp(item.id,'OLT',`SFP+ ${i}`))}</span>`;
+  for(let i=1; i<=nRj45; i++) up += `<span class="portnum">${i}${rport(mkEp(item.id,'OLT',`RJ45 ${i}`))}</span>`;
+  if(hasMgmt) up += `<span class="portnum" style="color:#38bdf8">M${rport(mkEp(item.id,'OLT','RJ45 MGMT'))}</span>`;
+  if(hasConsole) up += `<span class="portnum" style="color:#94a3b8">C${rport(mkEp(item.id,'OLT','RJ45 CONSOLE'))}</span>`;
+  const upSection = `<div class="pgrp"><span>UPLINK / CTRL</span>${up}</div>`;
+
+  if(!esModular){
+    // Formato Pizza-Box (Compacto 1U)
+    const nPon = Math.max(1, Number(item.pon)||8);
+    let portsPon = '';
+    for(let i=1; i<=nPon; i++) portsPon += rport(mkEp(item.id,'OLT',`PON ${i}`));
+    const ports = `<div class="pgrp"><span>PON (${nPon})</span>${portsPon}</div>${upSection}`;
+    return `<div class="eqp${over?' over':''}" style="${H}">${rail(lbl,item.tamano)}<div class="fp">${SCR}<div class="eb"><div style="display:flex;align-items:center">${handle}${tag}<span class="ename">${item.nombre}</span>${eqBadges(item)}${eqBtns(item)}</div><div class="well">${ports}</div></div></div>${rail('',item.tamano)}</div>`;
+  }
+
+  // Formato Modular con Bandejas Horizontales de Slots
+  const slots = (item.slots_detalle && item.slots_detalle.length) ? item.slots_detalle : [
+    { slot: 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 },
+    { slot: 2, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 }
+  ];
+
+  let traysHtml = '';
+  let ponGlobal = 1;
+  slots.forEach((s, idx) => {
+    const sNum = s.slot !== undefined ? s.slot : (idx + 1);
+    const sName = s.tarjeta || (s.puertos === 0 ? 'Vacío' : `Tarjeta ${sNum}`);
+    const sPuertos = Number(s.puertos) || 0;
+    let slotPorts = '';
+    for(let p=1; p<=sPuertos; p++){
+      slotPorts += rport(mkEp(item.id,'OLT',`PON ${ponGlobal}`));
+      ponGlobal++;
+    }
+    const editBtn = `<button class="olt-slot-edit" title="Editar propiedades del Slot ${sNum}" onclick="editOltSlot(${item.id}, ${idx})">✎</button>`;
+    traysHtml += `
+      <div class="olt-slot-tray">
+        <div class="olt-slot-h"><span>SLOT ${sNum} · ${esc(sName)}</span>${editBtn}</div>
+        <div class="olt-slot-ports">${slotPorts || '<span class="olt-slot-empty">Slot libre / sin tarjeta</span>'}</div>
+      </div>`;
+  });
+
+  return `<div class="eqp${over?' over':''}" style="${H}">${rail(lbl,item.tamano)}<div class="fp">${SCR}
+    <div class="eb" style="padding-bottom:4px"><div style="display:flex;align-items:center">${handle}${tag}<span class="ename">${item.nombre}</span>${eqBadges(item)}${eqBtns(item)}</div><div class="well">${upSection}</div></div>
+    <div class="olt-slots-chassis">${traysHtml}</div>
+  </div>${rail('',item.tamano)}</div>`;
+}
+
+function chassis(item,lbl,over){
+  const H=`min-height:${item.tamano*44}px`,tag=`<span class="tag" style="background:${TYPE_COLOR[item.tipo]}">${item.tipo}</span>`;
+  if(item.tipo==='ODF')return odfChassis(item,lbl,tag,over);
+  if(item.tipo==='OLT')return oltChassis(item,lbl,tag,over);
+  let ports='';
+  if(item.tipo==='SWITCH'){let r='',sf='';for(let i=1;i<=4;i++)sf+=`<span class="portnum">${i}${rport(mkEp(item.id,'SWITCH',`SFP+ ${i}`))}</span>`;for(let i=1;i<=8;i++)r+=`<span class="portnum">${i}${rport(mkEp(item.id,'SWITCH',`RJ45 ${i}`))}</span>`;ports=`<div class="pgrp"><span>SFP+</span>${sf}</div><div class="pgrp"><span>RJ45</span>${r}</div>`;}
+  else{let o='';for(let i=1;i<=splitN(item.id);i++)o+=rport(mkEp(item.id,'SPLITTER',`OUT ${i}`));
+    ports=`<div class="pgrp"><span>IN</span>${rport(mkEp(item.id,'SPLITTER','IN'))}</div><div class="pgrp"><span>OUT</span>${o}</div>`;}
+  return `<div class="eqp${over?' over':''}" style="${H}">${rail(lbl,item.tamano)}<div class="fp">${SCR}<div class="eb"><div style="display:flex;align-items:center">${tag}<span class="ename">${item.nombre}</span>${eqBadges(item)}${eqBtns(item)}</div><div class="well">${ports}</div></div></div>${rail('',item.tamano)}</div>`;
+}
+/* Reparto de un ODF: bandejas × puertos por bandeja = total. Si el tipo no trae
+   el reparto (tipos viejos) se deduce para no dejar puertos sin bandeja. */
+function repartoOdf(item){
+  const total=Math.max(1,Number(item.puertos)||12);
+  let por=Number(item.puertosBandeja)||0;
+  let n=Number(item.bandejas)||0;
+  if(!por)por=n?Math.ceil(total/n):12;
+  if(!n)n=Math.ceil(total/por);
+  return{total,por,n};
+}
+function odfChassis(item,lbl,tag,over){
+  const rep=repartoOdf(item),nU=Math.max(1,Number(item.tamano)||1);
+  let colsB='',strip='',fused=0,hechos=0;
+  for(let t=1;t<=rep.n;t++){
+    const desde=hechos+1;
+    let cT='',sT='';
+    for(let k=0;k<rep.por&&hechos<rep.total;k++){
+      const n=++hechos;
+      const eB=mkEp(item.id,'ODF',n,'B',{name:item.nombre}),eA=mkEp(item.id,'ODF',n,'A',{name:item.nombre});
+      const o=otherEnd(eB),d=otherEnd(eA);if(o&&d)fused++;
+      const lc=odfPortColor(item.id,n);
+      const cb=o?`<div class="dot" style="background:${typeColor(o)}"></div><span>${eqOf(o)?eqOf(o).nombre.split(' ')[0]:(cableById(o.eqId)?cableById(o.eqId).nombre:'Cable')}</span><span class="m">${String(o.port).replace('Hilo ','H')}</span>`:`<span>LIBRE</span>`;
+      const ca=d?`<span>P${n}</span><span class="m">${eqOf(d)?eqOf(d).nombre.split(' ')[0]:''}</span><span class="m">${d.port}</span>`:`<span>P${n}</span><span class="m">—</span>`;
+      cT+=`<div class="col"><div class="cell ${o?'':'free2'} ${selCls(eB)}" data-ep="${eB.key}" data-ctx="rack">${cb}</div><div class="splice"><i class="${(o||d)?'on':''}" style="${lc?`--lc:${lc}`:''}"></i></div><div class="cell ${selCls(eA)}" data-ep="${eA.key}" data-ctx="rack" style="${d?'':'color:#999'}">${ca}</div></div>`;
+      sT+=`<div class="pn"><span class="pt ${selCls(eA)}" data-ep="${eA.key}" data-ctx="rack" style="--pb:${PORT_BG.ODF};${lcStyle(eA)}"></span><span class="n">${n}</span></div>`;
+    }
+    if(!cT)break;
+    colsB+=`<div class="odf-tray"><div class="odf-tray-h">B${t} · P${desde}–P${hechos}</div><div class="grid16">${cT}</div></div>`;
+    strip+=`<div class="odf-tr"><span class="lb">B${t}</span>${sT}</div>`;
+  }
+  const ex=item.faceBExpanded;
+  return `<div class="eqp${over?' over':''}" style="min-height:${nU*44}px">${rail(lbl,nU)}<div class="fp">${SCR}
+    <div class="odf-h">${tag}<span class="ename">${item.nombre}</span>${eqBadges(item)}${eqBtns(item)}<span class="cnt">${fused}/${rep.total} ENLAZADOS · ${rep.total*2} PUNTOS · ${rep.n}×${rep.por} · ${nU}U${ex?' · ▲ CARA B (cables) · ▼ CARA A (equipos)':''}</span><span class="sp"></span>
+      <button class="btn sm" onclick="toggleODFFaceB(${item.id})">${ex?'OCULTAR CARA B':'VER CARA B (CABLES)'}</button></div>
+    ${ex?`<div class="odfx">${colsB}</div>`:`<div class="odf-strip"><span class="lb">CARA A</span>${strip}</div>`}
+  </div>${rail('',nU)}</div>`;
+}
+const toggleODFFaceB=id=>{const e=equipmentData.find(x=>x.id===id);if(e){e.faceBExpanded=!e.faceBExpanded;updateUI();}};
+
+function rackAnchor(ep){
+  const el=document.querySelector(`[data-ctx="rack"][data-ep="${ep.key}"]`);if(!el)return null;
+  const r=el.getBoundingClientRect();if(!r.width||!r.height)return null;
+  const side=ep.type==='CABLE'?'right':ep.type==='ODF'?(ep.face==='B'?'top':'bottom'):'right';
+  const box=(ep.type==='CABLE'?$('cablesList'):$('stage')).getBoundingClientRect(),cy=r.top+r.height/2;
+  if(cy<box.top||cy>box.bottom)return null;
+  return{x:side==='right'?r.right:r.left+r.width/2,y:side==='right'?cy:(side==='top'?r.top:r.bottom),side,ep};
+}
+function rackPoints(A,B,i){
+  const R=$('rackArea').getBoundingClientRect(),L=$('leftPanel').getBoundingClientRect();
+  const lx=e=>e.ep.type==='CABLE'?L.right+4+(i%6)*4:R.right+10+(i%8)*6;
+  const ly=e=>{const k=((+e.ep.port||1)-1)%8;return e.side==='top'?e.y-6-k*3:e.y+6+k*3;};
+  if(A.side==='right'&&B.side==='right'){const X=Math.max(lx(A),lx(B));return[A,{x:X,y:A.y},{x:X,y:B.y},B];}
+  if(A.side==='right'||B.side==='right'){const v=A.side==='right'?A:B,h=v===A?B:A,X=lx(v),Y=ly(h);return[v,{x:X,y:v.y},{x:X,y:Y},{x:h.x,y:Y},h];}
+  if(A.side===B.side){const Y=A.side==='top'?Math.min(ly(A),ly(B)):Math.max(ly(A),ly(B));return[A,{x:A.x,y:Y},{x:B.x,y:Y},B];}
+  const X=R.right+10+(i%8)*6;return[A,{x:A.x,y:ly(A)},{x:X,y:ly(A)},{x:X,y:ly(B)},{x:B.x,y:ly(B)},B];
+}
+function clearOverlay(){clearSvg($('cablesOverlay'));}
+const rackHas=ep=>!!document.querySelector(`#rackUnitsList [data-ep="${ep.key}"],#cablesList [data-ep="${ep.key}"]`);
+function drawRackCables(){
+  clearOverlay();if(currentView!=='rack')return;
+  const svg=$('cablesOverlay'),R=$('rackArea').getBoundingClientRect();
+  connections.forEach((c,i)=>{
+    const A=rackAnchor(c.from),B=rackAnchor(c.to);
+    if(A&&B){const rp=rackPoints(A,B,i);addConnGroup(svg,rp,c,lineR(c),'glow',(rp[0]===A?A:B).ep.key);return;}
+    const vis=A||B;if(!vis)return;
+    const other=A?c.to:c.from;if(rackHas(other))return;           // el otro extremo está en pantalla pero fuera del scroll
+    const X=R.right+10+(i%8)*6;let pts;                                // el otro extremo está en OTRO gabinete / pestaña de cable
+    if(vis.ep.type==='CABLE')pts=[vis,{x:vis.x+30,y:vis.y}];
+    else if(vis.side==='right')pts=[vis,{x:X,y:vis.y},{x:X+34,y:vis.y}];
+    else{const k=((+vis.ep.port||1)-1)%8,Y=vis.side==='top'?vis.y-6-k*3:vis.y+6+k*3;pts=[vis,{x:vis.x,y:Y},{x:X,y:Y},{x:X+34,y:Y}];}
+    addConnGroup(svg,pts,c,lineR(c),'glow',vis.ep.key);
+    const e=pts[pts.length-1],raw=(other.type==='CABLE'?'◀ ':'→ ')+epLabel(other),txt=raw.length>34?raw.slice(0,33)+'…':raw,w=txt.length*5.3+14;
+    const g=svgEl('g',{class:'xtag'});
+    if(other.type==='CABLE'){g.dataset.cable=other.eqId;}else{const eq=eqOf(other);if(eq)g.dataset.cab=eq.cabId;}
+    const dy=vis.ep.type==='CABLE'?13:0;g.appendChild(svgEl('rect',{x:e.x+4,y:e.y-8+dy,width:w,height:16}));
+    const t=svgEl('text',{x:e.x+10,y:e.y+3.6+dy});t.textContent=txt;g.appendChild(t);svg.appendChild(g);
+  });
+  flushChips(svg);buildPulse();
+}
+
+/* =================== PANEL DINÁMICO =================== */
+const dyn={scale:1,layout:{},link:null,nodeDrag:null,raf:0,waypoints:{},waypointDrag:null,puntoPendiente:null,activeKey:null,routes:{},hasSavedLayout:false,_wpFor:null,_layFor:null,bandejasCerradas:new Set(),_bdFor:null};
+function getStorageArmarioId(){
+  if(window.currentArmarioId) return window.currentArmarioId;
+  try{
+    const p = new URLSearchParams(window.location.search);
+    const arm = p.get('armario');
+    if(arm) return arm;
+  }catch(e){}
+  return currentCabId || 'default';
+}
+/* Clave estable de una conexion (no depende del id numerico, que puede cambiar al re-sincronizar). */
+const connKey=c=>[c.from.key,c.to.key].sort().join('~');
+const keyOfId=id=>{const c=connections.find(k=>k.id===id);return c?connKey(c):null;};
+function loadWaypoints(){
+  const aid=getStorageArmarioId();if(dyn._wpFor===aid)return;   // se carga una sola vez por armario (no pisa lo que se esta editando)
+  dyn._wpFor=aid;
+  try{const raw=localStorage.getItem('popDynWaypoints2_'+aid);dyn.waypoints=raw?JSON.parse(raw):{};}catch(e){dyn.waypoints={};}
+  depurarWaypoints();
+}
+function saveWaypoints(){
+  try{localStorage.setItem('popDynWaypoints2_'+getStorageArmarioId(),JSON.stringify(dyn.waypoints));}catch(e){}
+}
+function saveDynLayout(){
+  try{localStorage.setItem('popDynLayout_'+getStorageArmarioId(),JSON.stringify(dyn.layout));}catch(e){}
+}
+/* Bandejas de ODF plegadas en el panel dinámico (por equipo + número de bandeja).
+   Se guardan aparte del layout y también viajan al servidor con el lienzo. */
+function loadBandejas(){
+  const aid=getStorageArmarioId();if(dyn._bdFor===aid)return;
+  dyn._bdFor=aid;
+  try{const raw=localStorage.getItem('popDynBandejas_'+aid);dyn.bandejasCerradas=new Set(raw?JSON.parse(raw):[]);}catch(e){dyn.bandejasCerradas=new Set();}
+}
+function saveBandejas(){
+  try{localStorage.setItem('popDynBandejas_'+getStorageArmarioId(),JSON.stringify(Array.from(dyn.bandejasCerradas)));}catch(e){}
+}
+function toggleDynBandejaOdf(id,t){
+  const k=id+':'+t;
+  if(dyn.bandejasCerradas.has(k))dyn.bandejasCerradas.delete(k);else dyn.bandejasCerradas.add(k);
+  saveBandejas();renderDyn();
+}
+function loadDynLayout(){
+  const aid=getStorageArmarioId();if(dyn._layFor===aid)return;
+  dyn._layFor=aid;
+  try{
+    const raw=localStorage.getItem('popDynLayout_'+aid);
+    if(raw){const l=JSON.parse(raw);if(l&&typeof l==='object'){Object.assign(dyn.layout,l);dyn.hasSavedLayout=Object.keys(l).length>0;}}
+  }catch(e){}
+}
+const COLX={dev:30,odf:380,cable:780};
+function dport(ep,side){const c=connOf(ep);return `<div class="dport ${side} ${c?'linked':''}${tl(ep)} ${isOriginEp(ep)?'is-origin':''} ${(forcedOrigin&&forcedOrigin.key===ep.key)||(session&&session.origin.key===ep.key&&!connOf(ep))?'org':''}" data-ep="${ep.key}" data-ctx="dyn" data-side="${side}" style="--pc:${c?connColor(c):'#fff'}"></div>`;}
+function dnode(id,title,sub,color,body,w,cc,acts){return `<div class="dnode" data-node="${id}" style="width:${w}px;border-left:6px solid ${cc||'#000'}"><div class="dhead"><div class="dt" style="background:${color}"></div><div style="flex:1;min-width:0"><b>${title}</b><small>${sub}</small></div>${acts?`<span class="dacts">${acts}</span>`:''}</div>${body}</div>`;}
+function selectDynCab(id){dynCab=id;renderDyn();}
+function renderDyn(){
+  loadWaypoints();
+  loadDynLayout();
+  loadBandejas();
+  $('dynCabs').innerHTML=`<button class="dcab ${dynCab==='all'?'on':''}" onclick="selectDynCab('all')">Todos</button>`+cabinets.map((c,i)=>`<button class="dcab ${dynCab===c.id?'on':''}" style="--cc:${CAB_COLORS[i%CAB_COLORS.length]}" onclick="selectDynCab('${c.id}')">${escapeMatrixText(c.nombre)}</button>`).join('');
+  const world=$('dynWorld');world.querySelectorAll('.dnode').forEach(n=>n.remove());
+  let html='';
+  cables.filter(k=>dynCab==='all'||k.cabId===dynCab).forEach(k=>{
+    html+=dnode(k.id,k.nombre,`${k.sub||'Cable'} · ${k.hilos} hilos · ${cabNameOf(k.cabId)}`,TYPE_COLOR.CABLE,
+      Array.from({length:k.hilos},(_,i)=>{const h=hiloInfo(k,i),ep=hiloEp(k,i);return `<div class="drow">${dport(ep,'left')}<span class="sw" style="background:${h.hex}"></span><span class="lbl">Hilo ${i+1} · ${h.nombre}</span></div>`;}).join(''),220,cabColorOf(k.cabId),`<button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Eliminar cable" onclick="deleteCable('${k.id}')">✕</button>`);
+  });
+  equipmentData.filter(e=>dynCab==='all'||e.cabId===dynCab).forEach(eq=>{
+    let body='',sub=`${eq.tipo}${eq.tipo==='SPLITTER'?' '+eq.clase+' 1:'+eq.ratio+' · '+splitLoss(eq.id).toFixed(1)+' dB':''} · ${eq.tamano}U · ${cabNameOf(eq.cabId)} · ${eqMeta(eq)}`;
+    if(eq.tipo==='ODF'){
+      const rep=repartoOdf(eq);
+      body=`<div class="dcols"><span>◀ CARA A · EQUIPOS</span><span>CARA B · CABLES ▶</span></div>`;let f=0,hechos=0;
+      for(let t=1;t<=rep.n;t++){
+        const desde=hechos+1,hasta=Math.min(rep.total,hechos+rep.por);
+        const cerrada=dyn.bandejasCerradas.has(eq.id+':'+t);
+        body+=`<div class="dband${cerrada?' off':''}" onclick="toggleDynBandejaOdf(${eq.id},${t})" title="Clic para ${cerrada?'mostrar':'ocultar'} los puertos de la bandeja ${t}"><span class="car">${cerrada?'▸':'▾'}</span>BANDEJA ${t} · P${desde}–P${hasta}<span class="n">${cerrada?'oculta':rep.por+' puertos'}</span></div>`;
+        for(let k=0;k<rep.por&&hechos<rep.total;k++){
+          const n=++hechos;
+          const eB=mkEp(eq.id,'ODF',n,'B',{name:eq.nombre}),eA=mkEp(eq.id,'ODF',n,'A',{name:eq.nombre});const both=otherEnd(eB)&&otherEnd(eA);if(both)f++;
+          if(cerrada)continue;
+          body+=`<div class="drow">${dport(eA,'left')}<span class="lbl c">P${n}${both?' ●':''}</span>${dport(eB,'right')}</div>`;
+        }
+      }
+      sub=`ODF · ${f}/${rep.total} enlazados · ${rep.total*2} puntos · ${rep.n}×${rep.por} · ${eq.tamano}U`;
+    }else if(eq.tipo==='OLT'){
+      const esMod = (eq.formato === 'modular' || (eq.slots_detalle && eq.slots_detalle.length > 1) || eq.tamano > 1);
+      const nPon = Math.max(1, Number(eq.pon)||8), nSfp = Number.isFinite(Number(eq.sfp))?Number(eq.sfp):2, nRj45 = Number.isFinite(Number(eq.rj45))?Number(eq.rj45):0;
+      const hasMgmt = eq.mgmt !== false, hasConsole = eq.console !== false;
+
+      if(!esMod){
+        for(let i=1;i<=nPon;i++)body+=`<div class="drow"><span class="lbl">PON ${i}</span>${dport(mkEp(eq.id,'OLT',`PON ${i}`),'right')}</div>`;
+      } else {
+        const slots = (eq.slots_detalle && eq.slots_detalle.length) ? eq.slots_detalle : [
+          { slot: 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 },
+          { slot: 2, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 }
+        ];
+        let pGlobal = 1;
+        slots.forEach((s, sIdx) => {
+          const sNum = s.slot !== undefined ? s.slot : (sIdx + 1);
+          const sName = s.tarjeta || (s.puertos === 0 ? 'Vacío' : `Tarjeta ${sNum}`);
+          const sPuertos = Number(s.puertos) || 0;
+          body += `<div class="dband" style="background:#1e293b; color:#38bdf8; justify-content:space-between"><span>SLOT ${sNum} · ${esc(sName)}</span><span class="n">${sPuertos} PON <button class="olt-slot-edit" onclick="editOltSlot(${eq.id}, ${sIdx})">✎</button></span></div>`;
+          for(let p=1; p<=sPuertos; p++){
+            body += `<div class="drow"><span class="lbl">Slot ${sNum} · PON ${pGlobal}</span>${dport(mkEp(eq.id,'OLT',`PON ${pGlobal}`),'right')}</div>`;
+            pGlobal++;
+          }
+        });
+      }
+      for(let i=1;i<=nSfp;i++)body+=`<div class="drow"><span class="lbl">SFP+ ${i} · uplink</span>${dport(mkEp(eq.id,'OLT',`SFP+ ${i}`),'right')}</div>`;
+      for(let i=1;i<=nRj45;i++)body+=`<div class="drow"><span class="lbl">RJ45 ${i} · datos</span>${dport(mkEp(eq.id,'OLT',`RJ45 ${i}`),'right')}</div>`;
+      if(hasMgmt)body+=`<div class="drow"><span class="lbl" style="color:#38bdf8">RJ45 MGMT · out-of-band</span>${dport(mkEp(eq.id,'OLT','RJ45 MGMT'),'right')}</div>`;
+      if(hasConsole)body+=`<div class="drow"><span class="lbl" style="color:#94a3b8">RJ45 CONSOLE · CLI</span>${dport(mkEp(eq.id,'OLT','RJ45 CONSOLE'),'right')}</div>`;
+    }
+    else if(eq.tipo==='SWITCH'){for(let i=1;i<=4;i++)body+=`<div class="drow"><span class="lbl"><b class="numtag">${i}</b> SFP+ ${i}</span>${dport(mkEp(eq.id,'SWITCH',`SFP+ ${i}`),'right')}</div>`;for(let i=1;i<=8;i++)body+=`<div class="drow"><span class="lbl"><b class="numtag">${i}</b> RJ45 ${i}</span>${dport(mkEp(eq.id,'SWITCH',`RJ45 ${i}`),'right')}</div>`;}
+    else{for(let i=1;i<=splitN(eq.id);i++)body+=`<div class="drow">${i===1?dport(mkEp(eq.id,'SPLITTER','IN'),'left'):''}<span class="lbl">${i===1?'IN':''}</span><span class="lbl r">OUT ${i}</span>${dport(mkEp(eq.id,'SPLITTER',`OUT ${i}`),'right')}</div>`;}
+    html+=dnode(eq.id,eq.nombre,sub,TYPE_COLOR[eq.tipo],body,eq.tipo==='ODF'?250:200,cabColorOf(eq.cabId),eqActions(eq));
+  });
+  world.insertAdjacentHTML('beforeend',html);
+  const nodes=[...world.querySelectorAll('.dnode')];
+  nodes.forEach(n=>{
+    const id=n.dataset.node;
+    if(!dyn.layout[id]){const eq=equipmentData.find(e=>String(e.id)===id),col=cableById(id)?'cable':eq&&eq.tipo==='ODF'?'odf':'dev';
+      let y=24;nodes.forEach(m=>{const l=dyn.layout[m.dataset.node];if(l&&Math.abs(l.x-COLX[col])<40)y=Math.max(y,l.y+m.offsetHeight+26);});dyn.layout[id]={x:COLX[col],y};}
+    n.style.left=dyn.layout[id].x+'px';n.style.top=dyn.layout[id].y+'px';
+  });
+  applyZoom();drawDyn();saveDynLayout();
+}
+const dynAutoLayout=()=>{dyn.layout={};dyn.hasSavedLayout=false;try{localStorage.removeItem('popDynLayout_'+getStorageArmarioId());}catch(e){}dyn.waypoints={};saveWaypoints();renderDyn();};
+function applyZoom(){
+  const w=$('dynWorld');let W=1200,H=700;
+  w.querySelectorAll('.dnode').forEach(n=>{W=Math.max(W,n.offsetLeft+n.offsetWidth+140);H=Math.max(H,n.offsetTop+n.offsetHeight+120);});
+  W+=520;H+=360;   // margen extra para poder desplazarse más allá de los equipos
+  w.style.width=W+'px';w.style.height=H+'px';w.style.transform=`scale(${dyn.scale})`;
+  $('dynSizer').style.width=W*dyn.scale+'px';$('dynSizer').style.height=H*dyn.scale+'px';$('zoomLbl').textContent=Math.round(dyn.scale*100)+'%';
+}
+/* ---- persistencia de la vista (zoom + posición) ---- */
+const dynView={l:0,t:0,loaded:false};
+function saveDynView(){
+  const sc=$('dynScroll');if(!sc||currentView!=='dyn')return;
+  dynView.l=sc.scrollLeft;dynView.t=sc.scrollTop;
+  try{localStorage.setItem('popDynView_'+getStorageArmarioId(),JSON.stringify({scale:dyn.scale,l:dynView.l,t:dynView.t}));}catch(e){}
+}
+function restoreDynView(){
+  if(!dynView.loaded){dynView.loaded=true;try{const v=JSON.parse(localStorage.getItem('popDynView_'+getStorageArmarioId())||'null');if(v&&v.scale){dyn.scale=Math.min(2.5,Math.max(.25,v.scale));dynView.l=v.l||0;dynView.t=v.t||0;applyZoom();}}catch(e){}}
+  const sc=$('dynScroll'),go=()=>{sc.scrollLeft=dynView.l;sc.scrollTop=dynView.t;};
+  go();requestAnimationFrame(()=>{go();requestAnimationFrame(go);});
+}
+$('dynScroll').addEventListener('scroll',()=>{if(currentView==='dyn'){const sc=$('dynScroll');dynView.l=sc.scrollLeft;dynView.t=sc.scrollTop;}});
+/* ---- paneo: arrastrar el fondo (o botón central) ---- */
+let pan=null;
+$('dynScroll').addEventListener('mousedown',e=>{
+  const bg=!e.target.closest('.dnode,.conn,.dport,.xtag,.dhead,button');
+  if(!((e.button===0&&bg)||e.button===1))return;
+  if(e.button===1)e.preventDefault();
+  const sc=$('dynScroll');pan={x:e.clientX,y:e.clientY,l:sc.scrollLeft,t:sc.scrollTop};document.body.classList.add('panning');
+});
+document.addEventListener('mousemove',e=>{if(!pan)return;const sc=$('dynScroll');sc.scrollLeft=pan.l-(e.clientX-pan.x);sc.scrollTop=pan.t-(e.clientY-pan.y);});
+document.addEventListener('mouseup',()=>{if(pan){pan=null;document.body.classList.remove('panning');saveDynView();}});
+window.addEventListener('beforeunload',saveDynView);
+const ZMIN=.25,ZMAX=2.5;
+const dynZoom=d=>{dyn.scale=Math.min(ZMAX,Math.max(ZMIN,+(dyn.scale+d).toFixed(2)));applyZoom();drawDyn();saveDynView();};
+$('dynScroll').addEventListener('wheel',e=>{
+  if(currentView!=='dyn')return;e.preventDefault();
+  const sc=$('dynScroll'),r=sc.getBoundingClientRect(),old=dyn.scale,nw=Math.min(ZMAX,Math.max(ZMIN,+(old*(e.deltaY<0?1.1:1/1.1)).toFixed(3)));
+  if(nw===old)return;
+  const wx=(sc.scrollLeft+e.clientX-r.left)/old,wy=(sc.scrollTop+e.clientY-r.top)/old;
+  dyn.scale=nw;applyZoom();
+  sc.scrollLeft=wx*nw-(e.clientX-r.left);sc.scrollTop=wy*nw-(e.clientY-r.top);
+  drawDyn();saveDynView();
+},{passive:false});
+function portCenter(el){const r=el.getBoundingClientRect(),w=$('dynWorld').getBoundingClientRect();return{x:(r.left+r.width/2-w.left)/dyn.scale,y:(r.top+r.height/2-w.top)/dyn.scale};}
+/* ---------- Geometría ortogonal compartida ---------- */
+const ORT_EPS = 0.5;
+/* Une a→b con tramos a 90°. `oa`/`ob` son las orientaciones con las que hay que
+   SALIR de a y ENTRAR en b ('h' horizontal · 'v' vertical). Devuelve los puntos
+   intermedios y el destino. */
+function tramoOrtogonal(a, oa, b, ob) {
+  const sale = oa || 'h', entra = ob || 'h';
+  if (Math.abs(a.x - b.x) < ORT_EPS || Math.abs(a.y - b.y) < ORT_EPS) {
+    return [{ x: b.x, y: b.y }];
+  }
+  if (sale === 'h' && entra === 'v') return [{ x: b.x, y: a.y }, { x: b.x, y: b.y }];
+  if (sale === 'v' && entra === 'h') return [{ x: a.x, y: b.y }, { x: b.x, y: b.y }];
+  if (sale === 'h') {
+    const mx = (a.x + b.x) / 2;
+    return [{ x: mx, y: a.y }, { x: mx, y: b.y }, { x: b.x, y: b.y }];
+  }
+  const my = (a.y + b.y) / 2;
+  return [{ x: a.x, y: my }, { x: b.x, y: my }, { x: b.x, y: b.y }];
+}
+/* Orientación del tramo que SALE del punto i de una polilínea. */
+function orientacionDeSalida(pts, i) {
+  const a = pts[i], b = pts[i + 1];
+  if (!a || !b) return 'h';
+  return Math.abs(a.y - b.y) < ORT_EPS ? 'h' : 'v';
+}
+/* Deja el trazo limpio: quita puntos repetidos, colineales y los «picos» de ida y
+   vuelta que dejan las anclas cuando la geometría cambia. No altera la forma. */
+function limpiarTrazado(pts, iv) {
+  const salida = [{ x: pts[0].x, y: pts[0].y }];
+  const ivSalida = iv ? [] : null;
+  for (let k = 1; k < pts.length; k++) {
+    salida.push({ x: pts[k].x, y: pts[k].y });
+    if (ivSalida) ivSalida.push(iv[k - 1]);
+    while (salida.length >= 3) {
+      const c = salida[salida.length - 1], b = salida[salida.length - 2], a = salida[salida.length - 3];
+      const mismaRecta = (Math.abs(a.x - b.x) < ORT_EPS && Math.abs(b.x - c.x) < ORT_EPS)
+                      || (Math.abs(a.y - b.y) < ORT_EPS && Math.abs(b.y - c.y) < ORT_EPS);
+      if (!mismaRecta) break;
+      salida.splice(salida.length - 2, 1);
+      if (ivSalida) ivSalida.splice(ivSalida.length - 2, 1);
+    }
+  }
+  return iv ? { pts: salida, iv: ivSalida } : salida;
+}
+/* Suelta las anclas invisibles de una conexión: solo quedan los puntos del usuario.
+   Se usa cuando la geometría de los nodos cambia (las anclas quedarían obsoletas). */
+function soltarAnclasAutoDe(idsNodo) {
+  const ids = new Set([].concat(idsNodo).map(String));
+  connections.forEach(c => {
+    const key = connKey(c);
+    if (!ids.has(String(c.from.eqId)) && !ids.has(String(c.to.eqId))) return;
+    const lista = dyn.waypoints[key];
+    if (!lista) return;
+    const utiles = lista.filter(w => !w.auto);
+    if (utiles.length) dyn.waypoints[key] = utiles;
+    else delete dyn.waypoints[key];
+  });
+}
+/* Convierte cada codo del trazo dibujado en un punto interno de la cadena (los que
+   ya eran del usuario se conservan). Así CUALQUIER codo se puede agarrar, aunque lo
+   haya generado el ruteo, y la forma no se descuadra al moverlo. */
+function materializarCodos(key) {
+  const r = dyn.routes[key];
+  if (!r || !r.pts || r.pts.length < 3) return;
+  const lista = dyn.waypoints[key] || [];
+  const nueva = [];
+  r.pts.slice(1, -1).forEach((p, i) => {
+    const previo = lista.find(w => Math.abs(w.x - p.x) < 1 && Math.abs(w.y - p.y) < 1);
+    nueva.push(previo ? { ...previo } : { x: p.x, y: p.y, o: orientacionDeSalida(r.pts, i + 1), auto: true });
+  });
+  if (nueva.length) dyn.waypoints[key] = nueva;
+}
+/* Ruteo ortogonal profesional sin esquinas ficticias.
+   Los waypoints en dyn.waypoints son EXCLUSIVAMENTE los puntos que el usuario ha creado
+   (más anclas invisibles que congelan los codos para que añadir un control no mueva la línea).
+   La linea se conecta ortogonalmente siempre a 90 grados entre los puertos y esos puntos. */
+function routeDyn(p1, s1, p2, s2, i, key) {
+  const wps = (key && dyn.waypoints[key]) || [];
+  const d = 26, dir = s => s === 'right' ? 1 : -1;
+  const e1 = { x: p1.x + dir(s1) * d, y: p1.y };
+  const e2 = { x: p2.x + dir(s2) * d, y: p2.y };
+
+  let pts;
+  if (!wps.length) {
+    if (s1 !== s2 && ((s1 === 'right' && e1.x <= e2.x) || (s1 === 'left' && e2.x <= e1.x))) {
+      const mx = (e1.x + e2.x) / 2 + ((i % 5) - 2) * 5;
+      pts = [p1, { x: mx, y: p1.y }, { x: mx, y: p2.y }, p2];
+    } else if (s1 === s2) {
+      const X = s1 === 'right' ? Math.max(e1.x, e2.x) : Math.min(e1.x, e2.x);
+      pts = [p1, { x: X, y: p1.y }, { x: X, y: p2.y }, p2];
+    } else {
+      const ym = (p1.y + p2.y) / 2;
+      pts = [p1, { x: e1.x, y: p1.y }, { x: e1.x, y: ym }, { x: e2.x, y: ym }, { x: e2.x, y: p2.y }, p2];
+    }
+  } else {
+    /* Cadena obligatoria: puerto → puntos de control → puerto.
+       Cada punto trae `o` = orientación del tramo al que pertenece ('h' | 'v').
+       Con ella el trazo pasa EXACTAMENTE por donde estaba la línea y al arrastrar
+       el punto los codos siguen a 90° (nunca «cae» en vertical sobre la caja). */
+    const cadena = [{ x: p1.x, y: p1.y, o: 'h' },
+                    ...wps.map(w => ({ x: w.x, y: w.y, o: w.o || 'h' })),
+                    { x: p2.x, y: p2.y, o: 'h' }];
+    pts = [{ x: p1.x, y: p1.y }];
+    for (let k = 0; k < cadena.length - 1; k++) {
+      const a = pts[pts.length - 1];
+      const b = cadena[k + 1];
+      pts.push(...tramoOrtogonal(a, cadena[k].o, b, b.o));
+    }
+  }
+
+  // Limpiar colineales consecutivos (y picos de ida y vuelta)
+  const clean = limpiarTrazado(pts);
+
+  if (key) dyn.routes[key] = { pts: clean, p1, p2, s1, s2 };
+  return clean;
+}
+function drawDyn(){
+  const svg=$('dynSvg');clearSvg(svg);if(currentView!=='dyn')return;
+  dyn.routes={};
+  connections.forEach((c,i)=>{
+    const a=document.querySelector(`[data-ctx="dyn"][data-ep="${c.from.key}"]`),b=document.querySelector(`[data-ctx="dyn"][data-ep="${c.to.key}"]`);if(!a||!b)return;
+    const p1=portCenter(a),p2=portCenter(b);addConnGroup(svg,routeDyn(p1,a.dataset.side,p2,b.dataset.side,i,connKey(c)),c,lineR(c),'glow2');
+  });
+  flushChips(svg);drawWaypoints(svg);buildPulse();}
+function drawWaypoints(svg){
+  // Los puntos de control son INTERNOS: no se dibujan. Se dan forma arrastrando la línea.
+  svg.querySelectorAll('.conn-handle-wrap').forEach(n=>n.remove());
+}
+/* Inserta EXACTAMENTE UN punto de control en la posición proyectada del clic sobre la línea.
+   La línea NO se deforma: el punto cae sobre el tramo (misma y si es horizontal, misma x
+   si es vertical) y los codos que ya existían se congelan como anclas invisibles. */
+function addWaypointAt(key, wx, wy) {
+  const r = dyn.routes[key]; if (!r || !r.pts || r.pts.length < 2) return -1;
+  const pts = r.pts;
+  // Antes de tocar nada: todos los codos del trazo pasan a ser puntos internos.
+  materializarCodos(key);
+  let bestDist = 1e9, punto = null, bestS = 0;
+  for (let s = 0; s < pts.length - 1; s++) {
+    const a = pts[s], b = pts[s + 1];
+    const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+    if (L2 < 0.25) continue;
+    const tt = Math.max(0, Math.min(1, ((wx - a.x) * dx + (wy - a.y) * dy) / L2));
+    const px = a.x + tt * dx, py = a.y + tt * dy;
+    const d = Math.hypot(wx - px, wy - py);
+    if (d < bestDist) {
+      bestDist = d;
+      bestS = s;
+      const horizontal = Math.abs(dy) < ORT_EPS;
+      punto = horizontal
+        ? { x: Math.round(px), y: a.y, o: 'h' }
+        : { x: a.x, y: Math.round(py), o: 'v' };
+    }
+  }
+  if (!punto) return -1;
+
+  let lista = dyn.waypoints[key];
+  if (!lista) {
+    // Primera vez: los codos del trazo automático pasan a ser anclas invisibles.
+    lista = pts.slice(1, -1).map((p, k) => ({
+      x: p.x, y: p.y, o: orientacionDeSalida(pts, k + 1), auto: true,
+    }));
+    dyn.waypoints[key] = lista;
+  }
+
+  /* Si el clic cayó ENCIMA de un codo que ya existe, se agarra ESE codo (y pasa a
+     ser un punto del usuario). Así el codo se mueve y no se duplica nada. */
+  /* Tolerancia para «agarrar» un codo que ya existe (los puntos no se ven). */
+  const TOL = 10;
+  let cerca = -1, distancia = TOL;
+  lista.forEach((w, i) => {
+    const d = Math.hypot(w.x - wx, w.y - wy);
+    if (d <= distancia) { distancia = d; cerca = i; }
+  });
+  if (cerca >= 0) {
+    if (lista[cerca].auto) lista[cerca] = { ...lista[cerca], auto: false };
+    return cerca;
+  }
+
+  // El tramo `bestS` termina en pts[bestS + 1]; el punto nuevo entra justo antes.
+  const indice = Math.min(bestS, lista.length);
+  const copia = [...lista];
+  copia.splice(indice, 0, punto);
+  dyn.waypoints[key] = copia;
+  return indice;
+}
+/* Se queda con un solo punto cuando hay varios clavados en el mismo sitio
+   (los que dejaba la versión anterior al pulsar sobre un codo). */
+function depurarWaypoints() {
+  Object.keys(dyn.waypoints || {}).forEach(k => {
+    const lista = dyn.waypoints[k];
+    if (!Array.isArray(lista)) { delete dyn.waypoints[k]; return; }
+    const limpia = [];
+    lista.forEach(w => {
+      const dup = limpia.findIndex(o => Math.abs(o.x - w.x) < 1 && Math.abs(o.y - w.y) < 1);
+      if (dup < 0) { limpia.push(w); return; }
+      if (limpia[dup].auto && !w.auto) limpia[dup] = w;   // manda el punto del usuario
+    });
+    if (limpia.length) dyn.waypoints[k] = limpia; else delete dyn.waypoints[k];
+  });
+}
+/* ---------- LINTERNA (izq/der) y TRAZABILIDAD AL PASAR EL CURSOR · Panel dinámico ---------- */
+const torch={dir:null};                 // dir = linterna armada (solo cambia el cursor) · torchLock = trazabilidad que se queda iluminada
+let torchLock=null;                      // {label,origin,roots:Set,items,ids,eps,eqIds,cableIds,cabIds}
+const torchSvg=d=>`<svg xmlns='http://www.w3.org/2000/svg' width='34' height='28' viewBox='0 0 26 24' fill='none' stroke='#000' stroke-width='1.7'${d==='L'?" transform='scale(-1,1)'":''}><rect x='2' y='9' width='9' height='6' fill='#f59e0b'/><path d='M11 8 L15 6 V18 L11 16Z' fill='#f59e0b'/><path d='M18 8 L23 5 M19 12 H25 M18 16 L23 19'/></svg>`;
+const torchCursor=d=>`url("data:image/svg+xml;utf8,${encodeURIComponent(torchSvg(d))}") ${d==='L'?6:28} 14, crosshair`;
+function setTorch(d){
+  torch.dir=torch.dir===d?null:d;hideHoverTrace();
+  $('torchL').classList.toggle('on',torch.dir==='L');$('torchR').classList.toggle('on',torch.dir==='R');
+  $('dynWorld').style.cursor=torch.dir?torchCursor(torch.dir):'';
+  document.body.classList.toggle('torching',!!torch.dir);
+}
+const partnersOf=ep=>ep.type==='ODF'?[oppFace(ep)]:ep.type==='SPLITTER'?(ep.port==='IN'?Array.from({length:splitN(ep.eqId)},(_,i)=>mkEp(ep.eqId,'SPLITTER',`OUT ${i+1}`)):[mkEp(ep.eqId,'SPLITTER','IN')]):[];
+/* Nombres con el color del hilo, para que el recorrido de la luz se lea completo */
+const epLuz=ep=>{
+  if(ep.type==='CABLE'){
+    const k=cableById(ep.eqId),m=/(\d+)/.exec(String(ep.port));
+    if(k&&m){const h=hiloInfo(k,Number(m[1])-1);return `${k.nombre} · Hilo ${m[1]}${h&&h.nombre?' · '+h.nombre:''}`;}
+  }
+  return epLabel(ep);
+};
+/* ── PASAR LUZ **EXACTO** ─────────────────────────────────────────────────────
+   La luz sale del punto pulsado y recorre SOLO esa fibra:
+     · sus fusiones (las conexiones del dibujo),
+     · el paso interno del ODF (cara A ⇄ cara B),
+     · el paso del splitter (IN ⇄ OUT, en cualquier sentido).
+   No se ilumina la trazabilidad entera: si el hilo termina en una caja sin
+   empalme, la luz se apaga ahí. De cada tramo se guarda si es FUSIÓN o
+   CONECTOR para poder resaltar la fusión en el dibujo. */
+function epRank(ep){
+  if(!ep)return 9;
+  if(ep.type==='OLT')return 0;
+  if(ep.type==='SWITCH')return 1;
+  if(ep.type==='ODF')return ep.face==='A'?2:3;
+  if(ep.type==='SPLITTER')return ep.port==='IN'?4:5;
+  return 6;
+}
+function connFlow(c){
+  const en=energy.get(c.id);
+  if(en&&en.start&&en.end)return[en.start,en.end];
+  if(c.origin)return[c.from,c.to];
+  const rf=epRank(c.from),rt=epRank(c.to);
+  if(rf!==rt)return rf<rt?[c.from,c.to]:[c.to,c.from];
+  return portXEst(c.from)<=portXEst(c.to)?[c.from,c.to]:[c.to,c.from];
+}
+function torchFill(L){
+  const dir=(L.dir==='L'||L.dir==='R')?L.dir:((typeof torch!=='undefined'&&torch.dir)||'R');
+  const isLeft=dir==='L';
+  const vistos=new Set(),vconn=new Set(),vpaso=new Set(),cola=[...(L.seeds||[])];
+  L.items=[];L.ids=new Set();L.eps=new Set();L.eqIds=new Set();L.cableIds=new Set();L.cabIds=new Set();
+  L.hilos=new Set();L.fusionIds=new Set();L.pasos=[];
+  const empuja=k=>{if(k&&!vistos.has(k))cola.push(k);};
+  const paso=(a,b,tipo,txt)=>{const kk=[a,b].sort().join('~');if(vpaso.has(kk))return;vpaso.add(kk);L.pasos.push({tipo,txt});};
+  const markEp=ep=>{
+    if(!ep)return;
+    L.eps.add(ep.key);
+    if(ep.type==='CABLE'){
+      L.cableIds.add(String(ep.eqId));
+      const m=/(\d+)/.exec(String(ep.port));if(m)L.hilos.add(String(ep.eqId)+':'+Number(m[1]));
+      const kb=cableById(ep.eqId);if(kb)L.cabIds.add(kb.cabId);
+    }else{
+      L.eqIds.add(String(ep.eqId));const q=eqOf(ep);if(q)L.cabIds.add(q.cabId);
+    }
+  };
+  if(L.directConnId){
+    const dc=connections.find(x=>x.id===L.directConnId);
+    if(dc){
+      const[up,down]=connFlow(dc);
+      vconn.add(dc.id);L.ids.add(dc.id);
+      const fus=up.type==='CABLE'||down.type==='CABLE';
+      if(fus)L.fusionIds.add(dc.id);
+      L.items.push({cid:dc.id,src:up.key,dst:down.key,root:dc.id});
+      paso(up.key,down.key,fus?'FUSIÓN':'CONECTOR',`${epLuz(up)} ⇄ ${epLuz(down)}`);
+      markEp(up);markEp(down);
+    }
+  }
+  while(cola.length){
+    const key=cola.shift();if(vistos.has(key))continue;vistos.add(key);
+    const ep=EP.get(key);if(!ep)continue;
+    markEp(ep);
+    if(ep.type!=='CABLE'){
+      const q=eqOf(ep),nom=q?q.nombre:ep.type;
+      const canCross=ep.type==='ODF'?(isLeft?ep.face==='B':ep.face==='A'):(ep.type==='SPLITTER'?(isLeft?ep.port!=='IN':ep.port==='IN'):false);
+      if(canCross){
+        partnersOf(ep).forEach(pp=>{                       // ODF A->B (R) / B->A (L) · splitter IN->OUT (R) / OUT->IN (L)
+          if(!connOf(pp))return;
+          paso(key,pp.key,ep.type==='ODF'?'ODF':'SPLITTER',
+            ep.type==='ODF'?`${nom} · P${ep.port} · cara ${ep.face} ➔ cara ${pp.face}`:`${nom} · ${ep.port} ➔ ${pp.port}`);
+          empuja(pp.key);
+        });
+      }
+    }
+    connections.forEach(c=>{
+      const[up,down]=connFlow(c);
+      const match=isLeft?(down.key===key):(up.key===key);
+      if(!match)return;
+      const otro=isLeft?up:down;
+      if(!vconn.has(c.id)){
+        vconn.add(c.id);L.ids.add(c.id);
+        const fus=ep.type==='CABLE'||otro.type==='CABLE';   // se empalma una fibra → FUSIÓN
+        if(fus)L.fusionIds.add(c.id);
+        L.items.push({cid:c.id,src:up.key,dst:down.key,root:c.id});
+        paso(key,otro.key,fus?'FUSIÓN':'CONECTOR',`${epLuz(ep)} ⇄ ${epLuz(otro)}`);
+      }
+      empuja(otro.key);
+    });
+  }
+  const all=pulseItems(),roots=new Set();
+  L.items.forEach(i=>{const it=all.find(x=>x.cid===i.cid);if(it)roots.add(it.root);});
+  L.roots=roots;
+  const oc=connections.find(c=>c.origin&&L.eps.has(c.from.key));
+  L.originCid=oc?oc.id:null;
+}
+function torchSetLock(target){
+  const dir=(typeof torch!=='undefined'&&torch.dir)||'R';
+  const seeds=[];let label='';let directConnId=null;
+  if(target.cid){
+    const c=connections.find(x=>x.id===target.cid);if(!c)return;
+    const[up,down]=connFlow(c);
+    seeds.push(dir==='L'?up.key:down.key);
+    directConnId=c.id;
+    label='Tramo · '+epLuz(up)+' ⇄ '+epLuz(down);
+  }else if(target.ep){
+    seeds.push(target.ep.key);label=(target.ep.type==='CABLE'?'Hilo · ':'Punto · ')+epLuz(target.ep);
+  }
+  if(!seeds.length)return;
+  const L={label,seeds,dir,directConnId};torchFill(L);
+  if(!L.ids.size&&!L.cableIds.size){toast('Ese punto no tiene fibra conectada hacia esa dirección.','err');return;}
+  L.origin=label;torchLock=L;
+  L.cableIds.forEach(id=>matrixOpenPanels.add('cable-'+id));L.eqIds.forEach(id=>matrixOpenPanels.add(id));L.cabIds.forEach(id=>matrixOpenCabs.add(id));
+  updateUI();
+}
+function torchClear(){torchLock=null;updateUI();}
+function torchSanitize(){
+  if(!torchLock)return;
+  torchFill(torchLock);
+  if(!torchLock.ids.size&&!torchLock.cableIds.size)torchLock=null;
+}
+const torchTrace=t=>!!(torchLock&&t.connIds.some(id=>torchLock.ids.has(id)));
+const tl=ep=>torchLock&&torchLock.eps.has(ep.key)?' tlit':'';
+const pasosHtml=L=>{
+  const list=(L.pasos||[]);
+  if(!list.length)return '<div class="tw-step"><em>Sin empalmes: la luz no pasa de este punto.</em></div>';
+  return list.map((p,i)=>`<div class="tw-step"><i>${i+1}</i><span class="${p.tipo==='FUSIÓN'?'fus':(p.tipo==='CONECTOR'?'con':'')}">${escapeMatrixText(p.tipo)}</span><em>${escapeMatrixText(p.txt)}</em></div>`).join('');
+};
+function renderTorchWin(){
+  let w=$('torchWin');if(!w){w=document.createElement('div');w.id='torchWin';document.body.appendChild(w);}
+  document.body.classList.toggle('torchlock',!!torchLock);
+  if(!torchLock){w.classList.add('hidden');return;}
+  const L=torchLock;
+  w.classList.remove('hidden');
+  w.innerHTML=`<div class="tw-h"><span class="tw-ic">${torchSvg(L.dir||'R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · TRAMO EXACTO</b><button onclick="torchClear()" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Punto pulsado</small><b>${escapeMatrixText(L.label)}</b><small>Recorrido de la luz (solo esta fibra)</small><div class="tw-steps">${pasosHtml(L)}</div>${(()=>{const r=L.roots&&L.roots.size?[...L.roots][0]:null;const d=r!=null?chainDirection(r):null;return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${(L.fusionIds||new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)</em></div>`;
+  lightEnsure();
+}
+function applyTorchMarks(){
+  document.querySelectorAll('.tlit-mark').forEach(n=>n.classList.remove('tlit','tlit-mark'));
+  if(!torchLock)return;
+  const mark=el=>{if(el){el.classList.add('tlit','tlit-mark');}};
+  torchLock.eqIds.forEach(id=>mark($('mxpanel-'+id)));
+  torchLock.cableIds.forEach(id=>mark($('mxpanel-cable-'+id)));
+}
+/* --- panel flotante: historial de trazabilidad de la línea bajo el cursor --- */
+function hoverEl(){let d=$('hoverTrace');if(!d){d=document.createElement('div');d.id='hoverTrace';d.className='hidden';document.body.appendChild(d);}return d;}
+function hideHoverTrace(){const d=$('hoverTrace');if(d)d.classList.add('hidden');hov.key=null;}
+function showHoverMsg(msg){const d=hoverEl();d.innerHTML=`<div class="ht-msg">${escapeMatrixText(msg)}</div>`;d.classList.remove('hidden');hov.key='msg';placeHover(hov.x,hov.y);}
+const hov={key:null,x:0,y:0};
+function placeHover(x,y){const d=hoverEl(),w=d.offsetWidth,h=d.offsetHeight;let L=x+18,T=y+14;if(L+w>innerWidth-8)L=x-w-18;if(T+h>innerHeight-8)T=Math.max(8,innerHeight-h-8);d.style.left=Math.max(8,L)+'px';d.style.top=T+'px';}
+function traceOfConn(cid){
+  let t=traces.find(x=>x.connIds.includes(cid));if(t)return t;
+  const c=connections.find(x=>x.id===cid);if(!c)return null;
+  const set=chainOf(c.from),ids=connections.filter(k=>set.has(k.from.key)||set.has(k.to.key)).map(k=>k.id).sort((a,b)=>a-b);
+  const oc=originConnOf(c.from),o=oc?oc.from:c.from;
+  return{id:'—',origin:o,domain:chainDomain(c.from),copper:portInfo(o).media==='cobre',connIds:ids,ext:{},status:'closed',created:new Date(),updated:new Date()};
+}
+function showHoverTrace(cid,x,y){
+  const t=traceOfConn(cid);if(!t)return;
+  const live=session&&session.trace===t,dom=t.domain&&DOMAIN[t.domain]?DOMAIN[t.domain].label:'';
+  const d=hoverEl();
+  d.innerHTML=`<div class="ht-h"><b>TRAZABILIDAD ${t.id!=='—'?'#'+t.id:''} · ${live?'EN CURSO':'CERRADA'}</b>${dom?`<span>${escapeMatrixText(dom)}</span>`:''}</div>${metroRows(t,false)}`;
+  d.classList.remove('hidden');placeHover(x,y);
+}
+$('dynWrap').addEventListener('mousemove',e=>{
+  hov.x=e.clientX;hov.y=e.clientY;
+  if(currentView==='dyn'&&!dyn.waypointDrag){
+    const connEl=e.target.closest('.conn');
+    if(connEl){const k=keyOfId(+connEl.getAttribute('data-id'));if(k&&dyn.activeKey!==k){dyn.activeKey=k;drawWaypoints($('dynSvg'));}}
+  }
+  if(dyn.link||dyn.nodeDrag||currentView!=='dyn'){hideHoverTrace();return;}
+  const g=e.target.closest('.conn'),pt=e.target.closest('.dport'),pEp=pt&&EP.get(pt.dataset.ep);
+  if(torch.dir){hideHoverTrace();return;}
+  let cid=g?+g.getAttribute('data-id'):null;
+  if(cid==null&&pEp){const c=connOf(pEp);if(c)cid=c.id;}
+  if(cid==null){hideHoverTrace();return;}
+  if(hov.key!=='t'+cid){hov.key='t'+cid;showHoverTrace(cid,e.clientX,e.clientY);}else placeHover(e.clientX,e.clientY);
+});
+$('dynWrap').addEventListener('mouseleave',()=>{hideHoverTrace();});
+$('dynWrap').addEventListener('click',e=>{
+  if(currentView==='dyn'&&!e.target.closest('.conn,.conn-handle-wrap')){
+    if(dyn.activeKey!==null){dyn.activeKey=null;drawWaypoints($('dynSvg'));}
+  }
+  if(!torch.dir||dyn.link||dyn.nodeDrag)return;
+  const g=e.target.closest('.conn'),pt=e.target.closest('.dport'),pEp=pt&&EP.get(pt.dataset.ep);
+  if(g)torchSetLock({cid:+g.getAttribute('data-id')});else if(pEp)torchSetLock({ep:pEp});
+});
+$('dynWorld').addEventListener('mousedown',e=>{
+  if(e.button!==0)return;
+  const wpWrap=e.target.closest('.conn-handle-wrap');
+  if(wpWrap){
+    e.preventDefault();e.stopPropagation();
+    const key=wpWrap.dataset.wk,idx=+wpWrap.dataset.idx,wp=dyn.waypoints[key]&&dyn.waypoints[key][idx];
+    if(wp){
+      if(wp.auto)dyn.waypoints[key][idx]={...wp,auto:false};   // al moverlo pasa a ser tuyo
+      dyn.waypointDrag={key,idx,sx:e.clientX,sy:e.clientY,ox:wp.x,oy:wp.y};document.body.style.cursor='grabbing';
+    }
+    return;
+  }
+  /* ── Agarrar la línea con el botón IZQUIERDO ────────────────────────────────
+     Se recuerda dónde se pulsó; en cuanto el puntero se mueve, la línea «viene»
+     con el ratón desde ese punto (se crea ahí el punto de control y se arrastra).
+     Un clic sin mover sigue abriendo el menú de la conexión, como siempre. */
+  const linea=e.target.closest&&e.target.closest('.conn');
+  if(linea&&!torch.dir){
+    const key=keyOfId(+linea.getAttribute('data-id'));
+    if(key){
+      const w=$('dynWorld').getBoundingClientRect();
+      dyn._ignorarMenuLinea=false;
+      dyn.puntoPendiente={key,sx:e.clientX,sy:e.clientY,
+        wx:(e.clientX-w.left)/dyn.scale, wy:(e.clientY-w.top)/dyn.scale};
+      e.preventDefault();
+    }
+    return;
+  }
+  if(torch.dir&&!e.target.closest('.dhead'))return;
+  const p=e.target.closest('.dport');
+  if(p){e.preventDefault();const ep=EP.get(p.dataset.ep),c=connOf(ep);if(c){showLineMenu(c.id,e.clientX,e.clientY);return;}
+    dyn.link={ep,from:portCenter(p),asOrigin:startsAsOrigin(ep)};document.body.classList.add('linking');
+    document.querySelectorAll('.dport').forEach(o=>{if(o!==p)o.classList.add(validateStep(ep,EP.get(o.dataset.ep),{asOrigin:dyn.link.asOrigin,signal:session&&session.signal}).ok?'ok':'dim');});
+    $('dynSvg').appendChild(svgEl('path',{id:'liveLine',fill:'none',stroke:'#000','stroke-width':2,'stroke-dasharray':'6 5','stroke-linejoin':'round'}));return;}
+  const h=e.target.closest('.dhead');
+  if(h&&!e.target.closest('.dacts')){const n=h.parentElement,id=n.dataset.node;dyn.nodeDrag={id,n,sx:e.clientX,sy:e.clientY,ox:dyn.layout[id].x,oy:dyn.layout[id].y};}
+});
+document.addEventListener('mousemove',e=>{
+  /* El clic sobre la línea «agarra» en cuanto el puntero se mueve unos píxeles. */
+  if(dyn.puntoPendiente&&!dyn.waypointDrag){
+    const p=dyn.puntoPendiente;
+    if(Math.hypot(e.clientX-p.sx,e.clientY-p.sy)>=3){
+      const idx=addWaypointAt(p.key,p.wx,p.wy);
+      dyn.puntoPendiente=null;
+      if(idx>=0){
+        const wp=dyn.waypoints[p.key][idx];
+        dyn.activeKey=p.key;
+        dyn.waypointDrag={key:p.key,idx,sx:p.sx,sy:p.sy,ox:wp.x,oy:wp.y};
+        document.body.style.cursor='grabbing';
+        drawDyn();
+      }
+    }
+  }
+  if(dyn.waypointDrag){
+    const d=dyn.waypointDrag,wps=dyn.waypoints[d.key],r=dyn.routes[d.key];
+    if(wps&&wps[d.idx]&&r){
+      let nx=d.ox+(e.clientX-d.sx)/dyn.scale,ny=d.oy+(e.clientY-d.sy)/dyn.scale;
+      // Se pega a la x/y de los vecinos para dejar el tramo recto y a plomo.
+      const P=d.idx>0?wps[d.idx-1]:r.p1,N=d.idx<wps.length-1?wps[d.idx+1]:r.p2,S=10;
+      let sx=false,sy=false;
+      [P,N].forEach(q=>{
+        if(q){
+          if(!sx&&Math.abs(nx-q.x)<S){nx=q.x;sx=true;}
+          if(!sy&&Math.abs(ny-q.y)<S){ny=q.y;sy=true;}
+        }
+      });
+      wps[d.idx]={...wps[d.idx],x:Math.round(nx),y:Math.round(ny)};
+      if(!dyn.raf)dyn.raf=requestAnimationFrame(()=>{dyn.raf=0;drawDyn();});
+    }
+    return;
+  }
+  if(dyn.link){const w=$('dynWorld').getBoundingClientRect(),x=(e.clientX-w.left)/dyn.scale,y=(e.clientY-w.top)/dyn.scale,f=dyn.link.from,mx=(f.x+x)/2;
+    $('liveLine').setAttribute('d',roundedPath([f,{x:mx,y:f.y},{x:mx,y},{x,y}]));}
+  else if(dyn.nodeDrag){const d=dyn.nodeDrag,nx=Math.max(0,d.ox+(e.clientX-d.sx)/dyn.scale),ny=Math.max(0,d.oy+(e.clientY-d.sy)/dyn.scale);
+    dyn.layout[d.id]={x:nx,y:ny};d.n.style.left=nx+'px';d.n.style.top=ny+'px';if(!dyn.raf)dyn.raf=requestAnimationFrame(()=>{dyn.raf=0;drawDyn();});}
+});
+function cancelLink(){dyn.link=null;document.body.classList.remove('linking');document.querySelectorAll('.dport.ok,.dport.dim').forEach(o=>o.classList.remove('ok','dim'));const l=$('liveLine');if(l)l.remove();}
+document.addEventListener('mouseup',e=>{
+  dyn.puntoPendiente=null;              // clic sin arrastre: la línea no se toca
+  if(dyn.waypointDrag){
+    const clave=dyn.waypointDrag.key;
+    dyn.waypointDrag=null;document.body.style.cursor='';
+    drawDyn();materializarCodos(clave);saveWaypoints();drawDyn();
+    dyn._ignorarMenuLinea=true;         // el clic que sigue no debe abrir el menú
+    return;
+  }
+  if(dyn.link){const ep=dyn.link.ep,asO=dyn.link.asOrigin,t=document.elementFromPoint(e.clientX,e.clientY),tp=t&&t.closest&&t.closest('.dport');cancelLink();
+    if(tp&&tp.dataset.ep!==ep.key){
+      const tgt=EP.get(tp.dataset.ep);
+      if(session){
+        if(!(session.cursor&&session.cursor.key===ep.key)){
+          if(openEnds().some(x=>x.key===ep.key))session.cursor=ep;
+          else{toast('En edición solo puedes continuar desde un punto libre de la cadena (azul).','err');updateUI();return;}
+        }
+        sessionStep(tgt);return;
+      }
+      const pi=portInfo(ep);
+      if(connOf(ep)||!pi.origin)toast('Toda conexión pertenece a una trazabilidad: inicia en un origen (PON, SFP, RJ45 o hilo) con clic derecho.','err');
+      else if(pi.needsSignal)toast('Clic derecho en el hilo para elegir el tipo de señal y empezar la trazabilidad.','err');
+      else{const ck=canBeOrigin(ep);if(!ck.ok)toast(ck.msg,'err');else{beginSession(ep,null);sessionStep(tgt);return;}}
+    }else if(tp&&tp.dataset.ep===ep.key){handleEndpointClick(ep,false,e);return;}
+    updateUI();}
+  if(dyn.nodeDrag){const id=dyn.nodeDrag.id;dyn.nodeDrag=null;soltarAnclasAutoDe(id);saveDynLayout();applyZoom();drawDyn();}
+});
+
+/* =================== MATRIZ =================== */
+function routeHistory(ep){
+  const seen=new Set(),q=[],ordered=[];
+  const add=e=>{if(e&&!seen.has(e.key)){seen.add(e.key);q.push(e);}};
+  add(ep);
+  while(q.length){
+    const e=q.shift();ordered.push(e);
+    const c=connOf(e);if(c)add(c.from.key===e.key?c.to:c.from);
+    if(e.type==='ODF')add(mkEp(e.eqId,'ODF',e.port,e.face==='A'?'B':'A',e.extra));
+    if(e.type==='SPLITTER'){if(e.port==='IN')for(let i=1;i<=splitN(e.eqId);i++)add(mkEp(e.eqId,'SPLITTER',`OUT ${i}`));else add(mkEp(e.eqId,'SPLITTER','IN'));}
+  }
+  return ordered;
+}
+function matrixPort(ep,label,color){
+  const c=connOf(ep),peer=c?(c.from.key===ep.key?c.to:c.from):null;
+  const swatch=color?`<span class="mx-swatch" style="background:${color}"></span>`:'';
+  return `<div class="mx-port ${c?'is-linked':''}${tl(ep)}" data-ep="${ep.key}" title="Clic derecho: eliminar conexión o editar trazabilidad">${swatch}${rport(ep)}<div class="mx-port-text"><b>${label}</b><small>${peer?'Conectado a: '+epLabel(peer):'Puerto libre'}</small></div>${c?'<span class="mx-status">CONECTADO</span>':'<span class="mx-status free">LIBRE</span>'}</div>`;
+}
+let matrixOpenPanels=new Set(),matrixOpenCabs=new Set();
+let matrixCablesAutoOpened=false;
+let matrixSearch='', matrixStatusFilter='all';
+function escapeMatrixText(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function matrixExpandAll(){
+  matrixOpenCabs=new Set(cabinets.map(c=>c.id));matrixOpenPanels=new Set([...cables.map(k=>'cable-'+k.id),...equipmentData.map(e=>String(e.id))]);
+  renderTreeView();
+}
+function matrixCollapseAll(){matrixOpenPanels.clear();matrixOpenCabs.clear();renderTreeView();}
+function toggleMatrixCab(id){if(matrixOpenCabs.has(id))matrixOpenCabs.delete(id);else matrixOpenCabs.add(id);renderTreeView();}
+function matrixCancelSelection(){selectedEndpoint=null;forcedOrigin=null;updateUI();}
+function matrixConnectionPrompt(){
+  if(session)return `<div class="mx-connect-prompt origin"><span class="mx-prompt-icon">✎</span><div><b>Trazabilidad #${session.trace.id} en curso · origen ${escapeMatrixText(epLabel(session.origin))}</b><small>Puertos verdes = destinos válidos · azul punteado = puntos libres de la cadena. FINALIZAR TRAZABILIDAD la cierra; CANCELAR la descarta (barra superior).</small></div></div>`;
+  if(forcedOrigin)return `<div class="mx-connect-prompt origin"><span class="mx-prompt-icon">1</span><div><b>Origen seleccionado</b><small>${escapeMatrixText(epLabel(forcedOrigin))} · Ahora selecciona el puerto de destino.</small></div><button class="btn sm" onclick="matrixCancelSelection()">Cancelar</button></div>`;
+  if(selectedEndpoint)return `<div class="mx-connect-prompt selected"><span class="mx-prompt-icon">1</span><div><b>Primer puerto seleccionado</b><small>${escapeMatrixText(epLabel(selectedEndpoint))} · Ahora elige el segundo puerto compatible.</small></div><button class="btn sm" onclick="matrixCancelSelection()">Cancelar selección</button></div>`;
+  return `<div class="mx-connect-prompt"><span class="mx-prompt-icon">↔</span><div><b>Crear una conexión</b><small>Haz clic en un puerto libre y después en otro puerto compatible. Los puertos conectados muestran su destino.</small></div></div>`;
+}
+function filterMatrixItems(query){
+  matrixSearch=String(query||'').trim().toLowerCase();
+  applyMatrixFilters();
+}
+function setMatrixStatusFilter(value){
+  matrixStatusFilter=value;
+  document.querySelectorAll('[data-mx-filter]').forEach(b=>b.classList.toggle('active',b.dataset.mxFilter===value));
+  applyMatrixFilters();
+}
+function applyMatrixFilters(){
+  const q=matrixSearch;
+  document.querySelectorAll('#treeViewList .mx-inventory-item').forEach(el=>{
+    const match=(!q||el.textContent.toLowerCase().includes(q));
+    const linked=el.dataset.mxLinked==='true';
+    const status=matrixStatusFilter==='all'||(matrixStatusFilter==='connected'&&linked)||(matrixStatusFilter==='free'&&!linked);
+    el.style.display=match&&status?'':'none';
+  });
+  document.querySelectorAll('#treeViewList .mx-accordion').forEach(el=>{
+    const match=(!q||el.textContent.toLowerCase().includes(q));
+    const linked=el.dataset.mxLinked==='true';
+    const status=matrixStatusFilter==='all'||(matrixStatusFilter==='connected'&&linked)||(matrixStatusFilter==='free'&&!linked);
+    el.style.display=match&&status?'':'none';
+  });
+}
+/* ---- menú de una conexión (hilo) en la matriz: eliminar / editar trazabilidad ---- */
+let cableMenuCtx=null;
+function hideCableConnMenu(){const m=$('cableConnMenu');if(m)m.remove();cableMenuCtx=null;}
+function showCableConnMenu(ep,x,y){
+  const c=connOf(ep);
+  if(!c)return rightClickEndpoint(ep);
+  hideCableConnMenu();
+  const t=traceOfConn(c.id);
+  const dom=t&&t.domain&&DOMAIN[t.domain]?DOMAIN[t.domain].label:'';
+  const m=document.createElement('div');m.id='cableConnMenu';
+  m.style.cssText=`position:fixed;z-index:300;background:#fff;border:1px solid #000;box-shadow:5px 5px 0 #000;padding:9px;width:238px;font-size:11px;left:${Math.max(6,Math.min(x+8,innerWidth-256))}px;top:${Math.max(6,Math.min(y+8,innerHeight-176))}px`;
+  m.innerHTML=`<b style="display:block;margin-bottom:4px;line-height:1.3">${escapeMatrixText(epLabel(ep))}</b>
+    <small style="display:block;color:#555;margin-bottom:8px">${t&&t.id!=='—'?`Trazabilidad #${t.id}${dom?' · '+escapeMatrixText(dom):''}`:'Conexión sin trazabilidad'}</small>
+    <button class="btn sm red" style="width:100%;margin-bottom:6px" onclick="eliminarConexionDelMenu()">ELIMINAR CONEXIÓN</button>
+    <button class="btn sm dark" style="width:100%" onclick="editarTrazabilidadDelMenu()">EDITAR TRAZABILIDAD</button>`;
+  document.body.appendChild(m);
+  cableMenuCtx={connId:c.id,traceId:(t&&t.id!=='—')?t.id:null};
+}
+function eliminarConexionDelMenu(){
+  const ctx=cableMenuCtx;hideCableConnMenu();if(!ctx)return;
+  removeConnection(ctx.connId);toast('Conexión eliminada');updateUI();
+}
+function editarTrazabilidadDelMenu(){
+  const ctx=cableMenuCtx;hideCableConnMenu();if(!ctx)return;
+  const t=(ctx.traceId&&traces.find(x=>x.id===ctx.traceId))||traceOfConn(ctx.connId);
+  if(!t||!t.origin){toast('Esa conexión no tiene trazabilidad que editar.','err');return;}
+  if(currentView!=='tree')switchView('tree');
+  startContinue(t.origin,null);   // panel de trazabilidad abierto, con DESHACER
+  toast(`Editando la trazabilidad #${t.id}: usa DESHACER o agrega puntos.`);
+}
+function matrixPanelHeader(id,title,subtitle,type,count,open,actions){
+  return `<div class="mx-accordion-head ${open?'open':''}" role="button" tabindex="0" onclick="toggleMatrixPanel('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleMatrixPanel('${id}')}" aria-expanded="${open?'true':'false'}"><span class="mx-acc-type" style="background:${TYPE_COLOR[type]||'#475569'}">${type}</span><span class="mx-acc-title"><b>${title}</b><small>${subtitle}</small></span><span class="mx-acc-count">${count}</span>${actions?`<span class="mx-acc-actions" onclick="event.stopPropagation()">${actions}</span>`:''}<span class="mx-acc-chevron">${open?'−':'+'}</span></div>`;
+}
+const eqActions=eq=>`<button title="Editar nombre, etiqueta, estado y propiedades" onclick="openEditModal(${eq.id})">✎</button>`+`<button title="Mover a otro gabinete" onclick="moveEquipment(${eq.id})">⇄</button><button title="Eliminar equipo" onclick="deleteEquipment(${eq.id})">✕</button>`;
+function matrixCableCard(k){
+  const pid='cable-'+k.id,open=matrixOpenPanels.has(pid),linked=cableUsedCount(k);
+  const ports=Array.from({length:k.hilos},(_,i)=>{const h=hiloInfo(k,i);return matrixPort(hiloEp(k,i),`Hilo ${i+1} · ${h.nombre}`,h.hex);}).join('');
+  return `<section class="mx-accordion" id="mxpanel-${pid}" data-mx-linked="${linked>0?'true':'false'}">${matrixPanelHeader(pid,escapeMatrixText(k.nombre),`Cable de entrada · ${k.hilos} hilos · ${escapeMatrixText(cabNameOf(k.cabId))}`,'CABLE',`${linked} enlaces`,open,`<button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Eliminar cable" onclick="deleteCable('${k.id}')">✕</button>`)}<div class="mx-accordion-body ${open?'':'collapsed'}"><div class="mx-device-ports">${ports}</div></div></section>`;
+}
+const setMatrixCab=id=>{matrixCab=(matrixCab===id)?'all':id;renderTreeView();};
+function matrixEquipmentCard(eq){
+  const id=String(eq.id),open=matrixOpenPanels.has(id);
+  let ports='',subtitle=`${eq.tipo} · ${eq.tamano}U`;
+  if(eq.tipo==='ODF'){
+    const rep=repartoOdf(eq);
+    let a='',b='',hechos=0;
+    for(let t=1;t<=rep.n;t++){
+      const desde=hechos+1;
+      const rot=`<span class="mx-tray">B${t} · P${desde}–P${Math.min(rep.total,hechos+rep.por)}</span>`;
+      a+=rot;b+=rot;
+      for(let k=0;k<rep.por&&hechos<rep.total;k++){
+        const n=++hechos;
+        a+=matrixPort(mkEp(eq.id,'ODF',n,'A',{name:eq.nombre}),`Cara A · Puerto ${n}`);
+        b+=matrixPort(mkEp(eq.id,'ODF',n,'B',{name:eq.nombre}),`Cara B · Puerto ${n}`);
+      }
+    }
+    ports=`<div class="mx-face"><h4>CARA A · EQUIPOS</h4>${a}</div><div class="mx-face"><h4>CARA B · CABLES</h4>${b}</div>`;
+    subtitle=`${rep.total} puertos · ${rep.n}×${rep.por} por cara · ${rep.total*2} puntos · ${eq.tamano}U`;
+  }else if(eq.tipo==='OLT'){
+    const esMod = (eq.formato === 'modular' || (eq.slots_detalle && eq.slots_detalle.length > 1) || eq.tamano > 1);
+    const nPon = Math.max(1, Number(eq.pon)||8), nSfp = Number.isFinite(Number(eq.sfp))?Number(eq.sfp):2, nRj45 = Number.isFinite(Number(eq.rj45))?Number(eq.rj45):0;
+    const hasMgmt = eq.mgmt !== false, hasConsole = eq.console !== false;
+
+    if(!esMod){
+      for(let i=1;i<=nPon;i++)ports+=matrixPort(mkEp(eq.id,'OLT',`PON ${i}`),`PON ${i} · origen`);
+    } else {
+      const slots = (eq.slots_detalle && eq.slots_detalle.length) ? eq.slots_detalle : [
+        { slot: 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 },
+        { slot: 2, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 }
+      ];
+      let pGlobal = 1;
+      slots.forEach((s, sIdx) => {
+        const sNum = s.slot !== undefined ? s.slot : (sIdx + 1);
+        const sName = s.tarjeta || (s.puertos === 0 ? 'Vacío' : `Tarjeta ${sNum}`);
+        const sPuertos = Number(s.puertos) || 0;
+        ports += `<div style="grid-column:1/-1; display:flex; align-items:center; justify-content:space-between; padding:3px 6px; background:#1e293b; color:#38bdf8; font:700 9px var(--mono); margin-top:4px"><span>SLOT ${sNum} · ${esc(sName)} (${sPuertos} PON)</span><button class="olt-slot-edit" onclick="editOltSlot(${eq.id}, ${sIdx})">✎</button></div>`;
+        for(let p=1; p<=sPuertos; p++){
+          ports += matrixPort(mkEp(eq.id,'OLT',`PON ${pGlobal}`),`Slot ${sNum} · PON ${pGlobal}`);
+          pGlobal++;
+        }
+      });
+    }
+    for(let i=1;i<=nSfp;i++)ports+=matrixPort(mkEp(eq.id,'OLT',`SFP+ ${i}`),`SFP+ ${i} · uplink`);
+    for(let i=1;i<=nRj45;i++)ports+=matrixPort(mkEp(eq.id,'OLT',`RJ45 ${i}`),`RJ45 ${i} · datos`);
+    if(hasMgmt)ports+=matrixPort(mkEp(eq.id,'OLT','RJ45 MGMT'),'RJ45 MGMT · out-of-band');
+    if(hasConsole)ports+=matrixPort(mkEp(eq.id,'OLT','RJ45 CONSOLE'),'RJ45 CONSOLE · CLI');
+    subtitle=`${nPon} PON · ${nSfp} SFP+ uplink · ${nRj45} RJ45 datos${esMod ? ' · Modular' : ''}`;
+  }else if(eq.tipo==='SWITCH'){
+    let sf='',rj='';
+    for(let i=1;i<=4;i++)sf+=matrixPort(mkEp(eq.id,'SWITCH',`SFP+ ${i}`),`SFP+ ${i}`);
+    for(let i=1;i<=8;i++)rj+=matrixPort(mkEp(eq.id,'SWITCH',`RJ45 ${i}`),`RJ45 ${i}`);
+    ports=`<div class="mx-face"><h4>SFP+ · 1–4</h4>${sf}</div><div class="mx-face"><h4>RJ45 · 1–8</h4>${rj}</div>`;
+    subtitle='4 puertos SFP+ · 8 puertos RJ45';
+  }else if(eq.tipo==='SPLITTER'){
+    ports+=matrixPort(mkEp(eq.id,'SPLITTER','IN'),'ENTRADA · IN');
+    for(let i=1;i<=splitN(eq.id);i++)ports+=matrixPort(mkEp(eq.id,'SPLITTER',`OUT ${i}`),`SALIDA · OUT ${i}`);
+    subtitle=`${eq.clase} · 1:${eq.ratio} · ${splitLoss(eq.id).toFixed(1)} dB`;
+  }
+  const total=(ports.match(/class="mx-port /g)||[]).length;
+  const connected=(ports.match(/class="mx-port is-linked"/g)||[]).length;
+  return `<section class="mx-accordion" id="mxpanel-${id}" data-mx-linked="${connected>0?'true':'false'}">${matrixPanelHeader(id,eq.nombre,subtitle,eq.tipo,`${connected}/${total} conectados`,open,eqActions(eq))}<div class="mx-accordion-body ${open?'':'collapsed'}"><div class="mx-device-ports ${eq.tipo==='ODF'||eq.tipo==='SWITCH'?'two-faces':''}">${ports}</div></div></section>`;
+}
+function toggleMatrixPanel(id){
+  id=String(id);
+  if(matrixOpenPanels.has(id))matrixOpenPanels.delete(id);else matrixOpenPanels.add(id);
+  renderTreeView();
+}
+function focusMatrixPanel(id){
+  id=String(id);matrixOpenPanels.add(id);{const eq=equipmentData.find(e=>String(e.id)===id);if(eq){matrixOpenCabs.add(eq.cabId);if(matrixCab!=='all'&&matrixCab!==eq.cabId)matrixCab=eq.cabId;}}renderTreeView();
+  requestAnimationFrame(()=>{const el=document.getElementById('mxpanel-'+id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});});
+}
+
+function renderTreeView(){
+  const box=$('treeViewList');
+  const esc=escapeMatrixText;
+  const visCables=cables.filter(k=>matrixCab==='all'||k.cabId===matrixCab);
+  // Los cables se abren solos la primera vez: así sus hilos quedan a la vista
+  // (clic derecho sobre el hilo = eliminar conexión / editar trazabilidad).
+  if(!matrixCablesAutoOpened){visCables.forEach(k=>matrixOpenPanels.add('cable-'+k.id));matrixCablesAutoOpened=true;}
+  const cablePanels=visCables.map(matrixCableCard).join('');
+  const cabList=cabinets.map((cab,ci)=>{
+    const eqs=eqsOf(cab.id),act=matrixCab===cab.id,u=cabUsed(cab.id);
+    const items=eqs.map(eq=>{const count=connections.filter(c=>String(c.from.eqId)===String(eq.id)||String(c.to.eqId)===String(eq.id)).length;
+      return `<button class="mx-inventory-item" data-mx-linked="${count>0?'true':'false'}" onclick="focusMatrixPanel('${String(eq.id)}')"><span class="mx-inv-type" style="background:${TYPE_COLOR[eq.tipo]||'#475569'}">${esc(eq.tipo)}</span><span class="mx-inv-name">${esc(eq.nombre)}</span><span class="mx-inv-count" title="${count} conexiones">${count}</span><span class="mx-inv-arrow">›</span></button>`;}).join('');
+    return `<div class="mx-cab ${act?'active':''}" style="--cc:${CAB_COLORS[ci%CAB_COLORS.length]}"><button class="mx-cab-h" onclick="setMatrixCab('${cab.id}')" title="Clic para ver solo este gabinete"><b>${esc(cab.nombre)}</b><small>${esc(cab.tipo)} · <span class="${u>cab.u?'over':''}">${u}/${cab.u}U</span></small><span class="mx-inv-count">${eqs.length}</span></button>${items||'<div class="mx-inv-footer">Sin equipos</div>'}</div>`;}).join('');
+  const deviceCards=(matrixCab==='all'?cabinets:cabinets.filter(c=>c.id===matrixCab)).map(cab=>{
+    const eqs=eqsOf(cab.id),u=cabUsed(cab.id);
+    const open=matrixOpenCabs.has(cab.id),over=u>cab.u,nLink=eqs.reduce((n,e)=>n+connections.filter(c=>String(c.from.eqId)===String(e.id)||String(c.to.eqId)===String(e.id)).length,0);
+    return `<section class="mx-cabsec ${open?'open':''}" style="--cc:${cabColorOf(cab.id)}"><button type="button" class="mx-cab-title" onclick="toggleMatrixCab('${cab.id}')" aria-expanded="${open}"><span class="car">${open?'▾':'▸'}</span><b>${esc(cab.nombre)}</b><small>${esc(cab.tipo)} · <span class="${over?'over':''}">${u}/${cab.u}U${over?' · ⚠ excede '+(u-cab.u)+'U':''}</span></small><span class="sp"></span><em>${eqs.length} equipo(s) · ${nLink} enlaces</em></button>${open?`<div class="mx-cabbody">${eqs.length?eqs.map(matrixEquipmentCard).join(''):'<div class="mx-empty">Gabinete vacío. Usa + EQUIPO para agregar uno.</div>'}</div>`:''}</section>`;}).join('');
+  const tm=d=>d.toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+  const liveT=session&&session.trace;
+  const items=[];
+  traces.forEach(t=>{
+    const live=liveT===t,nodes=traceNodes(t),dom=t.domain&&DOMAIN[t.domain]?DOMAIN[t.domain].label:'';
+    const rows=metroRows(t,live);
+    const last=nodes[nodes.length-1],foot=live?`<div class="tn-foot">${session.exit?'▸ Sale a la calle: agrega puntos en la barra superior':session.final?'▸ Puerto final alcanzado: pulsa FINALIZAR TRAZABILIDAD':session.cursor?'▸ Continúa desde '+esc(epLabel(session.cursor)):'▸ Elige un punto libre (azul punteado)'}</div>`:(last&&last.power!=null?`<div class="tn-foot end">Potencia al final: <b>${last.copper?'ETH':fmt(last.power)+' dBm'}</b></div>`:'');
+    items.push({ts:live?Infinity:t.updated.getTime(),html:`<div class="mx-trace-event add${live?' live':''}${torchTrace(t)?' tlit':''}"><div class="mx-trace-step"><span>${t.id}</span><i></i></div><div class="mx-trace-content"><div class="mx-trace-event-head"><b><span class="mx-trace-kind ${live?'live':'add'}">${live?'EN CURSO':'CERRADA'}</span>${dom?`<span class="mx-trace-tag">${esc(dom)}</span>`:''}</b><small>${tm(t.updated)}</small></div><div class="tnl">${rows}</div>${foot}</div></div>`});
+  });
+  traceLog.filter(e=>e.kind==='del').forEach(e=>items.push({ts:e.ts.getTime(),html:`<div class="mx-trace-event del"><div class="mx-trace-step"><span>✕</span><i></i></div><div class="mx-trace-content"><div class="mx-trace-event-head"><b><span class="mx-trace-kind del">DESCONECTADO</span></b><small>${tm(e.ts)}</small></div><div class="mx-trace-endpoint"><span class="mx-trace-dot"></span><div>${esc(e.from)}</div></div><div class="mx-trace-linkline"></div><div class="mx-trace-endpoint"><span class="mx-trace-dot target"></span><div>${esc(e.to)}</div></div></div></div>`}));
+  items.sort((x,y)=>y.ts-x.ts);
+  const traceItems=items.length?items.map(x=>x.html).join(''):`<div class="mx-trace-empty"><span class="mx-trace-empty-icon">⇄</span><b>Sin trazabilidades todavía</b><p>Haz clic derecho en un origen (PON, SFP, RJ45 o hilo). La trazabilidad aparecerá aquí y crecerá con cada punto que agregues, hasta que pulses FINALIZAR.</p></div>`;
+  const tracePanel=`<aside class="mx-trace-panel"><div class="mx-trace-header"><div class="mx-trace-title"><span class="mx-trace-live-dot"></span><div><b>HISTORIAL Y TRAZABILIDAD</b><small>Se actualiza con cada conexión</small></div></div><span class="mx-trace-total" title="Trazabilidades">${traces.length}</span></div><div class="mx-trace-legend"><span><i class="mx-legend-origin"></i>Desde</span><span><i class="mx-legend-dest"></i>Hacia</span><span><i style="background:#d97706"></i>Calle</span><span><i style="background:#dc2626"></i>Desconectado</span></div><div class="mx-trace-list">${traceItems}</div><div class="mx-trace-footer"><span>${connections.length} enlaces activos</span><button class="mx-trace-clear" onclick="clearHistory()">Limpiar historial</button></div></aside>`;
+  box.innerHTML=`<div class="matrix-tools"><div><b>MATRIZ DE CONEXIONES</b><small>Encuentra equipos rápido, abre varios paneles y conecta puertos desde aquí.</small></div><div class="mx-actions"><button class="btn sm" onclick="switchView('rack')">MODO FÍSICO</button><button class="btn sm" onclick="switchView('dyn')">PANEL DINÁMICO</button><button class="btn sm" onclick="openModal()">+ EQUIPO</button></div></div><div class="mx-toolbar"><label class="mx-search"><span>⌕</span><input id="matrixSearchInput" type="search" placeholder="Buscar cable, equipo o puerto…" value="${escapeMatrixText(matrixSearch)}" oninput="filterMatrixItems(this.value)"><button type="button" onclick="filterMatrixItems('');const i=document.getElementById('matrixSearchInput');if(i)i.value='';" title="Limpiar búsqueda">×</button></label><div class="mx-filter-group"><button data-mx-filter="all" class="${matrixStatusFilter==='all'?'active':''}" onclick="setMatrixStatusFilter('all')">Todos</button><button data-mx-filter="connected" class="${matrixStatusFilter==='connected'?'active':''}" onclick="setMatrixStatusFilter('connected')">Con enlaces</button><button data-mx-filter="free" class="${matrixStatusFilter==='free'?'active':''}" onclick="setMatrixStatusFilter('free')">Sin enlaces</button></div><div class="mx-bulk-actions"><button class="btn sm" onclick="matrixExpandAll()">Abrir todos</button><button class="btn sm" onclick="matrixCollapseAll()">Cerrar todos</button></div></div><div class="mx-workspace"><aside class="mx-inventory"><div class="mx-inv-heading"><div><b>CABLES</b><small>${visCables.length} cable(s)${matrixCab!=='all'?' · '+esc(cabNameOf(matrixCab)):''}</small></div><button class="btn sm" onclick="openCableModal()">+ CABLE</button></div>${cablePanels||'<div class="mx-inv-footer">Este gabinete no tiene cables.</div>'}<div class="mx-inv-heading rack-heading"><div><b>GABINETES</b><small>${cabinets.length} · clic en uno para filtrar</small></div><button class="btn sm" onclick="openCabModal()">+ GABINETE</button></div>${cabList}<div class="mx-inv-footer">Pulsa un equipo para abrir su panel en el área de trabajo.</div></aside><main class="mx-workarea"><div class="mx-panels">${deviceCards}</div></main>${tracePanel}</div>`;
+  applyMatrixFilters();
+}
+
+/* =================== TRAZABILIDAD VIVA + SESIÓN DE EDICIÓN =================== */
+/* La trazabilidad es un OBJETO que crece con cada clic (se ve en el panel derecho mientras se construye)
+   y solo se cierra con FINALIZAR TRAZABILIDAD. El hilo nunca es final: sigue "hacia la calle".
+   Estados:  REPOSO ─origen→ EN CURSO ─FINALIZAR→ CERRADA        EN CURSO ─CANCELAR→ descartada        */
+const traces=[];let traceSeq=0;
+let session=null;   // {trace, origin, cursor, steps:[connId], signal, newOrigin, exit:ep|null, final:bool, extSnap}
+const EXT_TYPES={fusion:{label:'Fusión',loss:0.1},conector:{label:'Conector',loss:0.3},manga:{label:'Manga',loss:0},caja:{label:'Caja / CTO',loss:0},
+  s12:{label:'Splitter 1:2',loss:3.7},s14:{label:'Splitter 1:4',loss:7.3},s18:{label:'Splitter 1:8',loss:10.7},s116:{label:'Splitter 1:16',loss:14.0}};
+const ATT_KM=0.35;   // dB por km de fibra (editable; en Map OLT vendrá del catálogo de cable)
+const oppFace=e=>mkEp(e.eqId,'ODF',e.port,e.face==='A'?'B':'A',e.extra);
+const isSplitOut=e=>e.type==='SPLITTER'&&/^OUT/.test(String(e.port));
+const startsAsOrigin=ep=>portInfo(ep).kind==='PON'||!!(session&&session.newOrigin&&!session.steps.length&&session.origin.key===ep.key);
+function openEnds(){
+  if(!session)return[];
+  const out=[],set=chainOf(session.origin);
+  set.forEach(k=>{const e=EP.get(k);if(!e||connOf(e))return;
+    if(e.key===session.origin.key){out.push(e);return;}
+    const pi=portInfo(e);if(pi.kind==='ODF'||pi.kind==='SPLITTER')out.push(e);});
+  return out;
+}
+function sessionDomain(){
+  if(!session)return null;
+  return chainDomain(session.origin)||portInfo(session.origin).domain||session.signal||session.trace.domain||null;
+}
+function powerAtOpenEnd(e){
+  if(session&&e.key===session.origin.key&&!connOf(e))return getTx(e);
+  let partner=null,loss=0;
+  if(e.type==='ODF'){partner=oppFace(e);loss=LOSS.splice;}
+  else if(isSplitOut(e)){partner=mkEp(e.eqId,'SPLITTER','IN');loss=splitLoss(e.eqId);}
+  if(!partner)return null;
+  const c=connOf(partner),en=c&&energy.get(c.id);return en?en.power-loss:null;
+}
+/* lista ordenada de puntos de una trazabilidad con la potencia en cada uno (incluye el camino por la calle) */
+function traceNodes(t){
+  const nodes=[],dom=t.domain,cu=!!t.copper;
+  const mk=(ep,power,kind)=>({key:ep.key,label:epLabel(ep),power,kind,copper:cu,hex:ep.type==='CABLE'&&ep.extra&&ep.extra.hex||null,state:power==null?'ok':powerState({power,domain:dom,copper:cu})});
+  const cs=t.connIds.map(id=>connections.find(c=>c.id===id)).filter(Boolean);
+  if(!cs.length){if(t.origin)nodes.push(mk(t.origin,getTx(t.origin),'origen'));return nodes;}
+  cs.forEach((c,i)=>{
+    const en=energy.get(c.id),a=en?en.start:c.from,b=en?en.end:c.to;
+    if(!nodes.length||nodes[nodes.length-1].key!==a.key)nodes.push(mk(a,en?en.power+LOSS.conn:null,c.origin?'origen':'punto'));
+    nodes.push(mk(b,en?en.power:null,'punto'));
+    if(b.type==='CABLE'&&t.ext[b.key]){
+      let p=en?en.power:null;
+      t.ext[b.key].forEach(x=>{const l=x.loss+(x.km||0)*ATT_KM;if(p!=null)p-=l;
+        nodes.push({key:'ext|'+b.key+'|'+nodes.length,label:`${EXT_TYPES[x.type].label} · ${x.name}`,power:p,kind:'calle',km:x.km,loss:l,copper:false,hex:null,state:p==null?'ok':powerState({power:p,domain:dom,copper:false})});});
+    }
+  });
+  return nodes;
+}
+/* posición X estimada de un puerto en el Panel dinámico (con o sin DOM) */
+function portXEst(ep){
+  const id=String(ep.eqId),eq=eqById(id),isCable=ep.type==='CABLE',col=isCable?'cable':eq&&eq.tipo==='ODF'?'odf':'dev';
+  const w=isCable?220:col==='odf'?250:200,x0=dyn.layout[id]?dyn.layout[id].x:COLX[col];
+  const right=(!isCable&&ep.type!=='ODF'&&ep.type!=='SPLITTER')||(ep.type==='ODF'&&ep.face==='B')||(ep.type==='SPLITTER'&&/^OUT/.test(String(ep.port)));
+  return right?x0+w:x0;
+}
+/* sentido de la comunicación de una cadena: origen → final, izquierda o derecha en el Panel dinámico */
+function chainDirection(rootCid){
+  const items=pulseItems().filter(i=>i.root===rootCid);if(!items.length)return null;
+  const by=new Map(items.map(i=>[i.cid,i])),depth=i=>{let d=0,g=0;while(i.parent!=null&&by.has(i.parent)&&g++<200){i=by.get(i.parent);d++;}return d;};
+  const first=by.get(rootCid),last=items.reduce((m,i)=>depth(i)>=depth(m)?i:m,first);
+  const o=EP.get(first.src),f=EP.get(last.dst);if(!o||!f)return null;
+  const dx=portXEst(f)-portXEst(o),dir=Math.abs(dx)<8?'vertical':dx>0?'derecha':'izquierda';
+  const en=energy.get(rootCid),kind=en&&en.domain==='ACCESO'?'PON':'Datos';
+  return{kind,dir,txt:`${kind} ${dir==='derecha'?'▶':dir==='izquierda'?'◀':'▼'} ${dir}`,origin:epLabel(o),end:epLabel(f)};
+}
+function traceCrumbs(t){
+  const nodes=traceNodes(t),out=[];let calle=false;
+  const short=n=>{const m=/^gabinete\s*(\d+)$/i.exec(n);return m?'Gab'+m[1]:n;};
+  nodes.forEach(n=>{
+    if(n.kind==='calle'){if(!calle){out.push({t:'Calle',cls:'calle'});calle=true;}return;}
+    const ep=EP.get(n.key);if(!ep)return;
+    let name,cab=null;
+    if(ep.type==='CABLE'){const k=cableById(ep.eqId);name=k?k.nombre:'Cable';cab=k?k.cabId:null;}
+    else{const e=eqOf(ep);name=e?e.nombre.replace(/\s*\(.*\)$/,''):ep.type;cab=e?e.cabId:null;}
+    const id=ep.type+'|'+ep.eqId;if(out.length&&out[out.length-1].id===id)return;
+    out.push({id,t:name+(cab&&cabinets.length>1?' '+short(cabNameOf(cab)):''),cab,cls:ep.type==='CABLE'?'cable':''});
+  });
+  const oc=t.origin&&connections.find(c=>c.origin&&c.from.key===t.origin.key),dr=oc&&energy.has(oc.id)?chainDirection(oc.id):null;
+  return (dr?`<div class="dirbadge ${dr.kind==='PON'?'pon':'dat'}">${dr.txt}</div>`:'')+`<div class="crumbs">${out.map(x=>`<span class="cr ${x.cls}" ${x.cab?`style="--cc:${cabColorOf(x.cab)}"`:''}>${escapeMatrixText(x.t)}</span>`).join('<i>➔</i>')}</div>`;
+}
+function metroRows(t,live){
+  const nodes=traceNodes(t);
+  return traceCrumbs(t)+`<div class="metro">${nodes.map((n,i)=>{
+    const sub=n.kind==='calle'?`CALLE · ${n.km?n.km+' km · ':''}pérdida ${n.loss.toFixed(1)} dB`:n.kind==='origen'?'ORIGEN · gabinete':(n.hex?'sale del gabinete':'GABINETE');
+    return `<div class="mrow ${n.kind} st-${n.state}${live&&i===nodes.length-1?' new':''}"><span class="c" ${n.hex?`style="background:${n.hex}"`:''}></span><div class="lb">${escapeMatrixText(n.label)}<small>${sub}</small></div><span class="mp">${n.power==null?'—':n.copper?'ETH':fmt(n.power)+' dBm'}</span></div>`;}).join('')}</div>`;
+}
+let dockOpen=true;
+function toggleDock(){dockOpen=!dockOpen;renderDock();renderEditBar();}
+function renderDock(){
+  let d=$('traceDock');if(!d){d=document.createElement('div');d.id='traceDock';document.body.appendChild(d);}
+  if(!session||!dockOpen||currentView==='tree'){d.classList.add('hidden');return;}
+  const t=session.trace;
+  d.classList.remove('hidden');
+  d.innerHTML=`<div class="dk-h"><span class="eb-dot"></span><b>TRAZABILIDAD #${t.id} · EN CURSO</b><span class="sp"></span><button class="btn sm" onclick="toggleDock()">×</button></div>${metroRows(t,true)}<div class="tn-foot">${session.exit?'▸ Sale a la calle: agrega puntos en la barra superior':session.final?'▸ Puerto final: pulsa FINALIZAR TRAZABILIDAD':session.cursor?'▸ Continúa desde '+escapeMatrixText(epLabel(session.cursor)):'▸ Elige un punto libre (azul punteado)'}</div>`;
+}
+function beginSession(ep,signal){
+  hideLineMenu();
+  const t={id:++traceSeq,origin:ep,domain:portInfo(ep).domain||signal||null,copper:portInfo(ep).media==='cobre',connIds:[],ext:{},status:'open',created:new Date(),updated:new Date()};
+  traces.push(t);
+  session={trace:t,origin:ep,cursor:ep,steps:[],signal:signal||null,newOrigin:true,exit:null,final:false,extSnap:'{}'};
+  toast(`Trazabilidad #${t.id} iniciada en ${epLabel(ep)} · TX ${fmt(getTx(ep))} dBm. Elige los puertos verdes en orden.`);
+  updateUI();
+}
+function startContinue(originEp,cursor){
+  hideLineMenu();
+  const set=chainOf(originEp),ids=connections.filter(c=>set.has(c.from.key)||set.has(c.to.key)).map(c=>c.id).sort((x,y)=>x-y);
+  let t=traces.find(x=>x.connIds.some(id=>ids.includes(id)));
+  if(!t){const oc=originConnOf(originEp),o=oc?oc.from:originEp;
+    t={id:++traceSeq,origin:o,domain:chainDomain(originEp),copper:portInfo(o).media==='cobre',connIds:ids,ext:{},status:'closed',created:new Date(),updated:new Date()};traces.push(t);}
+  t.status='open';
+  session={trace:t,origin:originEp,cursor:cursor||null,steps:[],signal:null,newOrigin:false,exit:null,final:false,extSnap:JSON.stringify(t.ext)};
+  const ends=openEnds();if(!session.cursor&&ends.length===1)session.cursor=ends[0];
+  toast(`Retomaste la trazabilidad #${t.id}. Sigue agregando puntos y pulsa FINALIZAR al terminar.`);updateUI();
+}
+function rightClickEndpoint(ep){
+  const pi=portInfo(ep),c=connOf(ep);
+  if(session){
+    if(openEnds().some(e=>e.key===ep.key)){session.cursor=ep;session.exit=null;session.final=false;updateUI();return;}
+    toast('Ya hay una trazabilidad en curso. Pulsa FINALIZAR o CANCELAR antes de iniciar otra.','err');return;}
+  const oc=originConnOf(ep);
+  if(c){
+    if(oc){
+      if(pi.kind==='HILO'&&!isOriginEp(ep)){startContinue(oc.from,null);session.exit=ep;session.cursor=null;toast('Sale del gabinete por este hilo: agrega los puntos del camino en la barra superior.');updateUI();return;}
+      const sv=session;session={origin:oc.from,steps:[]};const ends=openEnds();session=sv;
+      if(!ends.length){toast('Esta trazabilidad no tiene puntos libres. Clic derecho sobre un hilo conectado para agregar puntos en la calle.','err');return;}
+      return startContinue(oc.from,null);}
+    toast('Ese puerto ya está conectado. Haz clic en su línea y elige "Marcar origen".','err');return;}
+  if(oc){
+    if(pi.kind==='ODF'||pi.kind==='SPLITTER')return startContinue(oc.from,ep);
+    toast('Ese puerto es un extremo final de la cadena; no se continúa desde él.','err');return;}
+  const ck=canBeOrigin(ep,pi.needsSignal?'ENLACE':null);
+  if(!ck.ok){toast(pi.origin?ck.msg:'Toda trazabilidad empieza en un origen: PON, SFP, RJ45 o hilo. Selecciona uno de ellos primero.','err');return;}
+  if(pi.needsSignal)return askSignal(ep,(sg,tx)=>{originTx[ep.key]=tx;beginSession(ep,sg);});
+  beginSession(ep,null);
+}
+function sessionClick(ep,ev){
+  const ends=openEnds();
+  if(session.cursor&&ep.key===session.cursor.key)return;
+  if(ends.some(e=>e.key===ep.key)){session.cursor=ep;session.exit=null;session.final=false;return updateUI();}
+  const c=connOf(ep);if(c)return showLineMenu(c.id,ev.clientX,ev.clientY);
+  sessionStep(ep);
+}
+function sessionStep(target){
+  const s=session;
+  if(!s.cursor){toast(s.exit?'Estás en la salida del gabinete: agrega puntos de la calle en la barra, o FINALIZAR.':s.final?'Ya llegaste a un puerto final: pulsa FINALIZAR TRAZABILIDAD (o DESHACER).':'Elige primero desde qué punto libre continuar (azul punteado).','err');return;}
+  const first=s.newOrigin&&!s.steps.length;
+  const r=tryConnect(s.cursor,target,first,{keepDir:true,silent:true,signal:s.signal});
+  if(!r.ok){toast(r.msg,'err');return;}
+  s.steps.push(r.conn.id);s.trace.connIds.push(r.conn.id);s.trace.updated=new Date();
+  if(first&&!s.trace.origin)s.trace.origin=s.origin;
+  const pi=portInfo(target);s.exit=null;s.final=false;
+  if(target.type==='ODF'&&!connOf(oppFace(target)))s.cursor=oppFace(target);
+  else if(pi.kind==='HILO'){s.cursor=null;s.exit=target;toast(`${epLabel(target)}: el trazado sale del gabinete. Agrega los puntos del camino (fusión, manga, caja…) o FINALIZAR.`);}
+  else if(pi.active){s.cursor=null;s.final=true;toast(`Llegaste a ${epLabel(target)}, un puerto final. Pulsa FINALIZAR TRAZABILIDAD (o DESHACER).`);}
+  else{const b=openEnds().filter(e=>!isSplitOut(e));s.cursor=b.length===1?b[0]:null;toast(r.msg);}
+  updateUI();
+}
+function addExt(){
+  if(!session||!session.exit){toast('Los puntos de la calle se agregan después de un hilo (salida del gabinete).','err');return;}
+  const type=$('extType').value,name=($('extName').value||'').trim(),km=Math.max(0,parseFloat($('extKm').value)||0),d=EXT_TYPES[type];
+  const k=session.exit.key,arr=session.trace.ext[k]=session.trace.ext[k]||[];
+  arr.push({type,name:name||`${d.label} ${arr.length+1}`,km,loss:d.loss});
+  session.trace.updated=new Date();updateUI();
+}
+function undoStep(){
+  if(!session)return;
+  if(session.exit){const arr=session.trace.ext[session.exit.key];if(arr&&arr.length){arr.pop();session.trace.updated=new Date();toast('Último punto de la calle deshecho');updateUI();return;}}
+  if(!session.steps.length){toast('No hay tramos que deshacer.','err');return;}
+  const id=session.steps.pop(),c=connections.find(x=>x.id===id);
+  session.trace.connIds=session.trace.connIds.filter(x=>x!==id);
+  connections=connections.filter(x=>x.id!==id);
+  if(c)[c.from,c.to].forEach(e=>{if(e.type==='CABLE')delete session.trace.ext[e.key];});
+  session.exit=null;session.final=false;
+  const ends=openEnds();
+  session.cursor=(c&&ends.find(e=>e.key===c.from.key))||(ends.length===1?ends[0]:null);
+  session.trace.updated=new Date();toast('Último tramo deshecho');updateUI();
+}
+function finishSession(){
+  if(!session)return;const t=session.trace;
+  if(!t.connIds.length){traces.splice(traces.indexOf(t),1);session=null;toast('Trazabilidad vacía descartada.');return updateUI();}
+  t.status='closed';t.updated=new Date();session=null;
+  toast(`Trazabilidad #${t.id} finalizada.`);updateUI();
+}
+function cancelSession(){
+  if(!session)return;const s=session,t=s.trace,ids=new Set(s.steps),n=s.steps.length;
+  connections=connections.filter(c=>!ids.has(c.id));t.connIds=t.connIds.filter(id=>!ids.has(id));
+  if(s.newOrigin){const i=traces.indexOf(t);if(i>=0)traces.splice(i,1);}else{t.ext=JSON.parse(s.extSnap);t.status='closed';}
+  session=null;toast(n?`Trazabilidad cancelada: ${n} tramo(s) descartado(s).`:'Trazabilidad cancelada.');updateUI();
+}
+function clearHistory(){traceLog.length=0;for(let i=traces.length-1;i>=0;i--)if(traces[i].status==='closed'&&!(session&&session.trace===traces[i]))traces.splice(i,1);renderTreeView();}
+function sessionSanitize(){
+  if(!session)return;
+  session.steps=session.steps.filter(id=>connections.some(c=>c.id===id));
+  if(session.exit&&!connOf(session.exit))session.exit=null;
+  const ends=openEnds();
+  if(session.cursor&&!ends.some(e=>e.key===session.cursor.key))session.cursor=(session.exit||session.final)?null:(ends.length===1?ends[0]:null);
+}
+/* ---- diálogo: tipo de señal de un hilo marcado como origen ---- */
+const closeSignal=()=>{const m=$('sigModal');if(m)m.remove();};
+function askSignal(ep,cb){
+  closeSignal();
+  const m=document.createElement('div');m.id='sigModal';m.className='ov';m.style.zIndex='400';
+  m.innerHTML=`<div class="modal" style="width:470px"><div class="sh">Origen en ${escapeMatrixText(epLabel(ep))}</div><div style="padding:14px;display:flex;flex-direction:column;gap:10px;font-size:11px">
+    <b style="font-size:12px">¿Qué señal entra por este hilo?</b>
+    <label class="sg"><input type="radio" name="sg" value="ENLACE" checked><span><b>ENLACE de datos</b><br><small>Viene de un SFP (OLT, switch o core). Podrá conectarse a puertos de switch, core u OLT.</small></span></label>
+    <label class="sg"><input type="radio" name="sg" value="ACCESO"><span><b>ACCESO (PON)</b><br><small>Señal de la red de acceso. Podrá terminar en una PON (vista de subida), pero nunca en un puerto de enlace (switch/core).</small></span></label>
+    <label><b>POTENCIA QUE LLEGA AL HILO (dBm, + o −)</b><input id="sgTx" type="number" step="0.1" value="-2" style="width:100%;border:1px solid #000;padding:7px;margin-top:5px"></label>
+    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="sgNo">CANCELAR</button><button class="btn dark" id="sgOk">EMPEZAR</button></div></div></div>`;
+  document.body.appendChild(m);
+  let touched=false;const tx=$('sgTx');tx.oninput=()=>{touched=true;};
+  m.querySelectorAll('input[name=sg]').forEach(r=>r.onchange=()=>{if(!touched)tx.value=r.value==='ACCESO'?0:-2;});
+  $('sgNo').onclick=closeSignal;
+  $('sgOk').onclick=()=>{const v=parseFloat(tx.value),sg=m.querySelector('input[name=sg]:checked').value;closeSignal();cb(sg,isNaN(v)?0:v);};
+  $('sgOk').focus();
+}
+/* ---- barra de edición ---- */
+function renderEditBar(){
+  const b=$('editBar');
+  if(!session){b.classList.add('hidden');return;}
+  b.classList.remove('hidden');
+  const dom=sessionDomain(),dl=dom?DOMAIN[dom].label:'—',tp=session.cursor?powerAtOpenEnd(session.cursor):null,t=session.trace;
+  const nodes=traceNodes(t);
+  const strip=nodes.map(n=>`<span class="eb-n st-${n.state} ${n.kind}"><b>${escapeMatrixText(n.label)}</b>${n.power==null?'':`<i>${n.copper?'ETH':fmt(n.power)+' dBm'}</i>`}</span>`).join('<span class="eb-ar">→</span>');
+  let third=`<small>Verde = destino válido · azul punteado = punto libre de la cadena · gris = no permitido (pasa el mouse para ver el motivo)</small>`;
+  if(session.exit){
+    third=`<div class="eb-ext"><b>SALE DEL GABINETE POR ${escapeMatrixText(epLabel(session.exit))} → agrega los puntos del camino:</b>
+      <select id="extType">${Object.entries(EXT_TYPES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('')}</select>
+      <input id="extName" placeholder="Nombre (ej. M-12)" style="width:130px">
+      <input id="extKm" type="number" min="0" step="0.01" placeholder="km desde el punto anterior" style="width:170px">
+      <button class="btn sm dark" onclick="addExt()">+ AGREGAR PUNTO</button><small>Pérdida = fusión/splitter + ${ATT_KM} dB/km</small></div>`;
+  }else if(session.final){
+    third=`<div class="eb-final">Llegaste a un puerto final. Pulsa <b>FINALIZAR TRAZABILIDAD</b> para cerrarla (o DESHACER TRAMO para corregir).</div>`;
+  }
+  b.innerHTML=`<div class="eb-row"><span class="eb-dot"></span><b>TRAZABILIDAD #${t.id} · EN CURSO</b><span class="eb-chip">${escapeMatrixText(dl)}</span>
+    <span>Continúa desde: <b>${session.cursor?escapeMatrixText(epLabel(session.cursor)):(session.exit?'la calle':session.final?'— fin —':'elige un punto azul')}</b></span>
+    ${tp!=null?`<span>Potencia ahí: <b>${fmt(tp)} dBm</b></span>`:''}<span>Puntos: <b>${nodes.length}</b></span>
+    <span class="sp"></span>${currentView!=='tree'?`<button class="btn sm" onclick="toggleDock()">${dockOpen?'OCULTAR TRAZA':'VER TRAZA'}</button>`:''}<button class="btn sm" onclick="undoStep()">DESHACER</button><button class="btn sm dark${session.final?' pulse':''}" onclick="finishSession()">FINALIZAR TRAZABILIDAD</button><button class="btn sm red" onclick="cancelSession()">CANCELAR</button></div>
+    <div class="eb-row">${third}</div>`;
+}
+function applySessionMarks(){
+  document.body.classList.toggle('editing',!!session);
+  document.querySelectorAll('.tgt-ok,.tgt-no,.tgt-tail,.tgt-cur').forEach(el=>{el.classList.remove('tgt-ok','tgt-no','tgt-tail','tgt-cur');if(el.dataset.t0!==undefined){el.title=el.dataset.t0;}});
+  if(!session)return;
+  const ends=new Set(openEnds().map(e=>e.key)),first=session.newOrigin&&!session.steps.length;
+  document.querySelectorAll('[data-ep]').forEach(el=>{
+    const ep=EP.get(el.dataset.ep);if(!ep)return;
+    if(session.cursor&&ep.key===session.cursor.key){el.classList.add('tgt-cur');return;}
+    if(ends.has(ep.key)){el.classList.add('tgt-tail');return;}
+    if(el.dataset.t0===undefined)el.dataset.t0=el.title||'';
+    if(!session.cursor){el.classList.add('tgt-no');return;}
+    const r=validateStep(session.cursor,ep,{asOrigin:first,signal:session.signal});
+    if(r.ok)el.classList.add('tgt-ok');else{el.classList.add('tgt-no');el.title=r.msg;}
+  });
+}
+
+/* =================== ORQUESTA =================== */
+function redraw(){energy=computeEnergy();if(currentView==='rack')drawRackCables();else{clearOverlay();if(currentView==='dyn')drawDyn();}}
+function updateUI(){document.documentElement.style.setProperty('--eq',EQUIP_COLOR);if(!cabById(currentCabId))currentCabId=cabinets[0].id;sessionSanitize();energy=computeEnergy();torchSanitize();renderCabBar();renderCables();renderRackView();renderTreeView();if(currentView==='dyn')renderDyn();renderEditBar();renderDock();applySessionMarks();applyTorchMarks();renderTorchWin();renderCommLegend();requestAnimationFrame(()=>requestAnimationFrame(redraw));}
+function switchView(v){
+  if(currentView==='dyn'&&v!=='dyn')saveDynView();
+  if(torch.dir)setTorch(torch.dir);hideHoverTrace();
+  currentView=v;cancelLink();hideLineMenu();
+  [['rack','tRack','viewRack'],['dyn','tDyn','dynWrap'],['tree','tTree','viewTree']].forEach(([k,t,c])=>{$(t).classList.toggle('on',k===v);$(c).classList.toggle('hidden',k!==v);});
+  $('leftPanel').classList.toggle('hidden',v==='dyn'||v==='tree');
+  $('stage').style.overflow=v==='dyn'?'hidden':'auto';
+  if(v==='dyn'){renderDyn();restoreDynView();}renderEditBar();renderDock();applySessionMarks();setTimeout(redraw,60);
+}
+function openModal(){
+  syncAddModal();
+  $('eqCab').innerHTML=cabinets.map(c=>`<option value="${c.id}" ${c.id===(currentView==='tree'&&matrixCab!=='all'?matrixCab:currentCabId)?'selected':''}>${escapeMatrixText(c.nombre)} · ${cabUsed(c.id)}/${c.u}U</option>`).join('');
+  $('equipmentModal').classList.remove('hidden');
+}
+const closeModal=()=>$('equipmentModal').classList.add('hidden');
+function onCatalogoTipoChange(){
+  const sel=$('eqCatalogoTipo');
+  if(!sel||!sel.value)return;
+  const t=$('eqTipo').value, catKey=t==='SWITCH'?'switches':t.toLowerCase();
+  const list=(window.catalogTypes&&window.catalogTypes[catKey])||[];
+  const el=list.find(x=>String(x.id)===String(sel.value));
+  if(!el)return;
+  const p=el.propiedades||{};
+  $('eqNombre').value=el.nombre_id||p.codigo||`${t} 1`;
+  if(p.tamano&&$('eqTamano'))$('eqTamano').value=String(p.tamano);
+  if(t==='SPLITTER'){
+    const div=p.relacion_division||p.division||'1x8';
+    const r=parseInt(div.split('x')[1])||8;
+    if($('eqRatio'))$('eqRatio').value=String(r);
+    if(p.clase&&$('eqClase'))$('eqClase').value=p.clase;
+  }
+}
+
+async function cargarCatalogoParaTipo(catKey){
+  if(window.catalogTypes&&window.catalogTypes[catKey]&&window.catalogTypes[catKey].length)return window.catalogTypes[catKey];
+  try{
+    const res=await fetch('/api/tipos/'+catKey+'?proyecto_id=1');
+    if(res.ok){
+      const data=await res.json();
+      window.catalogTypes=window.catalogTypes||{};
+      window.catalogTypes[catKey]=data;
+      return data;
+    }
+  }catch(_){}
+  return (window.catalogTypes&&window.catalogTypes[catKey])||[];
+}
+
+function syncAddModal(){
+  const t=$('eqTipo').value,sp=t==='SPLITTER';
+  $('eqSplit').style.display=sp?'flex':'none';
+  if(!$('eqRatio').options.length)$('eqRatio').innerHTML=SPLIT_MODELS.map(n=>`<option value="${n}" ${n===8?'selected':''}>1:${n} · ${SPLIT_LOSS[n].toFixed(1)} dB</option>`).join('');
+  if(!$('eqEstado').options.length)$('eqEstado').innerHTML=ESTADOS.map(x=>`<option>${x}</option>`).join('');
+  if(sp&&(!$('eqNombre').value||/^Splitter (AF|AC) 1:\d+$/.test($('eqNombre').value)))$('eqNombre').value=splitName($('eqClase').value,$('eqRatio').value);
+
+  const catKey=t==='SWITCH'?'switches':t.toLowerCase();
+  cargarCatalogoParaTipo(catKey).then(list=>{
+    const sel=$('eqCatalogoTipo');
+    if(!sel)return;
+    if(list&&list.length){
+      sel.innerHTML='<option value="">-- Seleccionar plantilla de ' + t + ' (' + list.length + ') --</option>'
+        + list.map(item=>{
+          const p=item.propiedades||{};
+          let det='';
+          if(t==='OLT'){
+            det=` (${p.puertos_pon||8} PON, ${p.puertos_sfp||2} SFP · ${p.tamano||1}U)`;
+          } else if(t==='SWITCH'||t==='ODF'){
+            det=` (${p.puertos||24}P · ${p.tamano||1}U)`;
+          } else if(t==='SPLITTER'){
+            det=` (${p.relacion_division||p.division||'1x8'})`;
+          }
+          return `<option value="${item.id}">${escapeMatrixText(item.nombre_id||p.codigo||`Tipo #${item.id}`)}${det}</option>`;
+        }).join('');
+      $('eqCatalogoGroup').style.display='block';
+    } else {
+      sel.innerHTML='<option value="">(No hay plantillas de ' + t + ' en Tipos de Objetos)</option>';
+      $('eqCatalogoGroup').style.display='block';
+    }
+  });
+}
+function handleSaveEquipment(e){
+  e.preventDefault();
+  const cabId=$('eqCab').value,cab=cabById(cabId),size=parseInt($('eqTamano').value);
+  if(cabUsed(cabId)+size>cab.u){toast(`${cab.nombre} no tiene espacio: ${cab.u-cabUsed(cabId)}U libres y el equipo necesita ${size}U. Elige otro gabinete.`,'err');return;}
+  const catTipoId = $('eqCatalogoTipo') && $('eqCatalogoTipo').value ? Number($('eqCatalogoTipo').value) : null;
+  const tipo=$('eqTipo').value,ne={id:Date.now(),cabId,tipo,tipo_id:catTipoId,nombre:$('eqNombre').value,tamano:size,faceBExpanded:false,etiqueta:$('eqEtiqueta').value.trim(),estado:$('eqEstado').value};
+  if(tipo==='SPLITTER'){ne.clase=$('eqClase').value;ne.ratio=parseInt($('eqRatio').value);ne.loss=null;ne.nota='';}
+  equipmentData.push(ne);
+  currentCabId=cabId;updateUI();closeModal();$('equipmentForm').reset();
+}
+/* ---- modales dinámicos ---- */
+const closeDynModal=()=>{const m=$('dynModal');if(m)m.remove();};
+function openDynModal(html){closeDynModal();const m=document.createElement('div');m.id='dynModal';m.className='ov';m.style.zIndex='400';m.innerHTML=html;document.body.appendChild(m);m.addEventListener('mousedown',e=>{if(e.target===m)closeDynModal();});return m;}
+function askConfirm(title,text,okLabel,cb){
+  openDynModal(`<div class="modal" style="width:430px"><div class="sh">${escapeMatrixText(title)}</div><div style="padding:14px;font-size:11.5px;line-height:1.6">${text}</div><div class="ft"><button class="btn" id="dmNo">CANCELAR</button><button class="btn red" id="dmOk">${okLabel}</button></div></div>`);
+  $('dmNo').onclick=closeDynModal;$('dmOk').onclick=()=>{closeDynModal();cb();};
+}
+function askSelect(title,label,opts,noteFn,okLabel,cb){
+  openDynModal(`<div class="modal" style="width:450px"><div class="sh">${escapeMatrixText(title)}</div><div style="padding:14px;font-size:11.5px;display:flex;flex-direction:column;gap:8px"><label><b>${label}</b></label><select id="dmSel" style="border:1px solid #000;padding:7px">${opts.map(o=>`<option value="${o.v}">${escapeMatrixText(o.t)}</option>`).join('')}</select><div id="dmNote" style="min-height:30px;font-size:10.5px;line-height:1.5"></div></div><div class="ft"><button class="btn" id="dmNo">CANCELAR</button><button class="btn dark" id="dmOk">${okLabel}</button></div></div>`);
+  const upd=()=>{$('dmNote').innerHTML=noteFn?noteFn($('dmSel').value):'';};$('dmSel').onchange=upd;upd();
+  $('dmNo').onclick=closeDynModal;$('dmOk').onclick=()=>{const v=$('dmSel').value;closeDynModal();cb(v);};
+}
+/* ---- potencia de salida por puerto (PON / SFP) ---- */
+function powerPorts(eq){
+  const o=[];
+  if(eq.tipo==='OLT'){
+    const nPon=Math.max(1,Number(eq.pon)||8),nSfp=Number.isFinite(Number(eq.sfp))?Number(eq.sfp):2;
+    for(let i=1;i<=nPon;i++)o.push(mkEp(eq.id,'OLT',`PON ${i}`));
+    for(let i=1;i<=nSfp;i++)o.push(mkEp(eq.id,'OLT',`SFP+ ${i}`));
+  }
+  else if(eq.tipo==='SWITCH'){for(let i=1;i<=4;i++)o.push(mkEp(eq.id,'SWITCH',`SFP+ ${i}`));}
+  return o;
+}
+function openEditModal(id){
+  const eq=eqById(id);if(!eq)return;const esc=escapeMatrixText;
+  const ports=powerPorts(eq);
+  const sp=eq.tipo==='SPLITTER';
+  const isOlt=eq.tipo==='OLT';
+  const splitHtml=sp?`<div class="ed-sec"><b>Splitter</b>
+    <div><label>Clase</label><select id="edClase">${Object.entries(SPLIT_CLASS).map(([k,v])=>`<option value="${k}" ${eq.clase===k?'selected':''}>${v}</option>`).join('')}</select></div>
+    <div><label>Modelo (balanceado)</label><select id="edRatio">${SPLIT_MODELS.map(n=>`<option value="${n}" ${eq.ratio===n?'selected':''}>1:${n} · ${SPLIT_LOSS[n].toFixed(1)} dB predefinidos</option>`).join('')}</select></div>
+    <div><label>Atenuación / pérdida (dB) <small id="edLossHint"></small></label><div style="display:flex;gap:6px"><input id="edLoss" type="number" step="0.1" min="0" max="40" value="${splitLoss(eq.id)}" style="flex:1"><button type="button" class="btn sm" id="edLossReset">RESTAURAR</button></div></div>
+    <div><label>Nota / observaciones</label><textarea id="edNota" rows="2" style="border:1px solid #000;padding:6px;font:inherit">${esc(eq.nota||'')}</textarea></div></div>`:'';
+  const oltHtml=isOlt?`<div class="ed-sec"><b>Plantilla / Tipo de OLT</b>
+    <div><label>Tipo de OLT (Tipos de Objetos)</label>
+      <select id="edOltTipo" style="width:100%;border:1px solid #000;padding:6px;font-size:11px;">
+        <option value="">(Cargando tipos de OLT...)</option>
+      </select>
+    </div>
+  </div>`:'';
+  const pwHtml=ports.length?`<div class="ed-sec"><b>Potencia de salida (dBm)</b><small style="color:#555">TX con la que cada puerto inicia una trazabilidad (−40 a +10 dBm).</small>${ports.map(ep=>`<label class="pwr-row"><b>${esc(ep.port)}</b><span>${portInfo(ep).kind==='PON'?'PON · acceso':'SFP · enlace'}</span><input type="number" step="0.1" min="-40" max="10" data-k="${ep.key}" value="${getTx(ep)}"><i>dBm</i></label>`).join('')}</div>`:'';
+  openDynModal(`<div class="modal" style="width:470px;max-height:90vh;overflow:auto"><h2><span>✎ Editar · ${esc(eq.nombre)}</span><span style="cursor:pointer" onclick="closeDynModal()">✕</span></h2><div class="bd" style="gap:10px">
+    <div><label>Nombre</label><input id="edNombre" value="${esc(eq.nombre)}"></div>
+    <div><label>Etiqueta</label><input id="edEtiqueta" value="${esc(eq.etiqueta||'')}" placeholder="Ej. Nodo Norte"></div>
+    <div><label>Estado</label><select id="edEstado">${ESTADOS.map(x=>`<option ${eq.estado===x?'selected':''}>${x}</option>`).join('')}</select></div>
+    ${oltHtml}${splitHtml}${pwHtml}</div><div class="ft"><button class="btn" id="edNo">CANCELAR</button><button class="btn dark" id="edOk">GUARDAR</button></div></div>`);
+  if(isOlt){
+    cargarCatalogoParaTipo('olt').then(list=>{
+      const sel=$('edOltTipo');
+      if(!sel)return;
+      const curTipoId = eq.tipo_id || eq.mapoltTipoId;
+      if(list&&list.length){
+        sel.innerHTML=list.map(item=>{
+          const p=item.propiedades||{};
+          const selAttr=(String(item.id)===String(curTipoId))?'selected':'';
+          const det=` (${p.puertos_pon||8} PON, ${p.puertos_sfp!==undefined?p.puertos_sfp:2} SFP · ${p.tamano||1}U)`;
+          return `<option value="${item.id}" ${selAttr}>${escapeMatrixText(item.nombre_id||p.codigo||('Tipo #'+item.id))}${det}</option>`;
+        }).join('');
+      } else {
+        sel.innerHTML='<option value="">(No hay plantillas de OLT en catálogo)</option>';
+      }
+    });
+  }
+  if(sp){
+    const hint=()=>{$('edLossHint').textContent=`(predefinido 1:${$('edRatio').value} = ${SPLIT_LOSS[$('edRatio').value].toFixed(1)} dB)`;};
+    hint();$('edRatio').onchange=()=>{$('edLoss').value=SPLIT_LOSS[$('edRatio').value];hint();};
+    $('edLossReset').onclick=()=>{$('edLoss').value=SPLIT_LOSS[$('edRatio').value];};
+  }
+  $('edNo').onclick=closeDynModal;
+  $('edOk').onclick=async ()=>{
+    const nombre=$('edNombre').value.trim();if(!nombre){toast('El nombre no puede estar vacío.','err');return;}
+    if(sp){
+      const ratio=parseInt($('edRatio').value),clase=$('edClase').value,loss=parseFloat($('edLoss').value);
+      if(isNaN(loss)||loss<0||loss>40){toast('La atenuación debe estar entre 0 y 40 dB.','err');return;}
+      const maxOut=Math.max(0,...connections.flatMap(c=>[c.from,c.to]).filter(e=>e.type==='SPLITTER'&&String(e.eqId)===String(eq.id)&&/^OUT/.test(e.port)).map(e=>+String(e.port).replace(/\D/g,'')));
+      if(ratio<maxOut){toast(`No puedes bajar a 1:${ratio}: la salida OUT ${maxOut} está conectada.`,'err');return;}
+      const inC=connOf(mkEp(eq.id,'SPLITTER','IN'));
+      if(clase==='AC'&&inC){const o=inC.from.key===`${eq.id}|SPLITTER|-|IN`?inC.to:inC.from;if(portInfo(o).kind==='PON'){toast('Un splitter con una PON conectada directo debe ser AF; desconecta la PON para cambiarlo a AC.','err');return;}}
+      eq.ratio=ratio;eq.clase=clase;eq.loss=Math.abs(loss-SPLIT_LOSS[ratio])<1e-9?null:loss;eq.nota=$('edNota').value.trim();
+    }
+    document.querySelectorAll('#dynModal input[data-k]').forEach(i=>{const v=parseFloat(i.value);if(!isNaN(v)&&v>=-40&&v<=10)originTx[i.dataset.k]=v;});
+    eq.nombre=nombre;eq.etiqueta=$('edEtiqueta').value.trim();eq.estado=$('edEstado').value;
+
+    let nuevoTipoId = null;
+    if(isOlt && $('edOltTipo') && $('edOltTipo').value){
+      const elegido = Number($('edOltTipo').value);
+      if(elegido && elegido !== Number(eq.tipo_id || eq.mapoltTipoId)){
+        // El servidor decide primero: si rechaza (puertos conectados incompatibles) no se cambia nada.
+        const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
+        if(popId && window.parent && window.parent.fetch){
+          try{
+            const r = await window.parent.fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
+              method: 'PATCH',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ tipo_id: elegido })
+            });
+            if(!r.ok){
+              const d = await r.json().catch(()=>({}));
+              toast(d.mensaje_es || d.detail || 'No se pudo cambiar el tipo de OLT.','err');
+              return;
+            }
+          }catch(err){ toast('No se pudo cambiar el tipo de OLT: '+err.message,'err'); return; }
+        }
+        nuevoTipoId = elegido;
+        eq.tipo_id = elegido;
+        eq.mapoltTipoId = elegido;
+        const list=(window.catalogTypes&&window.catalogTypes['olt'])||[];
+        const tObj=list.find(x=>Number(x.id)===elegido);
+        if(tObj){
+          const p=tObj.propiedades||{};
+          eq.tamano=Number(p.tamano||1);
+          eq.formato=p.formato||(eq.tamano>1?'modular':'compacto');
+          eq.slots_detalle=p.slots_detalle||null;
+          eq.slots=Number(p.slots)||(Array.isArray(p.slots_detalle)?p.slots_detalle.length:1);
+          eq.pon=Number(p.puertos_pon)||(eq.slots_detalle?eq.slots_detalle.reduce((a,b)=>a+(Number(b.puertos)||0),0):8);
+          eq.sfp=p.puertos_sfp!==undefined?Number(p.puertos_sfp):2;
+          eq.rj45=p.puertos_rj45_datos!==undefined?Number(p.puertos_rj45_datos):0;
+          eq.mgmt=p.puerto_mgmt!==undefined?Boolean(p.puerto_mgmt):true;
+          eq.console=p.puerto_console!==undefined?Boolean(p.puerto_console):true;
+        }
+      }
+    }
+
+    // Persistir nombre/etiqueta/estado si estamos en MapOLT
+    if(window.parent && window.parent.fetch){
+      const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
+      if(popId && eq.id){
+        try{
+          await window.parent.fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ nombre: eq.nombre, etiqueta: eq.etiqueta, estado: eq.estado })
+          });
+        }catch(err){ console.warn('Error al persistir cambios del equipo:', err); }
+      }
+    }
+
+    closeDynModal();updateUI();toast(`${nombre} actualizado.`);
+  };
+}
+const openPowerModal=openEditModal;
+/* ---- gabinetes ---- */
+function openCabModal(id){
+  const ed=id?cabById(id):null,esc=escapeMatrixText;
+  const m=openDynModal(`<div class="modal" style="width:450px"><h2><span>${ed?'Editar gabinete':'Nuevo gabinete'}</span><span style="cursor:pointer" onclick="closeDynModal()">✕</span></h2><div class="bd">
+    <div><label>Nombre</label><input id="cbNombre" value="${esc(ed?ed.nombre:'Gabinete '+(cabinets.length+1))}"></div>
+    <div><label>Tipo de gabinete</label><select id="cbTipo">${CAB_CATALOG.map(t=>`<option value="${esc(t.tipo)}">${esc(t.tipo)}</option>`).join('')}<option value="__c">Personalizado…</option></select><input id="cbTipoC" placeholder="Nombre del tipo" style="display:none;margin-top:6px"></div>
+    <div><label>Tamaño (U)</label><select id="cbU"></select><input id="cbUC" type="number" min="1" max="60" placeholder="Número de U" style="display:none;margin-top:6px"></div></div>
+    <div class="ft"><button class="btn" id="cbNo">CANCELAR</button><button class="btn dark" id="cbOk">GUARDAR</button></div></div>`);
+  const fill=()=>{const t=CAB_CATALOG.find(x=>x.tipo===$('cbTipo').value),sizes=t?t.sizes:[12];
+    $('cbU').innerHTML=sizes.map(u=>`<option value="${u}">${u}U</option>`).join('')+'<option value="__o">Otro tamaño…</option>';
+    $('cbTipoC').style.display=$('cbTipo').value==='__c'?'':'none';$('cbUC').style.display='none';};
+  $('cbTipo').onchange=fill;fill();
+  $('cbU').onchange=()=>{$('cbUC').style.display=$('cbU').value==='__o'?'':'none';};
+  if(ed){const known=CAB_CATALOG.find(x=>x.tipo===ed.tipo);if(known){$('cbTipo').value=ed.tipo;fill();}else{$('cbTipo').value='__c';fill();$('cbTipoC').value=ed.tipo;}
+    if([...$('cbU').options].some(o=>o.value===String(ed.u)))$('cbU').value=String(ed.u);else{$('cbU').value='__o';$('cbUC').style.display='';$('cbUC').value=ed.u;}}
+  $('cbNo').onclick=closeDynModal;
+  $('cbOk').onclick=()=>{
+    const nombre=$('cbNombre').value.trim();if(!nombre){toast('Escribe un nombre para el gabinete.','err');return;}
+    const tipo=$('cbTipo').value==='__c'?($('cbTipoC').value.trim()||'Gabinete'):$('cbTipo').value;
+    const u=$('cbU').value==='__o'?parseInt($('cbUC').value):parseInt($('cbU').value);
+    if(!(u>=1&&u<=60)){toast('Indica un tamaño válido en U (1–60).','err');return;}
+    if(ed){if(u<cabUsed(ed.id)){toast(`${ed.nombre} tiene ${cabUsed(ed.id)}U instaladas; no puedes reducirlo a ${u}U.`,'err');return;}ed.nombre=nombre;ed.tipo=tipo;ed.u=u;}
+    else{const nc={id:'g'+Date.now(),nombre,tipo,u};cabinets.push(nc);currentCabId=nc.id;}
+    closeDynModal();updateUI();toast(ed?'Gabinete actualizado.':`Gabinete "${nombre}" creado (${u}U).`);
+  };
+}
+function deleteCabinet(id){
+  const cab=cabById(id);if(!cab)return;
+  if(cabinets.length<=1){toast('Debe existir al menos un gabinete.','err');return;}
+  const ne=eqsOf(id).length,nc=cables.filter(k=>k.cabId===id).length;
+  if(ne||nc){toast(`No se puede eliminar ${cab.nombre}: tiene ${ne} equipo(s) y ${nc} cable(s). Muévelos primero (⇄).`,'err');return;}
+  askConfirm('Eliminar gabinete',`¿Eliminar <b>${escapeMatrixText(cab.nombre)}</b>? Está vacío.`,'ELIMINAR',()=>{
+    cabinets=cabinets.filter(c=>c.id!==id);if(currentCabId===id)currentCabId=cabinets[0].id;if(matrixCab===id)matrixCab='all';if(dynCab===id)dynCab='all';updateUI();toast('Gabinete eliminado.');});
+}
+/* ---- cables ---- */
+function openCableModal(){
+  const esc=escapeMatrixText;
+  openDynModal(`<div class="modal" style="width:450px"><h2><span>Nuevo cable de entrada</span><span style="cursor:pointer" onclick="closeDynModal()">✕</span></h2><div class="bd">
+    <div><label>Nombre</label><input id="kNombre" value="Cable ${cables.length+1}"></div>
+    <div><label>Número de hilos</label><select id="kHilos">${CABLE_SIZES.map(n=>`<option value="${n}" ${n===12?'selected':''}>${n} hilos</option>`).join('')}</select></div>
+    <div><label>Gabinete al que llega</label><select id="kCab">${cabinets.map(c=>`<option value="${c.id}" ${c.id===(currentView==='tree'&&matrixCab!=='all'?matrixCab:currentCabId)?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></div></div>
+    <div class="ft"><button class="btn" id="kNo">CANCELAR</button><button class="btn dark" id="kOk">CREAR CABLE</button></div></div>`);
+  $('kNo').onclick=closeDynModal;
+  $('kOk').onclick=()=>{const nombre=$('kNombre').value.trim();if(!nombre){toast('Escribe un nombre para el cable.','err');return;}
+    if(cables.some(k=>k.nombre.toLowerCase()===nombre.toLowerCase())){toast('Ya existe un cable con ese nombre.','err');return;}
+    const k={id:'K'+Date.now(),nombre,hilos:parseInt($('kHilos').value),cabId:$('kCab').value,sub:'Entrada'};
+    cables.push(k);currentCabId=k.cabId;currentCableId=k.id;matrixOpenPanels.add('cable-'+k.id);closeDynModal();updateUI();toast(`Cable "${nombre}" creado (${k.hilos} hilos).`);};
+}
+function moveCable(id){
+  const k=cableById(id);if(!k)return;
+  const dests=cabinets.filter(c=>c.id!==k.cabId);if(!dests.length){toast('Crea otro gabinete para poder mover el cable.','err');return;}
+  askSelect(`Mover ${k.nombre}`,'Gabinete destino',dests.map(c=>({v:c.id,t:c.nombre})),()=>`Las conexiones del cable se mantienen; las que lleguen a equipos de otro gabinete se verán como enlaces entre gabinetes.`,'MOVER',v=>{
+    k.cabId=v;currentCabId=v;currentCableId=k.id;updateUI();toast(`${k.nombre} ahora entra a ${cabNameOf(v)}.`);});
+}
+function deleteCable(id){
+  const k=cableById(id);if(!k)return;
+  const n=cableUsedCount(k);if(n){toast(`${k.nombre} tiene ${n} hilo(s) conectado(s). Desconéctalos primero.`,'err');return;}
+  askConfirm('Eliminar cable',`¿Eliminar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos)?`,'ELIMINAR',()=>{cables=cables.filter(x=>x.id!==id);updateUI();toast('Cable eliminado.');});
+}
+/* ---- equipos: mover / eliminar ---- */
+function attachedCables(eq){
+  const out=new Map();
+  connections.forEach(c=>{[[c.from,c.to],[c.to,c.from]].forEach(([a,b])=>{if(String(a.eqId)===String(eq.id)&&b.type==='CABLE'){const k=cableById(b.eqId);if(k)out.set(k.id,k);}});});
+  return[...out.values()];
+}
+function cableOtherUsers(k,eq){
+  const names=new Set();
+  connections.forEach(c=>{[[c.from,c.to],[c.to,c.from]].forEach(([a,b])=>{if(a.type==='CABLE'&&String(a.eqId)===String(k.id)&&b.type!=='CABLE'&&String(b.eqId)!==String(eq.id)){const e=eqOf(b);if(e)names.add(e.nombre);}});});
+  return[...names];
+}
+function moveEquipment(id){
+  if(session){toast('Finaliza la trazabilidad en curso antes de mover equipos.','err');return;}
+  const eq=equipmentData.find(e=>String(e.id)===String(id));if(!eq)return;
+  const dests=cabinets.filter(c=>c.id!==eq.cabId);
+  if(!dests.length){toast('Crea otro gabinete para poder mover equipos.','err');return;}
+  const cs=attachedCables(eq);
+  askSelect(`Mover ${eq.nombre}`,'Gabinete destino',dests.map(c=>({v:c.id,t:`${c.nombre} · ${cabUsed(c.id)}/${c.u}U`})),v=>{
+    const d=cabById(v),free=d.u-cabUsed(v),ex=eq.tamano-free;
+    const moved=cs.filter(k=>k.cabId!==v&&!cableOtherUsers(k,eq).length),stay=cs.filter(k=>k.cabId!==v&&cableOtherUsers(k,eq).length);
+    return (ex>0?`<span style="color:#b91c1c"><b>⚠ Sin espacio suficiente:</b> quedará excedido por ${ex}U; se coloca igual.</span><br>`:`Espacio libre en destino: ${free}U.<br>`)+
+      (moved.length?`Se moverán también los cables: <b>${moved.map(k=>escapeMatrixText(k.nombre)).join(', ')}</b>.`:'No hay cables que mover con este equipo.')+(stay.length?`<br><span style="color:#92400e"><b>Cable compartido:</b> ${stay.map(k=>`${escapeMatrixText(k.nombre)} (también conecta con ${cableOtherUsers(k,eq).map(escapeMatrixText).join(', ')})`).join('; ')} se queda en su gabinete; esos hilos pasan a ser enlaces entre gabinetes.</span>`:'');
+  },'MOVER',v=>{
+    const moved=cs.filter(k=>k.cabId!==v&&!cableOtherUsers(k,eq).length);
+    eq.cabId=v;moved.forEach(k=>{k.cabId=v;});
+    currentCabId=v;if(matrixCab!=='all')matrixCab=v;if(moved.length)currentCableId=moved[0].id;
+    updateUI();
+    const over=cabUsed(v)>cabById(v).u;
+    toast(`${eq.nombre} movido a ${cabNameOf(v)}${moved.length?` junto con ${moved.length} cable(s)`:''}${over?` · ⚠ excede ${cabUsed(v)-cabById(v).u}U`:''}.`,over?'err':'ok');
+  });
+}
+function deleteEquipment(id){
+  if(session){toast('Finaliza la trazabilidad en curso antes de eliminar equipos.','err');return;}
+  const eq=equipmentData.find(e=>String(e.id)===String(id));if(!eq)return;
+  const n=connections.filter(c=>String(c.from.eqId)===String(eq.id)||String(c.to.eqId)===String(eq.id)).length;
+  if(n){toast(`${eq.nombre} tiene ${n} conexión(es). Desconéctalas primero (clic sobre la línea).`,'err');return;}
+  askConfirm('Eliminar equipo',`¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b> de ${escapeMatrixText(cabNameOf(eq.cabId))}?`,'ELIMINAR',()=>{
+    equipmentData=equipmentData.filter(e=>e.id!==eq.id);delete dyn.layout[String(eq.id)];matrixOpenPanels.delete(String(eq.id));updateUI();toast('Equipo eliminado.');});
+}
+window.addEventListener('resize',redraw);
+/* ===== PULSO DE LUZ ÚNICO (VER COMUNICACIÓN y linternas) =====
+   Un pulso corto que SALE DEL ORIGEN de cada trazabilidad y recorre la cadena hasta el final (solo ida, sin regresar).
+   Todas las cadenas salen a la vez y el ciclo se repite cada 1.5 s. Un solo requestAnimationFrame, solo mientras algo está encendido. */
+const PULSE_SPEED=300,PULSE_GAP=1500,PULSE_LEN=26;   // px/s · ms · px
+let commOn=false;const light={raf:0};
+const partnerOfEp=ep=>ep.type==='ODF'?oppFace(ep):(ep.type==='SPLITTER'&&/^OUT/.test(String(ep.port))?mkEp(ep.eqId,'SPLITTER','IN'):null);
+/* todos los tramos con señal, en orden de recorrido: {cid,src,dst,parent,root} (root = conexión de origen de la cadena) */
+function pulseItems(){
+  if(pulseItems.e===energy&&pulseItems.c)return pulseItems.c;
+  const items=[],by=new Map();
+  energy.forEach((en,cid)=>{const it={cid,src:en.start.key,dst:en.end.key,parent:null,root:cid,off:0,len:0};by.set(cid,it);items.push(it);});
+  items.forEach(it=>{const c=connections.find(x=>x.id===it.cid);if(c&&!c.origin){const pr=partnerOfEp(EP.get(it.src)),pc=pr&&connOf(pr);if(pc&&by.has(pc.id))it.parent=pc.id;}});
+  items.forEach(it=>{let r=it,g=0;while(r.parent!=null&&by.has(r.parent)&&g++<200)r=by.get(r.parent);it.root=r.cid;});
+  pulseItems.e=energy;pulseItems.c=items;return items;
+}
+const lenOfEl=el=>{if(!el._len)el._len=el.getTotalLength();return el._len;};
+function frameLight(t,items,sel){
+  const els=new Map();document.querySelectorAll(sel).forEach(el=>{if(!el.closest('.hidden'))els.set(+el.dataset.cid,el);});
+  if(!els.size)return;
+  const by=new Map(items.map(i=>[i.cid,i]));
+  items.forEach(i=>{const el=els.get(i.cid);i.len=el?lenOfEl(el):0;});
+  const offOf=(i,g=0)=>{const pr=i.parent!=null&&by.get(i.parent);return pr&&g<200?offOf(pr,g+1)+pr.len:0;};
+  let total=0;items.forEach(i=>{i.off=offOf(i);total=Math.max(total,i.off+i.len);});
+  const v=PULSE_SPEED/1000,dur=total/v,tc=t%(dur+PULSE_GAP);
+  items.forEach(i=>{const el=els.get(i.cid);if(!el)return;
+    const s=v*tc-i.off,rev=el.dataset.rev==='1';let vis=false;
+    if(tc<dur&&s>=0&&s<=i.len+PULSE_LEN){vis=true;el.style.strokeDashoffset=rev?(s-i.len):(PULSE_LEN-s);}
+    el.style.visibility=vis?'visible':'hidden';});
+}
+function lightTick(t){
+  if(!commOn){light.raf=0;return;}
+  if(commOn)frameLight(t,pulseItems(),'path.sw');
+  light.raf=requestAnimationFrame(lightTick);
+}
+const lightEnsure=()=>{if(commOn&&!light.raf)light.raf=requestAnimationFrame(lightTick);};
+function buildPulse(){}   // (compatibilidad: ya no hace falta precalcular)
+function renderCommLegend(){
+  let w=$('commLegend');if(!w){w=document.createElement('div');w.id='commLegend';document.body.appendChild(w);}
+  if(!commOn){w.classList.add('hidden');return;}
+  const roots=[...new Set(pulseItems().map(i=>i.root))],rows=roots.map(r=>chainDirection(r)).filter(Boolean);
+  w.classList.remove('hidden');
+  w.innerHTML=`<div class="cl-h">COMUNICACIÓN · sentido de cada trazabilidad</div>${rows.length?rows.map(d=>`<div class="cl-r"><span class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</span><span class="cl-t">${escapeMatrixText(d.origin)} → ${escapeMatrixText(d.end)}</span></div>`).join(''):'<div class="cl-r"><span class="cl-t">Sin trazabilidades con señal.</span></div>'}`;
+}
+function toggleComm(){
+  commOn=!commOn;const b=$('animToggle');
+  b.textContent=commOn?'VER COMUNICACIÓN ✓':'VER COMUNICACIÓN';b.classList.toggle('dark',commOn);
+  renderCommLegend();redraw();lightEnsure();
+}
+function editOltSlot(eqId, slotIdx){
+  const eq = equipmentData.find(e => Number(e.id) === Number(eqId));
+  if(!eq) return;
+  const slots = (eq.slots_detalle && eq.slots_detalle.length) ? eq.slots_detalle : [
+    { slot: 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 },
+    { slot: 2, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 }
+  ];
+  const s = slots[slotIdx] || { slot: slotIdx + 1, tarjeta: 'GTGH 16P', puertos: 16, indice: 1 };
+  const sNum = s.slot !== undefined ? s.slot : (slotIdx + 1);
+
+  const prevModal = $('editSlotModal');
+  if(prevModal) prevModal.remove();
+
+  const m = document.createElement('div');
+  m.id = 'editSlotModal';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:9999;display:flex;align-items:center;justify-content:center;';
+  m.innerHTML = `
+    <div style="background:#fff;border:2px solid #000;box-shadow:8px 8px 0 rgba(0,0,0,0.4);width:320px;padding:16px;">
+      <h3 style="font-size:13px;font-weight:700;margin-bottom:12px;border-bottom:1px solid #ddd;padding-bottom:6px;">Editar Propiedades Slot ${sNum}</h3>
+      <div style="margin-bottom:10px;">
+        <label style="display:block;font-size:10px;font-weight:700;color:#555;margin-bottom:3px;">Tarjeta / Modelo:</label>
+        <input type="text" id="slotTarjetaInput" value="${escapeMatrixText(s.tarjeta || 'GTGH 16P')}" style="width:100%;border:1px solid #000;padding:5px 7px;font-size:11px;">
+      </div>
+      <div style="margin-bottom:10px;">
+        <label style="display:block;font-size:10px;font-weight:700;color:#555;margin-bottom:3px;">Puertos PON del Slot:</label>
+        <input type="number" id="slotPuertosInput" value="${s.puertos !== undefined ? s.puertos : 16}" min="0" max="64" style="width:100%;border:1px solid #000;padding:5px 7px;font-size:11px;">
+      </div>
+      <div style="margin-bottom:14px;">
+        <label style="display:block;font-size:10px;font-weight:700;color:#555;margin-bottom:3px;">Potencia TX estándar (dBm):</label>
+        <input type="number" id="slotPotenciaInput" step="0.1" value="${s.potencia !== undefined ? s.potencia : 6}" style="width:100%;border:1px solid #000;padding:5px 7px;font-size:11px;">
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="btn sm" onclick="$('editSlotModal').remove()">Cancelar</button>
+        <button class="btn sm dark" id="btnGuardarSlot">Guardar Slot</button>
+      </div>
+    </div>`;
+  document.body.appendChild(m);
+
+  $('btnGuardarSlot').onclick = async () => {
+    const nuevaTarjeta = ($('slotTarjetaInput').value || '').trim() || 'Vacío';
+    const nuevosPuertos = Math.max(0, parseInt($('slotPuertosInput').value, 10) || 0);
+    const nuevaPotencia = parseFloat($('slotPotenciaInput').value) || 6;
+
+    s.tarjeta = nuevaTarjeta;
+    s.puertos = nuevosPuertos;
+    s.potencia = nuevaPotencia;
+    slots[slotIdx] = s;
+    eq.slots_detalle = slots;
+
+    // Recalcular el total de PON del equipo
+    let suma = 0;
+    slots.forEach(x => { suma += (Number(x.puertos) || 0); });
+    eq.pon = suma;
+
+    // Persistir si estamos bajo el puente MapOLT
+    if(window.parent && window.parent.fetch){
+      const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
+      if(popId && eq.id){
+        try{
+          await window.parent.fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slots_detalle: slots })
+          });
+        }catch(err){ console.warn('No se pudo sincronizar el slot con el backend:', err); }
+      }
+    }
+
+    $('editSlotModal').remove();
+    updateUI();
+    toast(`Slot ${sNum} actualizado: ${nuevaTarjeta} (${nuevosPuertos} PON)`);
+  };
+}
+
+['eqTipo','eqClase','eqRatio'].forEach(id=>$(id).addEventListener('change',()=>{if(id!=='eqTipo'&&$('eqTipo').value==='SPLITTER')$('eqNombre').value=splitName($('eqClase').value,$('eqRatio').value);syncAddModal();}));
+window.onload=()=>{switchView('rack');updateUI();};
+
+
+// --- ADAPTADOR MAPOLT NATIVO ---
+(function () {
+  'use strict';
+
+  function post(type, payload, requestId) {
+    if (typeof window.__v25DespachadorNativo === 'function') {
+      window.__v25DespachadorNativo(type, payload, requestId);
+    }
+  }
+
+  function portLabel(port) {
+    return String(port.etiqueta || `${port.direccion || 'PORT'} ${port.puerto_no || port.numero || ''}`).trim();
+  }
+
+  function deviceType(device) {
+    const type = String(device.tipo || device.clase || '').toLowerCase();
+    if (type === 'switches' || type === 'switch') return 'SWITCH';
+    if (type === 'olt') return 'OLT';
+    if (type === 'odf') return 'ODF';
+    return 'SPLITTER';
+  }
+
+  /* ── Traducción extremo del HTML v25 → IDs reales de Map OLT ───────────────
+     El HTML v25 vuelve a crear sus extremos con `mkEp(...)` cada vez que se
+     redibuja (y lo hace SIN el `extra` que traía el puente). Por eso los IDs no
+     se pueden leer de `ep.extra`: se resuelven aquí, contra los puertos y los
+     hilos que devolvió el servidor, usando la etiqueta que pinta el v25
+     («PON 1», «SFP+ 1», «OUT 2», «Hilo 7», «ODF 3 cara A»…).
+     Sin esto, el POST viajaba con `from/to` vacíos y el backend guardaba 0.  */
+  function normalizar(texto) {
+    return String(texto == null ? '' : texto)
+      .trim().toUpperCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ');
+  }
+
+  function digitoNumero(texto) {
+    const digitos = String(texto == null ? '' : texto).replace(/\D+/g, '');
+    return digitos ? Number(digitos) : 0;
+  }
+
+  let puertosPorEquipo = new Map();   // equipoId -> [puerto, ...] en orden de creación
+  let fibrasPorCable = new Map();     // cableId -> [{ n, fibraId, extremo }, ...]
+  let etiquetasPorEquipo = new Map(); // equipoId -> Map(etiqueta normalizada -> puertoId)
+  let tiposPorId = new Map();         // tipo_id -> tipo del catálogo (con sus propiedades)
+
+  function construirIndices(ports, fibers) {
+    puertosPorEquipo = new Map();
+    ports.forEach((port) => {
+      const equipoId = Number(port.dispositivo_id);
+      if (!equipoId) return;
+      if (!puertosPorEquipo.has(equipoId)) puertosPorEquipo.set(equipoId, []);
+      puertosPorEquipo.get(equipoId).push(port);
+    });
+    puertosPorEquipo.forEach((lista) => lista.sort(
+      (a, b) => (Number(a.id) || 0) - (Number(b.id) || 0),
+    ));
+
+    fibrasPorCable = new Map();
+    fibers.forEach((fiber) => {
+      const cableId = Number(fiber.cable_id);
+      const fibraId = Number(fiber.fibra_id);
+      if (!cableId || !fibraId) return;
+      if (!fibrasPorCable.has(cableId)) fibrasPorCable.set(cableId, []);
+      const lista = fibrasPorCable.get(cableId);
+      lista.push({
+        n: Number(fiber.hilo_global_no || fiber.global || lista.length + 1),
+        fibraId,
+        extremo: fiber.extremo || null,
+      });
+    });
+  }
+
+  /** Puerto real que corresponde a la etiqueta que pinta el HTML v25. */
+  function puertoIdDe(ep) {
+    const lista = puertosPorEquipo.get(Number(ep.eqId)) || [];
+    if (!lista.length) return null;
+    const tipo = String(ep.type || '').toUpperCase();
+    const texto = normalizar(ep.port);
+    // Primero, el mapa exacto que se armó con las etiquetas del propio equipo
+    // (sirve para cualquier preset: 4 PON, 16 PON, 48 puertos de ODF…).
+    const mapa = etiquetasPorEquipo.get(Number(ep.eqId));
+    const delMapa = mapa && mapa.get(String(texto));
+    if (delMapa) return delMapa;
+    const porNumero = (n) => lista.find((p) => Number(p.puerto_no) === Number(n));
+    const porIndice = (n) => (n >= 1 && n <= lista.length ? lista[n - 1] : null);
+    const idDe = (fila) => (fila ? Number(fila.id) : null);
+    let m = null;
+
+    if (tipo === 'SPLITTER') {
+      if (texto === 'IN') {
+        return idDe(lista.find((p) => normalizar(p.direccion) === 'IN') || porIndice(1));
+      }
+      m = /^OUT (\d+)$/.exec(texto);
+      if (m) {
+        const n = Number(m[1]);
+        return idDe(lista.find(
+          (p) => normalizar(p.direccion) === 'OUT' && Number(p.puerto_no) === n,
+        ) || porIndice(n));
+      }
+    }
+
+    if (tipo === 'ODF') {
+      m = /^(?:BIDI|ODF|PUERTO)? ?(\d+)$/.exec(texto);
+      if (m) return idDe(porNumero(Number(m[1])) || porIndice(Number(m[1])));
+    }
+
+    if (tipo === 'OLT') {
+      const p = propsDe(device) || {};
+      const pon = Number(p.puertos_pon) || 8;
+      const sfp = p.puertos_sfp !== undefined ? Number(p.puertos_sfp) : 2;
+      m = /^PON (\d+)$/.exec(texto);
+      if (m) return idDe(porIndice(Number(m[1])) || porNumero(Number(m[1])));
+      m = /^SFP\+? (\d+)$/.exec(texto);
+      if (m) return idDe(porIndice(pon + Number(m[1])));
+      m = /^RJ45 (\d+)$/.exec(texto);
+      if (m) return idDe(porIndice(pon + sfp + Number(m[1])));
+      if (texto === 'RJ45 MGMT' || texto === 'MGMT') {
+        const found = lista.find(p => normalizar(p.etiqueta).includes('MGMT'));
+        if (found) return Number(found.id);
+      }
+      if (texto === 'RJ45 CONSOLE' || texto === 'CONSOLE') {
+        const found = lista.find(p => normalizar(p.etiqueta).includes('CONSOLE'));
+        if (found) return Number(found.id);
+      }
+    }
+
+    if (tipo === 'SWITCH') {
+      m = /^SFP\+? (\d+)$/.exec(texto);
+      if (m) return idDe(porIndice(Number(m[1])));
+      m = /^RJ45 (\d+)$/.exec(texto);
+      if (m) return idDe(porIndice(4 + Number(m[1])));
+    }
+
+    // Etiquetas del DTO (OUT-3, BIDI-7, IN-1…) y último recurso por número.
+    const exacto = lista.find((p) => normalizar(p.etiqueta) === texto
+      || normalizar(`${p.direccion} ${p.puerto_no}`) === texto);
+    if (exacto) return Number(exacto.id);
+    m = /^(\w+) (\d+)$/.exec(texto);
+    if (m && normalizar(lista[0].direccion) === m[1]) return idDe(porNumero(Number(m[2])));
+    const n = digitoNumero(texto);
+    return idDe((n && porNumero(n)) || null);
+  }
+
+  /** Hilo de cable real que corresponde a «Hilo N» del HTML v25. */
+  function fibraDe(ep) {
+    const lista = fibrasPorCable.get(Number(ep.eqId)) || [];
+    if (!lista.length) return null;
+    const n = digitoNumero(ep.port);
+    if (!n) return null;
+    return lista.find((fila) => fila.n === n) || lista[n - 1] || null;
+  }
+
+  /** Completa el `extra` del extremo con los IDs reales de Map OLT. */
+  function enriquecer(ep) {
+    if (!ep) return {};
+    const extra = ep.extra || (ep.extra = {});
+    if (String(ep.type || '').toUpperCase() === 'CABLE') {
+      if (!extra.mapoltFibraId) {
+        const fibra = fibraDe(ep);
+        if (fibra) {
+          extra.mapoltFibraId = fibra.fibraId;
+          extra.mapoltExtremo = fibra.extremo;
+        }
+      }
+    } else if (!extra.mapoltPortId) {
+      const puertoId = puertoIdDe(ep);
+      if (puertoId) extra.mapoltPortId = puertoId;
+    }
+    return extra;
+  }
+
+  /** Extremo tal como lo espera el backend: IDs reales + identidad legible. */
+  function extremoParaGuardar(ep) {
+    if (!ep) return {};
+    const { mapoltPort, ...resto } = enriquecer(ep);
+    return {
+      ...resto,
+      eqId: Number(ep.eqId),
+      type: String(ep.type || '').toUpperCase(),
+      port: ep.port,
+      face: ep.face == null ? null : ep.face,
+    };
+  }
+
+  /** Etiqueta con la que el HTML v25 pinta el puerto (la que usa su validador).
+      Las cantidades salen del TIPO real del equipo (props), no de la plantilla fija. */
+  function etiquetaUiDePuerto(device, port, indice, props) {
+    const tipo = deviceType(device);
+    const p = props || {};
+    if (tipo === 'ODF') {
+      return Number(port.puerto_no) || Number(String(port.etiqueta).replace(/\D/g, '')) || indice;
+    }
+    if (tipo === 'SPLITTER') {
+      return normalizar(port.direccion) === 'IN'
+        ? 'IN'
+        : `OUT ${Number(port.puerto_no) || indice}`;
+    }
+    if (tipo === 'OLT') {
+      // Orden real del backend: PON → SFP → RJ45 → MGMT → CONSOLE.
+      const pon = Number(p.puertos_pon) || 8;
+      const sfp = p.puertos_sfp !== undefined ? Number(p.puertos_sfp) : 2;
+      const rj45 = p.puertos_rj45_datos !== undefined ? Number(p.puertos_rj45_datos) : 1;
+      if (indice <= pon) return `PON ${indice}`;
+      if (indice <= pon + sfp) return `SFP+ ${indice - pon}`;
+      if (indice <= pon + sfp + rj45) return `RJ45 ${indice - pon - sfp}`;
+      if (indice === pon + sfp + rj45 + 1) return 'RJ45 MGMT';
+      return 'RJ45 CONSOLE';
+    }
+    if (tipo === 'SWITCH') {
+      return indice <= 4 ? `SFP+ ${indice}` : `RJ45 ${indice - 4}`;
+    }
+    return portLabel(port);
+  }
+
+  /** Rearma el historial del panel derecho (traces) desde lo guardado. */
+  function reconstruirTrazas() {
+    try {
+      if (typeof traces === 'undefined' || typeof chainOf !== 'function') return;
+      // Si hay una trazabilidad en curso no se toca el historial.
+      if (typeof session !== 'undefined' && session) return;
+      traces.length = 0;
+      if (typeof traceSeq !== 'undefined') traceSeq = 0;
+    } catch (error) {
+      return;
+    }
+    const usadas = new Set();
+    connections.forEach((conexion) => {
+      if (!conexion.origin || usadas.has(conexion.id)) return;
+      const alcanzables = chainOf(conexion.from);
+      const ids = connections
+        .filter((c) => alcanzables.has(c.from.key) || alcanzables.has(c.to.key))
+        .map((c) => c.id)
+        .sort((a, b) => a - b);
+      if (!ids.length) return;
+      ids.forEach((id) => usadas.add(id));
+      const info = typeof portInfo === 'function' ? portInfo(conexion.from) : {};
+      traces.push({
+        id: traces.length + 1,
+        origin: conexion.from,
+        domain: info.domain || conexion.signal || null,
+        copper: info.media === 'cobre',
+        connIds: ids,
+        ext: {},
+        status: 'closed',
+        created: new Date(),
+        updated: new Date(),
+      });
+    });
+    if (typeof traceSeq !== 'undefined') traceSeq = traces.length;
+  }
+
+  function applyMapOltData(data) {
+    if (data.catalogTypes) {
+      window.catalogTypes = data.catalogTypes;
+      if (typeof window.syncAddModal === 'function') {
+        try { window.syncAddModal(); } catch (_) {}
+      }
+    }
+    const devices = Array.isArray(data.dispositivos) ? data.dispositivos : [];
+    const ports = Array.isArray(data.puertos) ? data.puertos : [];
+    const fibers = Array.isArray(data.hilos) ? data.hilos : [];
+    const byDevice = new Map();
+    devices.forEach((device) => byDevice.set(Number(device.id), device));
+
+    /* Catálogo indexado por tipo_id: cada equipo usa SUS propiedades. Antes se
+       tomaba el primer tipo de la categoría y un ODF de 48P/2U salía con la
+       plantilla de otro ODF (12 puertos y 1U). */
+    tiposPorId = new Map();
+    Object.values(data.catalogTypes || {}).forEach((lista) => {
+      (Array.isArray(lista) ? lista : []).forEach((t) => {
+        if (t && t.id) tiposPorId.set(Number(t.id), t);
+      });
+    });
+    Object.values(data.catalogos || {}).forEach((t) => {
+      if (t && t.id) tiposPorId.set(Number(t.id), t);
+    });
+    const propsDe = (device) => {
+      const tipo = tiposPorId.get(Number(device && device.tipo_id));
+      const pt = (tipo && tipo.propiedades) || (device && device.propiedades_tipo) || {};
+      const pi = (device && device.propiedades) || {};
+      return Object.assign({}, pt, pi);
+    };
+
+    cabinets = [{ id: 'mapolt', nombre: data.armario_nombre || (data.nodo && data.nodo.nombre) || 'Armario #61', tipo: 'Rack de piso 19"', u: Number((data.nodo && data.nodo.u) || 12) }];
+    currentCabId = 'mapolt';
+    cables = [];
+    const cableMap = new Map();
+    fibers.forEach((fiber) => {
+      const id = Number(fiber.cable_id);
+      if (!id) return;
+      if (!cableMap.has(id)) {
+        cableMap.set(id, {
+          id,
+          nombre: fiber.cable || `Cable #${id}`,
+          hilos: 0,
+          cabId: 'mapolt',
+          sub: fiber.cable_tipo && fiber.cable_tipo.nombre || '',
+          mapolt: true,
+          fibras: []
+        });
+      }
+      const cable = cableMap.get(id);
+      cable.hilos += 1;
+      cable.fibras.push(fiber);
+    });
+    cables = Array.from(cableMap.values());
+
+    equipmentData = devices.map((device, index) => {
+      const type = deviceType(device);
+      const props = propsDe(device);
+      const suyos = ports.filter((port) => Number(port.dispositivo_id) === Number(device.id));
+      const outputCount = suyos.filter((port) => String(port.direccion).toUpperCase() === 'OUT').length;
+      const division = device.division || props.relacion_division || props.division || '';
+      const ratio = Number(String(division).split('x')[1]) || outputCount || 8;
+      // Materialización visual: TODO sale del equipo real y de su tipo guardado.
+      // Para el ODF manda lo MATERIALIZADO (`puertos_out`): si el tipo cambió
+      // después de instalarlo, se sigue dibujando lo que existe en la base.
+      const nPuertos = Number(device.puertos_out) || Number(props.puertos) || outputCount || 0;
+      const bandejas = Number(props.bandejas) || 0;
+      const porBandeja = Number(props.puertos_bandeja) || 0;
+      return {
+        id: Number(device.id),
+        tipo: type,
+        nombre: device.serie || `${type} #${device.id}`,
+        tamano: Number(props.tamano || (type === 'OLT' ? 2 : 1)),
+        cabId: 'mapolt',
+        faceBExpanded: type === 'ODF',
+        etiqueta: device.nota || '',
+        estado: device.estado || 'Implementado',
+        clase: String(props.clase || '').toUpperCase() === 'AC' || props.cliente === true ? 'AC' : 'AF',
+        ratio,
+        // Puertos que debe pintar cada familia (rack, papel y matriz los leen de aquí).
+        puertos: type === 'ODF' ? (nPuertos || 12) : nPuertos,
+        bandejas,
+        puertosBandeja: porBandeja,
+        formato: props.formato || (type === 'OLT' && Number(props.tamano) > 1 ? 'modular' : 'compacto'),
+        slots: Number(props.slots) || (Array.isArray(props.slots_detalle) ? props.slots_detalle.length : 1),
+        slots_detalle: props.slots_detalle || null,
+        mgmt: props.puerto_mgmt !== undefined ? Boolean(props.puerto_mgmt) : true,
+        console: props.puerto_console !== undefined ? Boolean(props.puerto_console) : true,
+        pon: Number(props.puertos_pon) || (type === 'OLT' ? 8 : 0),
+        sfp: props.puertos_sfp !== undefined ? Number(props.puertos_sfp) : (type === 'OLT' ? 2 : 0),
+        rj45: props.puertos_rj45_datos !== undefined ? Number(props.puertos_rj45_datos) : (type === 'OLT' ? 1 : 0),
+        loss: device.atenuacion_db == null ? null : Number(device.atenuacion_db),
+        mapolt: true,
+        mapoltTipoId: device.tipo_id || null,
+        index
+      };
+    });
+
+    EP.clear();
+    etiquetasPorEquipo = new Map();
+    construirIndices(ports, fibers);
+    const endpointForPort = new Map();
+    const endpointForPortCara = new Map();
+    ports.forEach((port) => {
+      const device = byDevice.get(Number(port.dispositivo_id));
+      if (!device) return;
+      const type = deviceType(device);
+      const listaEquipo = puertosPorEquipo.get(Number(device.id)) || [];
+      const indice = listaEquipo.indexOf(port) + 1;
+      const etiqueta = etiquetaUiDePuerto(device, port, indice || listaEquipo.length + 1, propsDe(device));
+      if (!etiquetasPorEquipo.has(Number(device.id))) etiquetasPorEquipo.set(Number(device.id), new Map());
+      etiquetasPorEquipo.get(Number(device.id)).set(normalizar(etiqueta), Number(port.id));
+      const extra = { mapoltPortId: Number(port.id), mapoltPort: port };
+
+      if (type === 'ODF') {
+        const epA = mkEp(Number(device.id), 'ODF', etiqueta, 'A', extra);
+        const epB = mkEp(Number(device.id), 'ODF', etiqueta, 'B', extra);
+        endpointForPortCara.set(Number(port.id), { A: epA, B: epB });
+        endpointForPort.set(Number(port.id), epA);
+      } else {
+        const ep = mkEp(Number(device.id), type, etiqueta, null, extra);
+        endpointForPort.set(Number(port.id), ep);
+      }
+    });
+
+    /** Cara correcta de un puerto: los cables SIEMPRE entran por la cara B del ODF. */
+    const puertoDe = (puertoId, cara, forzarB) => {
+      const caras = endpointForPortCara.get(Number(puertoId));
+      if (!caras) return endpointForPort.get(Number(puertoId));
+      return (forzarB || String(cara || '').toUpperCase() === 'B') ? caras.B : caras.A;
+    };
+
+    const endpointForFiber = new Map();
+    fibers.forEach((fiber) => {
+      const cable = cableMap.get(Number(fiber.cable_id));
+      if (!cable) return;
+      const index = Number(fiber.global || fiber.hilo_global_no || cable.fibras.indexOf(fiber) + 1);
+      const endpoint = hiloEp({ id: cable.id, nombre: cable.nombre, hilos: cable.hilos }, index - 1);
+      endpoint.extra.mapoltFibraId = Number(fiber.fibra_id);
+      endpoint.extra.mapoltExtremo = fiber.extremo || null;
+      endpointForFiber.set(Number(fiber.fibra_id), endpoint);
+    });
+
+    connections = [];
+    connSeq = 0;
+    (data.empalmes || []).forEach((empalme) => {
+      const props = empalme.propiedades || {};
+      let from;
+      let to;
+      if (empalme.puerto_origen_id) {
+        // Jumper puerto ↔ puerto: cara A para el equipo y la guardada para el ODF.
+        from = puertoDe(empalme.puerto_origen_id, props.fromFace || 'A');
+        to = puertoDe(empalme.puerto_id, props.toFace || 'A');
+      } else if (empalme.puerto_id) {
+        // Conector puerto ↔ hilo: si el puerto es de un ODF, el cable va por cara B
+        // (convención del v25), aunque se hubiera guardado en la cara A.
+        const fibra = endpointForFiber.get(Number(empalme.fibra_a_id));
+        const puerto = puertoDe(empalme.puerto_id, null, true);
+        const desdeFibra = props.desde_fibra !== false;
+        from = desdeFibra ? fibra : puerto;
+        to = desdeFibra ? puerto : fibra;
+      } else {
+        from = endpointForFiber.get(Number(empalme.fibra_a_id));
+        to = endpointForFiber.get(Number(empalme.fibra_b_id));
+      }
+      if (!from || !to) return;
+      connections.push({
+        id: Number(empalme.id) || ++connSeq,
+        from,
+        to,
+        origin: !!props.isOrigin,
+        signal: props.signal || null,
+        mapoltId: empalme.id,
+      });
+      connSeq = Math.max(connSeq, Number(empalme.id) || connSeq);
+    });
+
+    reconstruirTrazas();
+    if (typeof dyn !== 'undefined') {
+      dyn._wpFor = null;
+      dyn._layFor = null;
+      dyn._bdFor = null;
+    }
+    if (typeof loadWaypoints === 'function') loadWaypoints();
+    if (typeof loadDynLayout === 'function') loadDynLayout();
+    restaurarEstadoArmario();
+    // Si este navegador no tenía nada guardado, se recupera la disposición que
+    // quedó en el servidor (así «salir y entrar» no reinicia el diagrama).
+    const propsNodo = (data.nodo && data.nodo.propiedades_instancia) || {};
+    aplicarLienzoServidor(propsNodo.diagrama_lienzo || data.diagrama_lienzo || null);
+    updateUI();
+    ensureSaveButton();
+  }
+
+  function notifyEquipment(payload) {
+    post('equipment-add', payload);
+  }
+
+  /** Lienzo del panel dinámico tal como está ahora (para guardarlo con el armario). */
+  function lienzoActual() {
+    if (typeof dyn === 'undefined') return null;
+    return {
+      vista: 'v25',
+      layout: dyn.layout || {},
+      waypoints: dyn.waypoints || {},
+      bandejas: (dyn.bandejasCerradas && typeof dyn.bandejasCerradas.forEach === 'function')
+        ? Array.from(dyn.bandejasCerradas) : [],
+      scale: dyn.scale || 1,
+      guardado: new Date().toISOString(),
+    };
+  }
+
+  /** Si el navegador no tiene nada guardado, se adopta lo que dejó el servidor. */
+  function aplicarLienzoServidor(lienzo) {
+    if (!lienzo || typeof lienzo !== 'object' || typeof dyn === 'undefined') return false;
+    if (lienzo.vista && lienzo.vista !== 'v25') return false;
+    let aplicado = false;
+    if (lienzo.layout && Object.keys(lienzo.layout).length
+        && Object.keys(dyn.layout || {}).length === 0) {
+      dyn.layout = JSON.parse(JSON.stringify(lienzo.layout));
+      dyn.hasSavedLayout = true;
+      aplicado = true;
+    }
+    if (lienzo.waypoints && Object.keys(lienzo.waypoints).length
+        && Object.keys(dyn.waypoints || {}).length === 0) {
+      dyn.waypoints = JSON.parse(JSON.stringify(lienzo.waypoints));
+      aplicado = true;
+    }
+    // Bandejas plegadas del ODF: se recuperan igual que el resto del lienzo.
+    if (Array.isArray(lienzo.bandejas) && lienzo.bandejas.length
+        && !(dyn.bandejasCerradas && dyn.bandejasCerradas.size)) {
+      dyn.bandejasCerradas = new Set(lienzo.bandejas);
+      if (typeof saveBandejas === 'function') saveBandejas();
+      aplicado = true;
+    }
+    const escala = Number(lienzo.scale);
+    if (escala) dyn.scale = Math.min(2.5, Math.max(0.25, escala));
+    if (aplicado) {
+      if (typeof saveDynLayout === 'function') saveDynLayout();
+      if (typeof saveWaypoints === 'function') saveWaypoints();
+      if (typeof saveDynView === 'function') saveDynView();
+      guardarEstadoArmario();
+    }
+    return aplicado;
+  }
+
+  /* El lienzo también viaja al servidor cuando cambia (mover un nodo, mover un
+     punto de control o cambiar el zoom), sin re-sincronizar las conexiones. */
+  let temporizadorLienzo = null;
+  let firmaLienzo = '';
+  function publicarLienzoSiCambio(retardo) {
+    const lienzo = lienzoActual();
+    if (!lienzo) return;
+    const firma = JSON.stringify({ l: lienzo.layout, w: lienzo.waypoints, s: lienzo.scale, b: lienzo.bandejas });
+    if (firma === firmaLienzo) return;
+    clearTimeout(temporizadorLienzo);
+    temporizadorLienzo = setTimeout(() => {
+      const actual = lienzoActual();
+      firmaLienzo = JSON.stringify({ l: actual.layout, w: actual.waypoints, s: actual.scale, b: actual.bandejas });
+      post('save-lienzo', { lienzo: actual });
+    }, retardo || 900);
+  }
+
+  /** Lista de conexiones en el formato que guarda el padre (se reutiliza al borrar). */
+  function listaDeConexiones() {
+    return connections.map((c) => {
+      const from = extremoParaGuardar(c.from);
+      const to = extremoParaGuardar(c.to);
+      // Convención del v25: el cable siempre entra por la cara B del ODF.
+      if (from.type === 'ODF' && to.type === 'CABLE') from.face = 'B';
+      if (to.type === 'ODF' && from.type === 'CABLE') to.face = 'B';
+      return {
+        id: c.id,
+        from,
+        to,
+        fromType: c.from && c.from.type,
+        toType: c.to && c.to.type,
+        fromFace: from.face,
+        toFace: to.face,
+        fromPort: c.from && c.from.port,
+        toPort: c.to && c.to.port,
+        fromEqId: c.from && c.from.eqId,
+        toEqId: c.to && c.to.eqId,
+        origin: !!c.origin,
+        signal: c.signal || null,
+      };
+    });
+  }
+
+  function sendAllConnections(requestId) {
+    post('sync-connections', { conexiones: listaDeConexiones(), lienzo: lienzoActual() }, requestId);
+  }
+
+  let saveDebounceTimer = null;
+  function triggerAutoSave() {
+    clearTimeout(saveDebounceTimer);
+    saveDebounceTimer = setTimeout(() => {
+      sendAllConnections();
+    }, 400);
+  }
+
+  /* El botón solo pinta el resultado REAL que confirma el padre: antes decía
+     «GUARDADO» pasados 500 ms aunque el backend hubiera guardado 0. */
+  let guardadoPendiente = null;
+
+  function terminarGuardado(resultado, manual) {
+    const pendiente = guardadoPendiente;
+    const ok = !!(resultado && resultado.ok);
+    if (manual) {
+      guardadoPendiente = null;
+      if (pendiente && pendiente.timer) clearTimeout(pendiente.timer);
+    }
+    const btn = document.getElementById('btnGuardarMapOlt');
+    if (btn && (manual || !pendiente)) {
+      btn.disabled = false;
+      btn.innerHTML = ok ? '<span>✓</span> GUARDADO' : '<span>✗</span> NO GUARDADO';
+      btn.style.background = ok ? '#059669' : '#dc2626';
+      setTimeout(() => {
+        btn.innerHTML = '<span>💾</span> GUARDAR';
+        btn.style.background = '#16a34a';
+      }, 2600);
+    }
+    if (typeof window.toast === 'function' && (manual || !ok)) {
+      if (ok) {
+        window.toast(`✓ ${Number(resultado.guardadas) || 0} conexión(es) guardadas en Map OLT.`);
+      } else {
+        window.toast((resultado && resultado.error) || 'No se pudo guardar en Map OLT.', 'err');
+      }
+    }
+  }
+
+  function pedirGuardado(btn) {
+    if (guardadoPendiente && guardadoPendiente.timer) clearTimeout(guardadoPendiente.timer);
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳</span> Guardando...';
+      btn.style.background = '#ca8a04';
+    }
+    const requestId = `save-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    guardadoPendiente = {
+      requestId,
+      btn: btn || document.getElementById('btnGuardarMapOlt'),
+      timer: setTimeout(
+        () => terminarGuardado({ ok: false, error: 'Map OLT no respondió al guardado.' }, true),
+        15000,
+      ),
+    };
+    sendAllConnections(requestId);
+  }
+
+  function ensureSaveButton() {
+    if (document.getElementById('btnGuardarMapOlt')) return;
+    const topBar = document.querySelector('.top');
+    if (!topBar) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'btnGuardarMapOlt';
+    btn.className = 'btn dark';
+    btn.style.cssText = 'background:#16a34a;border:1px solid #15803d;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:7px 10px;padding:6px 14px;letter-spacing:0.04em;';
+    btn.innerHTML = '<span>💾</span> GUARDAR';
+    btn.title = 'Guarda todas las conexiones y trazabilidad de este armario en Map OLT';
+
+    btn.onclick = () => pedirGuardado(btn);
+
+    const btnAddEq = topBar.querySelector('.btn.dark');
+    if (btnAddEq) {
+      topBar.insertBefore(btn, btnAddEq);
+    } else {
+      topBar.appendChild(btn);
+    }
+  }
+
+  const originalSaveEquipment = window.handleSaveEquipment;
+  window.handleSaveEquipment = function (event) {
+    const type = String(document.getElementById('eqTipo').value || '').toUpperCase();
+    const selCat = document.getElementById('eqCatalogoTipo');
+    const tipoId = selCat && selCat.value ? Number(selCat.value) : null;
+    const payload = {
+      tipo: type,
+      tipo_id: tipoId,
+      nombre: document.getElementById('eqNombre').value.trim(),
+      etiqueta: document.getElementById('eqEtiqueta').value.trim(),
+      estado: document.getElementById('eqEstado').value,
+      tamano: Number(document.getElementById('eqTamano').value || 1),
+      clase: type === 'SPLITTER' ? document.getElementById('eqClase').value : null,
+      ratio: type === 'SPLITTER' ? Number(document.getElementById('eqRatio').value) : null
+    };
+    notifyEquipment(payload);
+    if (typeof originalSaveEquipment === 'function') originalSaveEquipment(event);
+  };
+
+  const originalTryConnect = window.tryConnect;
+  window.tryConnect = function (from, to, asOrigin, options) {
+    const result = originalTryConnect(from, to, asOrigin, options);
+    if (result && result.ok) {
+      triggerAutoSave();
+    }
+    return result;
+  };
+
+  const originalRemoveConn = window.removeConnection;
+  window.removeConnection = function (id) {
+    if (typeof originalRemoveConn === 'function') originalRemoveConn(id);
+    triggerAutoSave();
+  };
+
+  /* ── Eliminar equipo / cable: el v25 solo borraba en MEMORIA ───────────────
+     Por eso el elemento «volvía» al cerrar y abrir el diagrama. Aquí se manda
+     al padre, que lo borra en el BACKEND y recarga los datos del nodo. */
+  window.deleteEquipment = function (id) {
+    if (typeof session !== 'undefined' && session) {
+      toast('Finaliza la trazabilidad en curso antes de eliminar equipos.', 'err');
+      return;
+    }
+    const eq = equipmentData.find((e) => String(e.id) === String(id));
+    if (!eq) return;
+    const n = connections.filter((c) => String(c.from.eqId) === String(eq.id)
+      || String(c.to.eqId) === String(eq.id)).length;
+    if (n) {
+      toast(`${eq.nombre} tiene ${n} conexión(es). Desconéctalas primero (clic sobre la línea).`, 'err');
+      return;
+    }
+    askConfirm('Eliminar equipo',
+      `¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b> de ${escapeMatrixText(cabNameOf(eq.cabId))}?`,
+      'ELIMINAR', () => {
+        // Fuera de la vista al instante y, a la vez, borrado real en el backend.
+        equipmentData = equipmentData.filter((e) => e.id !== eq.id);
+        delete dyn.layout[String(eq.id)];
+        matrixOpenPanels.delete(String(eq.id));
+        updateUI();
+        post('equipment-delete', { dispositivo_id: Number(eq.id), conexiones: listaDeConexiones() });
+      });
+  };
+
+  window.deleteCable = function (id) {
+    const k = cableById(id);
+    if (!k) return;
+    const n = cableUsedCount(k);
+    if (n) {
+      toast(`${k.nombre} tiene ${n} hilo(s) conectado(s). Desconéctalos primero.`, 'err');
+      return;
+    }
+    askConfirm('Quitar cable del armario',
+      `¿Quitar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos) de este armario? `
+      + 'El cable sigue existiendo en el mapa; solo se suelta de este nodo.',
+      'QUITAR', () => {
+        cables = cables.filter((x) => x.id !== id);
+        if (currentCableId === id) currentCableId = cables[0] ? cables[0].id : null;
+        updateUI();
+        post('cable-delete', { cable_id: Number(k.id), conexiones: listaDeConexiones() });
+      });
+  };
+
+  window.openCableModal = function () {
+    const options = cables.filter((cable) => cable.mapolt).map((cable) => (
+      `<option value="${cable.id}">${escapeMatrixText(cable.nombre)} · ${cable.hilos} hilos</option>`
+    )).join('');
+    openDynModal(`<div class="modal" style="width:450px"><h2><span>Cable real de Map OLT</span><span style="cursor:pointer" onclick="closeDynModal()">✕</span></h2>
+      <div class="bd"><div><label>Seleccione un cable ya existente</label>
+      <select id="mapoltCableSelect">${options || '<option disabled>(este armario no tiene cables relacionados)</option>'}</select></div>
+      <div style="font-size:10px;color:#555">Los cables se cargan desde Map OLT. El HTML v25 no crea cables ficticios.</div></div>
+      <div class="ft"><button class="btn" id="kNo">CANCELAR</button><button class="btn dark" id="kOk">USAR CABLE</button></div></div>`);
+    $('kNo').onclick = closeDynModal;
+    $('kOk').onclick = () => {
+      const selected = cableById($('mapoltCableSelect').value);
+      if (!selected) return;
+      currentCableId = selected.id;
+      closeDynModal();
+      updateUI();
+      toast(`Cable real "${selected.nombre}" seleccionado.`);
+    };
+  };
+
+  /* La TRAZABILIDAD (marcar/quitar origen, deshacer, cancelar) también se
+     autoguarda, pero envolviendo SOLO esas acciones: NO se toca updateUI() ni
+     el render, para que el estado que ve el validador sea el de siempre. */
+  let guardadoTrazabilidad = null;
+  function programarGuardadoTrazabilidad(retardo) {
+    clearTimeout(guardadoTrazabilidad);
+    guardadoTrazabilidad = setTimeout(() => triggerAutoSave(), retardo);
+  }
+
+  function vigilarTrazabilidad() {
+    const envolver = (nombre, retardo) => {
+      const original = window[nombre];
+      if (typeof original !== 'function') return;
+      window[nombre] = function (...args) {
+        const resultado = original.apply(this, args);
+        programarGuardadoTrazabilidad(retardo);
+        return resultado;
+      };
+    };
+    envolver('setOrigin', 1200);
+    envolver('clearOrigin', 250);
+    envolver('undoStep', 250);
+    envolver('cancelSession', 250);
+
+    /* Lee las variables `let` del HTML v25 (no cuelgan de window). */
+    const v25 = {
+      lock: () => { try { return typeof torchLock !== 'undefined' ? torchLock : null; } catch (_) { return null; } },
+      conns: () => { try { return typeof connections !== 'undefined' ? connections : []; } catch (_) { return []; } },
+      energia: () => { try { return typeof energy !== 'undefined' ? energy : null; } catch (_) { return null; } },
+    };
+    const hiloDeEp = (ep) => {
+      if (!ep || ep.type !== 'CABLE') return null;
+      const m = /(\d+)/.exec(String(ep.port || ''));
+      return m ? { cableId: ep.eqId, hiloNum: Number(m[1]) } : null;
+    };
+    const origTorchLock = window.torchSetLock;
+    if (typeof origTorchLock === 'function') {
+      window.torchSetLock = function (target) {
+        const res = origTorchLock.apply(this, arguments);
+        // Si la luz la ordenó el mapa/caja (sincronización), NO se devuelve
+        // eco al padre: evita el bucle que pisaba el hilo elegido.
+        if (window.__luzDesdePadre) return res;
+        try {
+          const conns = v25.conns();
+          let L = v25.lock();
+          // Si el hilo/puerto en el armario está conectado (ej. a un ODF o cable) pero aún no nace en un puerto PON de OLT,
+          // construimos igualmente su cadena física local para iluminar el hilo y su cable en el mapa exterior.
+          if (!L && target && conns && conns.length) {
+            let startCid = target.cid || null;
+            if (!startCid && target.ep) {
+              const cDirect = conns.find(x => (x.from && x.from.key === target.ep.key) || (x.to && x.to.key === target.ep.key));
+              if (cDirect) startCid = cDirect.id;
+            }
+            if (startCid) {
+              const ids = new Set(), items = [], eps = new Set(), eqIds = new Set(), cIds = new Set(), cabIds = new Set();
+              const cola = [startCid];
+              const vis = new Set(cola);
+              while (cola.length) {
+                const cid = cola.shift();
+                const cn = conns.find(x => x.id === cid);
+                if (!cn) continue;
+                ids.add(cid);
+                items.push({ cid, src: cn.from.key, dst: cn.to.key, root: startCid, parent: null, off: 0, len: 0 });
+                [cn.from, cn.to].forEach(ep => {
+                  if (!ep) return;
+                  eps.add(ep.key);
+                  if (ep.type === 'CABLE') { cIds.add(String(ep.eqId)); return; }
+                  eqIds.add(String(ep.eqId));
+                  const partners = typeof partnersOf === 'function' ? partnersOf(ep) : [];
+                  partners.forEach(opp => {
+                    const oc = conns.find(c => c.from.key === opp.key || c.to.key === opp.key);
+                    if (oc && !vis.has(oc.id)) { vis.add(oc.id); cola.push(oc.id); eps.add(opp.key); }
+                  });
+                });
+              }
+              const firstConn = conns.find(x => x.id === startCid);
+              const lbl = (target.ep && typeof epLabel === 'function')
+                ? epLabel(target.ep)
+                : (firstConn && typeof epLabel === 'function' ? `${epLabel(firstConn.from)} ⇄ ${epLabel(firstConn.to)}` : 'Traza óptica');
+              L = {
+                label: lbl,
+                origin: firstConn && typeof epLabel === 'function' ? epLabel(firstConn.from) : lbl,
+                roots: new Set([startCid]),
+                originCid: startCid,
+                ids, items, eps, eqIds, cableIds: cIds, cabIds, __externo: true
+              };
+              try { torchLock = L; if (typeof updateUI === 'function') updateUI(); } catch (_) {}
+            } else if (target.ep && target.ep.type === 'CABLE') {
+              const hSolo = hiloDeEp(target.ep);
+              if (hSolo && hSolo.cableId) {
+                const eps = new Set([target.ep.key]);
+                const cIds = new Set([String(hSolo.cableId)]);
+                const lbl = typeof epLabel === 'function' ? `Hilo · ${epLabel(target.ep)}` : `Cable #${hSolo.cableId} · Hilo ${hSolo.hiloNum}`;
+                L = {
+                  label: lbl,
+                  origin: lbl,
+                  roots: new Set(),
+                  originCid: null,
+                  ids: new Set(), items: [], eps, eqIds: new Set(), cableIds: cIds, cabIds: new Set(['mapolt']), __externo: true
+                };
+                try { torchLock = L; if (typeof updateUI === 'function') updateUI(); } catch (_) {}
+              }
+            }
+          }
+          if (L) {
+            const cableIds = Array.from(L.cableIds || []).map(Number).filter(Number.isFinite);
+            const en = v25.energia();
+            const potVal = (en && L.originCid && en.get(L.originCid)) ? en.get(L.originCid).tx : null;
+            // Hilo exacto que pulsó el usuario dentro del armario (o el hilo de salida de esa cadena)
+            let hilo = null;
+            if (target && target.ep) hilo = hiloDeEp(target.ep);
+            if (!hilo && target && target.cid) {
+              const c = conns.find(x => x.id === target.cid);
+              if (c) hilo = hiloDeEp(c.from) || hiloDeEp(c.to);
+            }
+            if (!hilo && Array.isArray(L.items)) {
+              for (const it of L.items) {
+                const c = conns.find(x => x.id === it.cid);
+                if (c) {
+                  hilo = hiloDeEp(c.from) || hiloDeEp(c.to);
+                  if (hilo) break;
+                }
+              }
+            }
+            let color = '#f59e0b';
+            if (hilo) {
+              const c = conns.find(x => (hiloDeEp(x.from) || {}).hiloNum === hilo.hiloNum && String(x.from.eqId) === String(hilo.cableId))
+                || conns.find(x => (hiloDeEp(x.to) || {}).hiloNum === hilo.hiloNum && String(x.to.eqId) === String(hilo.cableId));
+              if (c && typeof connColor === 'function') color = connColor(c);
+            }
+            const steps = (L.items || []).map(it => {
+              const c = conns.find(x => x.id === it.cid);
+              return c && typeof epLabel === 'function' ? `${epLabel(c.from)} → ${epLabel(c.to)}` : `Tramo ${it.cid}`;
+            });
+            const dirTorch = (L && L.dir) || (typeof torch !== 'undefined' && torch.dir) || 'R';
+            const fibraReal = hilo ? fibraDe({ type: 'CABLE', eqId: hilo.cableId, port: `Hilo ${hilo.hiloNum}` }) : null;
+            const basePayload = {
+              dir: dirTorch,
+              origin: L.label || L.origin,
+              potVal,
+              color,
+              cableIds,
+              cableId: hilo ? Number(hilo.cableId) : null,
+              hiloNum: hilo ? hilo.hiloNum : null,
+              fibraId: fibraReal ? Number(fibraReal.fibraId) : null,
+              // TODOS los hilos por los que viaja la luz (cadena exacta), para que
+              // el mapa y las demás cajas iluminen justo esa fibra y no el cable entero
+              hilosIluminados: Array.from(L.hilos || []).map((s) => {
+                const p = String(s).split(':');
+                return { cableId: Number(p[0]), hiloNum: Number(p[1]) };
+              }).filter((h) => Number.isFinite(h.cableId) && Number.isFinite(h.hiloNum)),
+              items: steps
+            };
+            post('torch-lock', basePayload);
+
+            // Consultar al servidor la continuidad multi-caja (ej. cable -> NAP -> cable 12H -> Caja #41 -> splitters)
+            let puertoRealId = null;
+            if (!fibraReal) {
+              if (target && target.ep && target.ep.type !== 'CABLE') puertoRealId = puertoIdDe(target.ep);
+              if (!puertoRealId && L.eps && typeof EP !== 'undefined') {
+                for (const k of L.eps) {
+                  const epObj = EP.get(k);
+                  if (epObj && epObj.type !== 'CABLE') {
+                    puertoRealId = puertoIdDe(epObj);
+                    if (puertoRealId) break;
+                  }
+                }
+              }
+            }
+            if ((fibraReal && fibraReal.fibraId) || puertoRealId) {
+              const q = new URLSearchParams({ direccion: dirTorch === 'L' ? 'left' : 'right' });
+              if (fibraReal && fibraReal.fibraId) q.set('fibra_id', fibraReal.fibraId);
+              else q.set('puerto_id', puertoRealId);
+              const url = (window.parent && typeof window.parent.apiUrl === 'function')
+                ? window.parent.apiUrl('/api/traza-luz?' + q.toString())
+                : ('/api/traza-luz?' + q.toString());
+              const lockRef = L;
+              fetch(url)
+                .then((r) => (r.ok ? r.json() : null))
+                .then((data) => {
+                  if (!data || v25.lock() !== lockRef) return;
+                  const mergedCables = Array.from(new Set([
+                    ...basePayload.cableIds,
+                    ...((data.cable_ids || []).map(Number).filter(Number.isFinite))
+                  ]));
+                  const mergedItems = (data.pasos && data.pasos.length)
+                    ? Array.from(new Set([...steps, ...data.pasos]))
+                    : steps;
+                  post('torch-lock', {
+                    ...basePayload,
+                    cableIds: mergedCables,
+                    nodosIds: data.nodos_ids || [],
+                    litFibers: data.fibras_ids || [],
+                    litPorts: data.puertos_ids || [],
+                    connKeys: (data.empalmes_ids || []).map((id) => `emp_${id}`),
+                    items: mergedItems
+                  });
+                })
+                .catch(() => {});
+            }
+          }
+        } catch (e) {
+          console.warn('Error en puente torchSetLock:', e);
+        }
+        return res;
+      };
+    }
+
+    // Permitir en el diagrama del armario hacer clic sobre cualquier parte de la fila (.drow)
+    // cuando la linterna está activa, no solo en el cuadrito pequeño (.dport)
+    const dynWrapEl = document.getElementById('dynWrap');
+    if (dynWrapEl && !dynWrapEl.__torchRowBound) {
+      dynWrapEl.__torchRowBound = true;
+      dynWrapEl.addEventListener('click', e => {
+        try {
+          if (typeof torch === 'undefined' || !torch.dir) return;
+          if (typeof dyn !== 'undefined' && (dyn.link || dyn.nodeDrag)) return;
+          if (e.target.closest('.conn, .dport')) return; // ya lo maneja pop_gestor_v25
+          const row = e.target.closest('.drow');
+          if (!row) return;
+          const pt = row.querySelector('.dport');
+          const pEp = pt && typeof EP !== 'undefined' && EP.get(pt.dataset.ep);
+          if (pEp && typeof window.torchSetLock === 'function') {
+            window.torchSetLock({ ep: pEp });
+          }
+        } catch (_) {}
+      });
+    }
+
+    const origTorchClear = window.torchClear;
+    if (typeof origTorchClear === 'function') {
+      window.torchClear = function () {
+        const res = origTorchClear.apply(this, arguments);
+        if (!window.__luzDesdePadre) { try { post('torch-unlock', {}); } catch (_) {} }
+        return res;
+      };
+    }
+
+    const origToggleComm = window.toggleComm;
+    if (typeof origToggleComm === 'function') {
+      window.toggleComm = function () {
+        const res = origToggleComm.apply(this, arguments);
+        try { post('comm-toggle', { commOn: !!window.commOn }); } catch (_) {}
+        return res;
+      };
+    }
+  }
+
+
+  (function protegerTrazaExterna() {
+    const orig = window.torchSanitize;
+    if (typeof orig !== 'function') return;
+    window.torchSanitize = function () {
+      try { if (typeof torchLock !== 'undefined' && torchLock && torchLock.__externo) return; } catch (_) {}
+      return orig.apply(this, arguments);
+    };
+  })();
+
+  function sincronizarLuzDesdePadre(luzEstado) {
+    if (!luzEstado) {
+      if (window.parent && window.parent.FTTHLuzGlobal && typeof window.parent.FTTHLuzGlobal.getEstado === 'function') {
+        luzEstado = window.parent.FTTHLuzGlobal.getEstado();
+      }
+    }
+    const lockActual = (() => { try { return typeof torchLock !== 'undefined' ? torchLock : null; } catch (_) { return null; } })();
+    window.__luzDesdePadre = true;
+    try {
+      if (!luzEstado || !luzEstado.activa) {
+        if (lockActual && typeof torchClear === 'function') torchClear();
+        return;
+      }
+      // La luz nació dentro de este mismo armario: ya está pintada, no se toca.
+      if (luzEstado.fuente === 'armario' && lockActual) return;
+
+      const cableList = (typeof cables !== 'undefined' && Array.isArray(cables)) ? cables : [];
+      const connList = (typeof connections !== 'undefined' && Array.isArray(connections)) ? connections : [];
+      if (!connList.length || !cableList.length) return;
+
+      const cableIds = (luzEstado.cableIds || []).map(String);
+      const cableObjetivo = luzEstado.cableId != null ? String(luzEstado.cableId) : null;
+      const hiloNum = Number(luzEstado.hiloNum) || null;
+
+      // 1. Cable y Hilo EXACTO en el armario (incluyendo hilos que entraron por empalme en cajas intermedias)
+      let elegido = null;
+      const paresCandidatos = [];
+      if (Array.isArray(luzEstado.hilosIluminados) && luzEstado.hilosIluminados.length) {
+        luzEstado.hilosIluminados.forEach(hi => {
+          if (hi && hi.cableId != null && hi.hiloNum != null) {
+            paresCandidatos.push({ cableId: String(hi.cableId), hiloNum: Number(hi.hiloNum) });
+          }
+        });
+      }
+      if (cableObjetivo && hiloNum) {
+        paresCandidatos.push({ cableId: cableObjetivo, hiloNum });
+      }
+      cableIds.forEach(cid => {
+        if (hiloNum && !paresCandidatos.some(p => p.cableId === cid && p.hiloNum === hiloNum)) {
+          paresCandidatos.push({ cableId: cid, hiloNum });
+        }
+      });
+
+      for (const par of paresCandidatos) {
+        const c = cableList.find(item => String(item.id) === par.cableId);
+        if (!c || !par.hiloNum) continue;
+        const ep = typeof hiloEp === 'function' ? hiloEp(c, par.hiloNum - 1) : null;
+        const conn = ep ? connList.find(cn => (cn.from && cn.from.key === ep.key) || (cn.to && cn.to.key === ep.key)) : null;
+        if (conn) {
+          elegido = { conn, cable: c, hiloNum: par.hiloNum };
+          break;
+        }
+      }
+      if (!elegido) {
+        if (lockActual && typeof torchClear === 'function') torchClear();
+        return;
+      }
+
+      // 3. Si ya está iluminado ese mismo tramo, no se repinta
+      if (lockActual && lockActual.ids && lockActual.ids.has(elegido.conn.id) && lockActual.__hilo === `${elegido.cable.id}:${elegido.hiloNum}`) return;
+
+      if (typeof torchSetLock === 'function') {
+        try { torchSetLock({ cid: elegido.conn.id }); } catch (_) {}
+      }
+      let L = (() => { try { return typeof torchLock !== 'undefined' ? torchLock : null; } catch (_) { return null; } })();
+      if (!L || !L.ids || !L.ids.has(elegido.conn.id)) {
+        // Sin origen local: se ilumina solo la cadena física de ESE hilo.
+        const ids = new Set(), items = [], eps = new Set(), eqIds = new Set(), cIds = new Set(), cabIds = new Set();
+        const cola = [elegido.conn.id];
+        const vis = new Set(cola);
+        while (cola.length) {
+          const cid = cola.shift();
+          const cn = connList.find(x => x.id === cid);
+          if (!cn) continue;
+          ids.add(cid);
+          items.push({ cid, src: cn.from.key, dst: cn.to.key, root: cid, parent: null, off: 0, len: 0 });
+          [cn.from, cn.to].forEach(ep => {
+            if (!ep) return;
+            eps.add(ep.key);
+            if (ep.type === 'CABLE') { cIds.add(String(ep.eqId)); return; }
+            eqIds.add(String(ep.eqId));
+            const partners = typeof partnersOf === 'function' ? partnersOf(ep) : [];
+            partners.forEach(opp => {
+              const oc = connList.find(c => c.from.key === opp.key || c.to.key === opp.key);
+              if (oc && !vis.has(oc.id)) { vis.add(oc.id); cola.push(oc.id); eps.add(opp.key); }
+            });
+          });
+        }
+        L = {
+          label: `${elegido.cable.nombre} · Hilo ${elegido.hiloNum}`,
+          origin: luzEstado.origen || 'Fibra óptica',
+          roots: new Set(), originCid: elegido.conn.id,
+          ids, items, eps, eqIds, cableIds: cIds, cabIds, __externo: true
+        };
+        try { torchLock = L; } catch (_) {}
+      }
+      if (L) L.__hilo = `${elegido.cable.id}:${elegido.hiloNum}`;
+      document.body.classList.add('torchlock');
+      if (typeof updateUI === 'function') updateUI();
+    } finally {
+      window.__luzDesdePadre = false;
+    }
+  }
+
+  window.addEventListener('message', (event) => {
+    if (event.origin !== window.location.origin) return;
+    const message = event.data || {};
+    if (message.source !== 'mapolt-pop-v25-parent') return;
+    if (message.type === 'init') {
+      const payload = message.payload || {};
+      if (payload.armario_id) {
+        currentArmarioId = String(payload.armario_id);
+        window.currentArmarioId = currentArmarioId;
+      }
+      applyMapOltData(payload);
+      setTimeout(ensureSaveButton, 100);
+      setTimeout(() => { sincronizarLuzDesdePadre(); }, 250);
+      return;
+    }
+    if (message.type === 'save-result') {
+      const resultado = message.payload || {};
+      const manual = !!(guardadoPendiente && message.requestId
+        && message.requestId === guardadoPendiente.requestId);
+      terminarGuardado(resultado, manual);
+      return;
+    }
+    if (message.type === 'trigger-save') {
+      pedirGuardado(document.getElementById('btnGuardarMapOlt'));
+      return;
+    }
+    if (message.type === 'sync-luz') {
+      sincronizarLuzDesdePadre(message.payload);
+      return;
+    }
+  });
+
+  vigilarTrazabilidad();
+
+  
+  /* ── PERSISTENCIA DE ESTADO UI DEL ARMARIO (localStorage por armario) ───── */
+  let currentArmarioId = (typeof getStorageArmarioId === 'function') ? getStorageArmarioId() : null;
+  const STORAGE_KEY_ARMARIO = 'mapolt_pop_armario_state_';
+
+  function guardarEstadoArmario() {
+    const aid = currentArmarioId || (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null);
+    if (!aid) return;
+    currentArmarioId = String(aid);
+    try {
+      if (typeof saveDynLayout === 'function') saveDynLayout();
+      if (typeof saveWaypoints === 'function') saveWaypoints();
+      if (typeof saveDynView === 'function') saveDynView();
+      const state = {
+        currentView: typeof currentView !== 'undefined' ? currentView : 'rack',
+        matrixClosedBuffers: Array.from(window.matrixClosedBuffers || []),
+        dynClosedBuffers: Array.from(window.dynClosedBuffers || []),
+        rackClosedBuffers: Array.from(window.rackClosedBuffers || []),
+        matrixOpenPanels: (typeof matrixOpenPanels !== 'undefined' && matrixOpenPanels) ? Array.from(matrixOpenPanels) : [],
+        matrixOpenCabs: (typeof matrixOpenCabs !== 'undefined' && matrixOpenCabs) ? Array.from(matrixOpenCabs) : [],
+        dynLayout: (typeof dyn !== 'undefined' && dyn.layout) ? dyn.layout : {},
+        dynWaypoints: (typeof dyn !== 'undefined' && dyn.waypoints) ? dyn.waypoints : {},
+        dynScale: (typeof dyn !== 'undefined' && dyn.scale) ? dyn.scale : 1,
+        scroll: (typeof dynView !== 'undefined') ? { l: dynView.l, t: dynView.t } : { l: 0, t: 0 }
+      };
+      localStorage.setItem(STORAGE_KEY_ARMARIO + currentArmarioId, JSON.stringify(state));
+    } catch (e) {
+      console.warn('Error guardando estado UI del armario:', e);
+    }
+  }
+
+  function restaurarEstadoArmario() {
+    const aid = currentArmarioId || (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null);
+    if (!aid) return;
+    currentArmarioId = String(aid);
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_ARMARIO + currentArmarioId);
+      if (!raw) return;
+      const state = JSON.parse(raw);
+      if (!state) return;
+
+      if (Array.isArray(state.matrixClosedBuffers)) {
+        window.matrixClosedBuffers = new Set(state.matrixClosedBuffers);
+      }
+      if (Array.isArray(state.dynClosedBuffers)) {
+        window.dynClosedBuffers = new Set(state.dynClosedBuffers);
+      }
+      if (Array.isArray(state.rackClosedBuffers)) {
+        window.rackClosedBuffers = new Set(state.rackClosedBuffers);
+      }
+      if (Array.isArray(state.matrixOpenPanels) && typeof matrixOpenPanels !== 'undefined') {
+        matrixOpenPanels.clear();
+        state.matrixOpenPanels.forEach(id => matrixOpenPanels.add(id));
+      }
+      if (Array.isArray(state.matrixOpenCabs) && typeof matrixOpenCabs !== 'undefined') {
+        matrixOpenCabs.clear();
+        state.matrixOpenCabs.forEach(id => matrixOpenCabs.add(id));
+      }
+      if (state.dynLayout && typeof dyn !== 'undefined' && Object.keys(state.dynLayout).length > 0) {
+        dyn.layout = Object.assign(dyn.layout || {}, state.dynLayout);
+        dyn.hasSavedLayout = true;
+      }
+      if (state.dynWaypoints && typeof dyn !== 'undefined' && Object.keys(state.dynWaypoints).length > 0 && Object.keys(dyn.waypoints || {}).length === 0) {
+        dyn.waypoints = Object.assign({}, state.dynWaypoints);
+      }
+      if (state.dynScale && typeof dyn !== 'undefined') {
+        dyn.scale = state.dynScale;
+      }
+      if (state.scroll && typeof dynView !== 'undefined') {
+        dynView.l = state.scroll.l || 0;
+        dynView.t = state.scroll.t || 0;
+        dynView.loaded = true;
+      }
+      if (state.currentView && typeof switchView === 'function' && state.currentView !== currentView) {
+        setTimeout(() => switchView(state.currentView), 60);
+      }
+    } catch (e) {
+      console.warn('Error restaurando estado UI del armario:', e);
+    }
+  }
+
+  window.addEventListener('mouseup', () => {
+    // Guardar si hubo paneo, arrastre de nodo en dynWorld o clics en paneles
+    setTimeout(guardarEstadoArmario, 120);
+    setTimeout(() => publicarLienzoSiCambio(), 200);
+  });
+  window.addEventListener('beforeunload', guardarEstadoArmario);
+
+  /* Cada vez que el v25 persiste su lienzo en el navegador, se publica también
+     en el servidor (con retardo) para que no se pierda al cambiar de equipo. */
+  (function vigilarLienzo() {
+    const envolver = (nombre) => {
+      const original = window[nombre];
+      if (typeof original !== 'function') return;
+      window[nombre] = function (...args) {
+        const resultado = original.apply(this, args);
+        publicarLienzoSiCambio();
+        return resultado;
+      };
+    };
+    envolver('saveDynLayout');
+    envolver('saveWaypoints');
+    envolver('saveBandejas');
+  })();
+
+    /* ── EIA-598-A BUFFER & FIBER STANDARDS (MODELO A) ───────────────────────── */
+  const EIA598_BUFFERS = [
+    { num: 1, name: 'Azul', hex: '#2563eb' },
+    { num: 2, name: 'Naranja', hex: '#ea580c' },
+    { num: 3, name: 'Verde', hex: '#16a34a' },
+    { num: 4, name: 'Marrón', hex: '#854d0e' },
+    { num: 5, name: 'Gris', hex: '#64748b' },
+    { num: 6, name: 'Blanco', hex: '#f8fafc', border: '#cbd5e1' },
+    { num: 7, name: 'Rojo', hex: '#dc2626' },
+    { num: 8, name: 'Negro', hex: '#09090b' },
+    { num: 9, name: 'Amarillo', hex: '#eab308' },
+    { num: 10, name: 'Violeta', hex: '#9333ea' },
+    { num: 11, name: 'Rosa', hex: '#ec4899' },
+    { num: 12, name: 'Aqua', hex: '#06b6d4' }
+  ];
+
+  window.matrixClosedBuffers = window.matrixClosedBuffers || new Set();
+  window.dynClosedBuffers = window.dynClosedBuffers || new Set();
+
+  // Helper para hiloInfo con terminología BUFFER
+  const originalHiloInfo = window.hiloInfo;
+  window.hiloInfo = function (cable, i) {
+    const fiberColors = (typeof FIBER_COLORS !== 'undefined') ? FIBER_COLORS : EIA598_BUFFERS;
+    const c = fiberColors[i % 12];
+    const bufferNum = Math.floor(i / 12) + 1;
+    const bufColor = EIA598_BUFFERS[(bufferNum - 1) % 12];
+    const padB = String(bufferNum).padStart(2, '0');
+    const padH = String((i % 12) + 1).padStart(2, '0');
+    return {
+      nombre: cable.hilos > 12 ? `${c.nombre} (B${padB}-H${padH})` : c.nombre,
+      hex: c.hex,
+      t: c.t,
+      bufferNum,
+      bufferName: bufColor.name,
+      bufferHex: bufColor.hex,
+      hiloEnBuffer: (i % 12) + 1
+    };
+  };
+
+  // MODELO A PARA LA MATRIZ: Cables agrupados en BUFFERS con alto contraste
+  window.toggleMatrixBufferUI = function (header, cableId, bufferNum) {
+    const key = `${cableId}-${bufferNum}`;
+    if (window.matrixClosedBuffers.has(key)) {
+      window.matrixClosedBuffers.delete(key);
+    } else {
+      window.matrixClosedBuffers.add(key);
+    }
+    guardarEstadoArmario();
+    if (typeof renderTreeView === 'function') renderTreeView();
+  };
+
+  window.matrixExpandBuffers = function (cableId, totalBuffers, expand) {
+    for (let b = 1; b <= totalBuffers; b++) {
+      const key = `${cableId}-${b}`;
+      if (expand) window.matrixClosedBuffers.delete(key);
+      else window.matrixClosedBuffers.add(key);
+    }
+    guardarEstadoArmario();
+    if (typeof renderTreeView === 'function') renderTreeView();
+  };
+
+  window.matrixCableCard = function (k) {
+    const pid = 'cable-' + k.id;
+    const open = matrixOpenPanels.has(pid);
+    const linked = typeof cableUsedCount === 'function' ? cableUsedCount(k) : 0;
+    const bufferSize = 12;
+    const numBuffers = Math.ceil(k.hilos / bufferSize);
+
+    let buffersHtml = '';
+    if (k.hilos >= 12) {
+      buffersHtml = `
+        <div style="padding:6px 12px; background:#f8fafc; border-bottom:1.5px solid #334155; font-size:10px; font-family:var(--mono); display:flex; justify-content:space-between; color:#64748b;">
+          <span>Estructura TIA/EIA-598-A (${numBuffers} Buffers × 12 hilos)</span>
+          <div style="display:flex; gap:8px;">
+            <a href="javascript:void(0)" onclick="window.matrixExpandBuffers('${k.id}', ${numBuffers}, true)" style="color:#2563eb; text-decoration:none; font-weight:700;">Expandir buffers</a>
+            <span>·</span>
+            <a href="javascript:void(0)" onclick="window.matrixExpandBuffers('${k.id}', ${numBuffers}, false)" style="color:#2563eb; text-decoration:none; font-weight:700;">Colapsar buffers</a>
+          </div>
+        </div>
+      `;
+
+      for (let b = 1; b <= numBuffers; b++) {
+        const buf = EIA598_BUFFERS[(b - 1) % 12];
+        const key = `${k.id}-${b}`;
+        // Buffer 1 abierto por defecto la primera vez
+        // Todos los buffers inician contraídos por defecto
+        // Buffers abiertos por defecto
+        const isBufferOpen = !window.matrixClosedBuffers.has(key);
+
+        const start = (b - 1) * bufferSize + 1;
+        const end = Math.min(b * bufferSize, k.hilos);
+
+        let portsInBuf = '';
+        let enlacesEnBuf = 0;
+        if (isBufferOpen) {
+          for (let i = start - 1; i < end; i++) {
+            const h = window.hiloInfo(k, i);
+            const ep = hiloEp(k, i);
+            if (typeof connOf === 'function' && connOf(ep)) enlacesEnBuf++;
+            portsInBuf += matrixPort(ep, `Hilo ${i + 1} (B${String(b).padStart(2,'0')}-H${String((i%12)+1).padStart(2,'0')}) · ${h.nombre.split(' ')[0]}`, h.hex);
+          }
+        }
+
+        // Franja continua de 6px del color del buffer que cubre cabecera y cuerpo
+        buffersHtml += `
+          <div style="border-left: 6px solid ${buf.hex}; border-top: 1.5px solid #334155; border-bottom: 1.5px solid #334155; margin-bottom: -1.5px; background: #fff;">
+            <div class="mx-buffer-header" onclick="window.toggleMatrixBufferUI(this, '${k.id}', ${b})" style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#f8fafc; cursor:pointer; user-select:none; transition:background 0.15s; border-bottom: ${isBufferOpen ? '1px solid #e2e8f0' : 'none'};">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span style="width:10px; height:10px; border-radius:2px; background:${buf.hex}; border:1px solid rgba(0,0,0,0.2);"></span>
+                <span style="font-family:var(--mono); font-weight:800; font-size:11px;">BUFFER ${b} · ${buf.name.toUpperCase()}</span>
+                <span style="font-size:9.5px; font-family:var(--mono); background:#e2e8f0; padding:2px 6px; border-radius:10px; color:#475569; font-weight:700;">Hilos ${start} a ${end}</span>
+              </div>
+              <div style="display:flex; align-items:center; gap:8px;">
+                <span class="mx-status ${enlacesEnBuf > 0 ? '' : 'free'}">${enlacesEnBuf > 0 ? enlacesEnBuf + ' ENLACE(S)' : '12 LIBRES'}</span>
+                <span style="font-size:10px; color:#64748b; font-family:var(--mono); font-weight:800;">${isBufferOpen ? '▲' : '▼'}</span>
+              </div>
+            </div>
+            ${isBufferOpen ? `<div class="mx-device-ports" style="border-left: none;">${portsInBuf}</div>` : ''}
+          </div>
+        `;
+      }
+    } else {
+      const ports = Array.from({ length: k.hilos }, (_, i) => {
+        const h = window.hiloInfo(k, i);
+        return matrixPort(hiloEp(k, i), `Hilo ${i + 1} · ${h.nombre}`, h.hex);
+      }).join('');
+      buffersHtml = `<div class="mx-device-ports">${ports}</div>`;
+    }
+
+    return `<section class="mx-accordion" id="mxpanel-${pid}" data-mx-linked="${linked > 0 ? 'true' : 'false'}">
+      ${matrixPanelHeader(pid, escapeMatrixText(k.nombre), `Cable de entrada · ${k.hilos} hilos (${numBuffers} Buffers) · ${escapeMatrixText(cabNameOf(k.cabId))}`, 'CABLE', `${linked} enlaces`, open, `<button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Eliminar cable" onclick="deleteCable('${k.id}')">✕</button>`)}
+      <div class="mx-accordion-body ${open ? '' : 'collapsed'}">
+        ${buffersHtml}
+      </div>
+    </section>`;
+  };
+
+  // MODELO A PARA PAPEL DINÁMICO: Cable con sub-cabeceras de BUFFER con alto contraste
+  window.toggleDynBufferUI = function (header, cableId, bufferNum) {
+    const key = `${cableId}-${bufferNum}`;
+    if (window.dynClosedBuffers.has(key)) {
+      window.dynClosedBuffers.delete(key);
+    } else {
+      window.dynClosedBuffers.add(key);
+    }
+    guardarEstadoArmario();
+    if (typeof renderDyn === 'function') renderDyn();
+  };
+
+  
+  // Inyectar estilos para scrollbars finas y transparentes que no tapen puertos
+  function inyectarEstilosScrollbar() {
+    if (document.getElementById('mapolt-slim-scroll-style')) return;
+    const st = document.createElement('style');
+    st.id = 'mapolt-slim-scroll-style';
+    st.textContent = `
+      * {
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+      }
+      ::-webkit-scrollbar {
+        display: none !important;
+        width: 0px !important;
+        height: 0px !important;
+      }
+      .dnode {
+        overflow: visible !important;
+      }
+      .dnode .drow {
+        overflow: visible !important;
+      }
+      .dnode .dport.right {
+        right: -7px !important;
+        z-index: 10 !important;
+      }
+      .mx-device-ports {
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+  inyectarEstilosScrollbar();
+
+  const originalRenderDyn = window.renderDyn;
+  window.renderDyn = function () {
+    if (typeof originalRenderDyn === 'function') originalRenderDyn();
+
+    // Reemplazar la apariencia de los dnode de cables en dynWorld para agrupar por buffers
+    const world = document.getElementById('dynWorld');
+    if (!world) return;
+
+    cables.filter(k => typeof dynCab === 'undefined' || dynCab === 'all' || k.cabId === dynCab).forEach(k => {
+      const nodeEl = world.querySelector(`.dnode[data-node="${k.id}"]`);
+      if (!nodeEl || k.hilos < 12) return;
+
+      const bufferSize = 12;
+      const numBuffers = Math.ceil(k.hilos / bufferSize);
+      let buffersHtml = '';
+
+      for (let b = 1; b <= numBuffers; b++) {
+        const buf = EIA598_BUFFERS[(b - 1) % 12];
+        const key = `${k.id}-${b}`;
+        // Todos los buffers inician contraídos por defecto
+        // Buffers abiertos por defecto
+        const isBufferOpen = !window.dynClosedBuffers.has(key);
+
+        const start = (b - 1) * bufferSize + 1;
+        const end = Math.min(b * bufferSize, k.hilos);
+
+        let rowsInBuf = '';
+        if (isBufferOpen) {
+          for (let i = start - 1; i < end; i++) {
+            const h = window.hiloInfo(k, i);
+            const ep = hiloEp(k, i);
+            const padB = String(b).padStart(2, '0');
+            const padH = String((i % 12) + 1).padStart(2, '0');
+            rowsInBuf += `<div class="drow" style="background:#fff;">${dport(ep, 'left')}<span class="sw" style="background:${h.hex}"></span><span class="lbl">H${i + 1} (B${padB}-H${padH}) · ${h.nombre.split(' ')[0]}</span></div>`;
+          }
+        }
+
+        // Franja continua de 6px con el color del buffer en todo el costado izquierdo (cabecera + hilos)
+        buffersHtml += `
+          <div class="pop-paper-buffer-block" style="border-left:6px solid ${buf.hex}; border-top:1.5px solid #000; border-bottom:1.5px solid #000; margin-bottom:-1.5px; background:#fff;">
+            <div class="dtubo-head" onclick="window.toggleDynBufferUI(this, '${k.id}', ${b})" style="display:flex; align-items:center; justify-content:space-between; padding:5px 9px; background:#f1f5f9; cursor:pointer; user-select:none; border-bottom:${isBufferOpen ? '1px solid #e2e8f0' : 'none'};">
+              <span style="font-family:var(--mono); font-size:10px; font-weight:800; display:flex; align-items:center; gap:5px;">
+                <span style="font-size:9px;">${isBufferOpen ? '▼' : '▶'}</span>
+                BUFFER ${b} · ${buf.name.toUpperCase()}
+              </span>
+              <span style="font-size:8.5px; font-family:var(--mono); background:#000; color:#fff; padding:1px 5px; border-radius:2px;">H${start}–H${end}</span>
+            </div>
+            ${isBufferOpen ? `<div class="buffer-rows-wrap" style="background:#fff;">${rowsInBuf}</div>` : ''}
+          </div>
+        `;
+      }
+
+      // Reemplazar el cuerpo del dnode preservando el dhead
+      const dhead = nodeEl.querySelector('.dhead');
+      if (dhead) {
+        nodeEl.innerHTML = '';
+        nodeEl.appendChild(dhead);
+        nodeEl.style.width = '246px';
+        const bodyWrapper = document.createElement('div');
+        // El contenedor se expande completamente hacia abajo para mostrar todo el buffer seleccionado sin cortes
+        bodyWrapper.style.maxHeight = 'none';
+        bodyWrapper.style.overflow = 'visible';
+        bodyWrapper.innerHTML = buffersHtml;
+        nodeEl.appendChild(bodyWrapper);
+      }
+    });
+
+    if (typeof drawDyn === 'function') drawDyn();
+    setTimeout(centrarDynWorld, 150);
+  };
+
+
+  /* ── UI CLEANUP & RACK BUFFER GROUPING ─────────────────────────────────────── */
+  function centrarDynWorld() {
+    if (typeof dyn !== 'undefined' && dyn.hasSavedLayout) return;
+    const sc = document.getElementById('dynScroll');
+    const world = document.getElementById('dynWorld');
+    if (!sc || !world) return;
+
+    const nodes = Array.from(world.querySelectorAll('.dnode'));
+    if (!nodes.length) return;
+
+    const viewW = sc.clientWidth || 1000;
+    const viewH = sc.clientHeight || 700;
+    const scale = (typeof dyn !== 'undefined' && dyn.scale) ? dyn.scale : 1;
+
+    // Si los nodos están muy pegados a la izquierda (ej. x=30 por el layout automático por defecto)
+    // calculamos el ancho total ocupado y los centramos en el lienzo
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    nodes.forEach(n => {
+      const x = n.offsetLeft || 0;
+      const y = n.offsetTop || 0;
+      const w = n.offsetWidth || 246;
+      const h = n.offsetHeight || 200;
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x + w > maxX) maxX = x + w;
+      if (y + h > maxY) maxY = y + h;
+    });
+
+    const totalW = maxX - minX;
+    const totalH = maxY - minY;
+
+    // Si todo el grupo de elementos está cerca del margen izquierdo (menor a 120px)
+    // desplazamos las posiciones lógicas para que queden naturalmente en el centro del espacio de trabajo
+    if (minX < 120 && typeof dyn !== 'undefined' && dyn.layout) {
+      const targetStartX = Math.max(260, Math.round((viewW / scale - totalW) / 2));
+      const targetStartY = Math.max(60, Math.round((viewH / scale - totalH) / 2));
+      const deltaX = targetStartX - minX;
+      const deltaY = targetStartY - minY;
+
+      nodes.forEach(n => {
+        const id = n.dataset.node;
+        if (id && dyn.layout[id]) {
+          dyn.layout[id].x += deltaX;
+          dyn.layout[id].y += deltaY;
+          n.style.left = dyn.layout[id].x + 'px';
+          n.style.top = dyn.layout[id].y + 'px';
+        }
+      });
+      dyn.hasSavedLayout = true;
+      if (typeof saveDynLayout === 'function') saveDynLayout();
+      if (typeof drawDyn === 'function') drawDyn();
+      if (typeof applyZoom === 'function') applyZoom();
+      guardarEstadoArmario();
+    }
+
+    // Scroll hacia el centro visual
+    sc.scrollLeft = 0;
+    sc.scrollTop = 0;
+  }
+
+  function aplicarLimpiezaUI() {
+    const topBar = document.querySelector('.top');
+    if (!topBar) return;
+
+    // 1. Remove "COLOR EQUIPOS" label from top bar
+    const eqcLabel = topBar.querySelector('.eqc');
+    if (eqcLabel) eqcLabel.style.display = 'none';
+
+    // 2. Move "+ GABINETE" button from cabBar to top bar (next to tabs)
+    //    We'll do this after renderCabBar runs, so we observe #cabBar
+    moverBotonGabinete();
+
+    // 3. Hide "Armario OLT HUB" from cabBar (it's redundant - already shown in rack header)
+    //    The cabBar shows cabinet tabs like "Gabinete 1" - we hide the entire cabBar
+    //    because with MapOLT there's only one gabinete and it's already shown in rackHead
+    ocultarCabBarRedundante();
+
+    // 4. Fix overlapping save button - ensure only one exists and is properly positioned
+    arreglarBotonGuardar();
+
+    // 5. Hide help text in Rack left panel
+    ocultarTextoAyuda();
+
+    // 6. Hide dynCabs (HUB OLT / Todos) in Papel Dinámico
+    ocultarDynCabs();
+  }
+
+  function moverBotonGabinete() {
+    const topBar = document.querySelector('.top');
+    if (!topBar) return;
+    // Remove any previously moved button
+    const prev = document.getElementById('btnGabineteTop');
+    if (prev) prev.remove();
+    // Find the "+ GABINETE" button in cabBar
+    const cabBar = document.getElementById('cabBar');
+    if (!cabBar) return;
+    const cabActDiv = cabBar.querySelector('.cabact');
+    if (!cabActDiv) return;
+    const gabBtn = cabActDiv.querySelector('.btn.sm.dark');
+    if (!gabBtn || !gabBtn.textContent.includes('GABINETE')) return;
+    // Clone it to top bar
+    const clone = gabBtn.cloneNode(true);
+    clone.id = 'btnGabineteTop';
+    clone.className = 'btn sm';
+    clone.style.cssText = 'margin:7px 4px;';
+    // Insert before the spacer
+    const spacer = topBar.querySelector('.spacer');
+    if (spacer) {
+      topBar.insertBefore(clone, spacer);
+    }
+    // Hide original cabact buttons (they're redundant with single cabinet)
+    cabActDiv.style.display = 'none';
+  }
+
+  function ocultarCabBarRedundante() {
+    // With MapOLT, there's typically only one gabinete - hide cabtabs (redundant)
+    const cabBar = document.getElementById('cabBar');
+    if (!cabBar) return;
+    // Only hide if there's a single cabinet
+    if (cabinets && cabinets.length <= 1) {
+      const cabtabs = cabBar.querySelector('.cabtabs');
+      if (cabtabs) cabtabs.style.display = 'none';
+    }
+  }
+
+  function arreglarBotonGuardar() {
+    const topBar = document.querySelector('.top');
+    if (!topBar) return;
+    // Find all green save buttons
+    const allBtns = topBar.querySelectorAll('#btnGuardarMapOlt');
+    if (allBtns.length > 1) {
+      // Keep only the first, remove the rest
+      for (let i = 1; i < allBtns.length; i++) allBtns[i].remove();
+    }
+    // Also ensure the "+ EQUIPO" button doesn't overlap with save button
+    const saveBtn = document.getElementById('btnGuardarMapOlt');
+    const addEqBtn = topBar.querySelector('.btn.dark:not(#btnGuardarMapOlt):not(#btnGabineteTop)');
+    if (saveBtn && addEqBtn) {
+      saveBtn.style.marginRight = '4px';
+      addEqBtn.style.marginLeft = '4px';
+    }
+  }
+
+  function ocultarTextoAyuda() {
+    const leftPanel = document.getElementById('leftPanel');
+    if (!leftPanel) return;
+    const helpDiv = leftPanel.querySelector('.help');
+    if (helpDiv) helpDiv.style.display = 'none';
+  }
+
+  function ocultarDynCabs() {
+    // Hide the dynCabs selector (HUB OLT / Todos buttons) in Papel Dinámico
+    const dynCabs = document.getElementById('dynCabs');
+    if (dynCabs) dynCabs.style.display = 'none';
+    // Also hide the long instruction text in dbar
+    const dbar = document.querySelector('.dbar');
+    if (dbar) {
+      const instrSpan = dbar.querySelector('span:first-child');
+      if (instrSpan && instrSpan.textContent.includes('Arrastra de un puerto')) {
+        instrSpan.style.display = 'none';
+      }
+    }
+  }
+
+  /* ── RACK LEFT PANEL: Buffer grouping (same visual as Papel Dinámico) ────── */
+  window.rackClosedBuffers = window.rackClosedBuffers || new Set();
+
+  window.toggleRackBufferUI = function (cableId, bufferNum) {
+    const key = cableId + '-' + bufferNum;
+    if (window.rackClosedBuffers.has(key)) {
+      window.rackClosedBuffers.delete(key);
+    } else {
+      window.rackClosedBuffers.add(key);
+    }
+    guardarEstadoArmario();
+    // Re-render cables in left panel
+    if (typeof renderCables === 'function') renderCables();
+  };
+
+  // Override renderCables to add buffer grouping to the Rack left panel
+  const originalRenderCables = window.renderCables;
+  window.renderCables = function () {
+    if (typeof originalRenderCables === 'function') originalRenderCables();
+
+    // After original render, transform the hilos section to group by buffers
+    const cablesList = document.getElementById('cablesList');
+    if (!cablesList) return;
+
+    const cur = (typeof currentCableId !== 'undefined') ? cableById(currentCableId) : null;
+    if (!cur || cur.hilos < 12) return;
+
+    // Find the .hilos container inside cablesList
+    const hilosDiv = cablesList.querySelector('.hilos');
+    if (!hilosDiv) return;
+
+    const bufferSize = 12;
+    const numBuffers = Math.ceil(cur.hilos / bufferSize);
+    let buffersHtml = '';
+
+    for (let b = 1; b <= numBuffers; b++) {
+      const buf = EIA598_BUFFERS[(b - 1) % 12];
+      const key = cur.id + '-' + b;
+      // Buffers abiertos por defecto en Rack
+      const isOpen = !window.rackClosedBuffers.has(key);
+      const start = (b - 1) * bufferSize + 1;
+      const end = Math.min(b * bufferSize, cur.hilos);
+
+      let rowsHtml = '';
+      if (isOpen) {
+        for (let i = start - 1; i < end; i++) {
+          const h = window.hiloInfo(cur, i);
+          const ep = hiloEp(cur, i);
+          const padB = String(b).padStart(2, '0');
+          const padH = String((i % 12) + 1).padStart(2, '0');
+          const chipHtml = (typeof hiloChip === 'function') ? hiloChip(ep) : '';
+          const selClass = (typeof selCls === 'function') ? selCls(ep) : '';
+          const lc = (typeof lcStyle === 'function') ? lcStyle(ep) : '';
+          rowsHtml += '<div class="hl ' + selClass + '" data-ep="' + ep.key + '" data-ctx="rack" style="' + lc + '">' +
+            '<span class="sw" style="background:' + h.hex + '"></span>' +
+            '<span class="hlt"><span>H' + (i + 1) + ' (B' + padB + '-H' + padH + ') \u00B7 ' + h.nombre.split(' ')[0] + '</span>' + chipHtml + '</span>' +
+            '<span class="pp"></span></div>';
+        }
+      }
+
+      const borderBot = isOpen ? '1px solid #e2e8f0' : 'none';
+      buffersHtml += '<div style="border-left:6px solid ' + buf.hex + '; border-bottom:1px solid #222; background:#fff;">' +
+        '<div onclick="window.toggleRackBufferUI(\'' + cur.id + '\', ' + b + ')" style="display:flex; align-items:center; justify-content:space-between; padding:5px 8px; background:#1a1a2e; cursor:pointer; user-select:none; border-bottom:' + borderBot + ';">' +
+          '<span style="font-size:10px; font-weight:800; display:flex; align-items:center; gap:5px; color:#fff;">' +
+            '<span style="font-size:9px;">' + (isOpen ? '\u25BC' : '\u25B6') + '</span>' +
+            ' BUFFER ' + b + ' \u00B7 ' + buf.name.toUpperCase() +
+          '</span>' +
+          '<span style="font-size:8.5px; background:#000; color:#fff; padding:1px 5px; border-radius:2px; border:1px solid #555;">H' + start + '\u2013H' + end + '</span>' +
+        '</div>' +
+        (isOpen ? '<div>' + rowsHtml + '</div>' : '') +
+      '</div>';
+    }
+
+    hilosDiv.innerHTML = buffersHtml;
+    hilosDiv.style.border = '1px solid #000';
+
+    // Re-apply session marks and redraw cables after modifying DOM
+    if (typeof applySessionMarks === 'function') applySessionMarks();
+    if (typeof redraw === 'function') setTimeout(redraw, 30);
+  };
+
+  // Hook into updateUI to apply our cleanup after each render
+  const originalUpdateUI = window.updateUI;
+  window.updateUI = function () {
+    if (typeof originalUpdateUI === 'function') originalUpdateUI();
+    setTimeout(aplicarLimpiezaUI, 50);
+  };
+
+  // Also hook into switchView to apply cleanup when switching views
+  const originalSwitchView = window.switchView;
+  window.switchView = function (v) {
+    if (typeof originalSwitchView === 'function') originalSwitchView(v);
+    guardarEstadoArmario();
+    setTimeout(aplicarLimpiezaUI, 80);
+  };
+
+  // Initial cleanup on load
+  setTimeout(aplicarLimpiezaUI, 200);
+
+  post('ready');
+  window.MapOltV25 = { applyMapOltData, sendAllConnections, ensureSaveButton, pedirGuardado };
+})();

@@ -21,6 +21,7 @@ import { abrirDialogoEquipo } from './dialogo-equipo.js';
 import { cadenas } from './trazabilidad.js';
 import { recorrerEnergia, dbmDeRuta } from './energia.js';
 import { iniciarLinterna, detenerLinterna, linternaActiva, direccionEtiqueta } from './linterna.js';
+import { abrirArmarioNativo, cerrarArmarioNativo } from './v25-nativo.js';
 
 let modal = null;
 let vistaPapel = null;
@@ -391,6 +392,12 @@ function construir() {
 
 export async function abrir(contenedor, opciones = {}) {
   contenedorId = Number(contenedor);
+  const cat = String(opciones.categoria || '').toLowerCase();
+  // El armario corre 100% nativo con el motor fiel e idéntico de v25
+  if (cat === 'armario' || !opciones.categoria) {
+    abrirArmarioNativo(contenedorId, opciones);
+    return { contenedorId, revision: 1 };
+  }
   pestana = opciones.pestana || 'papel';
   await cargarReglas().catch(() => {});
   construir();
@@ -401,6 +408,7 @@ export async function abrir(contenedor, opciones = {}) {
 }
 
 export function cerrar() {
+  cerrarArmarioNativo();
   detenerLinterna();
   if (vistaPapel) { vistaPapel.destruir(); vistaPapel = null; }
   if (modal) modal.classList.add('is-oculto');
