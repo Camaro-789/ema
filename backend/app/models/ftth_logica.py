@@ -761,7 +761,7 @@ def crear_elemento_en_db(
     db.flush()          # deja el id disponible para materializar sus hilos
 
     if (categoria or "").lower() == "cables":
-        from app.routers import ftth_logica as logica_router
+        from app.api import ftth_logica as logica_router
         logica_router.auto_materializar_cable(nuevo, db, commit=False)
 
     print(f"[linea] {categoria} #{instancia.get('numero')} (id {nuevo.id}) guardado: "

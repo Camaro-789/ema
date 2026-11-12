@@ -42,10 +42,10 @@ app.add_middleware(
 from app.database import Base, engine
 import app.models.ftth_models as _ftth_models  # noqa: F401 — registra tablas FTTH en Base.metadata
 import app.models.ftth_logica as _ftth_logica  # noqa: F401 — registra la capa lógica (tubos/hilos/extremos)
-from app.routers import maps, layers, formats, ai, types
-from app.routers import ftth_tipos, ftth_elementos, ftth_carpetas
-from app.routers import ftth_logica
-from app.routers import contenedores
+from app.api import maps, layers, formats, ai, types
+from app.api import ftth_tipos, ftth_elementos, ftth_carpetas
+from app.api import ftth_logica
+from app.api import contenedores
 from app.config import POP_V25_ENABLED, POP_NATIVO_EN_ARMARIO, VERSION_CONTRATO_DIAGRAMA
 from app.domain.errores import ErrorDominio
 

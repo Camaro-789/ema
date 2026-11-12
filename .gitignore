@@ -33,3 +33,5 @@ npm-debug.log*
 # Carpeta suelta que trae un .gitattributes por defecto (sin contenido util)
 /1.4/
 
+data/
+1.4/

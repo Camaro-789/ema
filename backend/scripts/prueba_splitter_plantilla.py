@@ -97,13 +97,13 @@ def probar_parser():
             f"parsear_division({entrada!r}) -> {esperado}",
             f"obtenido {obtenido}",
         )
-    import app.routers.ftth_logica as router_logica
+    import app.api.ftth_logica as router_logica
     check(
         router_logica._parsear_division("1x8 (10.7 dB)") == (1, 8),
         "El router de materialización usa el parser compartido",
         str(router_logica._parsear_division("1x8 (10.7 dB)")),
     )
-    import app.routers.ftth_tipos as tipos
+    import app.api.ftth_tipos as tipos
     check(tipos._DIVISION_RE is logica.DIVISION_RE, "El catálogo de tipos comparte el mismo regex")
 
 
