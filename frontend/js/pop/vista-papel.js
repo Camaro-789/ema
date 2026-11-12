@@ -11,7 +11,7 @@ const ANCHO = 210;
 const ALTO = 132;
 
 export function crearVistaPapel(host, opciones) {
-  const { contenedorId, alConectar, alSoltar, alEditar } = opciones;
+  const { contenedorId, alConectar, alDesconectar, alSoltar, alEditar } = opciones;
   let diagrama = opciones.diagrama;
   let zoom = 1;
   let desplazamiento = { x: 40, y: 40 };
@@ -134,8 +134,80 @@ export function crearVistaPapel(host, opciones) {
       </g>`;
   }
 
+  function coordenadaDeExtremo(extremo) {
+    if (!extremo) return null;
+    const isCable = extremo.tipo === 'CABLE' || (extremo.fibra_id && !extremo.puerto_id);
+    if (isCable) {
+      const cables = diagrama.cables || [];
+      const cId = Number(extremo.eq_id);
+      let cableIdx = cables.findIndex((c) => Number(c.id) === cId);
+      if (cableIdx === -1 && extremo.fibra_id) {
+        cableIdx = cables.findIndex((c) =>
+          ((c.hilos && c.hilos.items) || []).some((h) => Number(h.fibra_id) === Number(extremo.fibra_id)));
+      }
+      if (cableIdx === -1) return null;
+      const cable = cables[cableIdx];
+      const items = (cable.hilos && cable.hilos.items) || [];
+      const hiloIdx = items.findIndex((h) => Number(h.fibra_id) === Number(extremo.fibra_id));
+      const posCableY = 90 + cableIdx * 300;
+      if (hiloIdx !== -1 && (abiertos.has(cable.id) || hiloIdx < 6)) {
+        return { x: 20 + 180, y: posCableY + 44 + hiloIdx * 16 + 4 };
+      }
+      return { x: 20 + 200, y: posCableY + 23 };
+    }
+    const dispositivos = diagrama.dispositivos || [];
+    let devIdx = -1;
+    let puertoObj = null;
+    if (extremo.puerto_id) {
+      puertoObj = (diagrama.puertos || []).find((p) => Number(p.id) === Number(extremo.puerto_id));
+      if (puertoObj) devIdx = dispositivos.findIndex((d) => Number(d.id) === Number(puertoObj.dispositivo_id));
+    }
+    if (devIdx === -1 && extremo.eq_id) {
+      devIdx = dispositivos.findIndex((d) => Number(d.id) === Number(extremo.eq_id));
+    }
+    if (devIdx === -1) return null;
+    const dev = dispositivos[devIdx];
+    const { x, y } = posicion(dev, devIdx);
+    const propios = (diagrama.puertos || []).filter((p) => Number(p.dispositivo_id) === Number(dev.id));
+    let pIdx = -1;
+    if (puertoObj) {
+      pIdx = propios.findIndex((p) => Number(p.id) === Number(puertoObj.id));
+    } else if (extremo.puerto) {
+      pIdx = propios.findIndex((p) => p.etiqueta === extremo.puerto);
+    }
+    if (pIdx !== -1 && pIdx < 12) {
+      return { x: x + ANCHO - 16, y: y + 46 + pIdx * 14 - 3 };
+    }
+    return { x: x + ANCHO / 2, y: y + ALTO / 2 };
+  }
+
+  function lineasHtml() {
+    const conexiones = diagrama.conexiones || [];
+    return conexiones.map((c) => {
+      let extA = null;
+      let extB = null;
+      if (c.fibra_a_id && c.fibra_a_id < 0 && c.puerto_id) {
+        extA = { tipo: 'DEV', puerto_id: -c.fibra_a_id };
+        extB = { tipo: 'DEV', puerto_id: c.puerto_id };
+      } else if (c.fibra_a_id && c.fibra_a_id > 0 && c.puerto_id) {
+        extA = { tipo: 'CABLE', fibra_id: c.fibra_a_id };
+        extB = { tipo: 'DEV', puerto_id: c.puerto_id };
+      } else if (c.fibra_a_id && c.fibra_b_id) {
+        extA = { tipo: 'CABLE', fibra_id: c.fibra_a_id };
+        extB = { tipo: 'CABLE', fibra_id: c.fibra_b_id };
+      }
+      if (!extA || !extB) return '';
+      const p1 = coordenadaDeExtremo(extA);
+      const p2 = coordenadaDeExtremo(extB);
+      if (!p1 || !p2) return '';
+      const dx = Math.max(30, Math.abs(p2.x - p1.x) * 0.5);
+      const d = `M ${p1.x} ${p1.y} C ${p1.x + dx} ${p1.y}, ${p2.x - dx} ${p2.y}, ${p2.x} ${p2.y}`;
+      return `<path class="pop-linea-conexion" d="${d}" data-conexion-id="${c.id}" />`;
+    }).join('');
+  }
   function dibujar() {
-    mundo.innerHTML = (diagrama.cables || []).map(cableHtml).join('')
+    mundo.innerHTML = `<g class="pop-conexiones">${lineasHtml()}</g>`
+      + (diagrama.cables || []).map(cableHtml).join('')
       + (diagrama.dispositivos || []).map(tarjetaHtml).join('');
     marcarSeleccion();
   }
@@ -161,6 +233,12 @@ export function crearVistaPapel(host, opciones) {
   }
 
   function pulsar(evento) {
+    const linea = evento.target.closest('.pop-linea-conexion');
+    if (linea) {
+      const cid = Number(linea.dataset.conexionId);
+      if (alDesconectar) alDesconectar(cid);
+      return;
+    }
     const mas = evento.target.closest('[data-cable-mas]');
     if (mas) {
       const cable = Number(mas.dataset.cableMas);

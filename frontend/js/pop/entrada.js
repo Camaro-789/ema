@@ -135,6 +135,7 @@ function pintar(diagrama) {
     contenedorId,
     diagrama,
     alConectar: conectar,
+    alDesconectar: desconectar,
     alSoltar: guardarPosicion,
     alEditar: editar,
   });
@@ -406,3 +407,24 @@ export function cerrar() {
 
 window.POPNativo = { abrir, cerrar, aviso };
 window.abrirPopNativo = abrir;
+
+
+function hookPopPapel() {
+  if (window.FTTHPopPapel && typeof window.FTTHPopPapel.abrir === 'function' && !window.FTTHPopPapel.__nativoHooked) {
+    const origAbrir = window.FTTHPopPapel.abrir;
+    window.FTTHPopPapel.abrir = function (id, opciones) {
+      const cat = String((opciones && opciones.categoria) || '').toLowerCase();
+      if (window.FTTH_FLAGS && window.FTTH_FLAGS.pop_nativo_en_armario && cat === 'armario') {
+        return abrir(id, opciones);
+      }
+      return origAbrir.apply(this, arguments);
+    };
+    window.FTTHPopPapel.__nativoHooked = true;
+  }
+}
+hookPopPapel();
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', hookPopPapel);
+} else {
+  setTimeout(hookPopPapel, 100);
+}
