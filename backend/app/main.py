@@ -42,7 +42,7 @@ app.add_middleware(
 from app.database import Base, engine
 import app.models.ftth_models as _ftth_models  # noqa: F401 — registra tablas FTTH en Base.metadata
 import app.models.ftth_logica as _ftth_logica  # noqa: F401 — registra la capa lógica (tubos/hilos/extremos)
-from app.routers import maps, layers, formats, ai, types
+# Routers legado (Carto) archivados en app.legado
 from app.routers import ftth_tipos, ftth_elementos, ftth_carpetas
 from app.routers import ftth_logica
 from app.routers import contenedores
@@ -67,11 +67,6 @@ def _migrar_al_arranque() -> None:
 _migrar_al_arranque()
 
 
-app.include_router(maps.router, prefix="/api/v1/maps", tags=["maps"])
-app.include_router(layers.router, prefix="/api/v1/layers", tags=["layers"])
-app.include_router(formats.router, prefix="/api/v1/formats", tags=["formats"])
-app.include_router(ai.router, prefix="/api/v1/ai", tags=["ai"])
-app.include_router(types.router, prefix="/api/v1", tags=["types"])
 # FTTH — tipos, elementos y carpetas
 app.include_router(ftth_tipos.router)
 app.include_router(ftth_elementos.router)
