@@ -105,10 +105,10 @@ const FTTHLuzGlobal = (() => {
 
   function activar(info) {
     estado.activa = true;
-    estado.direccion = info.direccion || 'right';
+    estado.direccion = info.direccion || (info.dir === 'L' ? 'left' : (info.dir === 'R' ? 'right' : null)) || 'right';
     estado.origen = info.origen || 'Fibra óptica';
     estado.color = info.color || '#22c55e';
-    estado.potencia = info.potencia != null ? info.potencia : null;
+    estado.potencia = info.potencia != null ? info.potencia : (info.potVal != null ? info.potVal : null);
     estado.items = info.items || [];
     estado.cableIds = (info.cableIds || []).map(Number).filter(Number.isFinite);
     estado.nodosIds = (info.nodosIds || []).map(Number).filter(Number.isFinite);

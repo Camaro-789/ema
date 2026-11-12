@@ -305,8 +305,30 @@ document.addEventListener('click',e=>{
   hideCableConnMenu();
   const xt=e.target.closest&&e.target.closest('.xtag');
   if(xt){if(xt.dataset.cab){currentCabId=xt.dataset.cab;}if(xt.dataset.cable){const k=cableById(xt.dataset.cable);if(k){currentCabId=k.cabId;currentCableId=k.id;}}updateUI();return;}
+
+  // --- LINTERNA / PASAR LUZ ACTIVO EN CUALQUIER VISTA (RACK, PAPEL O MATRIZ) ---
+  if(typeof torch!=='undefined'&&torch.dir){
+    const connEl=e.target.closest&&e.target.closest('.conn');
+    if(connEl){
+      const cid=+connEl.getAttribute('data-id');
+      if(cid){ torchSetLock({cid}); return; }
+    }
+    const epEl=e.target.closest&&e.target.closest('[data-ep]');
+    if(epEl&&typeof EP!=='undefined'){
+      const ep=EP.get(epEl.dataset.ep);
+      if(ep){ torchSetLock({ep}); return; }
+    }
+    const traceCard=e.target.closest&&e.target.closest('.mx-trace-event');
+    if(traceCard){
+      const tStep=traceCard.querySelector('.mx-trace-step span');
+      const tid=tStep?+tStep.textContent:null;
+      const t=traces.find(x=>x.id===tid);
+      if(t&&t.connIds&&t.connIds.length){ torchSetLock({cid:t.connIds[0]}); return; }
+    }
+  }
+
   const g=e.target.closest&&e.target.closest('.conn');
-  if(g&&(currentView==='rack'||torch.dir))return;      // en el Rack las conexiones no se manipulan · con la linterna activa tampoco
+  if(g&&(currentView==='rack'||torch.dir))return;
   if(g){
     if(dyn._ignorarMenuLinea){dyn._ignorarMenuLinea=false;return;}   // vengo de dar forma a la línea
     showLineMenu(+g.getAttribute('data-id'),e.clientX,e.clientY);return;
@@ -946,11 +968,29 @@ let torchLock=null;                      // {label,origin,roots:Set,items,ids,ep
 const torchSvg=d=>`<svg xmlns='http://www.w3.org/2000/svg' width='34' height='28' viewBox='0 0 26 24' fill='none' stroke='#000' stroke-width='1.7'${d==='L'?" transform='scale(-1,1)'":''}><rect x='2' y='9' width='9' height='6' fill='#f59e0b'/><path d='M11 8 L15 6 V18 L11 16Z' fill='#f59e0b'/><path d='M18 8 L23 5 M19 12 H25 M18 16 L23 19'/></svg>`;
 const torchCursor=d=>`url("data:image/svg+xml;utf8,${encodeURIComponent(torchSvg(d))}") ${d==='L'?6:28} 14, crosshair`;
 function setTorch(d){
-  torch.dir=torch.dir===d?null:d;hideHoverTrace();
-  $('torchL').classList.toggle('on',torch.dir==='L');$('torchR').classList.toggle('on',torch.dir==='R');
-  $('dynWorld').style.cursor=torch.dir?torchCursor(torch.dir):'';
-  document.body.classList.toggle('torching',!!torch.dir);
+  torch.dir = torch.dir === d ? null : d;
+  hideHoverTrace();
+  document.querySelectorAll('.torch-btn-l, #torchL, #topTorchL').forEach(b => b.classList.toggle('on', torch.dir === 'L'));
+  document.querySelectorAll('.torch-btn-r, #torchR, #topTorchR').forEach(b => b.classList.toggle('on', torch.dir === 'R'));
+  const dw = $('dynWorld');
+  if (dw) dw.style.cursor = torch.dir ? torchCursor(torch.dir) : '';
+  const vr = $('viewRack');
+  if (vr) vr.style.cursor = torch.dir ? torchCursor(torch.dir) : '';
+  document.body.classList.toggle('torching', !!torch.dir);
+  document.body.classList.toggle('torching-left', torch.dir === 'L');
+  document.body.classList.toggle('torching-right', torch.dir === 'R');
+  if (!torch.dir) {
+    torchClear();
+    if (typeof post === 'function') post('torch-unlock', {});
+    if (typeof toast === 'function') toast('Linterna apagada.');
+  } else {
+    if (typeof toast === 'function') {
+      toast(torch.dir === 'L' ? 'Linterna IZQUIERDA (hacia origen) activa: haz clic en un puerto, hilo o conexión para pasar luz.' : 'Linterna DERECHA (hacia clientes) activa: haz clic en un puerto, hilo o conexión para pasar luz.');
+    }
+  }
 }
+window.setTorch = setTorch;
+window.torch = torch;
 const partnersOf=ep=>ep.type==='ODF'?[oppFace(ep)]:ep.type==='SPLITTER'?(ep.port==='IN'?Array.from({length:splitN(ep.eqId)},(_,i)=>mkEp(ep.eqId,'SPLITTER',`OUT ${i+1}`)):[mkEp(ep.eqId,'SPLITTER','IN')]):[];
 /* Nombres con el color del hilo, para que el recorrido de la luz se lea completo */
 const epLuz=ep=>{
@@ -1053,25 +1093,38 @@ function torchFill(L){
   L.originCid=oc?oc.id:null;
 }
 function torchSetLock(target){
-  const dir=(typeof torch!=='undefined'&&torch.dir)||'R';
-  const seeds=[];let label='';let directConnId=null;
+  const dir = (typeof torch !== 'undefined' && torch.dir) || 'R';
+  const seeds = []; let label = ''; let directConnId = null;
   if(target.cid){
-    const c=connections.find(x=>x.id===target.cid);if(!c)return;
-    const[up,down]=connFlow(c);
-    seeds.push(dir==='L'?up.key:down.key);
-    directConnId=c.id;
-    label='Tramo · '+epLuz(up)+' ⇄ '+epLuz(down);
-  }else if(target.ep){
-    seeds.push(target.ep.key);label=(target.ep.type==='CABLE'?'Hilo · ':'Punto · ')+epLuz(target.ep);
+    const c = connections.find(x => x.id === target.cid); if(!c) return;
+    const[up,down] = connFlow(c);
+    seeds.push(dir === 'L' ? up.key : down.key);
+    directConnId = c.id;
+    label = 'Tramo · ' + epLuz(up) + ' ⇄ ' + epLuz(down);
+  } else if(target.ep){
+    seeds.push(target.ep.key); label = (target.ep.type === 'CABLE' ? 'Hilo · ' : 'Punto · ') + epLuz(target.ep);
   }
-  if(!seeds.length)return;
-  const L={label,seeds,dir,directConnId};torchFill(L);
-  if(!L.ids.size&&!L.cableIds.size){toast('Ese punto no tiene fibra conectada hacia esa dirección.','err');return;}
-  L.origin=label;torchLock=L;
-  L.cableIds.forEach(id=>matrixOpenPanels.add('cable-'+id));L.eqIds.forEach(id=>matrixOpenPanels.add(id));L.cabIds.forEach(id=>matrixOpenCabs.add(id));
+  if(!seeds.length) return;
+  const L = {label, seeds, dir, directConnId}; torchFill(L);
+  if(!L.ids.size && !L.cableIds.size){ toast('Ese punto no tiene fibra conectada hacia esa dirección.', 'err'); return; }
+  L.origin = label; torchLock = L;
+  window.torchLock = L;
+  L.cableIds.forEach(id => matrixOpenPanels.add('cable-' + id)); L.eqIds.forEach(id => matrixOpenPanels.add(id)); L.cabIds.forEach(id => matrixOpenCabs.add(id));
   updateUI();
 }
-function torchClear(){torchLock=null;updateUI();}
+window.torchSetLock = torchSetLock;
+function torchClear(){
+  torchLock = null;
+  window.torchLock = null;
+  if (typeof torch !== 'undefined') torch.dir = null;
+  document.querySelectorAll('.torch-btn-l, #torchL, #topTorchL, .torch-btn-r, #torchR, #topTorchR').forEach(b => b.classList.remove('on'));
+  document.body.classList.remove('torching', 'torching-left', 'torching-right', 'torchlock');
+  updateUI();
+  if (!window.__luzDesdePadre && typeof post === 'function') {
+    post('torch-unlock', {});
+  }
+}
+window.torchClear = torchClear;
 function torchSanitize(){
   if(!torchLock)return;
   torchFill(torchLock);
@@ -1443,7 +1496,9 @@ function renderTreeView(){
     const live=liveT===t,nodes=traceNodes(t),dom=t.domain&&DOMAIN[t.domain]?DOMAIN[t.domain].label:'';
     const rows=metroRows(t,live);
     const last=nodes[nodes.length-1],foot=live?`<div class="tn-foot">${session.exit?'▸ Sale a la calle: agrega puntos en la barra superior':session.final?'▸ Puerto final alcanzado: pulsa FINALIZAR TRAZABILIDAD':session.cursor?'▸ Continúa desde '+esc(epLabel(session.cursor)):'▸ Elige un punto libre (azul punteado)'}</div>`:(last&&last.power!=null?`<div class="tn-foot end">Potencia al final: <b>${last.copper?'ETH':fmt(last.power)+' dBm'}</b></div>`:'');
-    items.push({ts:live?Infinity:t.updated.getTime(),html:`<div class="mx-trace-event add${live?' live':''}${torchTrace(t)?' tlit':''}"><div class="mx-trace-step"><span>${t.id}</span><i></i></div><div class="mx-trace-content"><div class="mx-trace-event-head"><b><span class="mx-trace-kind ${live?'live':'add'}">${live?'EN CURSO':'CERRADA'}</span>${dom?`<span class="mx-trace-tag">${esc(dom)}</span>`:''}</b><small>${tm(t.updated)}</small></div><div class="tnl">${rows}</div>${foot}</div></div>`});
+    const btnLuzTrace = (t.connIds && t.connIds.length) ? `<button class="btn sm" onclick="event.stopPropagation();if(typeof torchSetLock===\'function\')torchSetLock({cid:${t.connIds[0]}})" style="background:#f59e0b;color:#000;font-weight:800;font-size:9px;padding:2px 8px;margin-left:auto;border:1px solid #d97706;cursor:pointer" title="Pasar luz por esta trazabilidad">PASAR LUZ</button>` : '';
+
+    items.push({ts:live?Infinity:t.updated.getTime(),html:`<div class="mx-trace-event add${live?' live':''}${torchTrace(t)?' tlit':''}"><div class="mx-trace-step"><span>${t.id}</span><i></i></div><div class="mx-trace-content"><div class="mx-trace-event-head"><b><span class="mx-trace-kind ${live?'live':'add'}">${live?'EN CURSO':'CERRADA'}</span>${dom?`<span class="mx-trace-tag">${esc(dom)}</span>`:''}</b>${btnLuzTrace}<small>${tm(t.updated)}</small></div><div class="tnl">${rows}</div>${foot}</div></div>`});
   });
   traceLog.filter(e=>e.kind==='del').forEach(e=>items.push({ts:e.ts.getTime(),html:`<div class="mx-trace-event del"><div class="mx-trace-step"><span>✕</span><i></i></div><div class="mx-trace-content"><div class="mx-trace-event-head"><b><span class="mx-trace-kind del">DESCONECTADO</span></b><small>${tm(e.ts)}</small></div><div class="mx-trace-endpoint"><span class="mx-trace-dot"></span><div>${esc(e.from)}</div></div><div class="mx-trace-linkline"></div><div class="mx-trace-endpoint"><span class="mx-trace-dot target"></span><div>${esc(e.to)}</div></div></div></div>`}));
   items.sort((x,y)=>y.ts-x.ts);
@@ -3030,6 +3085,7 @@ window.onload=()=>{switchView('rack');updateUI();};
             const fibraReal = hilo ? fibraDe({ type: 'CABLE', eqId: hilo.cableId, port: `Hilo ${hilo.hiloNum}` }) : null;
             const basePayload = {
               dir: dirTorch,
+              direccion: dirTorch === 'L' ? 'left' : 'right',
               origin: L.label || L.origin,
               potVal,
               color,
@@ -3914,5 +3970,21 @@ window.onload=()=>{switchView('rack');updateUI();};
 
   post('ready');
   window.applyMapOltData = applyMapOltData;
+  window.sincronizarLuzDesdePadre = sincronizarLuzDesdePadre;
+  window.addEventListener('ftth:luz-actualizada', (e) => {
+    if (window.__despachandoLuzNativa) return;
+    if (e.detail && e.detail.fuente === 'armario') return;
+    sincronizarLuzDesdePadre(e.detail);
+  });
+  window.addEventListener('ftth:luz-apagada', () => {
+    if (window.__despachandoLuzNativa) return;
+    window.__luzDesdePadre = true;
+    try {
+      if (typeof torchClear === 'function') torchClear();
+    } finally {
+      window.__luzDesdePadre = false;
+    }
+  });
+
   window.MapOltV25 = { applyMapOltData, sendAllConnections, ensureSaveButton, pedirGuardado };
 })();
