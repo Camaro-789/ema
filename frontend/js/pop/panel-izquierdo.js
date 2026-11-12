@@ -1,43 +1,56 @@
 /**
- * panel-izquierdo.js — Panel de CABLES del POP (paso 2).
- *
- * Copia el panel de cables de la plantilla: tarjetas con el nombre del cable,
- * sus hilos y el detalle expandible. Si el armario está vacío se ve el mensaje
- * y el botón «+ CABLE», que **ancla un cable existente** (no crea cables).
+ * panel-izquierdo.js — Panel de CABLES del POP (Fase 4 y Paridad Estética v25).
+ * Réplica exacta del inventario lateral de pop_gestor_v25.html:
+ * Cabecera #e6edf5, lista de cables con hilos ordenados por código de colores,
+ * swatch de fibra y estado de conexión claro.
  */
-export function renderPanelIzquierdo(host, diagrama, opciones) {
+export function renderPanelIzquierdo(host, diagrama, opciones = {}) {
   const { alAnclar, alPedirCables, alNuevoEquipo } = opciones;
   const cables = diagrama.cables || [];
   const equipos = (diagrama.dispositivos || []).length;
+  const conexiones = diagrama.conexiones || [];
   const vacio = cables.length === 0 && equipos === 0;
+
+  // Set de fibras conectadas
+  const fibrasConectadas = new Set();
+  conexiones.forEach((c) => {
+    if (c.fibra_a_id && Number(c.fibra_a_id) > 0) fibrasConectadas.add(Number(c.fibra_a_id));
+    if (c.fibra_b_id && Number(c.fibra_b_id) > 0) fibrasConectadas.add(Number(c.fibra_b_id));
+  });
 
   const filas = cables.map((cable) => {
     const items = (cable.hilos && cable.hilos.items) || [];
-    const filasHilo = items.slice(0, 8).map((hilo) => `
-      <li class="pop-cable-hilo">
-        <i style="background:${hilo.color_hex || '#999'}"></i>${hilo.nombre}
-      </li>`).join('');
-    const resto = (cable.hilos_total || 0) - Math.min(8, items.length);
+    const filasHilo = items.map((hilo) => {
+      const estaConectado = fibrasConectadas.has(Number(hilo.fibra_id));
+      const color = hilo.color_hex || '#94a3b8';
+      return `
+        <li class="pop-cable-hilo ${estaConectado ? 'is-conectado' : ''}" data-fibra="${hilo.fibra_id}">
+          <i style="background:${color}" title="Color ${hilo.color || ''}"></i>
+          <span>${hilo.nombre || `Hilo ${hilo.numero || ''}`}</span>
+          <span class="hilo-estado">${estaConectado ? 'CONECTADO' : 'LIBRE'}</span>
+        </li>`;
+    }).join('');
+
     return `
       <article class="pop-panel-cable" data-cable="${cable.id}">
         <header>
           <b>${cable.nombre}</b>
-          <span>${cable.hilos_total} hilos</span>
+          <span>${cable.hilos_total || items.length} hilos</span>
         </header>
-        <ul>${filasHilo}</ul>
-        ${resto > 0 ? `<button type="button" class="pop-panel-mas" data-cable-mas="${cable.id}">
-          ver ${resto} más</button>` : ''}
+        <ul>${filasHilo || '<li class="pop-cable-hilo"><small style="color:#94a3b8">Sin hilos declarados</small></li>'}</ul>
       </article>`;
   }).join('');
 
   host.innerHTML = `
     <div class="pop-panel-cabecera">
-      <b>CABLES</b>
-      <small>${cables.length} en este POP</small>
-    </div>
-    <div class="pop-panel-acciones">
-      <button type="button" class="pop-btn" data-accion="nuevo-cable">+ CABLE</button>
-      <button type="button" class="pop-btn pop-btn--oscuro" data-accion="nuevo-equipo">+ EQUIPO</button>
+      <div>
+        <b>CABLES</b>
+        <small style="display:block;margin-top:2px">${cables.length} en este POP</small>
+      </div>
+      <div style="display:flex;gap:4px">
+        <button type="button" class="pop-btn sm" data-accion="nuevo-cable">+ CABLE</button>
+        <button type="button" class="pop-btn sm pop-btn--oscuro" data-accion="nuevo-equipo">+ EQUIPO</button>
+      </div>
     </div>
     <div class="pop-panel-cuerpo">
       ${vacio
@@ -47,11 +60,11 @@ export function renderPanelIzquierdo(host, diagrama, opciones) {
         : (filas || '<p class="pop-panel-vacio">Sin cables anclados todavía.</p>')}
     </div>
     <div class="pop-panel-selector" hidden>
-      <label>Cable del proyecto</label>
+      <label>Cable del proyecto a anclar</label>
       <select data-selector-cable></select>
       <div class="pop-panel-selector-acciones">
-        <button type="button" class="pop-btn" data-accion="cancelar-cable">CANCELAR</button>
-        <button type="button" class="pop-btn pop-btn--oscuro" data-accion="anclar-cable">ANCLAR</button>
+        <button type="button" class="pop-btn sm" data-accion="cancelar-cable">CANCELAR</button>
+        <button type="button" class="pop-btn sm pop-btn--oscuro" data-accion="anclar-cable">ANCLAR</button>
       </div>
     </div>`;
 
@@ -77,17 +90,14 @@ export function renderPanelIzquierdo(host, diagrama, opciones) {
     }
   });
 
-  host.querySelector('[data-accion="cancelar-cable"]').addEventListener('click',
-    () => { selector.hidden = true; });
+  host.querySelector('[data-accion="cancelar-cable"]').addEventListener('click', () => {
+    selector.hidden = true;
+  });
 
   host.querySelector('[data-accion="anclar-cable"]').addEventListener('click', async () => {
     const valor = combo.value;
     if (!valor) return;
     selector.hidden = true;
-    try {
-      await alAnclar(Number(valor));
-    } catch (error) {
-      host.dispatchEvent(new CustomEvent('pop-error', { bubbles: true, detail: error }));
-    }
+    if (alAnclar) await alAnclar(Number(valor));
   });
 }

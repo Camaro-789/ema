@@ -360,12 +360,13 @@ function construir() {
   modal.innerHTML = `
     <div class="pop-caja" role="dialog" aria-modal="true" aria-label="Diagrama POP">
       <header class="pop-cabecera">
-        <b data-titulo>POP</b>
-        <span class="pop-badge" data-revision>—</span>
+        <div class="pop-brand">
+          <b data-titulo>POP</b>
+          <small><span data-direccion>Capa física</span> <span class="pop-badge-rev" data-revision>—</span></small>
+        </div>
         <button type="button" class="pop-tab" data-pestana="rack">RACK</button>
         <button type="button" class="pop-tab is-on" data-pestana="papel">PAPEL</button>
         <button type="button" class="pop-tab" data-pestana="matriz">MATRIZ</button>
-        <span class="pop-direccion" data-direccion></span>
         <span class="pop-espacio"></span>
         <button type="button" class="pop-btn pop-btn--oscuro" data-accion="linterna">VER COMUNICACIÓN</button>
         <button type="button" class="pop-btn" data-accion="plantilla">PLANTILLA</button>

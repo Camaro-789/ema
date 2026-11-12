@@ -1,11 +1,32 @@
 /**
- * vista-matriz.js — Matriz del POP (paso 4), réplica de la plantilla:
- * tarjeta por gabinete colapsable, tarjeta por equipo con banner azul y los
- * iconos ✎ ⇄ ✕ EN EL BANNER, y un chip por hilo («Gab2 ➔ ODF-02:P4»).
+ * vista-matriz.js — Matriz del POP (Fase 4 y Paridad Estética v25).
+ * Réplica fiel de la vista de matriz de pop_gestor_v25.html:
+ * Acordeones por equipo con cabeceras de color, badges por tipo,
+ * puertos organizados por caras (Frontal/Posterior o IN/OUT),
+ * buscador reactivo, filtros Con enlaces/Sin enlaces, y badges de estado.
  */
-const COLAPSADOS = new Set();
 
-export function renderMatriz(host, diagrama, opciones) {
+const TYPE_COLOR = {
+  OLT: '#1e40af',
+  ODF: '#0f766e',
+  SPLITTER: '#b45309',
+  SWITCH: '#4338ca',
+  CABLE: '#475569',
+  MANGA: '#7c3aed',
+  CAJA: '#0284c7',
+};
+
+const ABIERTOS = new Set();
+let filtroBusqueda = '';
+let filtroEstado = 'all'; // 'all' | 'connected' | 'free'
+
+function esc(texto) {
+  return String(texto ?? '').replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[ch]));
+}
+
+export function renderMatriz(host, diagrama, opciones = {}) {
   const { alEditar, alEliminar, alMover, alNuevo, alDesconectar } = opciones;
   const contenedor = diagrama.contenedor || {};
   const dispositivos = diagrama.dispositivos || [];
@@ -13,113 +34,329 @@ export function renderMatriz(host, diagrama, opciones) {
   const conexiones = diagrama.conexiones || [];
   const cables = diagrama.cables || [];
   const relacionados = diagrama.relacionados || [];
-  const colapsados = COLAPSADOS;
 
-  const nombreEquipo = (id) => {
-    const equipo = dispositivos.find((d) => d.id === id);
-    return equipo ? (equipo.nombre || equipo.tipo.toUpperCase()) : `equipo #${id}`;
-  };
-  const nombrePuerto = (id) => {
-    const puerto = puertos.find((p) => p.id === id);
-    return puerto ? `${nombreEquipo(puerto.dispositivo_id)}:${puerto.etiqueta}` : `puerto #${id}`;
-  };
+  // Al cargar por primera vez, abrimos todos los equipos
+  if (ABIERTOS.size === 0 && dispositivos.length > 0) {
+    dispositivos.forEach((d) => ABIERTOS.add(d.id));
+  }
+
+  // Mapeos rápidos para nombres limpios (NUNCA null)
+  const equipoPorId = new Map(dispositivos.map((d) => [d.id, d]));
+  const puertoPorId = new Map(puertos.map((p) => [p.id, p]));
+
   const fibraMap = new Map();
   cables.forEach((cable) => {
-    (cable.hilos.items || []).forEach((hilo) => fibraMap.set(hilo.fibra_id, { cable, hilo }));
+    (cable.hilos && cable.hilos.items ? cable.hilos.items : []).forEach((hilo) => {
+      fibraMap.set(hilo.fibra_id, { cable, hilo });
+    });
   });
-  const etiquetaContenedor = (id) => {
-    if (!id) return '—';
-    if (Number(id) === Number(contenedor.id)) {
-      return String(contenedor.categoria || 'POP').toUpperCase();
-    }
-    const otro = relacionados.find((r) => Number(r.id) === Number(id));
-    if (otro) return `${otro.nombre}${otro.numero ? ` ${otro.numero}` : ''}`;
-    return `#${id}`;
+
+  const nombreEquipo = (id) => {
+    const eq = equipoPorId.get(id);
+    return eq ? (eq.nombre || eq.tipo.toUpperCase()) : `Equipo #${id}`;
   };
 
-  function chipDe(conexion) {
-    const info = fibraMap.get(conexion.fibra_a_id) || fibraMap.get(conexion.fibra_b_id);
-    let origen = '—';
-    if (info) {
-      const otro = Number(info.cable.extremo_a_id) === Number(contenedor.id)
-        ? info.cable.extremo_b_id : info.cable.extremo_a_id;
-      origen = etiquetaContenedor(otro);
-    }
-    const hiloB = fibraMap.get(conexion.fibra_b_id);
-    const destino = conexion.puerto_id
-      ? nombrePuerto(conexion.puerto_id)
-      : (hiloB ? `${hiloB.cable.nombre}:${hiloB.hilo.nombre}` : `hilo #${conexion.fibra_b_id}`);
-    const equipo = conexion.puerto_id
-      ? (puertos.find((p) => p.id === conexion.puerto_id) || {}).dispositivo_id : null;
-    return { texto: `${origen} ➔ ${destino}`, equipo, id: conexion.id, tipo: conexion.tipo };
-  }
-  const chips = conexiones.map(chipDe);
+  const nombrePuerto = (id) => {
+    const p = puertoPorId.get(id);
+    if (!p) return `Puerto #${id}`;
+    const eqNom = nombreEquipo(p.dispositivo_id);
+    const etiqueta = p.etiqueta || (p.numero ? `P${p.numero}` : `#${p.id}`);
+    return `${eqNom} · ${etiqueta}`;
+  };
 
-  const tarjetas = dispositivos.map((dispositivo) => {
-    const propios = chips.filter((chip) => Number(chip.equipo) === Number(dispositivo.id));
-    const chipsHtml = propios.map((chip) => `
-      <span class="pop-chip" title="${chip.tipo}">↗ ${chip.texto}
-        <button type="button" class="pop-chip-x" data-desconectar="${chip.id}">✕</button>
-      </span>`).join('');
-    const abierto = !colapsados.has(dispositivo.id);
-    return `
-      <article class="pop-eq-card" data-eq="${dispositivo.id}">
-        <div class="pop-eq-banner">
-          <b>${dispositivo.nombre || dispositivo.tipo.toUpperCase()}</b>
-          <small>${dispositivo.tipo.toUpperCase()}${dispositivo.division ? ` · ${dispositivo.division}` : ''}
-            · ${dispositivo.estado || 'Implementado'}</small>
-          <span class="pop-eq-acciones">
-            <button type="button" data-editar="${dispositivo.id}" title="Editar">✎</button>
-            <button type="button" data-mover="${dispositivo.id}" title="Mover">⇄</button>
-            <button type="button" data-eliminar="${dispositivo.id}" title="Eliminar">✕</button>
-          </span>
-        </div>
-        <div class="pop-eq-cuerpo" ${abierto ? '' : 'hidden'}>
-          <div class="pop-matriz-chips">
-            ${chipsHtml || '<span class="pop-vacio">Sin conexiones.</span>'}
+  const etiquetaContenedor = (id) => {
+    if (!id) return '—';
+    if (Number(id) === Number(contenedor.id)) return String(contenedor.categoria || 'POP').toUpperCase();
+    const otro = relacionados.find((r) => Number(r.id) === Number(id));
+    return otro ? `${otro.nombre}${otro.numero ? ` ${otro.numero}` : ''}` : `#${id}`;
+  };
+
+  // Mapear cada conexión a los puertos de los equipos
+  // Conexión puede ser: puerto A <-> puerto B (fibra_a_id = -puerto_a, puerto_id = puerto_b)
+  // o cable <-> puerto (fibra_a_id = hilo, puerto_id = puerto)
+  // o hilo <-> hilo (fusión)
+  const conexionesPorPuerto = new Map();
+  const fusiones = [];
+
+  conexiones.forEach((c) => {
+    if (c.puerto_id) {
+      conexionesPorPuerto.set(Number(c.puerto_id), c);
+    }
+    // Si fibra_a_id < 0, representa -puerto_origen_id
+    if (c.fibra_a_id && Number(c.fibra_a_id) < 0) {
+      const pOrigenId = -Number(c.fibra_a_id);
+      conexionesPorPuerto.set(pOrigenId, c);
+    }
+    // Fusiones hilo <-> hilo
+    if (c.fibra_a_id && c.fibra_b_id && Number(c.fibra_a_id) > 0 && !c.puerto_id) {
+      fusiones.push(c);
+    }
+  });
+
+  function destinoDePuerto(p, conn) {
+    if (!conn) return null;
+    // Si el puerto actual es el destino (puerto_id)
+    if (Number(conn.puerto_id) === Number(p.id)) {
+      if (conn.fibra_a_id && Number(conn.fibra_a_id) < 0) {
+        const pOrigenId = -Number(conn.fibra_a_id);
+        return nombrePuerto(pOrigenId);
+      }
+      const fInfo = fibraMap.get(conn.fibra_a_id);
+      if (fInfo) {
+        const otroCont = Number(fInfo.cable.extremo_a_id) === Number(contenedor.id)
+          ? fInfo.cable.extremo_b_id : fInfo.cable.extremo_a_id;
+        const contNom = etiquetaContenedor(otroCont);
+        return `${fInfo.cable.nombre} · ${fInfo.hilo.nombre || `H${fInfo.hilo.numero || ''}`} (${contNom})`;
+      }
+      return `Extremo #${conn.fibra_a_id}`;
+    }
+    // Si el puerto actual es el origen (-fibra_a_id)
+    if (Number(conn.fibra_a_id) === -Number(p.id)) {
+      if (conn.puerto_id) return nombrePuerto(conn.puerto_id);
+      const fInfo = fibraMap.get(conn.fibra_b_id);
+      if (fInfo) return `${fInfo.cable.nombre} · ${fInfo.hilo.nombre || `H${fInfo.hilo.numero || ''}`}`;
+      return `Extremo #${conn.fibra_b_id || '—'}`;
+    }
+    return 'Enlace conectado';
+  }
+
+  // Generación de tarjetas por equipo
+  const tarjetasHtml = dispositivos.map((dispositivo) => {
+    const eqId = dispositivo.id;
+    const tipo = (dispositivo.tipo || 'EQUIPO').toUpperCase();
+    const colorTipo = TYPE_COLOR[tipo] || '#475569';
+    const abierto = ABIERTOS.has(eqId);
+
+    const puertosEq = puertos.filter((p) => Number(p.dispositivo_id) === Number(eqId));
+    const totalPuertos = puertosEq.length;
+    let conectados = 0;
+
+    puertosEq.forEach((p) => {
+      if (conexionesPorPuerto.has(Number(p.id))) conectados++;
+    });
+
+    let subtitulo = `${tipo}${dispositivo.division ? ` · ${dispositivo.division}` : ''} · ${dispositivo.estado || 'Implementado'}`;
+    if (tipo === 'OLT') {
+      subtitulo = `${puertosEq.filter((p) => String(p.etiqueta).startsWith('PON')).length} PON · ${puertosEq.filter((p) => String(p.etiqueta).startsWith('SFP')).length} SFP+`;
+    } else if (tipo === 'ODF') {
+      subtitulo = `${totalPuertos} puertos · Cara Frontal / Posterior`;
+    } else if (tipo === 'SPLITTER') {
+      subtitulo = `Splitter 1:${Math.max(1, totalPuertos - 1)} · ${dispositivo.perdida_db != null ? dispositivo.perdida_db : '—'} dB`;
+    }
+
+    const renderFilaPuerto = (p) => {
+      const conn = conexionesPorPuerto.get(Number(p.id));
+      const conectado = !!conn;
+      const destino = conectado ? destinoDePuerto(p, conn) : 'Puerto libre';
+      const etiqueta = p.etiqueta || (p.numero ? `Puerto ${p.numero}` : `#${p.id}`);
+
+      return `
+        <div class="mx-port ${conectado ? 'is-linked' : ''}" data-puerto="${p.id}" data-linked="${conectado}">
+          <span class="pt ${conectado ? 'linked' : ''}" title="${conectado ? 'Conectado' : 'Libre'}"></span>
+          <div class="mx-port-text">
+            <b>${esc(etiqueta)}</b>
+            <small>${conectado ? `Conectado a: ${esc(destino)}` : 'Puerto libre'}</small>
           </div>
+          ${conectado ? `<button type="button" class="mx-port-x" data-desconectar="${conn.id}" title="Desconectar enlace">✕</button>` : ''}
+          <span class="mx-status ${conectado ? '' : 'free'}">${conectado ? 'CONECTADO' : 'LIBRE'}</span>
+        </div>`;
+    };
+
+    let cuerpoPuertos = '';
+    if (tipo === 'ODF') {
+      // Dos caras: Cara A (Equipos) y Cara B (Cables)
+      const mitad = Math.ceil(puertosEq.length / 2);
+      const caraA = puertosEq.slice(0, mitad).map(renderFilaPuerto).join('');
+      const caraB = puertosEq.slice(mitad).map(renderFilaPuerto).join('');
+      cuerpoPuertos = `
+        <div class="mx-device-ports two-faces">
+          <div class="mx-face">
+            <h4>CARA A · EQUIPOS</h4>
+            ${caraA || '<div class="mx-port"><div class="mx-port-text"><small>Sin puertos</small></div></div>'}
+          </div>
+          <div class="mx-face">
+            <h4>CARA B · CABLES</h4>
+            ${caraB || '<div class="mx-port"><div class="mx-port-text"><small>Sin puertos</small></div></div>'}
+          </div>
+        </div>`;
+    } else {
+      cuerpoPuertos = `
+        <div class="mx-device-ports">
+          ${puertosEq.map(renderFilaPuerto).join('') || '<div class="mx-port"><div class="mx-port-text"><small>Sin puertos configurados</small></div></div>'}
+        </div>`;
+    }
+
+    return `
+      <section class="mx-accordion" id="mx-acc-${eqId}" data-eq="${eqId}" data-linked="${conectados > 0}">
+        <div class="mx-accordion-head ${abierto ? 'open' : ''}" data-toggle-eq="${eqId}">
+          <span class="mx-acc-type" style="background:${colorTipo}">${esc(tipo)}</span>
+          <span class="mx-acc-title">
+            <b>${esc(dispositivo.nombre || tipo)}</b>
+            <small>${esc(subtitulo)}</small>
+          </span>
+          <span class="mx-acc-count">${conectados}/${totalPuertos} conectados</span>
+          <span class="mx-acc-actions" onclick="event.stopPropagation()">
+            <button type="button" data-editar="${eqId}" title="Editar equipo">✎</button>
+            <button type="button" data-mover="${eqId}" title="Mover equipo">⇄</button>
+            <button type="button" data-eliminar="${eqId}" title="Eliminar equipo">✕</button>
+          </span>
+          <span class="mx-acc-chevron">${abierto ? '−' : '+'}</span>
         </div>
-        <button type="button" class="pop-eq-toggle" data-colapsar="${dispositivo.id}">
-          ${abierto ? '▾ ocultar' : '▸ mostrar'}
-        </button>
-      </article>`;
+        <div class="mx-accordion-body ${abierto ? '' : 'collapsed'}">
+          ${cuerpoPuertos}
+        </div>
+      </section>`;
   }).join('');
 
-  const huerfanos = chips.filter((chip) => !chip.equipo);
-  host.innerHTML = `
-    <div class="pop-matriz">
-      <div class="pop-matriz-tarjeta">
-        <div class="pop-matriz-banner">
-          <b>${String(contenedor.categoria || 'CONTENEDOR').toUpperCase()} #${contenedor.id || ''}</b>
-          <small>${dispositivos.length} equipos · ${conexiones.length} conexiones ·
-            ${relacionados.length} gabinete(s) unido(s)</small>
-          <span class="pop-eq-acciones">
-            <button type="button" data-nuevo="1" title="Agregar equipo">+ EQUIPO</button>
-          </span>
-        </div>
-        <div class="pop-matriz-cuerpo">${tarjetas || '<p class="pop-vacio">Sin equipos.</p>'}</div>
-        ${huerfanos.length ? `<div class="pop-matriz-chips is-fusion">
-          <b>FUSIONES</b>
-          ${huerfanos.map((chip) => `<span class="pop-chip">${chip.texto}
-            <button type="button" class="pop-chip-x" data-desconectar="${chip.id}">✕</button>
-          </span>`).join('')}
-        </div>` : ''}
+  // Fusiones directas hilo <-> hilo (si existen)
+  const fusionesHtml = fusiones.length ? `
+    <section class="mx-accordion" id="mx-acc-fusiones">
+      <div class="mx-accordion-head open" style="background:#7c3aed">
+        <span class="mx-acc-type" style="background:#5b21b6">FUSIÓN</span>
+        <span class="mx-acc-title">
+          <b>Fusiones de Fibra Óptica</b>
+          <small>${fusiones.length} empalmes directos</small>
+        </span>
+        <span class="mx-acc-count">${fusiones.length} activas</span>
       </div>
+      <div class="mx-accordion-body">
+        <div class="mx-device-ports">
+          ${fusiones.map((f) => {
+            const hA = fibraMap.get(f.fibra_a_id);
+            const hB = fibraMap.get(f.fibra_b_id);
+            const txtA = hA ? `${hA.cable.nombre} · ${hA.hilo.nombre || `H${hA.hilo.numero}`}` : `Hilo #${f.fibra_a_id}`;
+            const txtB = hB ? `${hB.cable.nombre} · ${hB.hilo.nombre || `H${hB.hilo.numero}`}` : `Hilo #${f.fibra_b_id}`;
+            return `
+              <div class="mx-port is-linked">
+                <span class="pt linked" style="background:#a855f7"></span>
+                <div class="mx-port-text">
+                  <b>${esc(txtA)} ➔ ${esc(txtB)}</b>
+                  <small>Empalme directo por fusión (0.1 dB)</small>
+                </div>
+                <button type="button" class="mx-port-x" data-desconectar="${f.id}" title="Desconectar fusión">✕</button>
+                <span class="mx-status">FUSIÓN</span>
+              </div>`;
+          }).join('')}
+        </div>
+      </div>
+    </section>` : '';
+
+  host.innerHTML = `
+    <div class="pop-matriz-wrapper">
+      <div class="matrix-tools">
+        <div>
+          <b>MATRIZ DE CONEXIONES</b>
+          <small>Encuentra equipos rápido, abre paneles y gestiona puertos desde aquí.</small>
+        </div>
+        <div class="mx-actions">
+          <button type="button" class="pop-btn sm pop-btn--oscuro" data-nuevo="1">+ EQUIPO</button>
+        </div>
+      </div>
+      <div class="mx-toolbar">
+        <label class="mx-search">
+          <span>⌕</span>
+          <input type="search" placeholder="Buscar cable, equipo o puerto…" value="${esc(filtroBusqueda)}" data-buscar>
+          <button type="button" data-limpiar-busqueda title="Limpiar búsqueda">×</button>
+        </label>
+        <div class="mx-filter-group">
+          <button type="button" class="${filtroEstado === 'all' ? 'active' : ''}" data-filtro="all">Todos</button>
+          <button type="button" class="${filtroEstado === 'connected' ? 'active' : ''}" data-filtro="connected">Con enlaces</button>
+          <button type="button" class="${filtroEstado === 'free' ? 'active' : ''}" data-filtro="free">Sin enlaces</button>
+        </div>
+        <div class="mx-bulk-actions">
+          <button type="button" class="pop-btn sm" data-expandir-todos>Abrir todos</button>
+          <button type="button" class="pop-btn sm" data-colapsar-todos>Cerrar todos</button>
+        </div>
+      </div>
+      <main class="mx-workarea">
+        <div class="mx-panels">
+          ${tarjetasHtml || '<div class="pop-panel-vacio">No hay equipos en este gabinete. Pulsa <b>+ EQUIPO</b> para añadir uno.</div>'}
+          ${fusionesHtml}
+        </div>
+      </main>
     </div>`;
 
-  host.querySelectorAll('[data-editar]').forEach((b) => b.addEventListener('click',
-    () => alEditar(Number(b.dataset.editar))));
-  host.querySelectorAll('[data-eliminar]').forEach((b) => b.addEventListener('click',
-    () => alEliminar(Number(b.dataset.eliminar))));
-  host.querySelectorAll('[data-mover]').forEach((b) => b.addEventListener('click',
-    () => alMover(Number(b.dataset.mover))));
-  host.querySelectorAll('[data-desconectar]').forEach((b) => b.addEventListener('click',
-    () => alDesconectar(Number(b.dataset.desconectar))));
-  host.querySelectorAll('[data-nuevo]').forEach((b) => b.addEventListener('click',
-    () => (alNuevo ? alNuevo() : null)));
-  host.querySelectorAll('[data-colapsar]').forEach((b) => b.addEventListener('click', () => {
-    const id = Number(b.dataset.colapsar);
-    if (colapsados.has(id)) colapsados.delete(id); else colapsados.add(id);
-    renderMatriz(host, diagrama, opciones);
-  }));
+  // --- Manejadores de Eventos ---
+  host.querySelectorAll('[data-toggle-eq]').forEach((head) => {
+    head.addEventListener('click', () => {
+      const id = Number(head.dataset.toggleEq);
+      if (ABIERTOS.has(id)) ABIERTOS.delete(id); else ABIERTOS.add(id);
+      renderMatriz(host, diagrama, opciones);
+    });
+  });
+
+  host.querySelectorAll('[data-expandir-todos]').forEach((b) => {
+    b.addEventListener('click', () => {
+      dispositivos.forEach((d) => ABIERTOS.add(d.id));
+      renderMatriz(host, diagrama, opciones);
+    });
+  });
+
+  host.querySelectorAll('[data-colapsar-todos]').forEach((b) => {
+    b.addEventListener('click', () => {
+      ABIERTOS.clear();
+      renderMatriz(host, diagrama, opciones);
+    });
+  });
+
+  host.querySelectorAll('[data-filtro]').forEach((b) => {
+    b.addEventListener('click', () => {
+      filtroEstado = b.dataset.filtro;
+      aplicarFiltros(host);
+    });
+  });
+
+  const inputBusqueda = host.querySelector('[data-buscar]');
+  if (inputBusqueda) {
+    inputBusqueda.addEventListener('input', (e) => {
+      filtroBusqueda = e.target.value.toLowerCase().trim();
+      aplicarFiltros(host);
+    });
+  }
+
+  const btnLimpiar = host.querySelector('[data-limpiar-busqueda]');
+  if (btnLimpiar) {
+    btnLimpiar.addEventListener('click', () => {
+      filtroBusqueda = '';
+      if (inputBusqueda) inputBusqueda.value = '';
+      aplicarFiltros(host);
+    });
+  }
+
+  host.querySelectorAll('[data-editar]').forEach((b) => {
+    b.addEventListener('click', () => alEditar && alEditar(Number(b.dataset.editar)));
+  });
+  host.querySelectorAll('[data-eliminar]').forEach((b) => {
+    b.addEventListener('click', () => alEliminar && alEliminar(Number(b.dataset.eliminar)));
+  });
+  host.querySelectorAll('[data-mover]').forEach((b) => {
+    b.addEventListener('click', () => alMover && alMover(Number(b.dataset.mover)));
+  });
+  host.querySelectorAll('[data-desconectar]').forEach((b) => {
+    b.addEventListener('click', () => alDesconectar && alDesconectar(Number(b.dataset.desconectar)));
+  });
+  host.querySelectorAll('[data-nuevo]').forEach((b) => {
+    b.addEventListener('click', () => alNuevo && alNuevo());
+  });
+
+  aplicarFiltros(host);
+}
+
+function aplicarFiltros(host) {
+  const q = filtroBusqueda;
+  host.querySelectorAll('.mx-filter-group button').forEach((b) => {
+    b.classList.toggle('active', b.dataset.filtro === filtroEstado);
+  });
+
+  host.querySelectorAll('.mx-accordion').forEach((acc) => {
+    const texto = acc.textContent.toLowerCase();
+    const coincideTexto = !q || texto.includes(q);
+    const estaConectado = acc.dataset.linked === 'true';
+
+    const coincideEstado = filtroEstado === 'all'
+      || (filtroEstado === 'connected' && estaConectado)
+      || (filtroEstado === 'free' && !estaConectado);
+
+    acc.style.display = coincideTexto && coincideEstado ? '' : 'none';
+  });
 }
