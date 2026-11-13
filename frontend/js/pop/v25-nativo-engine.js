@@ -3178,6 +3178,7 @@ window.onload=()=>{switchView('rack');updateUI();};
                     litFibers: data.fibras_ids || [],
                     litPorts: data.puertos_ids || [],
                     connKeys: (data.empalmes_ids || []).map((id) => `emp_${id}`),
+                    hilosIluminados: data.hilos_iluminados || [],
                     items: mergedItems
                   });
                 })

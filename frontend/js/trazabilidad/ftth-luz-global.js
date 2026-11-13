@@ -217,6 +217,30 @@ const FTTHLuzGlobal = (() => {
     getEstado: () => ({ ...estado }),
     mostrarVentanaTorch,
     ocultarVentanaTorch,
+    isPuertoIluminado: (puertoId) => {
+      if (!estado.activa || !puertoId) return false;
+      return (estado.litPorts || []).includes(Number(puertoId));
+    },
+    isFibraIluminada: (fibraId) => {
+      if (!estado.activa || !fibraId) return false;
+      const fid = Number(fibraId);
+      return (estado.litFibers || []).includes(fid) || estado.fibraId === fid;
+    },
+    isHiloIluminado: (cableId, hiloNum) => {
+      if (!estado.activa) return false;
+      const cid = Number(cableId), hnum = Number(hiloNum);
+      if (estado.cableId === cid && estado.hiloNum === hnum) return true;
+      return Array.isArray(estado.hilosIluminados) && estado.hilosIluminados.some(h => h.cableId === cid && h.hiloNum === hnum);
+    },
+    isCableIluminado: (cableId) => {
+      if (!estado.activa || !cableId) return false;
+      return (estado.cableIds || []).includes(Number(cableId));
+    },
+    isEmpalmeIluminado: (empalmeId) => {
+      if (!estado.activa || !empalmeId) return false;
+      const eid = String(empalmeId);
+      return (estado.connKeys || []).includes('emp_' + eid) || (estado.connKeys || []).includes(eid);
+    },
   };
 })();
 

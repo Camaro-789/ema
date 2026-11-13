@@ -1774,8 +1774,20 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     }
 
     // Trazado local para propagar la luz a través de splitters y empalmes locales
-    if (hiloSeleccionado) {
-      const selFid = Number(hiloSeleccionado.fibra_id || hiloSeleccionado.id);
+    const todosHilosCoincidentes = new Set();
+    if (hiloSeleccionado) todosHilosCoincidentes.add(hiloSeleccionado);
+    hilos.forEach(h => {
+      const fid = Number(h.fibra_id || h.id);
+      if (litFibersSet.has(fid)) todosHilosCoincidentes.add(h);
+      if (Array.isArray(luz.hilosIluminados)) {
+        if (luz.hilosIluminados.some(hi => Number(hi.cableId) === Number(h.cable_id) && Number(hi.hiloNum) === numeroHiloEnCable(h))) {
+          todosHilosCoincidentes.add(h);
+        }
+      }
+    });
+
+    todosHilosCoincidentes.forEach(h => {
+      const selFid = Number(h.fibra_id || h.id);
       litFibersSet.add(selFid);
       const localTrace = trazarRutaOptica(null, torchDirection, selFid);
       if (localTrace) {
@@ -1783,7 +1795,7 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
         (localTrace.litPorts || []).forEach(p => litPortsSet.add(Number(p)));
         (localTrace.connKeys || []).forEach(k => activeTorchKeys.add(k));
       }
-    }
+    });
 
     // Agregar a activeTorchKeys todos los empalmes locales cuyos extremos estén iluminados
     empalmes.forEach(emp => {
