@@ -97,6 +97,12 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
         const applyFn = window.applyMapOltData || (window.MapOltV25 && window.MapOltV25.applyMapOltData);
         if (typeof applyFn === 'function') {
           applyFn(datos);
+          if (window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.getEstado === 'function') {
+            const st = window.FTTHLuzGlobal.getEstado();
+            if (st && st.activa && typeof window.sincronizarLuzDesdePadre === 'function') {
+              setTimeout(() => window.sincronizarLuzDesdePadre(st), 50);
+            }
+          }
         }
       } else if (type === 'sync-connections') {
         const res = await sincronizarConexionesServidor(currentArmarioId, payload);
@@ -172,6 +178,12 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
 
 export function cerrarArmarioNativo() {
   if (modalNativo) modalNativo.classList.add('hidden');
+  if (window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.getEstado === 'function') {
+    const st = window.FTTHLuzGlobal.getEstado();
+    if (st && st.activa && typeof window.FTTHLuzGlobal.mostrarVentanaTorch === 'function') {
+      window.FTTHLuzGlobal.mostrarVentanaTorch(st);
+    }
+  }
 }
 
 window.abrirArmarioNativo = abrirArmarioNativo;

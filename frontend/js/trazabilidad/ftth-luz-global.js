@@ -122,7 +122,11 @@ const FTTHLuzGlobal = (() => {
     // Todos los hilos por los que viaja la luz (fibra exacta, no el cable completo)
     estado.hilosIluminados = Array.isArray(info.hilosIluminados)
       ? info.hilosIluminados
-          .map((h) => ({ cableId: Number(h && h.cableId), hiloNum: Number(h && h.hiloNum) }))
+          .map((h) => ({
+            cableId: Number(h && (h.cableId != null ? h.cableId : h.cable_id)),
+            hiloNum: Number(h && (h.hiloNum != null ? h.hiloNum : h.hilo_num)),
+            fibraId: Number(h && (h.fibraId != null ? h.fibraId : h.fibra_id)),
+          }))
           .filter((h) => Number.isFinite(h.cableId) && Number.isFinite(h.hiloNum))
       : [];
     estado.fuente = info.fuente || null;   // 'caja' | 'armario'

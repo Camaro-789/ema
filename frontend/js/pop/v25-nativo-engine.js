@@ -967,9 +967,7 @@ const torch={dir:null};                 // dir = linterna armada (solo cambia el
 let torchLock=null;                      // {label,origin,roots:Set,items,ids,eps,eqIds,cableIds,cabIds}
 const torchSvg=d=>`<svg xmlns='http://www.w3.org/2000/svg' width='34' height='28' viewBox='0 0 26 24' fill='none' stroke='#000' stroke-width='1.7'${d==='L'?" transform='scale(-1,1)'":''}><rect x='2' y='9' width='9' height='6' fill='#f59e0b'/><path d='M11 8 L15 6 V18 L11 16Z' fill='#f59e0b'/><path d='M18 8 L23 5 M19 12 H25 M18 16 L23 19'/></svg>`;
 const torchCursor=d=>`url("data:image/svg+xml;utf8,${encodeURIComponent(torchSvg(d))}") ${d==='L'?6:28} 14, crosshair`;
-function setTorch(d){
-  torch.dir = torch.dir === d ? null : d;
-  hideHoverTrace();
+function applyTorchState(){
   document.querySelectorAll('.torch-btn-l, #torchL, #topTorchL').forEach(b => b.classList.toggle('on', torch.dir === 'L'));
   document.querySelectorAll('.torch-btn-r, #torchR, #topTorchR').forEach(b => b.classList.toggle('on', torch.dir === 'R'));
   const dw = $('dynWorld');
@@ -979,6 +977,11 @@ function setTorch(d){
   document.body.classList.toggle('torching', !!torch.dir);
   document.body.classList.toggle('torching-left', torch.dir === 'L');
   document.body.classList.toggle('torching-right', torch.dir === 'R');
+}
+function setTorch(d){
+  torch.dir = torch.dir === d ? null : d;
+  hideHoverTrace();
+  applyTorchState();
   if (!torch.dir) {
     torchClear();
     if (typeof post === 'function') post('torch-unlock', {});
@@ -1139,8 +1142,19 @@ const pasosHtml=L=>{
 };
 function renderTorchWin(){
   let w=$('torchWin');if(!w){w=document.createElement('div');w.id='torchWin';document.body.appendChild(w);}
-  document.body.classList.toggle('torchlock',!!torchLock);
-  if(!torchLock){w.classList.add('hidden');return;}
+  const luzGlobal = (typeof window !== 'undefined' && window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.getEstado === 'function')
+    ? window.FTTHLuzGlobal.getEstado()
+    : null;
+  const globalActiva = !!(luzGlobal && luzGlobal.activa);
+  document.body.classList.toggle('torchlock', !!torchLock || globalActiva);
+  if(!torchLock){
+    if (globalActiva && typeof window.FTTHLuzGlobal.mostrarVentanaTorch === 'function') {
+      window.FTTHLuzGlobal.mostrarVentanaTorch(luzGlobal);
+      return;
+    }
+    w.classList.add('hidden');
+    return;
+  }
   const L=torchLock;
   w.classList.remove('hidden');
   w.innerHTML=`<div class="tw-h"><span class="tw-ic">${torchSvg(L.dir||'R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · TRAMO EXACTO</b><button onclick="torchClear()" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Punto pulsado</small><b>${escapeMatrixText(L.label)}</b><small>Recorrido de la luz (solo esta fibra)</small><div class="tw-steps">${pasosHtml(L)}</div>${(()=>{const r=L.roots&&L.roots.size?[...L.roots][0]:null;const d=r!=null?chainDirection(r):null;return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${(L.fusionIds||new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)</em></div>`;
@@ -1775,7 +1789,7 @@ function redraw(){energy=computeEnergy();if(currentView==='rack')drawRackCables(
 function updateUI(){document.documentElement.style.setProperty('--eq',EQUIP_COLOR);if(!cabById(currentCabId))currentCabId=cabinets[0].id;sessionSanitize();energy=computeEnergy();torchSanitize();renderCabBar();renderCables();renderRackView();renderTreeView();if(currentView==='dyn')renderDyn();renderEditBar();renderDock();applySessionMarks();applyTorchMarks();renderTorchWin();renderCommLegend();requestAnimationFrame(()=>requestAnimationFrame(redraw));}
 function switchView(v){
   if(currentView==='dyn'&&v!=='dyn')saveDynView();
-  if(torch.dir)setTorch(torch.dir);hideHoverTrace();
+  applyTorchState();hideHoverTrace();
   currentView=v;cancelLink();hideLineMenu();
   [['rack','tRack','viewRack'],['dyn','tDyn','dynWrap'],['tree','tTree','viewTree']].forEach(([k,t,c])=>{$(t).classList.toggle('on',k===v);$(c).classList.toggle('hidden',k!==v);});
   $('leftPanel').classList.toggle('hidden',v==='dyn'||v==='tree');
@@ -3299,8 +3313,16 @@ window.onload=()=>{switchView('rack');updateUI();};
         }
       }
 
+      const dirLuz = (luzEstado.direccion === 'left' || luzEstado.dir === 'L') ? 'L' : 'R';
+      if (typeof torch !== 'undefined') torch.dir = dirLuz;
+
       if (!elegido && (connKeys.length || litPorts.length || litFibers.length)) {
-        for (const cn of connList) {
+        const sortedConns = [...connList].sort((a, b) => {
+          const maxRankA = Math.max(typeof epRank === 'function' ? epRank(a.from) : 0, typeof epRank === 'function' ? epRank(a.to) : 0);
+          const maxRankB = Math.max(typeof epRank === 'function' ? epRank(b.from) : 0, typeof epRank === 'function' ? epRank(b.to) : 0);
+          return dirLuz === 'L' ? (maxRankB - maxRankA) : (maxRankA - maxRankB);
+        });
+        for (const cn of sortedConns) {
           const empKey = 'emp_' + cn.id;
           if (connKeys.includes(empKey) || connKeys.includes(String(cn.id))) {
             elegido = { conn: cn, cable: cableList[0] || { id: 0, nombre: 'Empalme' }, hiloNum: 1 };
@@ -3329,9 +3351,6 @@ window.onload=()=>{switchView('rack');updateUI();};
         }
         return;
       }
-
-      const dirLuz = (luzEstado.direccion === 'left' || luzEstado.dir === 'L') ? 'L' : 'R';
-      if (typeof torch !== 'undefined') torch.dir = dirLuz;
 
       // 3. Si ya está iluminado ese mismo tramo, no se repinta
       if (lockActual && lockActual.ids && lockActual.ids.has(elegido.conn.id) && lockActual.__hilo === `${elegido.cable.id}:${elegido.hiloNum}`) return;

@@ -767,11 +767,17 @@ def trazar_luz_direccional(db: Session, fibra_id: Optional[int] = None,
     ports = sorted(i for t, i in visitados if t == "p")
     cables: Set[int] = set()
     pasos: List[str] = []
+    hilos_iluminados: List[Dict[str, Any]] = []
     for fid in fibras:
         f = db.get(FtthCableFibra, fid)
         if f:
             cables.add(f.elemento_id)
             pasos.append(f"Cable #{f.elemento_id} · Hilo {f.hilo_global_no}")
+            hilos_iluminados.append({
+                "cable_id": f.elemento_id,
+                "hilo_num": f.hilo_global_no,
+                "fibra_id": f.id,
+            })
     for pid in ports:
         p = puertos.get(pid)
         d = disps.get(p.dispositivo_id) if p else None
@@ -786,6 +792,7 @@ def trazar_luz_direccional(db: Session, fibra_id: Optional[int] = None,
         "empalmes_ids": sorted(emp_ids),
         "cable_ids": sorted(cables),
         "nodos_ids": nodos,
+        "hilos_iluminados": hilos_iluminados,
         "pasos": pasos,
         "inciertos": sorted(inciertos),
     }

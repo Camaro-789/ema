@@ -2252,6 +2252,7 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
         trace.connKeys = new Set((data.empalmes_ids || []).map(id => 'emp_' + id));
         trace.cableIds = data.cable_ids || [];
         trace.nodosIds = data.nodos_ids || [];
+        trace.hilosIluminados = data.hilos_iluminados || [];
         if (data.pasos && data.pasos.length) trace.items = data.pasos;
         if (data.inciertos && data.inciertos.length) mostrarAviso('Sentido incierto en ' + data.inciertos.length + ' conexión(es): marca el cable como entrada/salida para fijar la dirección de la luz.', 'info');
         activeTorchKeys = trace.connKeys;
