@@ -1033,7 +1033,10 @@
         }
       }
       if (!elegido) {
-        if (lockActual && typeof torchClear === 'function') torchClear();
+        if (lockActual && lockActual.__externo && typeof torchClear === 'function') {
+          window.__luzDesdePadre = true;
+          try { torchClear(); } finally { window.__luzDesdePadre = false; }
+        }
         return;
       }
 

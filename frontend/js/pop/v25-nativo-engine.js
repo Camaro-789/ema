@@ -3316,7 +3316,13 @@ window.onload=()=>{switchView('rack');updateUI();};
       }
 
       if (!elegido) {
-        if (lockActual && typeof torchClear === 'function') torchClear();
+        // Si este contenedor no forma parte de la traza activa, NO apagamos la luz global;
+        // solo limpiamos la seleccion local si existia una traza externa previa.
+        if (lockActual && lockActual.__externo) {
+          torchLock = null;
+          window.torchLock = null;
+          if (typeof updateUI === 'function') updateUI();
+        }
         return;
       }
 
