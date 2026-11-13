@@ -66,7 +66,7 @@ def ejecutar_pruebas():
     
     t_render_html = 0
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel="msedge")
+        browser = p.chromium.launch(channel="msedge", headless=True)
         page = browser.new_page(viewport={"width": 1400, "height": 900})
         
         t0 = time.time()
@@ -156,7 +156,7 @@ def ejecutar_pruebas():
     
     t_render_nativo = 0
     with sync_playwright() as p:
-        browser = p.chromium.launch(channel="msedge")
+        browser = p.chromium.launch(channel="msedge", headless=True)
         page = browser.new_page(viewport={"width": 1400, "height": 900})
         
         t0 = time.time()
@@ -303,7 +303,7 @@ def ejecutar_pruebas():
         
         t_matriz_start = time.time()
         page.click('[data-pestana="matriz"]')
-        page.wait_for_selector(".pop-matriz-tarjeta", timeout=5000)
+        page.wait_for_selector(".mx-accordion, .pop-matriz-wrapper", timeout=5000)
         t_matriz = round((time.time() - t_matriz_start) * 1000, 1)
         
         page.screenshot(path=os.path.join(CAPTURAS_DIR, "captura_09_nativo_matriz_500p.png"))
