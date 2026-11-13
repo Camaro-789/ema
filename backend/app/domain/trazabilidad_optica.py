@@ -776,7 +776,8 @@ def trazar_luz_direccional(db: Session, fibra_id: Optional[int] = None,
         p = puertos.get(pid)
         d = disps.get(p.dispositivo_id) if p else None
         if p and d:
-            pasos.append(f"{str(d.tipo or 'Equipo').upper()} · Puerto {p.direccion or ''}-{p.puerto_no or ''}")
+            dev_nom = d.serie or (d.tipo or "Equipo").upper()
+            pasos.append(f"{dev_nom} · Puerto {p.direccion or ''}-{p.puerto_no or ''}")
     nodos = sorted({emp_por_id[i].nodo_id for i in emp_ids if emp_por_id[i].nodo_id})
     return {
         "direccion": "left" if izquierda else "right",

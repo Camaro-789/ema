@@ -3153,6 +3153,10 @@ window.onload=()=>{switchView('rack');updateUI();};
                   const mergedItems = (data.pasos && data.pasos.length)
                     ? Array.from(new Set([...steps, ...data.pasos]))
                     : steps;
+                  if (data.pasos && data.pasos.length) {
+                    L.pasos = mergedItems.map(p => ({ tipo: 'RUTA', txt: p }));
+                    if (typeof renderTorchWin === 'function') renderTorchWin();
+                  }
                   post('torch-lock', {
                     ...basePayload,
                     cableIds: mergedCables,
