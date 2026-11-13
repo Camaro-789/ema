@@ -1005,6 +1005,10 @@ const FTTHFusiones = (() => {
     bindEvents();
     renderFusions();
     propagarPotencias();
+    if (window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.getEstado === 'function') {
+      const st = window.FTTHLuzGlobal.getEstado();
+      if (st && st.activa) setTimeout(() => sincronizarConLuzGlobal(st), 50);
+    }
   }
 
   // ── Trazabilidad Óptica (Iluminar) ────────────────────────────────────────
@@ -1056,6 +1060,74 @@ const FTTHFusiones = (() => {
       mostrarAviso('Error de red al consultar traza', 'error');
     }
   }
+
+
+  function sincronizarConLuzGlobal(luz) {
+    if (!luz || !luz.activa) {
+      limpiarIluminacion();
+      return;
+    }
+    const b = bodyEl();
+    if (!b) return;
+
+    limpiarIluminacion();
+
+    // 1. Resaltar puertos que estén en litPorts
+    if (Array.isArray(luz.litPorts) && luz.litPorts.length > 0) {
+      luz.litPorts.forEach(pid => {
+        const pEl = b.querySelector(`[data-puerto="${pid}"], [data-puerto-id="${pid}"]`);
+        if (pEl) {
+          pEl.classList.add('puerto--iluminado');
+          const row = pEl.closest('.pv-splitter__fila, .pv-splitter__entrada');
+          if (row) row.classList.add('is-lit-row');
+          const dot = pEl.querySelector('.pv-splitter__color, .pv-splitter__nodo');
+          if (dot) dot.classList.add('is-lit');
+        }
+      });
+    }
+
+    // 2. Resaltar fibras que estén en litFibers o hiloNum/cableId o hilosIluminados
+    const fids = new Set(Array.isArray(luz.litFibers) ? luz.litFibers.map(Number) : []);
+    if (luz.fibraId) fids.add(Number(luz.fibraId));
+    
+    fids.forEach(fid => {
+      const fEls = b.querySelectorAll(`.strand[data-hilo-id="${fid}"], .strand-dot[data-hilo-id="${fid}"]`);
+      fEls.forEach(el => el.classList.add('strand--iluminado'));
+    });
+
+    if (Array.isArray(luz.hilosIluminados)) {
+      luz.hilosIluminados.forEach(hi => {
+        if (!hi) return;
+        const els = b.querySelectorAll(`.strand[data-cable-id="${hi.cableId}"][data-hilo-global="${hi.hiloNum}"], .strand-dot[data-cable-id="${hi.cableId}"][data-hilo-global="${hi.hiloNum}"]`);
+        els.forEach(el => el.classList.add('strand--iluminado'));
+      });
+    }
+
+    // 3. Resaltar líneas de fusión del SVG entre los puertos o hilos iluminados
+    if (Array.isArray(_fusions)) {
+      _fusions.forEach((f, idx) => {
+        const pLit = f.portId && luz.litPorts && luz.litPorts.includes(Number(f.portId));
+        const sLit = f.strandId && fids.has(Number(f.strandId));
+        const sBLit = f.strandBId && fids.has(Number(f.strandBId));
+        if (pLit || sLit || sBLit) {
+          const gPaths = document.getElementById('diag-fusions-paths');
+          if (gPaths && gPaths.children[idx]) {
+            gPaths.children[idx].setAttribute('stroke', '#00ff66');
+            gPaths.children[idx].setAttribute('stroke-width', '4.5');
+            gPaths.children[idx].setAttribute('filter', 'drop-shadow(0 0 6px #00ff66)');
+          }
+        }
+      });
+    }
+  }
+
+  window.addEventListener('ftth:luz-actualizada', (e) => {
+    sincronizarConLuzGlobal(e.detail);
+  });
+  window.addEventListener('ftth:luz-apagada', () => {
+    limpiarIluminacion();
+    renderFusions();
+  });
 
   function limpiarIluminacion() {
     const b = bodyEl();

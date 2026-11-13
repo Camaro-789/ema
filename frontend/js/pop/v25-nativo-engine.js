@@ -1230,8 +1230,13 @@ $('dynWorld').addEventListener('mousedown',e=>{
     dyn.link={ep,from:portCenter(p),asOrigin:startsAsOrigin(ep)};document.body.classList.add('linking');
     document.querySelectorAll('.dport').forEach(o=>{if(o!==p)o.classList.add(validateStep(ep,EP.get(o.dataset.ep),{asOrigin:dyn.link.asOrigin,signal:session&&session.signal}).ok?'ok':'dim');});
     $('dynSvg').appendChild(svgEl('path',{id:'liveLine',fill:'none',stroke:'#000','stroke-width':2,'stroke-dasharray':'6 5','stroke-linejoin':'round'}));return;}
-  const h=e.target.closest('.dhead');
-  if(h&&!e.target.closest('.dacts')){const n=h.parentElement,id=n.dataset.node;dyn.nodeDrag={id,n,sx:e.clientX,sy:e.clientY,ox:dyn.layout[id].x,oy:dyn.layout[id].y};}
+  const n=e.target.closest('.dnode');
+  if(n&&!e.target.closest('.dacts,.dport,.conn,button,input,select')){
+    const id=n.dataset.node;
+    if(id&&dyn.layout&&dyn.layout[id]){
+      dyn.nodeDrag={id,n,sx:e.clientX,sy:e.clientY,ox:dyn.layout[id].x,oy:dyn.layout[id].y};
+    }
+  }
 });
 document.addEventListener('mousemove',e=>{
   /* El clic sobre la línea «agarra» en cuanto el puntero se mueve unos píxeles. */
@@ -3077,10 +3082,22 @@ window.onload=()=>{switchView('rack');updateUI();};
                 || conns.find(x => (hiloDeEp(x.to) || {}).hiloNum === hilo.hiloNum && String(x.to.eqId) === String(hilo.cableId));
               if (c && typeof connColor === 'function') color = connColor(c);
             }
-            const steps = (L.items || []).map(it => {
-              const c = conns.find(x => x.id === it.cid);
-              return c && typeof epLabel === 'function' ? `${epLabel(c.from)} → ${epLabel(c.to)}` : `Tramo ${it.cid}`;
-            });
+            const steps = [];
+            if (L.label) {
+              const cleanOrigin = L.label.replace(/^Tramo · /, '').replace(/^Hilo · /, '').replace(/^Punto · /, '');
+              steps.push(cleanOrigin);
+            }
+            if (Array.isArray(L.pasos) && L.pasos.length) {
+              L.pasos.forEach(p => {
+                if (p && p.txt && !steps.includes(p.txt)) steps.push(p.txt);
+              });
+            } else if (Array.isArray(L.items)) {
+              L.items.forEach(it => {
+                const c = conns.find(x => x.id === it.cid);
+                const txt = c && typeof epLabel === 'function' ? `${epLabel(c.from)} → ${epLabel(c.to)}` : `Tramo ${it.cid}`;
+                if (!steps.includes(txt)) steps.push(txt);
+              });
+            }
             const dirTorch = (L && L.dir) || (typeof torch !== 'undefined' && torch.dir) || 'R';
             const fibraReal = hilo ? fibraDe({ type: 'CABLE', eqId: hilo.cableId, port: `Hilo ${hilo.hiloNum}` }) : null;
             const basePayload = {

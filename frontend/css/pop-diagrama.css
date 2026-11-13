@@ -555,7 +555,7 @@ button.mx-cab-title:hover{background:#eef2f7}
 .cabtab.tlit{box-shadow:0 0 0 2px #f59e0b,0 0 10px #f59e0b}
 body.torchlock .conn:not(.lit){opacity:.25}
 .conn .tl,.conn .tg{pointer-events:none}
-#torchWin{position:fixed;right:14px;bottom:14px;width:290px;z-index:260;background:#fff;border:1px solid #000;border-top:4px solid #f59e0b;box-shadow:5px 5px 0 #000;font-size:11px}
+#torchWin{position:fixed;right:14px;bottom:14px;width:290px;z-index:130000;background:#fff;border:1px solid #000;border-top:4px solid #f59e0b;box-shadow:5px 5px 0 #000;font-size:11px}
 #torchWin .tw-h{display:flex;align-items:center;gap:8px;padding:7px 9px;background:#111;color:#fff}
 #torchWin .tw-h b{flex:1;font-size:10px;letter-spacing:.04em}
 #torchWin .tw-h button{border:1px solid #fff;background:#f59e0b;color:#000;font-weight:800;font-size:9.5px;padding:3px 8px;cursor:pointer}

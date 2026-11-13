@@ -904,7 +904,7 @@
   bottom: 18px;
   width: 320px;
   max-width: 90vw;
-  z-index: 125000;
+  z-index: 130000;
   background: #ffffff;
   border: 1px solid #000000;
   border-top: 4px solid #f59e0b;
@@ -1188,3 +1188,4 @@
 #pop-papel-modal.comm-on .pop-paper-device:not(.has-signal) {
   opacity: 0.45 !important;
 }
+
