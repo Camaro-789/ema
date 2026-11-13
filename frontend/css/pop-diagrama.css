@@ -588,7 +588,7 @@ body.torchlock .conn:not(.lit){opacity:.25}
 .pgrp{flex-wrap:wrap}
 #dynScroll{cursor:grab}body.panning #dynScroll{cursor:grabbing}body.panning *{user-select:none}
 #dynScroll .dnode,#dynScroll .dport{cursor:default}
-</style>
+
 
 /* ===== EFECTOS DE ILUMINACIÓN ÓPTICA (MATRIZ, RACK Y PANELES) ===== */
 @keyframes popPulseGlow {

@@ -508,6 +508,11 @@ function construir() {
 export async function abrir(contenedor, opciones = {}) {
   contenedorId = Number(contenedor);
   const cat = String(opciones.categoria || '').toLowerCase();
+  // El armario corre 100% nativo con el motor fiel e idéntico de v25
+  if (cat === 'armario' || !opciones.categoria) {
+    abrirArmarioNativo(contenedorId, opciones);
+    return { contenedorId, revision: 1 };
+  }
   pestana = opciones.pestana || 'papel';
   await cargarReglas().catch(() => {});
   construir();
