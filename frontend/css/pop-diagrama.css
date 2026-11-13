@@ -561,7 +561,7 @@ body.torchlock .conn:not(.lit){opacity:.25}
 #torchWin .tw-h button{border:1px solid #fff;background:#f59e0b;color:#000;font-weight:800;font-size:9.5px;padding:3px 8px;cursor:pointer}
 #torchWin .tw-ic svg{background:#fff;padding:1px}
 #torchWin .tw-b{padding:8px 10px;display:flex;flex-direction:column;gap:3px}
-#torchWin .tw-steps{max-height:150px;overflow:auto;border:1px solid #ddd;background:#fafafa}
+#torchWin .tw-steps{max-height:220px;overflow:auto;border:1px solid #ddd;background:#fafafa}
 #torchWin .tw-step{display:flex;gap:5px;align-items:flex-start;padding:3px 5px;border-bottom:1px solid #eee;line-height:1.25}
 #torchWin .tw-step i{font-style:normal;font-weight:800;color:#fff;background:#111;min-width:14px;text-align:center;font-size:9px;padding:0 3px;flex-shrink:0}
 #torchWin .tw-step span{font-size:8.5px;font-weight:800;letter-spacing:.03em;color:#fff;background:#64748b;padding:0 4px;flex-shrink:0}

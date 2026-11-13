@@ -740,6 +740,10 @@ def trazar_luz_direccional(db: Session, fibra_id: Optional[int] = None,
         semilla = list(inicio)
 
     visitados: Set[Tuple[str, int]] = set(inicio) | set(semilla)
+    orden_visita: List[Tuple[str, int]] = []
+    for s in semilla:
+        if s not in orden_visita:
+            orden_visita.append(s)
     cola = deque(semilla)
     interno = arriba if izquierda else abajo
     while cola:
@@ -761,29 +765,60 @@ def trazar_luz_direccional(db: Session, fibra_id: Optional[int] = None,
                 emp_ids.add(eid)
             if v not in visitados:
                 visitados.add(v)
+                orden_visita.append(v)
                 cola.append(v)
 
     fibras = sorted(i for t, i in visitados if t == "f")
     ports = sorted(i for t, i in visitados if t == "p")
     cables: Set[int] = set()
-    pasos: List[str] = []
     hilos_iluminados: List[Dict[str, Any]] = []
     for fid in fibras:
         f = db.get(FtthCableFibra, fid)
         if f:
             cables.add(f.elemento_id)
-            pasos.append(f"Cable #{f.elemento_id} · Hilo {f.hilo_global_no}")
             hilos_iluminados.append({
                 "cable_id": f.elemento_id,
                 "hilo_num": f.hilo_global_no,
                 "fibra_id": f.id,
             })
-    for pid in ports:
-        p = puertos.get(pid)
-        d = disps.get(p.dispositivo_id) if p else None
-        if p and d:
-            dev_nom = d.serie or (d.tipo or "Equipo").upper()
-            pasos.append(f"{dev_nom} · Puerto {p.direccion or ''}-{p.puerto_no or ''}")
+
+    pasos: List[str] = []
+    for vert in orden_visita:
+        if vert[0] == "p":
+            p = puertos.get(vert[1])
+            d = disps.get(p.dispositivo_id) if p else None
+            dev_nom = d.serie or (d.tipo or "Equipo").upper() if d else "Puerto"
+            etq = (p.etiqueta or "").strip()
+            if not etq:
+                d_tipo = str(d.tipo or "").upper() if d else ""
+                if "ODF" in d_tipo:
+                    etq = f"P{p.puerto_no}" if p.puerto_no else f"P#{p.id}"
+                elif "SPLITTER" in d_tipo:
+                    p_dir = str(p.direccion or "").upper()
+                    etq = f"{p_dir} {p.puerto_no or ''}".strip()
+                else:
+                    p_dir = p.direccion or ""
+                    etq = f"{p_dir} {p.puerto_no or ''}".strip() or f"#{p.id}"
+            p_desc = etq if etq.lower().startswith("puerto") else f"Puerto {etq}"
+            desc = f"{dev_nom} · {p_desc}"
+            if desc not in pasos:
+                pasos.append(desc)
+        elif vert[0] == "f":
+            f = db.get(FtthCableFibra, vert[1])
+            if f:
+                cable = cache_cable.get(f.elemento_id)
+                if cable is None:
+                    cable = db.get(FtthElemento, f.elemento_id)
+                    cache_cable[f.elemento_id] = cable
+                c_nom = ((cable.propiedades_instancia or {}).get("nombre")
+                         or (cable.propiedades_instancia or {}).get("name")
+                         or (cable.tipo.nombre_id if cable and cable.tipo else None)
+                         or f"Cable #{f.elemento_id}")
+                col = f" ({f.color})" if f.color else ""
+                desc = f"{c_nom} · Hilo {f.hilo_global_no}{col}"
+                if desc not in pasos:
+                    pasos.append(desc)
+
     nodos = sorted({emp_por_id[i].nodo_id for i in emp_ids if emp_por_id[i].nodo_id})
     return {
         "direccion": "left" if izquierda else "right",

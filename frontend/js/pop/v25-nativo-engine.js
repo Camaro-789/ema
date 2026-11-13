@@ -1147,13 +1147,16 @@ function renderTorchWin(){
     : null;
   const globalActiva = !!(luzGlobal && luzGlobal.activa);
   document.body.classList.toggle('torchlock', !!torchLock || globalActiva);
-  if(!torchLock){
+  if(!torchLock || (torchLock && torchLock.__externo)){
     if (globalActiva && typeof window.FTTHLuzGlobal.mostrarVentanaTorch === 'function') {
       window.FTTHLuzGlobal.mostrarVentanaTorch(luzGlobal);
+      lightEnsure();
       return;
     }
-    w.classList.add('hidden');
-    return;
+    if(!torchLock){
+      w.classList.add('hidden');
+      return;
+    }
   }
   const L=torchLock;
   w.classList.remove('hidden');

@@ -37,6 +37,7 @@ const FTTHPopPapel = (() => {
   let activeTool = null;
   let activeTorchKeys = new Set();
   let activeTorchTrace = null;
+  let currentTorchSeq = 0;
   let commOn = false;
   const nodeCache = new Map();
   let cachedCatalogPromise = null;
@@ -2251,6 +2252,7 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     if (!trace) return;
     const emp = trace.empalmeId;
     if (!trace.fibraId && !trace.puertoId && !emp) return;
+    const seq = ++currentTorchSeq;
     const q = new URLSearchParams({ direccion: trace.direccion === 'L' ? 'left' : trace.direccion });
     if (emp) q.set('empalme_id', emp);
     else if (trace.fibraId) q.set('fibra_id', trace.fibraId);
@@ -2258,7 +2260,10 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     fetch(apiUrl('/api/traza-luz?' + q.toString()))
       .then(res => res.ok ? res.json() : null)
       .then(data => {
-        if (!data || activeTorchTrace !== trace) return;
+        if (!data || seq !== currentTorchSeq) return;
+        const stActual = window.FTTHLuzGlobal ? window.FTTHLuzGlobal.getEstado() : null;
+        if (!stActual || !stActual.activa) return;
+
         trace.litFibers = data.fibras_ids || [];
         trace.litPorts = data.puertos_ids || [];
         trace.connKeys = new Set((data.empalmes_ids || []).map(id => 'emp_' + id));
@@ -2266,6 +2271,14 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
         trace.nodosIds = data.nodos_ids || [];
         trace.hilosIluminados = data.hilos_iluminados || [];
         if (data.pasos && data.pasos.length) trace.items = data.pasos;
+        if (!trace.fibraId && data.fibras_ids && data.fibras_ids.length) {
+          trace.fibraId = data.fibras_ids[0];
+        }
+        if (trace.cableId == null && data.hilos_iluminados && data.hilos_iluminados.length) {
+          const primerHilo = data.hilos_iluminados[0];
+          trace.cableId = primerHilo.cable_id || primerHilo.cableId;
+          trace.hiloNum = primerHilo.hilo_num || primerHilo.hiloNum;
+        }
         if (data.inciertos && data.inciertos.length) mostrarAviso('Sentido incierto en ' + data.inciertos.length + ' conexión(es): marca el cable como entrada/salida para fijar la dirección de la luz.', 'info');
         activeTorchKeys = trace.connKeys;
         if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(trace);
@@ -3026,6 +3039,7 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
   });
 
   window.addEventListener('ftth:luz-apagada', () => {
+    currentTorchSeq++;
     lampOn = false;
     torchDirection = null;
     activeTorchKeys = new Set();

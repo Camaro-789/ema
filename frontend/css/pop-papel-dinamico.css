@@ -1060,11 +1060,19 @@
 }
 
 #torchWin .tw-steps-list {
-  max-height: 110px;
+  max-height: 220px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 3px;
+  padding-right: 2px;
+}
+#torchWin .tw-steps-list::-webkit-scrollbar {
+  width: 5px;
+}
+#torchWin .tw-steps-list::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 4px;
 }
 
 #torchWin .tw-step-item {
