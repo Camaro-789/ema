@@ -6,6 +6,49 @@
 const FTTHFibraInspector = (() => {
 
   let _cableId = null;
+  let _catalogoEtiquetas = [];
+  let _etiquetasSeleccionadas = [];
+
+  async function _cargarCatalogoEtiquetas() {
+    try {
+      const pid = window.currentProjectId || 1;
+    const url = window.apiUrl ? window.apiUrl(`/api/etiquetas?grupo=cables&proyecto_id=${pid}`) : `/api/etiquetas?grupo=cables&proyecto_id=${pid}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        _catalogoEtiquetas = await res.json();
+      }
+    } catch (e) {
+      console.warn('[FTTHFibraInspector] Error cargando etiquetas:', e);
+    }
+  }
+
+  function _getColorEtiqueta(nombre) {
+    const enc = _catalogoEtiquetas.find(e => (e.nombre || '').toLowerCase() === (nombre || '').toLowerCase());
+    return enc ? (enc.color || '#0284c7') : '#0284c7';
+  }
+
+  function _renderEtiquetasUI() {
+    const contenedor = document.getElementById('ffi-tags-selected');
+    const selector = document.getElementById('ffi-field-etiquetas');
+    if (!contenedor || !selector) return;
+
+    if (!_etiquetasSeleccionadas || _etiquetasSeleccionadas.length === 0) {
+      contenedor.innerHTML = '<span class="ffi-tag-empty">Sin etiquetas asignadas</span>';
+    } else {
+      contenedor.innerHTML = _etiquetasSeleccionadas.map(tag => {
+        const color = _getColorEtiqueta(tag);
+        return `<span class="ffi-tag-pill" style="background:${color};" data-tag="${escapeHtml(tag)}">` +
+               `<span>${escapeHtml(tag)}</span>` +
+               `<span class="ffi-tag-remove" title="Quitar etiqueta" data-remove-tag="${escapeHtml(tag)}">&times;</span>` +
+               `</span>`;
+      }).join('');
+    }
+
+    const seleccionadasSet = new Set((_etiquetasSeleccionadas || []).map(t => t.toLowerCase()));
+    const disponibles = (_catalogoEtiquetas || []).filter(e => !seleccionadasSet.has((e.nombre || '').toLowerCase()));
+    selector.innerHTML = '<option value="">+ Seleccionar etiqueta existente...</option>' +
+      disponibles.map(e => `<option value="${escapeHtml(e.nombre)}">${escapeHtml(e.nombre)}</option>`).join('');
+  }
   let _cableData = null;
   let _hilosData = null;
   let _rootEl = null;
@@ -403,15 +446,30 @@ const FTTHFibraInspector = (() => {
               </div>
             </div>
 
-            <div class="field-row">
-              <label>Etiquetas:</label>
-              <div class="control">
-                <select id="ffi-field-etiquetas">
-                  <option value="Fibra Óptica">Fibra Óptica</option>
-                  <option value="ADSS">ADSS</option>
-                  <option value="DROP">DROP</option>
-                  <option value="Subterráneo">Subterráneo</option>
-                </select>
+            <div class="field-row" style="align-items:flex-start;">
+              <label style="margin-top:6px;">Etiquetas:</label>
+              <div class="control" style="flex-direction:column; align-items:stretch; gap:6px;">
+                <div id="ffi-tags-selected" class="ffi-tags-container">
+                  <span class="ffi-tag-empty">Sin etiquetas asignadas</span>
+                </div>
+                <div style="display:flex; gap:6px; width:100%;">
+                  <select id="ffi-field-etiquetas" style="flex:1;">
+                    <option value="">+ Seleccionar etiqueta existente...</option>
+                  </select>
+                  <button type="button" id="ffi-btn-nueva-etiqueta" class="btn" style="padding:6px 10px; font-size:11.5px; white-space:nowrap; background:#0284c7; color:#fff; border-color:#0284c7;" title="Crear etiqueta con cualquier nombre">
+                    + Nueva
+                  </button>
+                </div>
+                <div id="ffi-tag-create-box" style="display:none; flex-direction:column; gap:6px; padding:8px; background:#f5f5f7; border-radius:8px; border:1px solid #d2d2d7;">
+                  <div style="display:flex; gap:6px; align-items:center;">
+                    <input type="text" id="ffi-new-tag-name" placeholder="Nombre de etiqueta..." style="flex:1; height:30px; font-size:12px; padding:4px 8px;">
+                    <input type="color" id="ffi-new-tag-color" value="#0284c7" title="Color de la etiqueta" style="width:34px; height:30px; padding:1px; cursor:pointer; border:1px solid #d2d2d7; border-radius:6px; background:#fff;">
+                  </div>
+                  <div style="display:flex; justify-content:flex-end; gap:6px;">
+                    <button type="button" id="ffi-btn-tag-cancel" class="btn" style="padding:4px 8px; font-size:11px;">Cancelar</button>
+                    <button type="button" id="ffi-btn-tag-save" class="btn btn-primary" style="padding:4px 10px; font-size:11px; background:#10b981; border-color:#10b981; color:#fff;">Crear y agregar</button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -540,6 +598,81 @@ const FTTHFibraInspector = (() => {
       chkNoImp.addEventListener('change', () => { if (chkNoImp.checked) chkImp.checked = false; });
     }
 
+    // Manejo interactivo de Etiquetas
+    const selEtiquetas = _rootEl.querySelector('#ffi-field-etiquetas');
+    selEtiquetas?.addEventListener('change', () => {
+      const val = selEtiquetas.value;
+      if (val && !_etiquetasSeleccionadas.includes(val)) {
+        _etiquetasSeleccionadas.push(val);
+        _renderEtiquetasUI();
+      }
+    });
+
+    const contTags = _rootEl.querySelector('#ffi-tags-selected');
+    contTags?.addEventListener('click', (e) => {
+      const btnRemove = e.target.closest('[data-remove-tag]');
+      if (btnRemove) {
+        const tagToRemove = btnRemove.dataset.removeTag;
+        _etiquetasSeleccionadas = _etiquetasSeleccionadas.filter(t => t !== tagToRemove);
+        _renderEtiquetasUI();
+      }
+    });
+
+    const btnNueva = _rootEl.querySelector('#ffi-btn-nueva-etiqueta');
+    const boxCreate = _rootEl.querySelector('#ffi-tag-create-box');
+    const inputName = _rootEl.querySelector('#ffi-new-tag-name');
+    const inputColor = _rootEl.querySelector('#ffi-new-tag-color');
+    const btnCancelTag = _rootEl.querySelector('#ffi-btn-tag-cancel');
+    const btnSaveTag = _rootEl.querySelector('#ffi-btn-tag-save');
+
+    btnNueva?.addEventListener('click', () => {
+      if (boxCreate) {
+        boxCreate.style.display = (boxCreate.style.display === 'none' || !boxCreate.style.display) ? 'flex' : 'none';
+        if (boxCreate.style.display === 'flex' && inputName) {
+          inputName.focus();
+        }
+      }
+    });
+
+    btnCancelTag?.addEventListener('click', () => {
+      if (boxCreate) boxCreate.style.display = 'none';
+      if (inputName) inputName.value = '';
+    });
+
+    btnSaveTag?.addEventListener('click', async () => {
+      const nom = (inputName?.value || '').trim();
+      if (!nom) return;
+      const col = inputColor?.value || '#0284c7';
+      try {
+        const url = window.apiUrl ? window.apiUrl('/api/etiquetas') : '/api/etiquetas';
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre: nom, color: col, grupo: 'cables', proyecto_id: window.currentProjectId || 1 })
+        });
+        if (res.ok) {
+          const creada = await res.json();
+          const idx = _catalogoEtiquetas.findIndex(e => e.id === creada.id || (e.nombre || '').toLowerCase() === (creada.nombre || '').toLowerCase());
+          if (idx >= 0) {
+            _catalogoEtiquetas[idx] = creada;
+          } else {
+            _catalogoEtiquetas.push(creada);
+          }
+          if (!_etiquetasSeleccionadas.includes(creada.nombre)) {
+            _etiquetasSeleccionadas.push(creada.nombre);
+          }
+          if (inputName) inputName.value = '';
+          if (boxCreate) boxCreate.style.display = 'none';
+          _renderEtiquetasUI();
+          if (window.FTTHTipos && window.FTTHTipos.showToast) {
+            window.FTTHTipos.showToast(`✓ Etiqueta "${creada.nombre}" creada y agregada`, 'success');
+          }
+        }
+      } catch (err) {
+        console.error('[FTTHFibraInspector] Error creando etiqueta:', err);
+      }
+    });
+
     // Color swatch selector
     const selColor = _rootEl.querySelector('#ffi-field-color');
     const swatch = _rootEl.querySelector('#ffi-color-swatch');
@@ -612,6 +745,17 @@ const FTTHFibraInspector = (() => {
 
       const nivel = instProps.nivel || tipoProps.nivel || 'Distribución';
       document.getElementById('ffi-field-nivel').value = nivel;
+
+      // Cargar catálogo y poblar etiquetas asignadas
+      await _cargarCatalogoEtiquetas();
+      let rawTags = instProps.etiquetas || instProps.etiqueta || props.etiquetas || props.etiqueta || [];
+      if (typeof rawTags === 'string') {
+        rawTags = rawTags.split(',').map(s => s.trim()).filter(Boolean);
+      } else if (!Array.isArray(rawTags)) {
+        rawTags = [];
+      }
+      _etiquetasSeleccionadas = [...rawTags];
+      _renderEtiquetasUI();
 
       const colorVal = instProps.color || props.color || '#0071e3';
       const selColor = document.getElementById('ffi-field-color');
@@ -872,6 +1016,8 @@ const FTTHFibraInspector = (() => {
     instPropsOrig.name = nameVal;
     instPropsOrig.nivel = nivelVal;
     instPropsOrig.color = colorVal;
+    instPropsOrig.etiquetas = [..._etiquetasSeleccionadas];
+    instPropsOrig.etiqueta = _etiquetasSeleccionadas.join(', ');
     instPropsOrig.implantado = impVal;
     instPropsOrig.notes = obsVal;
 
@@ -897,6 +1043,10 @@ const FTTHFibraInspector = (() => {
       // Refrescar mapa si está disponible
       if (window.FTTHMapa && window.FTTHMapa.cargarTodosElementos) {
         window.FTTHMapa.cargarTodosElementos();
+      }
+      // Refrescar diagrama de caja/nodo si está abierto
+      if (window.FTTHPopPapel && typeof window.FTTHPopPapel.recargarNodoActual === 'function') {
+        window.FTTHPopPapel.recargarNodoActual();
       }
 
       cerrarInspector();

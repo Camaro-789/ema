@@ -230,6 +230,69 @@ const FTTHMapa = (() => {
     fusion: 'Fusión'
   };
 
+  const CATEGORIA_A_GRUPO = {
+    cables: 'cables',
+    cajanap: 'cajas',
+    manga: 'cajas',
+    armario: 'armarios',
+    olt: 'armarios',
+    odf: 'armarios',
+    switches: 'armarios',
+    poste: 'postes',
+    luminaria: 'postes',
+    ducto: 'ductos',
+    splitter: 'splitters',
+    cliente: 'clientes',
+    inmueble: 'clientes'
+  };
+
+  let _propCatalogoEtiquetas = [];
+  let _propEtiquetasSeleccionadas = [];
+  let _propCurrentGrupo = 'general';
+
+  async function _cargarCatalogoEtiquetasModal(grupo) {
+    try {
+      const pid = window.currentProjectId || 1;
+      const res = await fetch(apiUrl(`/api/etiquetas?grupo=${encodeURIComponent(grupo)}&proyecto_id=${pid}`));
+      if (res.ok) {
+        _propCatalogoEtiquetas = await res.json();
+      } else {
+        _propCatalogoEtiquetas = [];
+      }
+    } catch (e) {
+      console.warn('[FTTHMapa] Error cargando catálogo de etiquetas:', e);
+      _propCatalogoEtiquetas = [];
+    }
+  }
+
+  function _getColorEtiquetaModal(nombre) {
+    const enc = _propCatalogoEtiquetas.find(e => (e.nombre || '').toLowerCase() === (nombre || '').toLowerCase());
+    return enc ? (enc.color || '#0284c7') : '#0284c7';
+  }
+
+  function _renderPropEtiquetasUI() {
+    const contenedor = document.getElementById('prop-tags-selected');
+    const selector = document.getElementById('prop-field-etiquetas');
+    if (!contenedor || !selector) return;
+
+    if (!_propEtiquetasSeleccionadas || _propEtiquetasSeleccionadas.length === 0) {
+      contenedor.innerHTML = '<span class="prop-tag-empty">Sin etiquetas asignadas</span>';
+    } else {
+      contenedor.innerHTML = _propEtiquetasSeleccionadas.map(tag => {
+        const color = _getColorEtiquetaModal(tag);
+        return `<span class="prop-tag-pill" style="background:${color};" data-tag="${escapeHtml(tag)}">` +
+               `<span>${escapeHtml(tag)}</span>` +
+               `<span class="prop-tag-remove" title="Quitar etiqueta" data-remove-tag="${escapeHtml(tag)}">&times;</span>` +
+               `</span>`;
+      }).join('');
+    }
+
+    const seleccionadasSet = new Set((_propEtiquetasSeleccionadas || []).map(t => t.toLowerCase()));
+    const disponibles = (_propCatalogoEtiquetas || []).filter(e => !seleccionadasSet.has((e.nombre || '').toLowerCase()));
+    selector.innerHTML = '<option value="">+ Seleccionar etiqueta existente...</option>' +
+      disponibles.map(e => `<option value="${escapeHtml(e.nombre)}">${escapeHtml(e.nombre)}</option>`).join('');
+  }
+
   function apiUrl(path) {
     if (path.startsWith('http://') || path.startsWith('https://')) return path;
     const origin = window.location.origin;
@@ -470,17 +533,33 @@ const FTTHMapa = (() => {
       });
     }
 
-    // 1b. Capa Cables (Líneas sólidas)
+    // 1b. Capa Cables Implantados (Líneas sólidas)
     if (!map.getLayer('ftth-cables-layer')) {
       map.addLayer({
         id: 'ftth-cables-layer',
         type: 'line',
         source: srcId,
-        filter: ['==', ['get', 'categoria'], 'cables'],
+        filter: ['all', ['==', ['get', 'categoria'], 'cables'], ['!=', ['get', 'implantado'], false]],
         paint: {
           'line-color': ['coalesce', ['get', 'color'], '#0284c7'],
           'line-width': 4,
           'line-opacity': 1,
+        },
+      });
+    }
+
+    // 1c. Capa Cables No Implantados / En Proyecto (Líneas punteadas estilo OzMap)
+    if (!map.getLayer('ftth-cables-no-imp-layer')) {
+      map.addLayer({
+        id: 'ftth-cables-no-imp-layer',
+        type: 'line',
+        source: srcId,
+        filter: ['all', ['==', ['get', 'categoria'], 'cables'], ['==', ['get', 'implantado'], false]],
+        paint: {
+          'line-color': ['coalesce', ['get', 'color'], '#4b5563'],
+          'line-width': 3.5,
+          'line-dasharray': [3, 2],
+          'line-opacity': 0.9,
         },
       });
     }
@@ -514,7 +593,7 @@ const FTTHMapa = (() => {
 
     // Cursor y menú contextual de todas las capas
     try {
-      _bindLayerInteractions(map, ['ftth-ductos-layer', 'ftth-cables-layer', 'ftth-puntos-layer', 'ftth-postes-layer', 'ftth-labels-layer']);
+      _bindLayerInteractions(map, ['ftth-ductos-layer', 'ftth-cables-layer', 'ftth-cables-no-imp-layer', 'ftth-puntos-layer', 'ftth-postes-layer', 'ftth-labels-layer']);
     } catch (e) {
       console.warn('[mapa] interacciones parciales en las capas FTTH:', e && e.message);
     }
@@ -832,7 +911,10 @@ const FTTHMapa = (() => {
           return;
         }
 
-        showContextMenu(e.point, e.lngLat);
+        const clientPt = (e.originalEvent && typeof e.originalEvent.clientX === 'number')
+          ? { x: e.originalEvent.clientX, y: e.originalEvent.clientY }
+          : e.point;
+        showContextMenu(clientPt, e.lngLat);
       });
 
       map.on('mouseenter', layerId, e => {
@@ -891,15 +973,19 @@ const FTTHMapa = (() => {
   //
   const CLAVES_OCULTAS = new Set([
     // Campos que tienen fila propia dedicada en el popup/modal (no duplicar)
-    'name', 'nombre', 'estado', 'color', 'etiquetas', 'tipo_poste',
-    'codigo', 'desc', 'descripcion',
+    'name', 'nombre', 'estado', 'color', 'etiquetas', 'etiqueta', 'tipo_poste',
+    'codigo', 'desc', 'descripcion', 'numero', 'prefijo',
+    // Colores internos de plantilla
+    'colorimp', 'colornoimp', 'colorproj', 'color_mapa',
+    // Datos internos de lienzo o trazabilidad
+    'diagrama_lienzo', 'diagrama', 'waypoints', 'layout', 'scale', 'bandejas',
     // Geometría / rutas — se muestran solo a través del inspector de fibra
     // o de la fila «Postes intermedios» controlada explícitamente.
     // «trazado_ruta» es la RECETA interna del backend (array de objetos):
     // volcarlo crudo produce «[object Object]» — nunca se muestra aquí.
     'trazado_ruta', 'postes_intermedios',
     // Coordenadas crudas — tienen su propia sección de coordenadas
-    'lat', 'lon', 'lng', 'coordinates',
+    'lat', 'lon', 'lng', 'coordinates', 'coords_json',
   ]);
 
   /**
@@ -987,24 +1073,51 @@ const FTTHMapa = (() => {
     const props = feature.properties || {};
     const cat = props.categoria || 'elemento';
     const id = props.id;
-    // Número VISIBLE: el correlativo del tipo (no el id interno)
-    const numero = props.numero || id;
+    const numero = id || props.numero;
     const instProps = parseInstProps(props.propiedades_instancia);
     const tipoProps = parseInstProps(props.propiedades_tipo);
     
     const nombre = instProps.nombre || instProps.name || props.tipo_nombre || cat;
-    const codigo = tipoProps.codigo || props.tipo_nombre || 'N/A';
-    const descripcion = instProps.descripcion || instProps.desc || tipoProps.descripcion || tipoProps.desc || 'Sin descripción';
     
-    const lat = lngLat.lat.toFixed(5);
-    const lng = lngLat.lng.toFixed(5);
+    // Coordenadas con formato limpio a 5 decimales
+    let lat = lngLat && lngLat.lat != null ? lngLat.lat.toFixed(5) : '';
+    let lng = lngLat && lngLat.lng != null ? lngLat.lng.toFixed(5) : '';
+    if (feature.geometry && feature.geometry.type === 'Point' && Array.isArray(feature.geometry.coordinates)) {
+      lng = Number(feature.geometry.coordinates[0]).toFixed(5);
+      lat = Number(feature.geometry.coordinates[1]).toFixed(5);
+    }
 
-    // Delega en la función central — CLAVES_OCULTAS ya filtra trazado_ruta y
-    // postes_intermedios; 'codigo' y otros campos con fila propia van en extraIgnore.
-    const extraHtml = _renderPropsHtml(instProps, tipoProps, {
-      modo: 'popup',
-      extraIgnore: ['codigo', 'desc', 'descripcion'],
-    });
+    // Estado de implantación con dot de color
+    const estadoRaw = (instProps.estado_implantacion || (instProps.implantado === false ? 'no_implantado' : (instProps.estado || 'implantado'))).toLowerCase();
+    const estadoLabels = {
+      'implantado': 'Implantado',
+      'en_proyecto': 'En proyecto',
+      'no_implantado': 'No implantado',
+      'certificado': 'Certificado'
+    };
+    const estadoTexto = estadoLabels[estadoRaw] || 'Implantado';
+    const estadoColor = (estadoRaw === 'implantado' || estadoRaw === 'certificado') ? '#10b981' : (estadoRaw === 'en_proyecto' ? '#f59e0b' : '#6b7280');
+
+    // Tipo de Hub / Nivel
+    const tipoHub = instProps.tipo_hub || instProps.nivel || tipoProps.nivel || '';
+    const tipoHubTexto = (tipoHub && typeof tipoHub === 'string') 
+      ? (tipoHub.replace(/_/g, ' ').toUpperCase()) 
+      : '';
+
+    // Etiquetas asignadas en forma de badges visuales
+    let tags = [];
+    if (Array.isArray(instProps.etiquetas)) tags = [...instProps.etiquetas];
+    else if (typeof instProps.etiquetas === 'string' && instProps.etiquetas.trim()) tags = instProps.etiquetas.split(',').map(s => s.trim()).filter(Boolean);
+    else if (typeof instProps.etiqueta === 'string' && instProps.etiqueta.trim()) tags = instProps.etiqueta.split(',').map(s => s.trim()).filter(Boolean);
+
+    // Observaciones (solo si no están vacías ni son genéricas)
+    const obs = (instProps.observaciones || instProps.notes || '').trim();
+    const tieneObs = obs && obs.toLowerCase() !== 'sin descripción' && obs.toLowerCase() !== 'sin descripcion';
+
+    const tagsHtml = tags.length ? `
+      <div style="display:flex; flex-wrap:wrap; gap:4px; margin:4px 0 6px 0;">
+        ${tags.map(t => `<span style="display:inline-block; padding:2px 7px; background:#0284c7; color:#ffffff; border-radius:10px; font-size:10px; font-weight:600; line-height:1.2;">${escapeHtml(t)}</span>`).join('')}
+      </div>` : '';
 
     const div = document.createElement('div');
     div.style.fontFamily = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
@@ -1013,30 +1126,45 @@ const FTTHMapa = (() => {
     div.style.padding = '4px';
 
     div.innerHTML = `
-      <div style="font-size:14px; font-weight:600; margin-bottom:8px; border-bottom:1px solid #e5e5e5; padding-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
-        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${iconoHTML(cat, 15)}${nombre}</span>
-        <span style="color:#86868b; font-weight:400; font-size:12px;">#${numero}</span>
+      <div style="font-size:13.5px; font-weight:600; margin-bottom:6px; border-bottom:1px solid #e5e5e5; padding-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; display:flex; align-items:center; gap:5px;">
+          ${iconoHTML(cat, 15)} ${escapeHtml(nombre)}
+        </span>
+        <span style="color:#86868b; font-weight:500; font-size:11.5px;">#${numero}</span>
       </div>
-      
-      <div style="font-size:12px; line-height:1.5;">
-        <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
-          <span style="color:#86868b;">Código:</span>
-          <span style="font-weight:500; text-align:right; max-width:65%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${codigo}">${codigo}</span>
+
+      <div style="font-size:11.5px; line-height:1.5;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
+          <span style="color:#86868b;">Estado:</span>
+          <span style="display:inline-flex; align-items:center; gap:4px; font-weight:600; color:${estadoColor}; font-size:11px;">
+            <span style="width:6px; height:6px; border-radius:50%; background:${estadoColor}; display:inline-block;"></span>
+            ${escapeHtml(estadoTexto)}
+          </span>
         </div>
-        <div style="display:flex; justify-content:space-between; margin-bottom:2px;">
+
+        ${tipoHubTexto ? `
+        <div style="display:flex; justify-content:space-between; margin-bottom:3px;">
+          <span style="color:#86868b;">Tipo:</span>
+          <span style="font-weight:600; color:#1e293b;">${escapeHtml(tipoHubTexto)}</span>
+        </div>` : ''}
+
+        <div style="display:flex; justify-content:space-between; margin-bottom:3px;">
           <span style="color:#86868b;">Coordenadas:</span>
-          <span style="font-weight:500;">${lat}, ${lng}</span>
+          <span style="font-family:ui-monospace, monospace; font-weight:500; color:#334155;">${lat}, ${lng}</span>
         </div>
-        <div style="margin-top:6px; margin-bottom:6px;">
-          <span style="color:#86868b; display:block; margin-bottom:2px;">Descripción:</span>
-          <span style="font-weight:500; display:block; color:#1d1d1f;">${descripcion}</span>
-        </div>
+
+        ${tagsHtml}
+
+        ${tieneObs ? `
+        <div style="margin:4px 0; padding:5px 8px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; color:#475569; font-size:11px; line-height:1.4; word-break:break-word;">
+          ${escapeHtml(obs)}
+        </div>` : ''}
       </div>
 
-      ${extraHtml ? `<div style="border-top:1px solid #e5e5e5; padding-top:6px; margin-top:6px; font-size:12px; line-height:1.5;">${extraHtml}</div>` : ''}
-
-      <button onclick="window.showPropertiesModalById(${id})" style="margin-top:8px; width:100%; background:#f5f5f7; color:#1d1d1f; border:1px solid #d1d1d6; padding:6px 0; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer;"><i class="fa-solid fa-pen-to-square"></i> Editar Propiedades</button>
-      ${tieneDiagrama(cat) ? `<button onclick="window.FTTHMapa.abrirDiagramaGlobal('${id}', '${cat}', '${props.tipo_nombre || cat}')" style="margin-top:6px; width:100%; background:#1d1d1f; color:#fff; border:none; padding:7px 0; border-radius:6px; font-size:12px; font-weight:500; cursor:pointer; transition:background 0.2s;">${iconoHTML(cat, 14, 'filter:invert(1);')}Abrir Diagrama</button>` : ''}
+      <button onclick="window.showPropertiesModalById(${id}, event)" style="margin-top:8px; width:100%; background:#f5f5f7; color:#1d1d1f; border:1px solid #d1d1d6; padding:6px 0; border-radius:6px; font-size:12px; font-weight:600; cursor:pointer; transition:background .15s;" onmouseover="this.style.background='#e5e5ea'" onmouseout="this.style.background='#f5f5f7'">
+        <i class="fa-solid fa-pen-to-square"></i> Editar Propiedades
+      </button>
+      ${tieneDiagrama(cat) ? `<button onclick="window.FTTHMapa.abrirDiagramaGlobal('${id}', '${cat}', '${escapeHtml(props.tipo_nombre || cat)}')" style="margin-top:6px; width:100%; background:#1d1d1f; color:#ffffff; border:none; padding:7px 0; border-radius:6px; font-size:12px; font-weight:500; cursor:pointer; transition:background 0.2s;" onmouseover="this.style.background='#333333'" onmouseout="this.style.background='#1d1d1f'">${iconoHTML(cat, 14, 'filter:invert(1);')} Abrir Diagrama</button>` : ''}
     `;
 
     _activePopup = new maplibregl.Popup({ closeButton: false, closeOnClick: true, maxWidth: '260px' })
@@ -2092,6 +2220,7 @@ const FTTHMapa = (() => {
   }
 
   // ── Menú Contextual (Clic Derecho) ────────────────────────────────────────
+  let _ctxMenuBound = false;
   function initContextMenu() {
     if (!_ctxMenu) {
       _ctxMenu = document.createElement('div');
@@ -2099,7 +2228,15 @@ const FTTHMapa = (() => {
       _ctxMenu.className = 'ctx-menu hidden';
       document.body.appendChild(_ctxMenu);
     }
-    document.addEventListener('click', hideContextMenu);
+    if (!_ctxMenuBound) {
+      _ctxMenuBound = true;
+      document.addEventListener('click', (e) => {
+        if (_ctxMenu && !_ctxMenu.contains(e.target)) hideContextMenu();
+      });
+      window.addEventListener('contextmenu', (e) => {
+        if (_ctxMenu && !_ctxMenu.contains(e.target)) hideContextMenu();
+      });
+    }
   }
 
   async function agregarObjetoAlPoste(categoriaTarget, posteId, geometry) {
@@ -2188,7 +2325,8 @@ const FTTHMapa = (() => {
     _ctxMenu.classList.remove('hidden');
 
     _ctxMenu.querySelectorAll('.ctx-item').forEach(btn => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (ev) => {
+        if (ev) { ev.preventDefault(); ev.stopPropagation(); }
         hideContextMenu();
         const action = btn.dataset.action;
         if (action === 'delete') {
@@ -2288,9 +2426,7 @@ const FTTHMapa = (() => {
 
   function fitPropPagesHeight() {
     const wrap = document.getElementById('prop-pages');
-    const current = wrap?.querySelector('.prop-page.current');
-    if (!wrap || !current) return;
-    wrap.style.height = `${current.offsetHeight}px`;
+    if (wrap) wrap.style.height = '';
   }
 
   function bindPropModalChrome() {
@@ -2338,6 +2474,82 @@ const FTTHMapa = (() => {
       placePropIndicator();
       fitPropPagesHeight();
     });
+
+    const tagsContainer = document.getElementById('prop-tags-selected');
+    tagsContainer?.addEventListener('click', (e) => {
+      const removeBtn = e.target.closest('[data-remove-tag]');
+      if (removeBtn) {
+        const tagToRemove = removeBtn.getAttribute('data-remove-tag');
+        _propEtiquetasSeleccionadas = _propEtiquetasSeleccionadas.filter(t => t !== tagToRemove);
+        _renderPropEtiquetasUI();
+      }
+    });
+
+    const selectorEtiquetas = document.getElementById('prop-field-etiquetas');
+    selectorEtiquetas?.addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (val && !_propEtiquetasSeleccionadas.includes(val)) {
+        _propEtiquetasSeleccionadas.push(val);
+        _renderPropEtiquetasUI();
+      }
+    });
+
+    const btnNueva = document.getElementById('prop-btn-nueva-etiqueta');
+    const boxCreate = document.getElementById('prop-tag-create-box');
+    const inputName = document.getElementById('prop-new-tag-name');
+    const inputColor = document.getElementById('prop-new-tag-color');
+    const btnCancelTag = document.getElementById('prop-btn-tag-cancel');
+    const btnSaveTag = document.getElementById('prop-btn-tag-save');
+
+    btnNueva?.addEventListener('click', () => {
+      if (boxCreate) {
+        const isHidden = boxCreate.style.display === 'none' || !boxCreate.style.display;
+        boxCreate.style.display = isHidden ? 'flex' : 'none';
+        if (isHidden && inputName) inputName.focus();
+      }
+    });
+
+    btnCancelTag?.addEventListener('click', () => {
+      if (boxCreate) boxCreate.style.display = 'none';
+      if (inputName) inputName.value = '';
+    });
+
+    btnSaveTag?.addEventListener('click', async () => {
+      const nom = (inputName?.value || '').trim();
+      if (!nom) return;
+      const col = inputColor?.value || '#0284c7';
+      try {
+        const pid = window.currentProjectId || 1;
+        const res = await fetch(apiUrl('/api/etiquetas'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nombre: nom,
+            color: col,
+            grupo: _propCurrentGrupo,
+            proyecto_id: pid
+          })
+        });
+        if (res.ok) {
+          const creada = await res.json();
+          _propCatalogoEtiquetas.push(creada);
+          if (!_propEtiquetasSeleccionadas.includes(creada.nombre)) {
+            _propEtiquetasSeleccionadas.push(creada.nombre);
+          }
+          if (boxCreate) boxCreate.style.display = 'none';
+          if (inputName) inputName.value = '';
+          _renderPropEtiquetasUI();
+          if (window.FTTHTipos && window.FTTHTipos.showToast) {
+            window.FTTHTipos.showToast(`✓ Etiqueta "${nom}" creada para grupo "${_propCurrentGrupo}"`, 'success');
+          }
+        } else {
+          const err = await res.json().catch(() => ({}));
+          alert(err.detail || 'Error al crear la etiqueta');
+        }
+      } catch (e) {
+        alert('Error de conexión al crear etiqueta');
+      }
+    });
   }
 
   /** Aviso visible al usuario por el canal habitual del mapa (toast) */
@@ -2349,7 +2561,8 @@ const FTTHMapa = (() => {
     console.warn('[mapa] ' + mensaje);
   }
 
-  async function showPropertiesModalById(id) {
+  async function showPropertiesModalById(id, ev) {
+    if (ev) { try { ev.preventDefault(); ev.stopPropagation(); } catch (_) {} }
     if (!id) return;
     if (_activePopup) _activePopup.remove();
     try {
@@ -2373,6 +2586,11 @@ const FTTHMapa = (() => {
       window.FTTHFibraInspector.abrir(props.id, { properties: props, geometry });
       return;
     }
+    const catLower = String(props && props.categoria || '').toLowerCase();
+    if (['armario', 'pop'].includes(catLower) && window.FTTHArmarioPropsModal && window.FTTHArmarioPropsModal.abrir) {
+      window.FTTHArmarioPropsModal.abrir(props.id, { properties: props, geometry });
+      return;
+    }
     const modal = document.getElementById('element-properties-modal');
     const extra = document.getElementById('element-properties-fields');
     const title = document.getElementById('prop-modal-title');
@@ -2393,11 +2611,28 @@ const FTTHMapa = (() => {
     const nameInput = document.getElementById('prop-field-name');
     if (nameInput) nameInput.value = displayName;
 
-    fillSelect(
-      document.getElementById('prop-field-etiquetas'),
-      [tipoNombre, instProps.etiquetas, instProps.tipo_poste, 'PT-AC', 'PT-CONC', 'PT-MET'].filter(Boolean),
-      instProps.etiquetas || instProps.tipo_poste || tipoNombre
-    );
+    _propCurrentGrupo = CATEGORIA_A_GRUPO[catLower] || 'general';
+
+    let currentTags = [];
+    if (Array.isArray(instProps.etiquetas)) {
+      currentTags = [...instProps.etiquetas];
+    } else if (typeof instProps.etiquetas === 'string' && instProps.etiquetas.trim()) {
+      currentTags = instProps.etiquetas.split(',').map(s => s.trim()).filter(Boolean);
+    } else if (typeof instProps.etiqueta === 'string' && instProps.etiqueta.trim()) {
+      currentTags = instProps.etiqueta.split(',').map(s => s.trim()).filter(Boolean);
+    } else if (typeof props.etiquetas === 'string' && props.etiquetas.trim()) {
+      currentTags = props.etiquetas.split(',').map(s => s.trim()).filter(Boolean);
+    }
+    _propEtiquetasSeleccionadas = currentTags;
+
+    const boxCreate = document.getElementById('prop-tag-create-box');
+    if (boxCreate) boxCreate.style.display = 'none';
+    const inputName = document.getElementById('prop-new-tag-name');
+    if (inputName) inputName.value = '';
+
+    _cargarCatalogoEtiquetasModal(_propCurrentGrupo).then(() => {
+      _renderPropEtiquetasUI();
+    });
 
     const colorSelect = document.getElementById('prop-field-color');
     const colorValue = String(instProps.color || props.color || '#3B82F6');
@@ -2522,7 +2757,7 @@ const FTTHMapa = (() => {
 
     _propTabAnimating = true;
     _propTabId = tabId;
-    wrap.style.height = `${Math.max(out.offsetHeight, inn.offsetHeight)}px`;
+    wrap.style.height = '';
 
     out.style.transition = 'transform .22s cubic-bezier(.55,.06,.68,.19), opacity .22s';
     out.style.transform = 'translateX(-48px)';
@@ -2632,6 +2867,9 @@ const FTTHMapa = (() => {
         instProps[key.replace(/^inst_/, '')] = val;
       }
     });
+
+    instProps.etiquetas = [..._propEtiquetasSeleccionadas];
+    instProps.etiqueta = _propEtiquetasSeleccionadas.join(', ');
 
     const body = {};
     if (lat !== null && !isNaN(lat)) body.lat = lat;
@@ -3038,6 +3276,7 @@ const FTTHMapa = (() => {
     iluminarTraza,
     limpiarTraza,
     // Capa lógica (F3): diagrama del nodo
+    obtenerFeature: (id) => _currentFeatures.find(f => (f.properties && f.properties.id == id) || f.id == id),
     tieneDiagrama,
     abrirDiagramaDelElemento,
     abrirDiagramaGlobal

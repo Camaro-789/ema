@@ -44,7 +44,7 @@ import app.models.ftth_models as _ftth_models  # noqa: F401 — registra tablas 
 import app.models.ftth_logica as _ftth_logica  # noqa: F401 — registra la capa lógica (tubos/hilos/extremos)
 from app.api import maps, layers, formats, ai, types
 from app.api import ftth_tipos, ftth_elementos, ftth_carpetas
-from app.api import ftth_logica
+from app.api import ftth_logica, ftth_etiquetas, ftth_colores
 from app.api import contenedores
 from app.config import POP_V25_ENABLED, POP_NATIVO_EN_ARMARIO, VERSION_CONTRATO_DIAGRAMA
 from app.domain.errores import ErrorDominio
@@ -78,6 +78,8 @@ app.include_router(ftth_elementos.router)
 app.include_router(ftth_carpetas.router)
 # Capa lógica FTTH — contención de hilos (tablas nuevas, no afecta al mapa)
 app.include_router(ftth_logica.router)
+app.include_router(ftth_etiquetas.router)
+app.include_router(ftth_colores.router)
 # Módulo nativo de contenedores (Fase 2.6/2.7) — armario/POP en esta entrega
 app.include_router(contenedores.router)
 

@@ -17,6 +17,8 @@
     <link rel="stylesheet" href="css/lienzo-diagrama.css?v=v1791246558753">
     <link rel="stylesheet" href="css/tipos-pro.css?v=v1791246558753">
     <link rel="stylesheet" href="css/plantillas-visuales.css?v=v1791246558753">
+    <link rel="stylesheet" href="css/personalizacion-pro.css">
+    <link rel="stylesheet" href="css/armario-props.css">
     <link rel="stylesheet" href="css/capas-minimal.css?v=v1791246558753">
     <style>
       /* --- Variables y Reset Global --------------------------- */
@@ -1010,6 +1012,32 @@
                     </button>
                 </div>
 
+                <!-- Personalización (Desplegable: Colores - Etiquetas, Plantillas, Perfiles) -->
+                <button type="button" class="sidebar-nav-btn" id="btn-menu-personalizacion" onclick="toggleSubmenuPersonalizacion()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    <span class="nav-label">Personalización</span>
+                    <span class="arrow-indicator" style="font-size:9px;opacity:0.7;">▼</span>
+                </button>
+
+                <div class="objects-submenu" id="submenu-personalizacion">
+                    <button type="button" class="sub-tipo-btn" data-sub="colores" onclick="FTTHPersonalizacion.open('colores')">
+                        <span class="sub-obj-ico"><i class="fa-solid fa-palette" style="color:#ec4899;"></i></span>
+                        <span>COLORES</span>
+                    </button>
+                    <button type="button" class="sub-tipo-btn" data-sub="etiquetas" onclick="FTTHPersonalizacion.open('etiquetas')">
+                        <span class="sub-obj-ico"><i class="fa-solid fa-tags" style="color:#0284c7;"></i></span>
+                        <span>ETIQUETAS</span>
+                    </button>
+                    <button type="button" class="sub-tipo-btn" data-sub="plantillas" onclick="FTTHPersonalizacion.open('plantillas')">
+                        <span class="sub-obj-ico"><i class="fa-solid fa-layer-group" style="color:#8b5cf6;"></i></span>
+                        <span>PLANTILLAS</span>
+                    </button>
+                    <button type="button" class="sub-tipo-btn" data-sub="perfiles" onclick="FTTHPersonalizacion.open('perfiles')">
+                        <span class="sub-obj-ico"><i class="fa-solid fa-user-gear" style="color:#10b981;"></i></span>
+                        <span>PERFILES</span>
+                    </button>
+                </div>
+
                 <div class="sidebar-divider"></div>
 
                 <!-- 4. Pendientes -->
@@ -1199,6 +1227,30 @@
     </div>
 
     <!-- Modal M�dulos (Pendientes / Fallas / Tareas) -->
+    
+    <!-- ===========================================================
+         PANEL MODAL DE PERSONALIZACIÓN INTEGRAL (ESTILO OZMAP)
+         Ocupa el área de trabajo completa adaptándose al layout (--pers-left / --pers-top)
+         =========================================================== -->
+    <div id="ftth-personalizacion-modal" class="personalizacion-overlay hidden">
+        <div class="pers-shell">
+            <!-- Panel principal directo sin subpanel redundante: controlado desde el menú lateral del mapa -->
+            <div class="pers-main" style="width:100%; flex:1;">
+                <div class="pers-modal-header">
+                    <div>
+                        <h2 id="pers-main-title">Colores</h2>
+                        <p id="pers-main-subtitle">Catálogo cromático y definición de colores para cables, buffers e hilos</p>
+                    </div>
+                    <button type="button" class="close-btn" id="btn-close-pers-modal" title="Cerrar personalización">&times;</button>
+                </div>
+
+                <div class="pers-modal-body" id="pers-content-container">
+                    <!-- Contenido dinámico renderizado por FTTHPersonalizacion (Colores / Etiquetas / etc.) -->
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="module-modal" class="ftth-modal-overlay hidden">
         <div class="ftth-modal-container" style="width:540px;">
             <div class="ftth-modal-header">
@@ -1267,10 +1319,6 @@
                                 <input id="prop-field-name" data-prop-key="name" type="text">
                             </div>
                             <div class="prop-field">
-                                <label>Etiquetas</label>
-                                <select id="prop-field-etiquetas" data-prop-key="etiquetas"></select>
-                            </div>
-                            <div class="prop-field">
                                 <label>Color</label>
                                 <select id="prop-field-color" data-prop-key="color"></select>
                             </div>
@@ -1281,6 +1329,30 @@
                                     <option value="Propiedad municipal">Propiedad municipal</option>
                                     <option value="Privada">Privada</option>
                                 </select>
+                            </div>
+                            <div class="prop-field prop-full">
+                                <label>Etiquetas</label>
+                                <div id="prop-tags-selected" class="prop-tags-container" style="display:flex; flex-wrap:wrap; gap:5px; min-height:28px; margin-bottom:6px; align-items:center;">
+                                    <span class="prop-tag-empty">Sin etiquetas asignadas</span>
+                                </div>
+                                <div style="display:flex; gap:6px; width:100%;">
+                                    <select id="prop-field-etiquetas" style="flex:1;">
+                                        <option value="">+ Seleccionar etiqueta existente...</option>
+                                    </select>
+                                    <button type="button" id="prop-btn-nueva-etiqueta" class="prop-band-btn" style="padding:4px 10px; font-size:11.5px; white-space:nowrap; background:#0284c7; color:#fff; border-color:#0284c7; border-radius:6px; cursor:pointer;" title="Crear etiqueta con cualquier nombre">
+                                        + Nueva
+                                    </button>
+                                </div>
+                                <div id="prop-tag-create-box" style="display:none; flex-direction:column; gap:6px; padding:8px; margin-top:6px; background:#f5f5f7; border-radius:8px; border:1px solid #d2d2d7;">
+                                    <div style="display:flex; gap:6px; align-items:center;">
+                                        <input type="text" id="prop-new-tag-name" placeholder="Nombre de etiqueta..." style="flex:1; height:30px; font-size:12px; padding:4px 8px; border:1px solid #d2d2d7; border-radius:6px; background:#fff;">
+                                        <input type="color" id="prop-new-tag-color" value="#0284c7" title="Color de la etiqueta" style="width:34px; height:30px; padding:1px; cursor:pointer; border:1px solid #d2d2d7; border-radius:6px; background:#fff;">
+                                    </div>
+                                    <div style="display:flex; justify-content:flex-end; gap:6px;">
+                                        <button type="button" id="prop-btn-tag-cancel" class="btn" style="padding:4px 8px; font-size:11px; cursor:pointer;">Cancelar</button>
+                                        <button type="button" id="prop-btn-tag-save" class="btn btn-primary" style="padding:4px 10px; font-size:11px; background:#10b981; border-color:#10b981; color:#fff; cursor:pointer; border-radius:4px;">Crear y agregar</button>
+                                    </div>
+                                </div>
                             </div>
                             <div class="prop-coord-band prop-full">
                                 <div class="prop-label">Coordenadas</div>
@@ -1521,6 +1593,8 @@
 <script src="js/ftth-proyectos.js"></script>
 <script src="js/ftth-cable-reglas.js?v=v1791246558753"></script>
 <script src="js/catalogo/ftth-tipos.js?v=v1791246558753"></script>
+<script src="js/catalogo/ftth-personalizacion.js"></script>
+<script src="js/pop/ftth-armario-props.js"></script>
 <script src="js/ftth-flags.js?v=1793488537"></script>
 <script src="js/trazabilidad/ftth-luz-global.js?v=1793934000"></script>
 <script src="js/mapa/ftth-mapa.js?v=1794165000"></script>
@@ -1553,7 +1627,7 @@
   // Cierra todos los despliegues de la barra lateral (ninguno abierto por defecto)
   function cerrarSubmenus() {
     document.querySelectorAll('.objects-submenu').forEach(sub => sub.classList.remove('open'));
-    document.querySelectorAll('#btn-add-fab, #btn-menu-tipos').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('#btn-add-fab, #btn-menu-tipos, #btn-menu-personalizacion').forEach(btn => btn.classList.remove('active'));
   }
 
   // Abre/cierra un despliegue: siempre queda abierto solo el que se pulsa
@@ -1666,7 +1740,182 @@
 
   // El modo arranca sin seleccionar: el usuario elige en cada apertura del panel
 
-  function toggleSubmenuTipos() {
+  
+  // Helper global escapeHtml para evitar colisiones y asegurar renderizado
+  function escapeHtml(str) {
+    if (str == null) return '';
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+  window.escapeHtml = escapeHtml;
+
+  function toggleSubmenuPersonalizacion() {
+    toggleSubmenu('submenu-personalizacion', 'btn-menu-personalizacion');
+  }
+
+  function abrirModalColores() {
+    document.getElementById('colores-modal')?.classList.remove('hidden');
+  }
+
+  function cerrarModalColores() {
+    document.getElementById('colores-modal')?.classList.add('hidden');
+  }
+
+  function abrirModalPersonalizacionPlaceholder(titulo) {
+    if (window.FTTHTipos && window.FTTHTipos.showToast) {
+      window.FTTHTipos.showToast(`Módulo de ${titulo} en preparación (Personalización).`, 'info');
+    } else {
+      alert(`Módulo de ${titulo} en preparación.`);
+    }
+  }
+
+  const GRUPOS_OZMAP_LABELS = {
+    cables: 'Cables',
+    splitters: 'Splitters',
+    cajas: 'Cajas (NAP/Manga)',
+    armarios: 'Armarios (POPs)',
+    postes: 'Postes',
+    ductos: 'Ductos',
+    puertos_splitter: 'Puertos Splitter',
+    clientes: 'Clientes/Inmuebles',
+    general: 'General'
+  };
+
+  let _etiquetasModalList = [];
+
+  async function abrirModalEtiquetas() {
+    document.getElementById('etiquetas-modal')?.classList.remove('hidden');
+    await cargarEtiquetasModal();
+  }
+
+  function cerrarModalEtiquetas() {
+    document.getElementById('etiquetas-modal')?.classList.add('hidden');
+  }
+
+  async function cargarEtiquetasModal() {
+    try {
+      const pid = window.currentProjectId || 1;
+      const url = window.apiUrl ? window.apiUrl(`/api/etiquetas?proyecto_id=${pid}`) : `/api/etiquetas?proyecto_id=${pid}`;
+      const res = await fetch(url);
+      if (res.ok) {
+        _etiquetasModalList = await res.json();
+        filtrarEtiquetasModal();
+      }
+    } catch (e) {
+      console.error('Error cargando etiquetas:', e);
+    }
+  }
+
+  function renderizarTablaEtiquetasModal(lista) {
+    const tbody = document.getElementById('etiquetas-tabla-body');
+    const badgeTotal = document.getElementById('etiquetas-total-badge');
+    if (!tbody) return;
+
+    if (badgeTotal) badgeTotal.textContent = `${lista.length} etiqueta${lista.length === 1 ? '' : 's'}`;
+
+    if (!lista || lista.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#94a3b8;padding:20px;">No se encontraron etiquetas para el filtro seleccionado</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = lista.map(e => {
+      const grupoKey = (e.grupo || 'general').toLowerCase();
+      const grupoLabel = GRUPOS_OZMAP_LABELS[grupoKey] || grupoKey.toUpperCase();
+      return `
+        <tr>
+          <td>
+            <span class="etiqueta-badge" style="background:${e.color || '#0284c7'};">
+              ${escapeHtml(e.nombre)}
+            </span>
+          </td>
+          <td>
+            <span style="display:inline-block;padding:2px 8px;border-radius:10px;background:#f1f5f9;color:#334155;font-size:11px;font-weight:600;border:1px solid #cbd5e1;">
+              ${escapeHtml(grupoLabel)}
+            </span>
+          </td>
+          <td>
+            <span style="font-family:monospace;font-size:11px;color:#475569;">${e.color || '#0284c7'}</span>
+          </td>
+          <td style="text-align:right;">
+            <button type="button" onclick="eliminarEtiquetaModal(${e.id}, '${escapeHtml(e.nombre)}')" title="Eliminar etiqueta" style="background:transparent;border:none;color:#ef4444;cursor:pointer;padding:4px 8px;border-radius:4px;">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function filtrarEtiquetasModal() {
+    const query = (document.getElementById('etiquetas-filtro')?.value || '').toLowerCase().trim();
+    const grupoFiltro = (document.getElementById('etiquetas-filtro-grupo')?.value || '').toLowerCase().trim();
+    
+    let filtradas = _etiquetasModalList || [];
+    if (grupoFiltro) {
+      filtradas = filtradas.filter(e => (e.grupo || '').toLowerCase() === grupoFiltro || (e.grupo || '').toLowerCase() === 'general');
+    }
+    if (query) {
+      filtradas = filtradas.filter(e => (e.nombre || '').toLowerCase().includes(query));
+    }
+    renderizarTablaEtiquetasModal(filtradas);
+  }
+
+  async function crearEtiquetaDesdeModal() {
+    const inputNom = document.getElementById('nueva-etiqueta-nombre');
+    const inputCol = document.getElementById('nueva-etiqueta-color');
+    const selGrupo = document.getElementById('nueva-etiqueta-grupo');
+    const nom = (inputNom?.value || '').trim();
+    if (!nom) {
+      alert('Ingrese un nombre para la etiqueta');
+      return;
+    }
+    const col = inputCol?.value || '#0284c7';
+    const grp = selGrupo?.value || 'cables';
+    const pid = window.currentProjectId || 1;
+
+    try {
+      const url = window.apiUrl ? window.apiUrl('/api/etiquetas') : '/api/etiquetas';
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre: nom, color: col, grupo: grp, proyecto_id: pid })
+      });
+      if (res.ok) {
+        if (inputNom) inputNom.value = '';
+        await cargarEtiquetasModal();
+        if (window.FTTHTipos && window.FTTHTipos.showToast) {
+          window.FTTHTipos.showToast(`✓ Etiqueta "${nom}" guardada en grupo ${GRUPOS_OZMAP_LABELS[grp] || grp}`, 'success');
+        }
+      } else {
+        const err = await res.json();
+        alert(err.detail || 'Error al guardar la etiqueta');
+      }
+    } catch (e) {
+      alert('Error al conectar con el servidor');
+    }
+  }
+
+  async function eliminarEtiquetaModal(id, nombre) {
+    if (!confirm(`¿Eliminar la etiqueta "${nombre}" del catálogo global?`)) return;
+    try {
+      const url = window.apiUrl ? window.apiUrl(`/api/etiquetas/${id}`) : `/api/etiquetas/${id}`;
+      const res = await fetch(url, { method: 'DELETE' });
+      if (res.ok) {
+        await cargarEtiquetasModal();
+        if (window.FTTHTipos && window.FTTHTipos.showToast) {
+          window.FTTHTipos.showToast(`Etiqueta "${nombre}" eliminada`, 'info');
+        }
+      }
+    } catch (e) {
+      alert('Error al eliminar etiqueta');
+    }
+  }
+
+function toggleSubmenuTipos() {
     toggleSubmenu('submenu-tipos', 'btn-menu-tipos');
   }
 
@@ -1742,6 +1991,7 @@
     FTTHProyectos.init();
     FTTHTipos.init();
     FTTHCarpetas.init();
+    FTTHPersonalizacion.init();
 
     const tryInitMapa = () => {
       if (window.map && typeof window.map.isStyleLoaded === 'function' && window.map.isStyleLoaded()) {

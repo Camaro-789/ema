@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, JSON, Text, Boolean
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, JSON, Text, Boolean, DateTime, func
 from sqlalchemy.orm import relationship, backref
 from app.database import Base
 
@@ -84,3 +84,22 @@ class CarpetaElemento(Base):
     
     carpeta = relationship("Carpeta", back_populates="elementos")
     elemento = relationship("FtthElemento")
+
+
+class FtthEtiqueta(Base):
+    __tablename__ = "ftth_etiquetas"
+    id = Column(Integer, primary_key=True, index=True)
+    proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=False, default=1)
+    grupo = Column(String(50), nullable=False, default="general", index=True)
+    nombre = Column(String(100), nullable=False, index=True)
+    color = Column(String(20), nullable=True, default="#0284c7")
+    creado_en = Column(DateTime, server_default=func.now())
+
+
+class FtthColor(Base):
+    __tablename__ = "ftth_colores"
+    id = Column(Integer, primary_key=True, index=True)
+    proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=False, default=1)
+    nombre = Column(String(100), nullable=False, index=True)
+    hex = Column(String(20), nullable=False, default="#000000")
+    creado_en = Column(DateTime, server_default=func.now())

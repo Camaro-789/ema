@@ -203,10 +203,19 @@ const FTTHPopPapel = (() => {
     if (esArmario) {
       root.innerHTML = `
         <div class="pop-paper-v25-host" role="dialog" aria-modal="true" aria-label="POP HTML v25">
+          <button type="button" class="pop-paper-v25-props" id="pop-v25-host-props" style="position:absolute;top:10px;right:224px;z-index:100;height:30px;padding:0 14px;background:#0284c7;color:#fff;border:1px solid #0284c7;font-weight:700;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;letter-spacing:0.04em;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,0.2);" title="Propiedades del POP / Armario">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
+            PROPIEDADES POP
+          </button>
           <button type="button" class="pop-paper-v25-save" id="pop-v25-host-save" style="position:absolute;top:10px;right:96px;z-index:100;height:30px;padding:0 14px;background:#16a34a;color:#fff;border:1px solid #15803d;font-weight:700;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;letter-spacing:0.04em;">💾 GUARDAR</button>
           <button type="button" class="pop-paper-v25-close" data-action="close">CERRAR</button>
           <iframe class="pop-paper-v25-frame" src="pop_gestor_v25.html?armario=${encodeURIComponent(current.id)}&_v=${Date.now()}" title="POP gestor v25"></iframe>
         </div>`;
+      root.querySelector('#pop-v25-host-props')?.addEventListener('click', () => {
+        if (window.FTTHArmarioPropsModal) {
+          window.FTTHArmarioPropsModal.abrir(current.id);
+        }
+      });
       root.querySelector('#pop-v25-host-save')?.addEventListener('click', () => {
         const frame = root.querySelector('.pop-paper-v25-frame');
         if (frame && frame.contentWindow) {
@@ -681,6 +690,11 @@ const FTTHPopPapel = (() => {
           }).join('');
           const divisionStr = device.division || (outList.length ? `1:${outList.length}` : '1:8');
           const titulo = device.serie || `SPLITTER ${claseSplitter} ${divisionStr}`;
+          const devProps = device.propiedades || {};
+          const devTagsList = Array.isArray(devProps.etiquetas) ? devProps.etiquetas : (devProps.etiqueta ? [devProps.etiqueta] : []);
+          const tagsBadgesHtml = devTagsList.length ? `<div style="display:flex; flex-wrap:wrap; gap:3px; margin-top:3px;">` +
+            devTagsList.map(t => `<span style="font-size:7.5px; font-weight:700; color:#fff; background:#0284c7; border-radius:3px; padding:1px 4px; line-height:1;">${esc(t)}</span>`).join('') +
+            `</div>` : '';
           const subtitulo = `SPLITTER ${claseSplitter} · ${divisionStr} · ${device.atenuacion_db != null ? device.atenuacion_db + ' dB' : '14.0 dB'} · IN: ${pInPot}`;
           return `<article class="pop-paper-cable pop-paper-cable--splitter" data-drag-item="device" data-item-id="${device.id}" style="left:${Number(position.x) || 0}px;top:${Number(position.y) || 0}px; width:220px; border-left:6px solid #e08600; position:absolute;">
             <!-- Puerto IN centrado en el lateral izquierdo -->
@@ -697,6 +711,7 @@ const FTTHPopPapel = (() => {
                 </div>
               </div>
               <small style="color:#d7dee8; font-size:8px;">${esc(subtitulo)}</small>
+              ${tagsBadgesHtml}
             </div>
             <div class="pop-paper-cable-body" style="max-height:none; overflow:visible; padding:3px 0;">
               ${outRows || '<div class="pop-paper-cable-empty">Sin salidas</div>'}
@@ -734,21 +749,36 @@ const FTTHPopPapel = (() => {
       (nodeData && nodeData.hilos || []).forEach(hilo => {
         const id = Number(hilo.cable_id);
         if (!id) return;
-        if (!grupos.has(id)) grupos.set(id, {
+        const side = (hilo.lado === 'salida') ? 'salida' : 'entrada';
+        const key = `${id}_${side}`;
+        if (!grupos.has(key)) grupos.set(key, {
           id,
+          key,
           nombre: hilo.cable || `Cable #${id}`,
-          lado: hilo.lado === 'salida' ? 'salida' : 'entrada',
+          lado: side,
+          cable_tipo: hilo.cable_tipo || {},
           fibras: [],
         });
-        const grupo = grupos.get(id);
+        const grupo = grupos.get(key);
         grupo.fibras.push(hilo);
-        if (hilo.lado === 'salida') grupo.lado = 'salida';
       });
+      const counts = new Map();
+      for (const g of grupos.values()) {
+        counts.set(g.id, (counts.get(g.id) || 0) + 1);
+      }
+      for (const g of grupos.values()) {
+        if (counts.get(g.id) > 1) {
+          g.nombreVisible = `${g.nombre} (${g.lado.toUpperCase()})`;
+        } else {
+          g.nombreVisible = g.nombre;
+        }
+      }
       return Array.from(grupos.values());
     }
     function renderCable(cable, index) {
       const side = cable.lado === 'salida' ? 'salida' : 'entrada';
-      const saved = cablePositions[cable.id];
+      const cKey = cable.key || `${cable.id}_${side}`;
+      const saved = cablePositions[cKey] || cablePositions[cable.id];
       // Posición inicial: cables de entrada a la izquierda (x=100), cables de salida a la derecha (x=1020)
       const x = saved ? saved.x : (side === 'entrada' ? 100 : 1020);
       const y = saved ? saved.y : 70 + index * 260;
@@ -766,7 +796,7 @@ const FTTHPopPapel = (() => {
         const portTitle = lit
           ? `Punto de conexión ${esc(port)} · Potencia: +${potVal} dBm (${esc(fiber.origen || 'PON')})`
           : `Punto de conexión ${esc(port)}`;
-        const portEl = `<span class="pop-paper-cable-port ${side === 'salida' ? 'left' : 'right'}" data-port-type="cable" data-cable-id="${cable.id}" data-fibra-id="${fiber.fibra_id}" data-color="${esc(color)}" title="${esc(portTitle)}"></span>`;
+        const portEl = `<span class="pop-paper-cable-port ${side === 'salida' ? 'left' : 'right'}" data-port-type="cable" data-cable-id="${cable.id}" data-fibra-id="${fiber.fibra_id}" data-lado="${side}" data-color="${esc(color)}" title="${esc(portTitle)}"></span>`;
         const colorEl = `<span class="pop-paper-cable-color" style="background:${esc(color)}"></span>`;
         const labelEl = `<span>${label}</span>`;
         if (side === 'salida') {
@@ -783,24 +813,31 @@ const FTTHPopPapel = (() => {
         </div>`;
       }
       let bodyContent = '';
-      if (fibers.length >= 12 || (cable.cable_tipo && cable.cable_tipo.estructura === "con_buffer")) {
-        const bufferSize = 12;
-        const numBuffers = Math.ceil(fibers.length / bufferSize);
-        for (let b = 0; b < numBuffers; b++) {
-          const bufInfo = EIA598_BUFFERS[b % 12];
-          const bNum = b + 1;
-          const bFibers = fibers.slice(b * bufferSize, (b + 1) * bufferSize);
-          const startHilo = b * bufferSize + 1;
-          const endHilo = Math.min((b + 1) * bufferSize, fibers.length);
-          const bKey = `${cable.id}-${bNum}`;
+      const esDrop = cable.cable_tipo && cable.cable_tipo.estructura === "drop";
+      // Agrupar fibras por su tubo real (tubo_no)
+      const tubosMap = new Map();
+      fibers.forEach(f => {
+        const tNum = Number(f.tubo_no) || 1;
+        if (!tubosMap.has(tNum)) tubosMap.set(tNum, []);
+        tubosMap.get(tNum).push(f);
+      });
+
+      if (!esDrop && (tubosMap.size > 1 || fibers.length >= 12 || (cable.cable_tipo && cable.cable_tipo.estructura === "con_buffer"))) {
+        const sortedTubos = Array.from(tubosMap.keys()).sort((a, b) => a - b);
+        for (const bNum of sortedTubos) {
+          const bFibers = tubosMap.get(bNum);
+          const bufInfo = EIA598_BUFFERS[(bNum - 1) % 12];
+          const bKey = `${cKey}-${bNum}`;
           const isCollapsed = closedBuffers.has(bKey);
+          const minHilo = bFibers[0] ? (bFibers[0].hilo_global_no || 1) : 1;
+          const maxHilo = bFibers[bFibers.length - 1] ? (bFibers[bFibers.length - 1].hilo_global_no || bFibers.length) : bFibers.length;
           const rows = bFibers.map((fiber, idx) => {
-            const color = fiber.color_hex || EIA598_BUFFERS[idx % 12].hex;
-            const globalNum = startHilo + idx;
+            const color = fiber.color_hex || EIA598_BUFFERS[((fiber.hilo_no_en_tubo || (idx + 1)) - 1) % 12].hex;
+            const globalNum = fiber.hilo_global_no || (idx + 1);
             const padB = String(bNum).padStart(2, '0');
-            const padH = String(idx + 1).padStart(2, '0');
+            const padH = String(fiber.hilo_no_en_tubo || (idx + 1)).padStart(2, '0');
             const port = `${side === 'entrada' ? 'OUT' : 'IN'}-${globalNum}`;
-            const label = `H${globalNum} (B${padB}-H${padH}) · ${esc(fiber.color || EIA598_BUFFERS[idx % 12].name)}`;
+            const label = `H${globalNum} (B${padB}-H${padH}) · ${esc(fiber.color || EIA598_BUFFERS[((fiber.hilo_no_en_tubo || (idx + 1)) - 1) % 12].name)}`;
             return renderFilaFibra(fiber, label, port, color);
           }).join('');
           const bufBorder = side === 'salida'
@@ -813,7 +850,7 @@ const FTTHPopPapel = (() => {
                   <span class="buffer-arrow">${isCollapsed ? '▶' : '▼'}</span>
                   <span>BUFFER ${bNum} · ${bufInfo.name.toUpperCase()}</span>
                 </div>
-                <span class="pop-paper-buffer-tag">H${startHilo}–H${endHilo}</span>
+                <span class="pop-paper-buffer-tag">H${minHilo}–H${maxHilo}</span>
               </div>
               <div class="pop-paper-buffer-rows" style="${isCollapsed ? 'display:none;' : ''}">
                 ${rows}
@@ -824,17 +861,18 @@ const FTTHPopPapel = (() => {
       } else {
         const rows = fibers.map((fiber, row) => {
           const color = fiber.color_hex || '#94a3b8';
-          const port = `${side === 'entrada' ? 'OUT' : 'IN'}-${fiber.global || row + 1}`;
-          const label = esc((fiber.nombre || "").replace(/^T(\d+)-H(\d+)/, "B$1-H$2") || `Hilo ${fiber.global || row + 1}`);
+          const port = `${side === 'entrada' ? 'OUT' : 'IN'}-${fiber.hilo_global_no || fiber.global || row + 1}`;
+          const label = esc((fiber.nombre || "").replace(/^T(\d+)-H(\d+)/, "B$1-H$2") || `Hilo ${fiber.hilo_global_no || fiber.global || row + 1}`);
           return renderFilaFibra(fiber, label, port, color);
         }).join('');
         bodyContent = rows || '<span class="pop-paper-cable-empty">Sin hilos declarados</span>';
       }
-      return `<article class="pop-paper-cable pop-paper-cable--${side}" data-drag-item="cable" data-item-id="${cable.id}" style="left:${x}px;top:${y}px;width:250px;">
+      return `<article class="pop-paper-cable pop-paper-cable--${side}" data-drag-item="cable" data-item-id="${cKey}" data-cable-id="${cable.id}" style="left:${x}px;top:${y}px;width:250px;">
         <div class="pop-paper-cable-head">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-            <b style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">▰ ${esc(cable.nombre)}</b>
+            <b style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">▰ ${esc(cable.nombreVisible || cable.nombre)}</b>
             <div class="pop-paper-cable-actions" style="display:flex; gap:3px;">
+              <button type="button" class="pop-paper-cable-action" data-edit-cable="${cable.id}" title="Propiedades de fibra" style="cursor:pointer; background:#1f2937; color:#fff; border:1px solid #64748b; padding:1px 5px; font-size:11px; border-radius:2px; line-height:1;">✎</button>
               <button type="button" class="pop-paper-cable-action is-danger" data-delete-cable="${cable.id}" title="Quitar cable de este nodo (solo si no tiene conexiones activas)" style="cursor:pointer; background:#1f2937; color:#f87171; border:1px solid #ef4444; padding:1px 5px; font-size:11px; border-radius:2px; line-height:1;">×</button>
             </div>
           </div>
@@ -913,16 +951,30 @@ const FTTHPopPapel = (() => {
     (nodeData && nodeData.hilos || []).forEach(hilo => {
       const id = Number(hilo.cable_id);
       if (!id) return;
-      if (!grupos.has(id)) grupos.set(id, {
+      const side = (hilo.lado === 'salida') ? 'salida' : 'entrada';
+      const key = `${id}_${side}`;
+      if (!grupos.has(key)) grupos.set(key, {
         id,
+        key,
         nombre: hilo.cable || `Cable #${id}`,
-        lado: hilo.lado === 'salida' ? 'salida' : 'entrada',
+        lado: side,
+        cable_tipo: hilo.cable_tipo || {},
         fibras: [],
       });
-      const grupo = grupos.get(id);
+      const grupo = grupos.get(key);
       grupo.fibras.push(hilo);
-      if (hilo.lado === 'salida') grupo.lado = 'salida';
     });
+    const counts = new Map();
+    for (const g of grupos.values()) {
+      counts.set(g.id, (counts.get(g.id) || 0) + 1);
+    }
+    for (const g of grupos.values()) {
+      if (counts.get(g.id) > 1) {
+        g.nombreVisible = `${g.nombre} (${g.lado.toUpperCase()})`;
+      } else {
+        g.nombreVisible = g.nombre;
+      }
+    }
     return Array.from(grupos.values());
   }
   function bind() {
@@ -944,6 +996,14 @@ const FTTHPopPapel = (() => {
     modal.querySelectorAll('[data-delete-device]').forEach(button => button.addEventListener('click', event => {
       event.stopPropagation();
       borrarDispositivo(Number(button.dataset.deleteDevice));
+    }));
+    modal.querySelectorAll('[data-edit-cable]').forEach(button => button.addEventListener('click', event => {
+      event.stopPropagation();
+      event.preventDefault();
+      const cid = Number(button.dataset.editCable);
+      if (cid && window.FTTHFibraInspector && window.FTTHFibraInspector.abrir) {
+        window.FTTHFibraInspector.abrir(cid);
+      }
     }));
     modal.querySelectorAll('[data-delete-cable]').forEach(button => button.addEventListener('click', event => {
       event.stopPropagation();
@@ -1272,10 +1332,11 @@ const FTTHPopPapel = (() => {
     let entIdx = 0;
     let salIdx = 0;
     cables.forEach(c => {
+      const pKey = c.key || c.id;
       if (c.lado === 'salida') {
-        cablePositions[c.id] = { x: 1020, y: 70 + (salIdx++) * 260 };
+        cablePositions[pKey] = { x: 1020, y: 70 + (salIdx++) * 260 };
       } else {
-        cablePositions[c.id] = { x: 100, y: 70 + (entIdx++) * 260 };
+        cablePositions[pKey] = { x: 100, y: 70 + (entIdx++) * 260 };
       }
     });
     const devices = nodeData.dispositivos || [];
@@ -1480,11 +1541,25 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
   function apiUrl(path) {
     return `${window.location.origin}${path.startsWith('/') ? path : `/${path}`}`;
   }
-  function editarDispositivo(deviceId) {
+  async function editarDispositivo(deviceId) {
     const device = (nodeData && nodeData.dispositivos || []).find(item => String(item.id) === String(deviceId));
     if (!device) return;
     const pIn = (nodeData && nodeData.puertos || []).find(p => p.dispositivo_id === device.id && String(p.direccion || '').toUpperCase() === 'IN');
     const potActual = device.potencia_manual_dbm != null ? device.potencia_manual_dbm : (pIn && pIn.potencia_dbm != null ? pIn.potencia_dbm : '');
+
+    // Cargar etiquetas específicas de Splitter
+    let catalogoSplitterTags = [];
+    try {
+      const pid = window.currentProjectId || 1;
+      const tRes = await fetch(apiUrl(`/api/etiquetas?grupo=splitters&proyecto_id=${pid}`));
+      if (tRes.ok) catalogoSplitterTags = await tRes.json();
+    } catch (e) {
+      console.warn('Error cargando etiquetas de splitter:', e);
+    }
+
+    const devProps = device.propiedades || {};
+    let selectedSplitterTags = Array.isArray(devProps.etiquetas) ? [...devProps.etiquetas] : (devProps.etiqueta ? [devProps.etiqueta] : []);
+
     const editor = document.createElement('div');
     editor.className = 'pop-fusion-dialog';
     editor.style.cssText = `
@@ -1507,8 +1582,26 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       </div>
       <div style="padding:14px; font-size:11px; display:flex; flex-direction:column; gap:10px;">
         <div>
-          <label style="display:block; font-weight:700; color:#334155; margin-bottom:4px;">Nombre / Etiqueta / Descripción:</label>
+          <label style="display:block; font-weight:700; color:#334155; margin-bottom:4px;">Nombre / Descripción:</label>
           <input type="text" id="devEditSerie" value="${esc(device.serie || '')}" placeholder="Ej. Splitter AF 1:16 Poste 4" style="width:100%; box-sizing:border-box; border:1px solid #000; padding:6px; font-size:11px;" />
+        </div>
+        <div>
+          <label style="display:block; font-weight:700; color:#334155; margin-bottom:4px;">Etiquetas de Splitter:</label>
+          <div id="devSplitterTagsWrap" style="display:flex; flex-wrap:wrap; gap:4px; min-height:28px; padding:4px 6px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; margin-bottom:4px;"></div>
+          <div style="display:flex; gap:4px;">
+            <select id="devSplitterTagSelect" style="flex:1; height:28px; font-size:11px; border:1px solid #cbd5e1; border-radius:4px;"></select>
+            <button type="button" id="btnDevNewSplitterTag" style="padding:0 8px; font-size:11px; background:#0284c7; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">+ Nueva</button>
+          </div>
+          <div id="devNewSplitterTagBox" style="display:none; flex-direction:column; gap:4px; padding:6px; background:#f1f5f9; border-radius:4px; margin-top:4px; border:1px solid #cbd5e1;">
+            <div style="display:flex; gap:4px; align-items:center;">
+              <input type="text" id="inputNewSplitterTagName" placeholder="Nombre etiqueta splitter..." style="flex:1; height:24px; font-size:11px; padding:0 6px; border:1px solid #cbd5e1; border-radius:3px;">
+              <input type="color" id="inputNewSplitterTagColor" value="#0ea5e9" style="width:26px; height:24px; padding:0; cursor:pointer; border:1px solid #cbd5e1; border-radius:3px;">
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:4px;">
+              <button type="button" id="btnCancelSplitterTag" style="padding:2px 6px; font-size:10px; background:#e2e8f0; border:none; border-radius:3px; cursor:pointer;">Cancelar</button>
+              <button type="button" id="btnSaveSplitterTag" style="padding:2px 8px; font-size:10px; background:#10b981; color:#fff; border:none; border-radius:3px; cursor:pointer; font-weight:600;">Crear y agregar</button>
+            </div>
+          </div>
         </div>
         <div>
           <label style="display:block; font-weight:700; color:#334155; margin-bottom:4px;">Atenuación de división (dB):</label>
@@ -1542,6 +1635,93 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     `;
     backdrop.appendChild(editor);
     document.body.appendChild(backdrop);
+
+    // Renderizar tags de splitter y vincular eventos
+    function renderSplitterTagsUI() {
+      const wrap = editor.querySelector('#devSplitterTagsWrap');
+      const sel = editor.querySelector('#devSplitterTagSelect');
+      if (!wrap || !sel) return;
+
+      if (!selectedSplitterTags.length) {
+        wrap.innerHTML = '<span style="color:#94a3b8; font-style:italic;">Sin etiquetas de splitter</span>';
+      } else {
+        wrap.innerHTML = selectedSplitterTags.map(t => {
+          const enc = catalogoSplitterTags.find(e => e.nombre.toLowerCase() === t.toLowerCase());
+          const col = enc ? (enc.color || '#0284c7') : '#0284c7';
+          return `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 6px; border-radius:10px; font-size:10px; font-weight:600; color:#fff; background:${col};">` +
+                 `<span>${esc(t)}</span>` +
+                 `<span style="cursor:pointer; opacity:0.8; font-size:11px;" data-remove-splitter-tag="${esc(t)}">&times;</span>` +
+                 `</span>`;
+        }).join('');
+      }
+
+      const selSet = new Set(selectedSplitterTags.map(t => t.toLowerCase()));
+      const avail = catalogoSplitterTags.filter(e => !selSet.has((e.nombre || '').toLowerCase()));
+      sel.innerHTML = '<option value="">+ Seleccionar etiqueta de splitter...</option>' +
+        avail.map(e => `<option value="${esc(e.nombre)}">${esc(e.nombre)}</option>`).join('');
+    }
+
+    renderSplitterTagsUI();
+
+    editor.querySelector('#devSplitterTagSelect')?.addEventListener('change', (e) => {
+      const val = e.target.value;
+      if (val && !selectedSplitterTags.includes(val)) {
+        selectedSplitterTags.push(val);
+        renderSplitterTagsUI();
+      }
+    });
+
+    editor.querySelector('#devSplitterTagsWrap')?.addEventListener('click', (e) => {
+      const rem = e.target.closest('[data-remove-splitter-tag]');
+      if (rem) {
+        const tag = rem.dataset.removeSplitterTag;
+        selectedSplitterTags = selectedSplitterTags.filter(t => t !== tag);
+        renderSplitterTagsUI();
+      }
+    });
+
+    const boxTag = editor.querySelector('#devNewSplitterTagBox');
+    const inputNom = editor.querySelector('#inputNewSplitterTagName');
+    const inputCol = editor.querySelector('#inputNewSplitterTagColor');
+
+    editor.querySelector('#btnDevNewSplitterTag')?.addEventListener('click', () => {
+      if (boxTag) {
+        boxTag.style.display = boxTag.style.display === 'none' ? 'flex' : 'none';
+        if (boxTag.style.display === 'flex' && inputNom) inputNom.focus();
+      }
+    });
+
+    editor.querySelector('#btnCancelSplitterTag')?.addEventListener('click', () => {
+      if (boxTag) boxTag.style.display = 'none';
+      if (inputNom) inputNom.value = '';
+    });
+
+    editor.querySelector('#btnSaveSplitterTag')?.addEventListener('click', async () => {
+      const nom = (inputNom?.value || '').trim();
+      if (!nom) return;
+      const col = inputCol?.value || '#0ea5e9';
+      const pid = window.currentProjectId || 1;
+      try {
+        const res = await fetch(apiUrl('/api/etiquetas'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre: nom, color: col, grupo: 'splitters', proyecto_id: pid })
+        });
+        if (res.ok) {
+          const creada = await res.json();
+          catalogoSplitterTags.push(creada);
+          if (!selectedSplitterTags.includes(creada.nombre)) {
+            selectedSplitterTags.push(creada.nombre);
+          }
+          if (boxTag) boxTag.style.display = 'none';
+          if (inputNom) inputNom.value = '';
+          renderSplitterTagsUI();
+        }
+      } catch (err) {
+        console.error('Error creando etiqueta de splitter:', err);
+      }
+    });
+
     editor.querySelectorAll('[data-note-cancel]').forEach(b => b.onclick = () => backdrop.remove());
     editor.querySelector('[data-note-save]').onclick = async () => {
       const serie = editor.querySelector('#devEditSerie').value.trim();
@@ -1550,7 +1730,12 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       const payload = {
         serie: serie,
         atenuacion_db: attVal !== '' ? parseFloat(attVal) : null,
-        potencia_manual_dbm: potVal !== '' ? parseFloat(potVal) : -999.0
+        potencia_manual_dbm: potVal !== '' ? parseFloat(potVal) : -999.0,
+        propiedades: {
+          ...devProps,
+          etiquetas: selectedSplitterTags,
+          etiqueta: selectedSplitterTags.join(', ')
+        }
       };
       try {
         const response = await fetch(apiUrl(`/api/elementos/${current.id}/dispositivos/${deviceId}`), {
@@ -2826,7 +3011,12 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     (nodeData && nodeData.empalmes || []).forEach(empalme => {
       let aEl = null;
       if (empalme.fibra_a_id && empalme.fibra_a_id > 0) {
-        aEl = world.querySelector(`[data-port-type="cable"][data-fibra-id="${empalme.fibra_a_id}"]`);
+        if (empalme.extremo_a) {
+          aEl = world.querySelector(`[data-port-type="cable"][data-fibra-id="${empalme.fibra_a_id}"][data-lado="${empalme.extremo_a}"]`);
+        }
+        if (!aEl) {
+          aEl = world.querySelector(`[data-port-type="cable"][data-fibra-id="${empalme.fibra_a_id}"]`);
+        }
       } else {
         const pOrigId = empalme.puerto_origen_id || (empalme.propiedades && empalme.propiedades.puerto_origen_id) || (empalme.fibra_a_id < 0 ? -empalme.fibra_a_id : null);
         if (pOrigId) aEl = world.querySelector(`[data-port-type="device"][data-port-id="${pOrigId}"]`);
@@ -2836,7 +3026,12 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       if (pDestId) {
         bEl = world.querySelector(`[data-port-type="device"][data-port-id="${pDestId}"]`);
       } else if (empalme.fibra_b_id) {
-        bEl = world.querySelector(`[data-port-type="cable"][data-fibra-id="${empalme.fibra_b_id}"]`);
+        if (empalme.extremo_b) {
+          bEl = world.querySelector(`[data-port-type="cable"][data-fibra-id="${empalme.fibra_b_id}"][data-lado="${empalme.extremo_b}"]`);
+        }
+        if (!bEl) {
+          bEl = world.querySelector(`[data-port-type="cable"][data-fibra-id="${empalme.fibra_b_id}"]`);
+        }
       }
       if (!aEl || !bEl) return;
 
@@ -3052,6 +3247,17 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     dibujarConexiones();
   });
 
-    return { abrir, cerrar, toggleBufferUI };
+      async function recargarNodoActual() {
+    if (current && current.id) {
+      nodeCache.delete(current.id);
+      try {
+        await cargarNodo();
+      } catch (e) {
+        console.warn('Error recargando nodo actual:', e);
+      }
+    }
+  }
+
+  return { abrir, cerrar, toggleBufferUI, recargarNodoActual };
 })();
 window.FTTHPopPapel = FTTHPopPapel;

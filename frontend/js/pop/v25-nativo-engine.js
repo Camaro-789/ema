@@ -1526,7 +1526,7 @@ function renderTreeView(){
   items.sort((x,y)=>y.ts-x.ts);
   const traceItems=items.length?items.map(x=>x.html).join(''):`<div class="mx-trace-empty"><span class="mx-trace-empty-icon">⇄</span><b>Sin trazabilidades todavía</b><p>Haz clic derecho en un origen (PON, SFP, RJ45 o hilo). La trazabilidad aparecerá aquí y crecerá con cada punto que agregues, hasta que pulses FINALIZAR.</p></div>`;
   const tracePanel=`<aside class="mx-trace-panel"><div class="mx-trace-header"><div class="mx-trace-title"><span class="mx-trace-live-dot"></span><div><b>HISTORIAL Y TRAZABILIDAD</b><small>Se actualiza con cada conexión</small></div></div><span class="mx-trace-total" title="Trazabilidades">${traces.length}</span></div><div class="mx-trace-legend"><span><i class="mx-legend-origin"></i>Desde</span><span><i class="mx-legend-dest"></i>Hacia</span><span><i style="background:#d97706"></i>Calle</span><span><i style="background:#dc2626"></i>Desconectado</span></div><div class="mx-trace-list">${traceItems}</div><div class="mx-trace-footer"><span>${connections.length} enlaces activos</span><button class="mx-trace-clear" onclick="clearHistory()">Limpiar historial</button></div></aside>`;
-  box.innerHTML=`<div class="matrix-tools"><div><b>MATRIZ DE CONEXIONES</b><small>Encuentra equipos rápido, abre varios paneles y conecta puertos desde aquí.</small></div><div class="mx-actions"><button class="btn sm" onclick="switchView('rack')">MODO FÍSICO</button><button class="btn sm" onclick="switchView('dyn')">PANEL DINÁMICO</button><button class="btn sm" onclick="openModal()">+ EQUIPO</button></div></div><div class="mx-toolbar"><label class="mx-search"><span>⌕</span><input id="matrixSearchInput" type="search" placeholder="Buscar cable, equipo o puerto…" value="${escapeMatrixText(matrixSearch)}" oninput="filterMatrixItems(this.value)"><button type="button" onclick="filterMatrixItems('');const i=document.getElementById('matrixSearchInput');if(i)i.value='';" title="Limpiar búsqueda">×</button></label><div class="mx-filter-group"><button data-mx-filter="all" class="${matrixStatusFilter==='all'?'active':''}" onclick="setMatrixStatusFilter('all')">Todos</button><button data-mx-filter="connected" class="${matrixStatusFilter==='connected'?'active':''}" onclick="setMatrixStatusFilter('connected')">Con enlaces</button><button data-mx-filter="free" class="${matrixStatusFilter==='free'?'active':''}" onclick="setMatrixStatusFilter('free')">Sin enlaces</button></div><div class="mx-bulk-actions"><button class="btn sm" onclick="matrixExpandAll()">Abrir todos</button><button class="btn sm" onclick="matrixCollapseAll()">Cerrar todos</button></div></div><div class="mx-workspace"><aside class="mx-inventory"><div class="mx-inv-heading"><div><b>CABLES</b><small>${visCables.length} cable(s)${matrixCab!=='all'?' · '+esc(cabNameOf(matrixCab)):''}</small></div><button class="btn sm" onclick="openCableModal()">+ CABLE</button></div>${cablePanels||'<div class="mx-inv-footer">Este gabinete no tiene cables.</div>'}<div class="mx-inv-heading rack-heading"><div><b>GABINETES</b><small>${cabinets.length} · clic en uno para filtrar</small></div><button class="btn sm" onclick="openCabModal()">+ GABINETE</button></div>${cabList}<div class="mx-inv-footer">Pulsa un equipo para abrir su panel en el área de trabajo.</div></aside><main class="mx-workarea"><div class="mx-panels">${deviceCards}</div></main>${tracePanel}</div>`;
+  box.innerHTML=`<div class="mx-toolbar"><label class="mx-search"><span>⌕</span><input id="matrixSearchInput" type="search" placeholder="Buscar cable, equipo o puerto…" value="${escapeMatrixText(matrixSearch)}" oninput="filterMatrixItems(this.value)"><button type="button" onclick="filterMatrixItems('');const i=document.getElementById('matrixSearchInput');if(i)i.value='';" title="Limpiar búsqueda">×</button></label><div class="mx-filter-group"><button data-mx-filter="all" class="${matrixStatusFilter==='all'?'active':''}" onclick="setMatrixStatusFilter('all')">Todos</button><button data-mx-filter="connected" class="${matrixStatusFilter==='connected'?'active':''}" onclick="setMatrixStatusFilter('connected')">Con enlaces</button><button data-mx-filter="free" class="${matrixStatusFilter==='free'?'active':''}" onclick="setMatrixStatusFilter('free')">Sin enlaces</button></div><div class="mx-bulk-actions"><button class="btn sm" onclick="matrixExpandAll()">Abrir todos</button><button class="btn sm" onclick="matrixCollapseAll()">Cerrar todos</button></div></div><div class="mx-workspace"><aside class="mx-inventory"><div class="mx-inv-heading"><div><b>CABLES</b><small>${visCables.length} cable(s)${matrixCab!=='all'?' · '+esc(cabNameOf(matrixCab)):''}</small></div><button class="btn sm" onclick="openCableModal()">+ CABLE</button></div>${cablePanels||'<div class="mx-inv-footer">Este gabinete no tiene cables.</div>'}<div class="mx-inv-heading rack-heading"><div><b>GABINETES</b><small>${cabinets.length} · clic en uno para filtrar</small></div><button class="btn sm" onclick="openCabModal()">+ GABINETE</button></div>${cabList}<div class="mx-inv-footer">Pulsa un equipo para abrir su panel en el área de trabajo.</div></aside><main class="mx-workarea"><div class="mx-panels">${deviceCards}</div></main>${tracePanel}</div>`;
   applyMatrixFilters();
 }
 
@@ -1881,7 +1881,24 @@ function handleSaveEquipment(e){
 }
 /* ---- modales dinámicos ---- */
 const closeDynModal=()=>{const m=$('dynModal');if(m)m.remove();};
-function openDynModal(html){closeDynModal();const m=document.createElement('div');m.id='dynModal';m.className='ov';m.style.zIndex='400';m.innerHTML=html;document.body.appendChild(m);m.addEventListener('mousedown',e=>{if(e.target===m)closeDynModal();});return m;}
+function openDynModal(html){
+  closeDynModal();
+  const m=document.createElement('div');
+  m.id='dynModal';
+  m.className='ov';
+  m.style.zIndex='400';
+  m.innerHTML=html;
+  document.body.appendChild(m);
+  let mDown = false;
+  const openTime = Date.now();
+  m.addEventListener('mousedown', e => { mDown = (e.target === m); });
+  m.addEventListener('click', e => {
+    if (Date.now() - openTime < 350) return;
+    if (e.target === m && mDown) closeDynModal();
+    mDown = false;
+  });
+  return m;
+}
 function askConfirm(title,text,okLabel,cb){
   openDynModal(`<div class="modal" style="width:430px"><div class="sh">${escapeMatrixText(title)}</div><div style="padding:14px;font-size:11.5px;line-height:1.6">${text}</div><div class="ft"><button class="btn" id="dmNo">CANCELAR</button><button class="btn red" id="dmOk">${okLabel}</button></div></div>`);
   $('dmNo').onclick=closeDynModal;$('dmOk').onclick=()=>{closeDynModal();cb();};

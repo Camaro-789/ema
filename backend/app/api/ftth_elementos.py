@@ -108,6 +108,18 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     # poste para saber qué vértices eran suyos (y moverlos a la posición nueva).
     lat_antes, lon_antes = el.lat, el.lon
 
+    # Actualización de tipo_id (plantilla)
+    tipo_cambiado = False
+    tipo_obj = None
+    if "tipo_id" in payload and payload["tipo_id"] is not None:
+        nuevo_tipo_id = int(payload["tipo_id"])
+        if nuevo_tipo_id != el.tipo_id:
+            tipo_obj = db.query(models.FtthTipo).filter(models.FtthTipo.id == nuevo_tipo_id).first()
+            if not tipo_obj:
+                raise HTTPException(404, f"La plantilla de tipo #{nuevo_tipo_id} no existe.")
+            el.tipo_id = nuevo_tipo_id
+            tipo_cambiado = True
+
     if "lat" in payload and "lon" in payload:
         el.lat = payload["lat"]
         el.lon = payload["lon"]
@@ -117,6 +129,12 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
         el.poste_ref_id = payload["poste_ref_id"]
     if "propiedades_instancia" in payload:
         nuevo_propiedades.update(payload["propiedades_instancia"] or {})
+
+    # Sincronización de nombre / name
+    if "name" in nuevo_propiedades and "nombre" not in nuevo_propiedades:
+        nuevo_propiedades["nombre"] = nuevo_propiedades["name"]
+    elif "nombre" in nuevo_propiedades and "name" not in nuevo_propiedades:
+        nuevo_propiedades["name"] = nuevo_propiedades["nombre"]
 
     if "extremo_A_id" in payload:
         el.extremo_A_id = payload["extremo_A_id"]
@@ -133,11 +151,18 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     if "reserva_B_m" in payload:
         el.reserva_B_m = payload["reserva_B_m"]
 
+    from sqlalchemy.orm.attributes import flag_modified
     el.propiedades_instancia = nuevo_propiedades
+    flag_modified(el, "propiedades_instancia")
 
     if (el.categoria or "").lower() == "cables":
         from app.api import ftth_logica as logica_router
-        logica_router.sincronizar_extremos_cable_a_hilos(db, el)
+        if not tipo_obj and el.tipo_id:
+            tipo_obj = db.query(models.FtthTipo).filter(models.FtthTipo.id == el.tipo_id).first()
+        if tipo_obj and tipo_cambiado:
+            logica_router.sincronizar_cambio_tipo_cable(db, el, tipo_obj)
+        else:
+            logica_router.sincronizar_extremos_cable_a_hilos(db, el)
 
     # ¿Se movió un POSTE o ARMARIO? Entonces los cables que pasan por él o anclan en él
     # se rehacen para que su línea siga al elemento.
@@ -182,20 +207,33 @@ def feature_from_elemento(el: models.FtthElemento, tipo: models.FtthTipo = None)
 
     # El tipo (plantilla) puede haber sido eliminado: se usan valores por defecto
     # en vez de reventar con AttributeError.
+    inst = el.propiedades_instancia or {}
+    tipo_props = getattr(tipo, "propiedades", None) or {}
+    implantado_raw = inst.get("implantado", True)
+    if isinstance(implantado_raw, str):
+        implantado = implantado_raw.lower() not in ("false", "0", "no")
+    else:
+        implantado = bool(implantado_raw)
+
+    color_imp = inst.get("color") or tipo_props.get("colorImp") or getattr(tipo, "color_mapa", None) or "#0284c7"
+    color_no_imp = tipo_props.get("colorNoImp") or "#4b5563"
+    color_final = color_imp if implantado else color_no_imp
+
     props = {
         "id": el.id,
         "categoria": el.categoria,
         "tipo_id": el.tipo_id,
         "tipo_nombre": getattr(tipo, "nombre_id", None) or "Sin plantilla",
-        "color": getattr(tipo, "color_mapa", None) or "#3388ff",
+        "color": color_final,
+        "implantado": implantado,
+        "lat": el.lat,
+        "lon": el.lon,
         "foto": getattr(tipo, "foto", None),
         "observaciones": getattr(tipo, "observaciones", None),
         "poste_ref_id": el.poste_ref_id,
-        # Correlativo VISIBLE (por tipo de objeto). El id de arriba sigue siendo el
-        # interno y global: sirve para todo lo que es lógica/BD, no para mostrar.
-        "numero": (el.propiedades_instancia or {}).get("numero"),
-        "propiedades_tipo": getattr(tipo, "propiedades", None) or {},
-        "propiedades_instancia": el.propiedades_instancia,
+        "numero": inst.get("numero"),
+        "propiedades_tipo": tipo_props,
+        "propiedades_instancia": inst,
         "sin_plantilla": tipo is None,
     }
     

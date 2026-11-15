@@ -1,0 +1,468 @@
+/* ============================================================
+   FTTH PERSONALIZACIÓN PRO (Estilo OzMap - Pantalla Completa)
+   ============================================================ */
+
+#ftth-personalizacion-modal.personalizacion-overlay {
+  --bg-surface: #ffffff;
+  --border-color: #e5e5ea;
+  --border-subtle: #f2f2f7;
+  --text-primary: #1d1d1f;
+  --text-secondary: #86868b;
+  --accent-light: #f5f5f7;
+  --radius-lg: 16px;
+  --radius-md: 12px;
+  --radius-sm: 8px;
+
+  position: fixed;
+  --pers-left: 210px;
+  --pers-top: 52px;
+  top: var(--pers-top);
+  left: var(--pers-left);
+  right: 0;
+  bottom: 0;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  background: rgba(15, 23, 42, 0.20);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  z-index: 9600;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+#ftth-personalizacion-modal.hidden {
+  display: none !important;
+}
+
+#ftth-personalizacion-modal .pers-shell,
+#ftth-personalizacion-modal .pers-shell * {
+  box-sizing: border-box;
+}
+
+#ftth-personalizacion-modal .pers-shell {
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(25px);
+  -webkit-backdrop-filter: blur(25px);
+  border-right: 1px solid var(--border-color);
+  box-shadow: 20px 0 40px rgba(0, 0, 0, 0.08);
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+}
+
+/* ── Barra lateral izquierda (Submódulos de Personalización) ── */
+#ftth-personalizacion-modal .pers-sidebar {
+  width: 240px;
+  min-width: 240px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  background: rgba(248, 250, 252, 0.85);
+  border-right: 1px solid var(--border-color);
+  overflow: hidden;
+}
+
+#ftth-personalizacion-modal .pers-sidebar-header {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+#ftth-personalizacion-modal .pers-sidebar-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.2px;
+}
+
+#ftth-personalizacion-modal .pers-sidebar-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  background: #e0f2fe;
+  color: #0284c7;
+  border-radius: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+#ftth-personalizacion-modal .pers-categories {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#ftth-personalizacion-modal .pers-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  border: none;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-align: left;
+  width: 100%;
+}
+
+#ftth-personalizacion-modal .pers-nav-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+#ftth-personalizacion-modal .pers-nav-btn.active {
+  background: #ffffff;
+  color: #0284c7;
+  font-weight: 700;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.06), 0 0 0 1px rgba(0,0,0,0.04);
+}
+
+#ftth-personalizacion-modal .pers-nav-ico {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+/* ── Panel Principal ── */
+#ftth-personalizacion-modal .pers-main {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #ffffff;
+  position: relative;
+}
+
+#ftth-personalizacion-modal .pers-modal-header {
+  padding: 16px 28px;
+  border-bottom: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #ffffff;
+}
+
+#ftth-personalizacion-modal .pers-modal-header h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.3px;
+}
+
+#ftth-personalizacion-modal .pers-modal-header p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+#ftth-personalizacion-modal .close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+  color: #64748b;
+  font-size: 18px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+#ftth-personalizacion-modal .close-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+#ftth-personalizacion-modal .pers-modal-body {
+  flex: 1;
+  display: flex;
+  flex-direction: row;
+  overflow: hidden;
+  position: relative;
+}
+
+#ftth-personalizacion-modal .pers-table-section {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 18px 28px 24px;
+}
+
+/* Barra de herramientas superior */
+#ftth-personalizacion-modal .pers-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+#ftth-personalizacion-modal .pers-search-box {
+  position: relative;
+  flex: 1;
+  max-width: 340px;
+}
+
+#ftth-personalizacion-modal .pers-search-box input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px 0 32px;
+  font-size: 12.5px;
+  border: 1px solid #d2d2d7;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+#ftth-personalizacion-modal .pers-search-box input:focus {
+  border-color: #0284c7;
+  box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+}
+
+#ftth-personalizacion-modal .pers-search-box i {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+#ftth-personalizacion-modal .pers-group-pills {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+#ftth-personalizacion-modal .pers-pill-btn {
+  padding: 5px 10px;
+  border-radius: 14px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+#ftth-personalizacion-modal .pers-pill-btn:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+}
+
+#ftth-personalizacion-modal .pers-pill-btn.active {
+  background: #0f172a;
+  color: #ffffff;
+  border-color: #0f172a;
+  font-weight: 600;
+}
+
+#ftth-personalizacion-modal .btn-create-pers {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 16px;
+  border-radius: var(--radius-sm);
+  background: #0284c7;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+#ftth-personalizacion-modal .btn-create-pers:hover {
+  background: #0369a1;
+}
+
+/* ── Tabla estilo OzMap ── */
+#ftth-personalizacion-modal .pers-table-wrapper {
+  flex: 1;
+  overflow-y: auto;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  background: #ffffff;
+}
+
+#ftth-personalizacion-modal .ozmap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+#ftth-personalizacion-modal .ozmap-table thead th {
+  position: sticky;
+  top: 0;
+  background: #f8fafc;
+  padding: 10px 14px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #64748b;
+  letter-spacing: 0.5px;
+  border-bottom: 1px solid var(--border-color);
+  z-index: 2;
+}
+
+#ftth-personalizacion-modal .ozmap-table tbody td {
+  padding: 10px 14px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+  color: #1e293b;
+}
+
+#ftth-personalizacion-modal .ozmap-table tbody tr:hover td {
+  background: #f8fafc;
+}
+
+/* Colores: Swatch de OzMap */
+.ozmap-color-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+  border-radius: 2px;
+  vertical-align: middle;
+}
+
+/* Acciones en fila (info, duplicate, trash) */
+.ozmap-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  color: #94a3b8;
+}
+
+.ozmap-action-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  font-size: 13px;
+  transition: all 0.15s ease;
+}
+
+.ozmap-action-btn:hover {
+  color: #0f172a;
+  background: #f1f5f9;
+}
+
+.ozmap-action-btn.is-danger:hover {
+  color: #ef4444;
+  background: #fee2e2;
+}
+
+
+
+#ftth-personalizacion-modal .ozmap-floating-add-btn:hover {
+  transform: scale(1.08);
+  background: #059669;
+}
+
+/* ── Panel lateral derecho deslizable (Formulario de creación) ── */
+#ftth-personalizacion-modal .pers-drawer {
+  width: 320px;
+  min-width: 320px;
+  height: 100%;
+  background: #fafafc;
+  border-left: 1px solid var(--border-color);
+  padding: 20px 22px;
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: -4px 0 16px rgba(0,0,0,0.03);
+  animation: persDrawerIn 0.2s ease-out;
+}
+
+#ftth-personalizacion-modal .pers-drawer.open {
+  display: flex;
+}
+
+@keyframes persDrawerIn {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+#ftth-personalizacion-modal .pers-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #e2e8f0;
+  padding-bottom: 10px;
+}
+
+#ftth-personalizacion-modal .pers-drawer-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+#ftth-personalizacion-modal .pers-drawer-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#ftth-personalizacion-modal .pers-drawer-body label {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #475569;
+  margin-bottom: 4px;
+}
+
+#ftth-personalizacion-modal .pers-drawer-body input[type="text"],
+#ftth-personalizacion-modal .pers-drawer-body select {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--radius-sm);
+  font-size: 12.5px;
+  background: #ffffff;
+  outline: none;
+}
+
+#ftth-personalizacion-modal .pers-drawer-body input[type="text"]:focus,
+#ftth-personalizacion-modal .pers-drawer-body select:focus {
+  border-color: #0284c7;
+}
+
+#ftth-personalizacion-modal .pers-drawer-footer {
+  margin-top: auto;
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}

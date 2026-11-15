@@ -1,4 +1,4 @@
-﻿/* Estilos del modal de propiedades — acotados para no afectar el resto de la app */
+/* Estilos del modal de propiedades — acotados para no afectar el resto de la app */
 #element-properties-modal {
     --prop-ink: #141414;
     --prop-gray-1: #fafafa;
@@ -10,8 +10,9 @@
 }
 
 #element-properties-modal .prop-card {
-    width: 100%;
-    max-width: 640px;
+    width: 640px;
+    max-width: 95vw;
+    height: 640px;
     max-height: calc(100vh - 40px);
     background: #fff;
     border: 1px solid var(--prop-line);
@@ -22,6 +23,7 @@
     color: var(--prop-ink);
     font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     animation: prop-modal-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    box-sizing: border-box;
 }
 
 @keyframes prop-modal-in {
@@ -186,28 +188,25 @@
 
 #element-properties-modal .prop-stage {
     padding: 24px;
-    perspective: 1200px;
-    overflow: auto;
+    overflow-y: auto;
     flex: 1;
     min-height: 0;
+    box-sizing: border-box;
 }
 
 #element-properties-modal .prop-pages {
     position: relative;
-    transition: height .24s var(--prop-ease-out);
+    height: auto !important;
 }
 
 #element-properties-modal .prop-page {
-    position: absolute;
-    top: 0;
-    left: 0;
+    position: relative;
     width: 100%;
     display: none;
 }
 
 #element-properties-modal .prop-page.current {
     display: block;
-    position: relative;
 }
 
 #element-properties-modal .prop-coord-band {
@@ -578,3 +577,36 @@
     color: var(--prop-gray-4);
     margin-top: 2px;
 }
+
+/* Etiquetas dinámicas (estilo OzMap) */
+#element-properties-modal .prop-tag-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.2;
+    color: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+}
+
+#element-properties-modal .prop-tag-remove {
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1;
+    opacity: 0.8;
+    margin-left: 2px;
+}
+
+#element-properties-modal .prop-tag-remove:hover {
+    opacity: 1;
+}
+
+#element-properties-modal .prop-tag-empty {
+    font-size: 12px;
+    color: #8e8e93;
+    font-style: italic;
+}
+

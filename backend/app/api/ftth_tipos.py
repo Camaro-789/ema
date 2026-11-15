@@ -269,6 +269,17 @@ def actualizar_tipo(tipo_id: int, payload: TipoCreate, db: Session = Depends(get
     for k, v in payload.dict().items():
         setattr(db_tipo, k, propiedades if k == "propiedades" else v)
 
+    db.flush()
+
+    if str(payload.categoria or "").strip().lower() == "cables":
+        from app.api import ftth_logica as logica_router
+        cables_afectados = db.query(models.FtthElemento).filter(
+            models.FtthElemento.tipo_id == db_tipo.id,
+            models.FtthElemento.categoria == "cables"
+        ).all()
+        for cable_elem in cables_afectados:
+            logica_router.sincronizar_cambio_tipo_cable(db, cable_elem, db_tipo)
+
     db.commit()
     db.refresh(db_tipo)
     return db_tipo

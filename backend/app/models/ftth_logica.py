@@ -1027,6 +1027,10 @@ class FtthDispositivo(Base):
     puertos_out = Column(Integer, nullable=True, default=1)
     atenuacion_db = Column(Float, nullable=True)
     estado = Column(String(20), nullable=False, default="operativo")
+    observaciones = Column(Text, nullable=True)
+    propiedades = Column(JSON, nullable=True)
+    creado_en = Column(DateTime, server_default=func.now())
+    actualizado_en = Column(DateTime, server_default=func.now(), onupdate=func.now())
 
 
 class FtthPuerto(Base):
@@ -1050,6 +1054,7 @@ class FtthPuerto(Base):
     tipo_conector = Column(String(20), nullable=True)   # SC/APC, SC/UPC, LC/APC...
     estado = Column(String(20), nullable=False, default="libre")
     etiqueta = Column(String(100), nullable=True)
+    propiedades = Column(JSON, nullable=True)
 
     __table_args__ = (
         UniqueConstraint("dispositivo_id", "direccion", "puerto_no", name="uq_ftth_puerto"),

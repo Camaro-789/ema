@@ -1,0 +1,186 @@
+from typing import List, Optional
+from fastapi import APIRouter, Depends, HTTPException, Query
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+from app.database import get_db
+from app.models.ftth_models import FtthEtiqueta
+
+router = APIRouter(prefix="/api/etiquetas", tags=["ftth-etiquetas"])
+
+DEFAULTS_ETIQUETAS = [
+    # Cables
+    ("Fibra Óptica", "#0284c7", "cables"),
+    ("ADSS", "#10b981", "cables"),
+    ("DROP", "#f59e0b", "cables"),
+    ("Subterráneo", "#6366f1", "cables"),
+    ("Troncal", "#ef4444", "cables"),
+    ("Distribución", "#8b5cf6", "cables"),
+    # Splitters
+    ("Splitter Primario", "#0ea5e9", "splitters"),
+    ("Splitter Secundario", "#10b981", "splitters"),
+    ("Balanceado", "#f59e0b", "splitters"),
+    ("Desbalanceado", "#ef4444", "splitters"),
+    # Cajas (NAP / Manga)
+    ("Caja NAP 8P", "#06b6d4", "cajas"),
+    ("Caja NAP 16P", "#3b82f6", "cajas"),
+    ("Manga Troncal", "#8b5cf6", "cajas"),
+    ("Derivación", "#ec4899", "cajas"),
+    # Armarios (POPs)
+    ("OLT Central", "#14b8a6", "armarios"),
+    ("Rack Primario", "#6366f1", "armarios"),
+    ("HUB Distribución", "#f97316", "armarios"),
+    # Postes
+    ("Poste Madera", "#d97706", "postes"),
+    ("Poste Concreto", "#64748b", "postes"),
+    ("Poste Metal", "#0284c7", "postes"),
+    # Ductos
+    ("Ducto Troncal", "#475569", "ductos"),
+    ("Subterráneo 4\"", "#334155", "ductos"),
+    # Puertos de Splitter
+    ("Puerto PON", "#10b981", "puertos_splitter"),
+    ("Puerto Salida", "#0284c7", "puertos_splitter"),
+    # Clientes / Inmuebles
+    ("Cliente Residencial", "#10b981", "clientes"),
+    ("Cliente Corporativo", "#8b5cf6", "clientes"),
+]
+
+def _sembrar_defaults(db: Session, proyecto_id: int):
+    for nom, col, grp in DEFAULTS_ETIQUETAS:
+        db.add(FtthEtiqueta(proyecto_id=proyecto_id, nombre=nom, color=col, grupo=grp))
+    db.commit()
+
+class EtiquetaCreate(BaseModel):
+    nombre: str = Field(..., min_length=1, max_length=100)
+    color: Optional[str] = Field(default="#0284c7", max_length=20)
+    grupo: Optional[str] = Field(default="cables", max_length=50)
+    proyecto_id: Optional[int] = 1
+
+class EtiquetaUpdate(BaseModel):
+    nombre: Optional[str] = None
+    color: Optional[str] = None
+    grupo: Optional[str] = None
+
+class EtiquetaResponse(BaseModel):
+    id: int
+    proyecto_id: int
+    grupo: str
+    nombre: str
+    color: Optional[str] = "#0284c7"
+    creado_en: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+@router.get("", response_model=List[dict])
+def listar_etiquetas(
+    proyecto_id: Optional[int] = 1,
+    grupo: Optional[str] = Query(None, description="Filtrar por grupo: cables, splitters, cajas, armarios, postes, ductos, etc."),
+    db: Session = Depends(get_db)
+):
+    pid = proyecto_id or 1
+    total = db.query(FtthEtiqueta).filter(FtthEtiqueta.proyecto_id == pid).count()
+    if total == 0:
+        _sembrar_defaults(db, pid)
+
+    query = db.query(FtthEtiqueta).filter(FtthEtiqueta.proyecto_id == pid)
+    if grupo:
+        grp_norm = grupo.lower().strip()
+        query = query.filter((FtthEtiqueta.grupo == grp_norm) | (FtthEtiqueta.grupo == "general"))
+    
+    etiquetas = query.order_by(FtthEtiqueta.grupo, FtthEtiqueta.nombre).all()
+    
+    return [
+        {
+            "id": e.id,
+            "proyecto_id": e.proyecto_id,
+            "grupo": e.grupo or "cables",
+            "nombre": e.nombre,
+            "color": e.color or "#0284c7",
+            "creado_en": str(e.creado_en) if e.creado_en else None
+        }
+        for e in etiquetas
+    ]
+
+@router.post("", response_model=dict)
+def crear_etiqueta(payload: EtiquetaCreate, db: Session = Depends(get_db)):
+    nombre_limpio = payload.nombre.strip()
+    if not nombre_limpio:
+        raise HTTPException(400, "El nombre de la etiqueta no puede estar vacío.")
+    
+    grupo_limpio = (payload.grupo or "cables").lower().strip()
+    
+    # Buscar si ya existe para este proyecto y este grupo
+    existente = (
+        db.query(FtthEtiqueta)
+        .filter(
+            FtthEtiqueta.proyecto_id == (payload.proyecto_id or 1),
+            FtthEtiqueta.grupo == grupo_limpio,
+            FtthEtiqueta.nombre.ilike(nombre_limpio)
+        )
+        .first()
+    )
+    if existente:
+        if payload.color and payload.color != existente.color:
+            existente.color = payload.color
+            db.commit()
+            db.refresh(existente)
+        return {
+            "id": existente.id,
+            "proyecto_id": existente.proyecto_id,
+            "grupo": existente.grupo,
+            "nombre": existente.nombre,
+            "color": existente.color or "#0284c7",
+            "creado_en": str(existente.creado_en) if existente.creado_en else None
+        }
+        
+    color_val = payload.color or "#0284c7"
+    nueva = FtthEtiqueta(
+        proyecto_id=payload.proyecto_id or 1,
+        grupo=grupo_limpio,
+        nombre=nombre_limpio,
+        color=color_val
+    )
+    db.add(nueva)
+    db.commit()
+    db.refresh(nueva)
+    return {
+        "id": nueva.id,
+        "proyecto_id": nueva.proyecto_id,
+        "grupo": nueva.grupo,
+        "nombre": nueva.nombre,
+        "color": nueva.color or "#0284c7",
+        "creado_en": str(nueva.creado_en) if nueva.creado_en else None
+    }
+
+@router.patch("/{etiqueta_id}", response_model=dict)
+def actualizar_etiqueta(etiqueta_id: int, payload: EtiquetaUpdate, db: Session = Depends(get_db)):
+    e = db.query(FtthEtiqueta).filter(FtthEtiqueta.id == etiqueta_id).first()
+    if not e:
+        raise HTTPException(404, "Etiqueta no encontrada")
+    if payload.nombre is not None:
+        nom = payload.nombre.strip()
+        if nom:
+            e.nombre = nom
+    if payload.color is not None:
+        e.color = payload.color
+    if payload.grupo is not None:
+        e.grupo = payload.grupo.lower().strip()
+    db.commit()
+    db.refresh(e)
+    return {
+        "id": e.id,
+        "proyecto_id": e.proyecto_id,
+        "grupo": e.grupo,
+        "nombre": e.nombre,
+        "color": e.color or "#0284c7",
+        "creado_en": str(e.creado_en) if e.creado_en else None
+    }
+
+@router.delete("/{etiqueta_id}")
+def eliminar_etiqueta(etiqueta_id: int, db: Session = Depends(get_db)):
+    e = db.query(FtthEtiqueta).filter(FtthEtiqueta.id == etiqueta_id).first()
+    if not e:
+        raise HTTPException(404, "Etiqueta no encontrada")
+    db.delete(e)
+    db.commit()
+    return {"status": "ok", "eliminado": etiqueta_id}

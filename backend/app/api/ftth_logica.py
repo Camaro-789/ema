@@ -2485,6 +2485,88 @@ def sincronizar_extremos_cable_a_hilos(db: Session, elemento: fisicos.FtthElemen
     db.flush()
 
 
+def sincronizar_cambio_tipo_cable(db: Session, elemento: fisicos.FtthElemento, tipo_obj: fisicos.FtthTipo):
+    """
+    Sincroniza la estructura de tubos e hilos de un cable con su nueva plantilla (tipo_id)
+    o con la plantilla actualizada.
+    Elimina tubos e hilos sobrantes que no tengan empalmes activos.
+    Si alguno tiene empalme activo, rechaza el cambio con 400.
+    """
+    if (elemento.categoria or "").lower() not in CATEGORIAS_CON_HILOS:
+        return {}
+
+    params = _parametros_materializacion(tipo_obj)
+    tubos_nuevos = params["tubos"] or 0
+    por_tubo_nuevo = params["fibras_por_loose"] or 0
+
+    # 1. Buscar tubos e hilos actuales
+    tubos_db = db.query(logica.FtthCableTubo).filter(logica.FtthCableTubo.elemento_id == elemento.id).all()
+    fibras_db = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.elemento_id == elemento.id).all()
+
+    # Detectar tubos sobrantes (tubo_no > tubos_nuevos)
+    tubos_sobrantes = [t for t in tubos_db if t.tubo_no > tubos_nuevos]
+    ids_tubos_sobrantes = set(t.id for t in tubos_sobrantes)
+
+    # Detectar fibras sobrantes (en tubos sobrantes O con hilo_no_en_tubo > por_tubo_nuevo)
+    fibras_sobrantes = [
+        f for f in fibras_db
+        if f.tubo_id in ids_tubos_sobrantes or f.hilo_no_en_tubo > por_tubo_nuevo
+    ]
+
+    if fibras_sobrantes:
+        ids_fibras_sobrantes = [f.id for f in fibras_sobrantes]
+        emp_activos = db.query(logica.FtthEmpalme).filter(
+            or_(
+                logica.FtthEmpalme.fibra_a_id.in_(ids_fibras_sobrantes),
+                logica.FtthEmpalme.fibra_b_id.in_(ids_fibras_sobrantes),
+            )
+        ).count()
+        if emp_activos > 0:
+            raise HTTPException(
+                400,
+                f"No se puede cambiar el tipo de cable a {tubos_nuevos} tubo(s) x {por_tubo_nuevo} hilos "
+                f"porque hay {emp_activos} empalme(s) activo(s) en hilos que quedarían fuera. "
+                "Desconéctelos primero."
+            )
+        # Eliminar extremos de fibras sobrantes
+        db.query(logica.FtthFibraExtremo).filter(
+            logica.FtthFibraExtremo.fibra_id.in_(ids_fibras_sobrantes)
+        ).delete(synchronize_session=False)
+        # Eliminar fibras sobrantes
+        db.query(logica.FtthCableFibra).filter(
+            logica.FtthCableFibra.id.in_(ids_fibras_sobrantes)
+        ).delete(synchronize_session=False)
+        # Eliminar tubos sobrantes
+        if ids_tubos_sobrantes:
+            db.query(logica.FtthCableTubo).filter(
+                logica.FtthCableTubo.id.in_(list(ids_tubos_sobrantes))
+            ).delete(synchronize_session=False)
+        db.flush()
+
+    # 2. Materializar lo faltante o actualizar
+    resumen = _materializar(
+        elemento,
+        tubos_nuevos,
+        por_tubo_nuevo,
+        params["perfil"],
+        db,
+        etiqueta_tubo=params.get("etiqueta_tubo"),
+    )
+    sincronizar_extremos_cable_a_hilos(db, elemento)
+
+    # 3. Sincronizar propiedades de instancia
+    props_inst = dict(elemento.propiedades_instancia or {})
+    props_inst["looses"] = tubos_nuevos
+    props_inst["fibrasLoose"] = por_tubo_nuevo
+    props_inst["fibras"] = tubos_nuevos * por_tubo_nuevo
+    props_inst["estructura"] = params.get("estructura")
+    elemento.propiedades_instancia = props_inst
+    from sqlalchemy.orm.attributes import flag_modified
+    flag_modified(elemento, "propiedades_instancia")
+    db.flush()
+    return resumen
+
+
 # ── División de un cable en el poste de una caja ─────────────────────────────
 class DivisionCreate(BaseModel):
     """

@@ -140,8 +140,10 @@ const FTTHCarpetas = (() => {
       elementosSinAsignar.forEach(f => {
         unassignedUl.appendChild(renderElementoNodo({
           elemento_tipo: f.properties.categoria,
-          elemento_id: f.properties.id
-        }, null)); // null = sin carpeta
+          elemento_id: f.properties.id,
+          tipo_nombre: f.properties.tipo_nombre,
+          propiedades_instancia: f.properties.propiedades_instancia
+        }, null));
       });
       rootUl.appendChild(unassignedUl);
     }
@@ -221,7 +223,13 @@ const FTTHCarpetas = (() => {
   function renderElementoNodo(el, carpetaId) {
     const tipo = String(el.elemento_tipo || '').toLowerCase();
     const icono = iconoDe(tipo, 18);
-    const etiqueta = OBJECT_LABELS[tipo] || el.elemento_tipo || 'Elemento';
+    const id = el.elemento_id;
+    let etiqueta = el.tipo_nombre || OBJECT_LABELS[tipo] || el.elemento_tipo || 'Elemento';
+    if (el.propiedades_instancia) {
+      let inst = el.propiedades_instancia;
+      if (typeof inst === 'string') { try { inst = JSON.parse(inst); } catch (_) { inst = {}; } }
+      if (inst.nombre || inst.name) etiqueta = inst.nombre || inst.name;
+    }
     const li = document.createElement('li');
     li.className = 'folder-node folder-elemento-node';
     li.dataset.tipo    = el.elemento_tipo;
@@ -233,7 +241,7 @@ const FTTHCarpetas = (() => {
 
     li.innerHTML = `
       <span class="elem-icon" aria-hidden="true">${icono}</span>
-      <span class="elem-label" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${etiqueta} #${el.numero || el.elemento_id}</span>
+      <span class="elem-label" style="flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${escapeHTML(etiqueta)} #${id}</span>
       <div style="display:flex; gap:4px; margin-left:auto; align-items:center;">
         ${unlinkBtn}
         ${deleteBtn}

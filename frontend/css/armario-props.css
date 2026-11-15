@@ -1,0 +1,593 @@
+/* ==========================================================================
+   Modal de Propiedades de Armario / POP
+   Diseño fiel a la estética Apple / Minimalista de cajas, mangas y postes
+   Dimensiones fijas y estables (sin saltos ni reajustes de altura al cambiar pestañas).
+   Superposición prioritaria sobre el lienzo del POP / iframe (z-index: 2000000).
+   ========================================================================== */
+
+.pop-prop-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000000 !important;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(3px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 1;
+  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  --prop-ink: #141414;
+  --prop-gray-1: #fafafa;
+  --prop-gray-2: #f0f0f0;
+  --prop-line: #e3e3e3;
+  --prop-gray-4: #8f8f8f;
+  --prop-ease-out: cubic-bezier(.22, .8, .3, 1);
+  --prop-ease-in: cubic-bezier(.55, .06, .68, .19);
+}
+
+.pop-prop-overlay.hidden {
+  display: none !important;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Tarjeta flotante arrastrable de dimensiones fijas */
+.pop-prop-window {
+  position: relative;
+  width: 620px;
+  max-width: 95vw;
+  height: 640px;
+  max-height: 88vh;
+  background: #ffffff;
+  border: 1px solid var(--prop-line);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22), 0 4px 16px rgba(0, 0, 0, 0.08);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  color: var(--prop-ink);
+  font-family: -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  animation: pop-prop-modal-in 0.24s var(--prop-ease-out);
+  box-sizing: border-box;
+}
+
+@keyframes pop-prop-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Cabecera estilo prop-header */
+.pop-prop-window .prop-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 24px 16px;
+  flex-shrink: 0;
+  cursor: grab;
+  user-select: none;
+  background: #ffffff;
+}
+
+.pop-prop-window .prop-header:active {
+  cursor: grabbing;
+}
+
+.pop-prop-window .prop-mark {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1.5px solid var(--prop-ink);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--prop-ink);
+}
+
+.pop-prop-window .prop-mark svg {
+  width: 16px;
+  height: 16px;
+}
+
+.pop-prop-window .prop-header h1 {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: .02em;
+  margin: 0;
+  color: var(--prop-ink);
+  text-transform: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+
+.pop-prop-window .prop-status {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  border: 1px solid var(--prop-ink);
+  border-radius: 999px;
+  padding: 3px 10px;
+  background: transparent;
+  color: var(--prop-ink);
+  white-space: nowrap;
+}
+
+.pop-prop-window .prop-status::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--prop-ink);
+  margin-right: 6px;
+  vertical-align: 1px;
+}
+
+.pop-prop-window .prop-spacer {
+  flex: 1;
+}
+
+.pop-prop-window .prop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  border: 1px solid var(--prop-ink);
+  background: #ffffff;
+  color: var(--prop-ink);
+  border-radius: 8px;
+  padding: 7px 13px;
+  cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+  white-space: nowrap;
+}
+
+.pop-prop-window .prop-btn:hover {
+  background: var(--prop-ink);
+  color: #ffffff;
+}
+
+.pop-prop-window .prop-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Pestañas de navegación estilo prop-tabs */
+.pop-prop-window .prop-tabs {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  padding: 0 24px;
+  border-top: 1px solid var(--prop-line);
+  border-bottom: 1px solid var(--prop-line);
+  background: var(--prop-gray-1);
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.pop-prop-window .prop-tab-button {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--prop-gray-4);
+  padding: 13px 12px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  transition: color .2s;
+  text-transform: none;
+  letter-spacing: 0;
+  outline: none;
+}
+
+.pop-prop-window .prop-tab-button svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pop-prop-window .prop-tab-button:hover {
+  color: var(--prop-ink);
+  background: transparent;
+}
+
+.pop-prop-window .prop-tab-button.active {
+  color: var(--prop-ink);
+  font-weight: 500;
+  background: transparent;
+}
+
+.pop-prop-window .prop-count {
+  font-size: 10.5px;
+  color: var(--prop-gray-4);
+  border: 1px solid var(--prop-line);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+
+.pop-prop-window .prop-tab-button.active .prop-count {
+  border-color: var(--prop-ink);
+  color: var(--prop-ink);
+}
+
+.pop-prop-window .prop-indicator {
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--prop-ink);
+  transition: transform .28s var(--prop-ease-out), width .28s var(--prop-ease-out);
+}
+
+/* Área de contenido (escenario) con tamaño fijo y scroll interno suave */
+.pop-prop-window .prop-stage {
+  padding: 22px 24px;
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.pop-prop-window .prop-stage::-webkit-scrollbar {
+  width: 6px;
+}
+.pop-prop-window .prop-stage::-webkit-scrollbar-thumb {
+  background: #d4d4d8;
+  border-radius: 3px;
+}
+.pop-prop-window .prop-stage::-webkit-scrollbar-thumb:hover {
+  background: #a1a1aa;
+}
+
+/* Páginas de cada pestaña: sin animaciones de altura, cambio inmediato */
+.pop-prop-window .prop-page {
+  display: none;
+}
+
+.pop-prop-window .prop-page.current {
+  display: block;
+}
+
+/* Cuadrícula de formulario (2 columnas) */
+.pop-prop-window .prop-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px 24px;
+}
+
+@media (max-width: 560px) {
+  .pop-prop-window .prop-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pop-prop-window .prop-full {
+  grid-column: 1 / -1;
+}
+
+.pop-prop-window .prop-field {
+  display: flex;
+  flex-direction: column;
+}
+
+.pop-prop-window .prop-field label {
+  display: block;
+  font-size: 10.5px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--prop-gray-4);
+  margin-bottom: 5px;
+  font-weight: 600;
+}
+
+.pop-prop-window .prop-field input[type="text"],
+.pop-prop-window .prop-field select {
+  width: 100%;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--prop-ink);
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--prop-line);
+  border-radius: 0;
+  padding: 6px 2px;
+  outline: none;
+  transition: border-color .15s;
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+}
+
+.pop-prop-window .prop-field select {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M1 1l4 4 4-4' stroke='%238f8f8f' stroke-width='1.5' fill='none' stroke-linecap='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 4px center;
+  padding-right: 22px;
+  cursor: pointer;
+}
+
+.pop-prop-window .prop-field input[type="text"]:focus,
+.pop-prop-window .prop-field select:focus {
+  border-bottom-color: var(--prop-ink);
+}
+
+.pop-prop-window textarea.prop-remarcado {
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--prop-ink);
+  border: 1.5px solid var(--prop-ink);
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 10px 12px;
+  outline: none;
+  resize: vertical;
+  min-height: 70px;
+  box-sizing: border-box;
+}
+
+.pop-prop-window textarea.prop-remarcado:focus {
+  border-color: var(--prop-ink);
+  box-shadow: 0 0 0 2px rgba(20, 20, 20, 0.12);
+}
+
+/* Grupo de radio buttons para Estado de implantación */
+.pop-prop-window .prop-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  padding-top: 4px;
+}
+
+.pop-prop-window .prop-radio-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--prop-ink);
+  cursor: pointer;
+  user-select: none;
+}
+
+.pop-prop-window .prop-radio-label input[type="radio"] {
+  accent-color: var(--prop-ink);
+  cursor: pointer;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+}
+
+/* Checkbox para Compartida */
+.pop-prop-window .prop-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--prop-ink);
+  cursor: pointer;
+  user-select: none;
+  padding-top: 6px;
+}
+
+.pop-prop-window .prop-checkbox-label input[type="checkbox"] {
+  accent-color: var(--prop-ink);
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+/* Banda de Coordenadas (idéntica a caja/poste) */
+.pop-prop-window .prop-coord-band {
+  background: var(--prop-ink);
+  color: #ffffff;
+  border-radius: 12px;
+  padding: 14px 16px;
+  box-sizing: border-box;
+}
+
+.pop-prop-window .prop-coord-band .prop-label {
+  font-size: 9.5px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: #9a9a9a;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.pop-prop-window .prop-coord-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pop-prop-window .prop-coord-value {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  flex: 1;
+  min-width: 180px;
+  white-space: nowrap;
+  user-select: all;
+  color: #f8fafc;
+}
+
+.pop-prop-window .prop-band-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  letter-spacing: .04em;
+  border: 1px solid #4a4a4a;
+  background: transparent;
+  color: #ffffff;
+  border-radius: 7px;
+  padding: 6px 11px;
+  cursor: pointer;
+  transition: background .15s, border-color .15s, color .15s;
+}
+
+.pop-prop-window .prop-band-btn:hover,
+.pop-prop-window .prop-band-btn.copied {
+  background: #ffffff;
+  color: var(--prop-ink);
+  border-color: #ffffff;
+}
+
+.pop-prop-window .prop-band-btn svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* Sistema de Etiquetas dinámicas */
+.pop-prop-window .prop-tags-container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 28px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.pop-prop-window .prop-tag-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.pop-prop-window .prop-tag-remove {
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0.8;
+  margin-left: 2px;
+}
+
+.pop-prop-window .prop-tag-remove:hover {
+  opacity: 1;
+}
+
+.pop-prop-window .prop-tag-empty {
+  font-size: 12px;
+  color: var(--prop-gray-4);
+  font-style: italic;
+}
+
+.pop-prop-window .prop-tag-create-box {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  margin-top: 8px;
+  background: var(--prop-gray-1);
+  border-radius: 8px;
+  border: 1px solid var(--prop-line);
+}
+
+/* Pestaña 2: Historial */
+.pop-prop-window .prop-timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.pop-prop-window .prop-timeline-item {
+  display: flex;
+  gap: 14px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--prop-line);
+  font-size: 13.5px;
+}
+
+.pop-prop-window .prop-timeline-item:last-child {
+  border-bottom: none;
+}
+
+.pop-prop-window .prop-timeline-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--prop-ink);
+  margin-top: 6px;
+  flex: none;
+}
+
+.pop-prop-window .prop-timeline-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--prop-ink);
+}
+
+.pop-prop-window .prop-timeline-meta {
+  font-size: 12px;
+  color: var(--prop-gray-4);
+  margin-top: 2px;
+}
+
+/* Pestaña 3: Fotos */
+.pop-prop-window .prop-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.pop-prop-window .prop-photo {
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--prop-line);
+  border-radius: 10px;
+  background: var(--prop-gray-1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: #c4c4c4;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+
+.pop-prop-window .prop-photo:hover {
+  border-color: var(--prop-ink);
+  background: #f5f5f5;
+}
+
+.pop-prop-window .prop-photo svg {
+  width: 24px;
+  height: 24px;
+  color: var(--prop-gray-4);
+}
+
+.pop-prop-window .prop-photo span {
+  font-size: 11px;
+  color: var(--prop-gray-4);
+}
+
+.pop-prop-window .prop-photo.add {
+  border-style: dashed;
+}
