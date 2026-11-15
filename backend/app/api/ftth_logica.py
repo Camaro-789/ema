@@ -1333,19 +1333,21 @@ def _ids_postes_de_cable(db: Session, cable) -> List[int]:
 def _decision_division(cable, elem_id, poste_id, ids) -> tuple:
     """
     (accion, extremo) para el poste de esta caja, o (None, None) si ese poste no
-    es parte de la ruta del cable o si la caja YA es uno de sus extremos.
+    es parte de la ruta del cable o si la caja o su poste YA es uno de sus extremos.
     """
     ext_a = logica._to_int(cable.extremo_A_id)
     ext_b = logica._to_int(cable.extremo_B_id)
     if ext_a == elem_id or ext_b == elem_id:
         return None, None
+    if poste_id and (ext_a == poste_id or ext_b == poste_id):
+        return None, None
     if not ids or poste_id not in ids:
         return None, None
     pos = ids.index(poste_id)
     es_primero, es_ultimo = pos == 0, pos == len(ids) - 1
-    if es_primero and (ext_a is None or ext_a == poste_id):
+    if es_primero and ext_a is None:
         return ACCION_ASIGNAR, "A"
-    if es_ultimo and (ext_b is None or ext_b == poste_id):
+    if es_ultimo and ext_b is None:
         return ACCION_ASIGNAR, "B"
     return ACCION_DIVIDIR, None
 
@@ -1518,15 +1520,25 @@ def obtener_nodo(elem_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
     }
 
     # ── Hilos de cables conectados a este nodo (extremo A o B) ───────────
+    # Si este nodo está montado sobre un poste (poste_ref_id), los cables anclados
+    # a ese poste también se consideran terminales aquí si no están anclados a otra caja del poste.
+    poste_ref_id = logica._to_int(elemento.poste_ref_id)
+    filtro_extremos = [
+        fisicos.FtthElemento.extremo_A_id == elem_id,
+        fisicos.FtthElemento.extremo_B_id == elem_id,
+    ]
+    if poste_ref_id:
+        filtro_extremos.extend([
+            fisicos.FtthElemento.extremo_A_id == poste_ref_id,
+            fisicos.FtthElemento.extremo_B_id == poste_ref_id,
+        ])
+
     cables_relacionados = (
         db.query(fisicos.FtthElemento)
         .filter(
             fisicos.FtthElemento.proyecto_id == elemento.proyecto_id,
             fisicos.FtthElemento.categoria == "cables",
-            or_(
-                fisicos.FtthElemento.extremo_A_id == elem_id,
-                fisicos.FtthElemento.extremo_B_id == elem_id,
-            )
+            or_(*filtro_extremos)
         )
         .order_by(fisicos.FtthElemento.id)
         .all()
@@ -1541,7 +1553,7 @@ def obtener_nodo(elem_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
         tipo_cable = precarga["tipos"].get(cable.tipo_id)
         props_cable = dict(getattr(tipo_cable, "propiedades", None) or {})
         props_inst = dict(cable.propiedades_instancia or {})
-        letra_extremo = "A" if cable.extremo_A_id == elem_id else "B"
+        letra_extremo = "A" if (cable.extremo_A_id == elem_id or (poste_ref_id and cable.extremo_A_id == poste_ref_id)) else "B"
 
         fibras_cable = precarga["fibras"].get(cable.id, [])
 
@@ -1594,13 +1606,14 @@ def obtener_nodo(elem_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
         .filter(logica.FtthEmpalme.nodo_id == elem_id)
         .all()
     )
+    cables_anclados_ids = {c.id for c in cables_relacionados}
     for emp in empalmes_este_nodo:
         for fid in (emp.fibra_a_id, emp.fibra_b_id):
             if fid:
                 f_obj = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == fid).first()
                 if f_obj and f_obj.elemento_id:
                     c_obj = db.query(fisicos.FtthElemento).filter(fisicos.FtthElemento.id == f_obj.elemento_id).first()
-                    if c_obj and c_obj.extremo_A_id != elem_id and c_obj.extremo_B_id != elem_id:
+                    if c_obj and c_obj.id not in cables_anclados_ids and c_obj.extremo_A_id != elem_id and c_obj.extremo_B_id != elem_id:
                         cables_sangrados_ids.add(c_obj.id)
 
     cables_sangrados = []
@@ -1792,6 +1805,9 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
         creado_str = d.creado_en.isoformat() if getattr(d, "creado_en", None) and hasattr(d.creado_en, "isoformat") else (str(d.creado_en) if getattr(d, "creado_en", None) else None)
         actualizado_str = d.actualizado_en.isoformat() if getattr(d, "actualizado_en", None) and hasattr(d.actualizado_en, "isoformat") else (str(d.actualizado_en) if getattr(d, "actualizado_en", None) else creado_str)
 
+        etiquetas_val = props_inst.get("etiquetas") or []
+        etiqueta_val = props_inst.get("etiqueta") or (etiquetas_val[0] if etiquetas_val else "")
+
         dispositivos_lista.append({
             "id": d.id,
             "tipo": d.tipo,
@@ -1799,6 +1815,8 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
             "tipo_nombre": getattr(t_disp, "nombre_id", None),
             "propiedades_tipo": p_disp,
             "propiedades": props_inst,
+            "etiqueta": etiqueta_val,
+            "etiquetas": etiquetas_val,
             "clase": "AC" if es_ac else "AF",
             "cliente": bool(es_ac),
             "implantado": implantado_val,

@@ -468,7 +468,7 @@ def _recomponer_puertos_olt(db: Session, elemento, equipo, tipo_nuevo) -> None:
     db.flush()
 
 
-CAMPOS_EDITABLES = ("nombre", "etiqueta", "estado", "perdida_db", "division", "bandeja_id", "slots_detalle", "tipo_id")
+CAMPOS_EDITABLES = ("nombre", "etiqueta", "etiquetas", "estado", "perdida_db", "division", "bandeja_id", "slots_detalle", "tipo_id")
 
 
 def editar_dispositivo(db: Session, contenedor_id: int, dispositivo_id: int,
@@ -519,9 +519,20 @@ def editar_dispositivo(db: Session, contenedor_id: int, dispositivo_id: int,
     if "bandeja_id" in cambios:
         equipo.bandeja_id = cambios["bandeja_id"]
         aplicados["bandeja_id"] = equipo.bandeja_id
-    if "etiqueta" in cambios:
-        aplicados["etiqueta"] = cambios["etiqueta"]
-        equipo.serie = cambios["etiqueta"] or equipo.serie
+    if "etiquetas" in cambios or "etiqueta" in cambios:
+        props = dict(equipo.propiedades or {})
+        if "etiquetas" in cambios:
+            props["etiquetas"] = cambios["etiquetas"]
+            aplicados["etiquetas"] = cambios["etiquetas"]
+        if "etiqueta" in cambios and cambios["etiqueta"]:
+            props["etiqueta"] = cambios["etiqueta"]
+            aplicados["etiqueta"] = cambios["etiqueta"]
+        elif "etiquetas" in cambios and isinstance(cambios["etiquetas"], list) and len(cambios["etiquetas"]) > 0:
+            props["etiqueta"] = cambios["etiquetas"][0]
+            aplicados["etiqueta"] = props["etiqueta"]
+        equipo.propiedades = props
+        from sqlalchemy.orm.attributes import flag_modified
+        flag_modified(equipo, "propiedades")
     if "slots_detalle" in cambios and equipo.tipo == "olt":
         if equipo.tipo_id:
             tipo_obj = db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == equipo.tipo_id).first()
@@ -894,9 +905,23 @@ def desconectar(db: Session, contenedor_id: int, conexion_id: int) -> Dict[str, 
     db.query(logica.FtthConexionMeta).filter(
         logica.FtthConexionMeta.empalme_id == empalme.id
     ).delete(synchronize_session=False)
+    # Liberar todos los puertos asociados al empalme (origen y destino del jumper/conector)
+    pids = set()
     if empalme.puerto_id:
+        pids.add(empalme.puerto_id)
+    if empalme.fibra_a_id and empalme.fibra_a_id < 0:
+        pids.add(-empalme.fibra_a_id)
+    if empalme.fibra_b_id and empalme.fibra_b_id < 0:
+        pids.add(-empalme.fibra_b_id)
+    props = empalme.propiedades if isinstance(empalme.propiedades, dict) else {}
+    if props.get("puerto_origen_id"):
+        pids.add(int(props["puerto_origen_id"]))
+    if props.get("puerto_destino_id"):
+        pids.add(int(props["puerto_destino_id"]))
+
+    for pid in pids:
         db.query(logica.FtthPuerto).filter(
-            logica.FtthPuerto.id == empalme.puerto_id
+            logica.FtthPuerto.id == pid
         ).update({"estado": "libre"}, synchronize_session=False)
     db.delete(empalme)
     db.flush()

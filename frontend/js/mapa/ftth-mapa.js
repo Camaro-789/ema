@@ -801,6 +801,12 @@ const FTTHMapa = (() => {
     layerIds.forEach(layerId => {
       map.on('contextmenu', layerId, e => {
         e.preventDefault();
+        if (e.originalEvent) {
+          try {
+            e.originalEvent.preventDefault();
+            e.originalEvent.stopPropagation();
+          } catch (_) {}
+        }
         _contextMenuHandled = true;
         _ctxFeature = e.features && e.features[0];
 
@@ -1073,7 +1079,7 @@ const FTTHMapa = (() => {
     const props = feature.properties || {};
     const cat = props.categoria || 'elemento';
     const id = props.id;
-    const numero = id || props.numero;
+    const numero = props.numero != null ? props.numero : id;
     const instProps = parseInstProps(props.propiedades_instancia);
     const tipoProps = parseInstProps(props.propiedades_tipo);
     
@@ -2221,6 +2227,7 @@ const FTTHMapa = (() => {
 
   // ── Menú Contextual (Clic Derecho) ────────────────────────────────────────
   let _ctxMenuBound = false;
+  let _ctxMenuOpenedAt = 0;
   function initContextMenu() {
     if (!_ctxMenu) {
       _ctxMenu = document.createElement('div');
@@ -2231,9 +2238,11 @@ const FTTHMapa = (() => {
     if (!_ctxMenuBound) {
       _ctxMenuBound = true;
       document.addEventListener('click', (e) => {
+        if (Date.now() - _ctxMenuOpenedAt < 250) return;
         if (_ctxMenu && !_ctxMenu.contains(e.target)) hideContextMenu();
       });
       window.addEventListener('contextmenu', (e) => {
+        if (Date.now() - _ctxMenuOpenedAt < 250) return;
         if (_ctxMenu && !_ctxMenu.contains(e.target)) hideContextMenu();
       });
     }
@@ -2279,6 +2288,7 @@ const FTTHMapa = (() => {
 
   function showContextMenu({ x, y }, lngLat) {
     if (!_ctxMenu || !_ctxFeature) return;
+    _ctxMenuOpenedAt = Date.now();
     const props = _ctxFeature.properties || {};
     const cat = String(props.categoria || 'elemento').toLowerCase();
     const id = props.id;

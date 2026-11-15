@@ -14,6 +14,9 @@ const FTTHPersonalizacion = (() => {
   const GRUPOS_OZMAP = {
     cables: 'Cables',
     splitters: 'Splitters',
+    olts: 'OLTs',
+    odfs: 'ODFs',
+    switches: 'Switches',
     cajas: 'Cajas (NAP/Manga)',
     armarios: 'Armarios (POPs)',
     postes: 'Postes',
@@ -382,6 +385,9 @@ const FTTHPersonalizacion = (() => {
             <button type="button" class="pers-pill-btn ${_filtroEtiquetasGrupo === '' ? 'active' : ''}" data-grp="">Todos</button>
             <button type="button" class="pers-pill-btn ${_filtroEtiquetasGrupo === 'cables' ? 'active' : ''}" data-grp="cables">Cables</button>
             <button type="button" class="pers-pill-btn ${_filtroEtiquetasGrupo === 'splitters' ? 'active' : ''}" data-grp="splitters">Splitters</button>
+            <button type="button" class="pers-pill-btn ${_filtroEtiquetasGrupo === 'olts' ? 'active' : ''}" data-grp="olts">OLTs</button>
+            <button type="button" class="pers-pill-btn ${_filtroEtiquetasGrupo === 'odfs' ? 'active' : ''}" data-grp="odfs">ODFs</button>
+            <button type="button" class="pers-pill-btn ${_filtroEtiquetasGrupo === 'switches' ? 'active' : ''}" data-grp="switches">Switches</button>
             <button type="button" class="pers-pill-btn ${_filtroEtiquetasGrupo === 'cajas' ? 'active' : ''}" data-grp="cajas">Cajas</button>
             <button type="button" class="pers-pill-btn ${_filtroEtiquetasGrupo === 'armarios' ? 'active' : ''}" data-grp="armarios">Armarios (POPs)</button>
             <button type="button" class="pers-pill-btn ${_filtroEtiquetasGrupo === 'postes' ? 'active' : ''}" data-grp="postes">Postes</button>
@@ -428,6 +434,9 @@ const FTTHPersonalizacion = (() => {
             <select id="tag-form-grupo">
               <option value="cables">Cables</option>
               <option value="splitters">Splitters</option>
+              <option value="olts">OLTs</option>
+              <option value="odfs">ODFs</option>
+              <option value="switches">Switches</option>
               <option value="cajas">Cajas (NAP / Manga)</option>
               <option value="armarios">Armarios (POPs)</option>
               <option value="postes">Postes</option>

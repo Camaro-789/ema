@@ -209,7 +209,9 @@ body.linking,body.linking *{cursor:crosshair!important}
 #lineMenu .btn.red:hover{background:#d00;color:#fff;border-color:#d00}
 .pop-modal-v25-native #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:120;background:#000;color:#fff;padding:9px 14px;font-weight:600;border:1px solid #000;box-shadow:4px 4px 0 #1fa84f;max-width:560px}
 .pop-modal-v25-native #toast.err{box-shadow:4px 4px 0 #d00}
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:100;display:flex;align-items:center;justify-content:center}
+.ov, #dynModal, #sigModal, #editSlotModal, #equipmentModal, .pop-modal-v25-native .ov{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:130000 !important;display:flex;align-items:center;justify-content:center}
+#cableConnMenu{position:fixed;z-index:130050 !important;background:#fff;border:1px solid #000;box-shadow:5px 5px 0 #000;padding:9px;width:238px;font-size:11px}
+.pop-modal-v25-native #toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:130100 !important;background:#000;color:#fff;padding:9px 14px;font-weight:600;border:1px solid #000;box-shadow:4px 4px 0 #1fa84f;max-width:560px}
 .modal{background:#fff;border:1px solid #000;box-shadow:5px 5px 0 #000;width:380px;max-width:94vw}
 .modal h2{font-size:12px;padding:11px 14px;border-bottom:1px solid #000;display:flex;justify-content:space-between}
 .modal .bd{padding:14px;display:flex;flex-direction:column;gap:10px}
@@ -574,7 +576,7 @@ body.torchlock .conn:not(.lit){opacity:.25}
 #torchWin .tw-b small{color:#64748b;font-size:9px;text-transform:uppercase;letter-spacing:.05em}
 #torchWin .tw-b b{font-size:11px;word-break:break-word}#torchWin .tw-b em{font-style:normal;color:#555;font-size:10px}
 
-.eqtag{margin-left:8px;background:#e2e8f0;color:#334155;font-size:9px;font-weight:800;padding:1px 6px;border:1px solid #94a3b8}
+.eqtag{display:inline-flex;align-items:center;margin-left:6px;background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:700;padding:2px 7px;border:1px solid #bae6fd;border-radius:12px;line-height:1}
 .est{margin-left:6px;font-size:9px;font-weight:800;padding:1px 6px;color:#fff}
 .est.e-Implementado{background:#15803d}.est.e-Enproyecto{background:#b45309}.est.e-Certificado{background:#1d4ed8}
 .dirbadge{display:inline-block;font-size:10px;font-weight:800;padding:2px 8px;margin:6px 8px 0;color:#fff}
@@ -629,4 +631,345 @@ body.torchlock .conn:not(.lit){opacity:.25}
 .pop-ruta.is-on {
   border-left: 4px solid #f59e0b !important;
   background: rgba(245, 158, 11, 0.15) !important;
+}
+
+.pop-dialogo{position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:130000 !important;display:flex;align-items:center;justify-content:center}
+.pop-dialogo-caja{background:#fff;border:1px solid #000;box-shadow:5px 5px 0 #000;width:420px;max-width:94vw}
+.pop-dialogo-caja header{padding:11px 14px;border-bottom:1px solid #000;display:flex;justify-content:space-between;align-items:center}
+.pop-dialogo-cuerpo{padding:14px;display:flex;flex-direction:column;gap:10px}
+.pop-dialogo-caja footer{padding:11px 14px;border-top:1px solid #e5e5ea;display:flex;gap:8px;justify-content:flex-end}
+
+/* Opción 2: Bahía horizontal en dos niveles (2x8 Puertos pareados) */
+.olt-bay-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: #111317;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid #2a2f3a;
+}
+.olt-bay-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.olt-bay-port {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.olt-bay-num {
+  font: 700 7.5px/1 var(--mono, monospace);
+  color: #94a3b8;
+}
+.olt-bay-port:hover .olt-bay-num {
+  color: #38bdf8;
+}
+
+.olt-mx-slot-card {
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+.olt-mx-bay-row .mx-port {
+  min-width: 130px;
+  max-width: 155px;
+  padding: 3px 6px;
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 4px;
+}
+.olt-mx-bay-row .mx-port .mx-port-text b {
+  font-size: 8.5px;
+  color: #f1f5f9;
+}
+.olt-mx-bay-row .mx-port .mx-port-text small {
+  font-size: 7.5px;
+  color: #94a3b8;
+  max-width: 85px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dyn-bay-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 4px 6px;
+  background: #111317;
+  border-bottom: 1px solid #1e293b;
+  overflow-x: auto;
+}
+.dyn-bay-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dyn-bay-port {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+.dyn-bay-num {
+  font: 700 7px/1 var(--mono, monospace);
+  color: #64748b;
+}
+
+/* ==========================================================================
+   OLT Modular - Opción 3: Frontal Real Huawei/ZTE en Blanco
+   ========================================================================== */
+.mx-device-ports.olt-chassis-ports {
+  display: block;
+  grid-template-columns: none;
+  background: #ffffff;
+  padding: 4px;
+}
+.olt-white-chassis {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #ffffff;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.olt-ch-slots-col {
+  flex: 1;
+  min-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.olt-ch-slot-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.olt-ch-slot-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 10px;
+  background: #f0f9ff;
+  border-bottom: 1px solid #bae6fd;
+  font: 700 11px var(--mono, monospace);
+  color: #0369a1;
+}
+.olt-ch-slot-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px;
+  background: #ffffff;
+  overflow-x: auto;
+}
+.olt-ch-row {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.olt-ch-port {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1e293b;
+  min-width: 48px;
+  box-sizing: border-box;
+}
+.olt-ch-port:hover {
+  background: #f8fafc;
+  border-color: #94a3b8;
+  transform: translateY(-1px);
+}
+.olt-ch-port.is-linked {
+  border-color: #86efac;
+  background: #f0fdf4;
+  color: #166534;
+}
+.olt-ch-port.sfp {
+  border-color: #bfdbfe;
+}
+.olt-ch-port.sfp:hover {
+  border-color: #3b82f6;
+  background: #eff6ff;
+}
+.olt-ch-port.sfp.is-linked {
+  border-color: #60a5fa;
+  background: #eff6ff;
+  color: #1d4ed8;
+}
+.olt-ch-port.rj45 {
+  border-color: #e2e8f0;
+}
+.olt-ch-port.rj45:hover {
+  border-color: #64748b;
+  background: #f8fafc;
+}
+.olt-ch-port-lbl {
+  font-family: var(--mono, monospace);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.olt-ch-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  flex-shrink: 0;
+}
+.olt-ch-dot.on {
+  background: #22c55e;
+  box-shadow: 0 0 5px rgba(34, 197, 94, 0.6);
+}
+.olt-ch-empty {
+  font-size: 10px;
+  color: #94a3b8;
+  font-style: italic;
+  padding: 4px;
+}
+
+.olt-ch-ctrl-col {
+  width: 250px;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.olt-ch-ctrl-card {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+.olt-ch-ctrl-head {
+  padding: 5px 10px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  font: 700 11px var(--mono, monospace);
+  color: #475569;
+}
+.olt-ch-ctrl-body {
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: #ffffff;
+}
+.olt-ctrl-grp {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.olt-ctrl-title {
+  font-size: 9px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: #64748b;
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+.olt-ch-ctrl-ports {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* Opción C: Guía Pasahilos Lateral (Cable Manager) para OLT en Rack */
+.olt-wire-guide {
+  width: 70px;
+  background: #1e293b;
+  border-left: 2px solid #334155;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px;
+  flex-shrink: 0;
+  box-shadow: inset 2px 0 4px rgba(0,0,0,0.3);
+}
+.olt-guide-lbl {
+  font: 700 7px var(--mono, monospace);
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 6px;
+  text-align: center;
+}
+.olt-guide-channel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  align-items: center;
+}
+.olt-guide-slot {
+  display: block;
+  width: 75%;
+  height: 3px;
+  background: #334155;
+  border-radius: 2px;
+  border: 1px solid #475569;
+}
+
+.olt-slot-tray {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  margin-bottom: 4px;
+}
+.olt-slot-h {
+  font: 700 11px/1 var(--mono, monospace);
+  color: #0369a1;
+  min-width: 135px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.olt-slot-ports {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  overflow-x: auto;
+}
+.olt-bay-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: #ffffff;
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+}
+.olt-bay-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.olt-bay-num {
+  font: 700 8px/1 var(--mono, monospace);
+  color: #64748b;
 }

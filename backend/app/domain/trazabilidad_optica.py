@@ -59,6 +59,59 @@ def perdida_splitter(division: Optional[str]) -> float:
     return SPLITTER_LOSS.get(div, 10.70)
 
 
+def formato_splitter_label(d: FtthDispositivo, db: Optional[Session] = None, tipos_cache: Optional[Dict[int, Any]] = None) -> str:
+    """
+    Formato unificado y simplificado para splitters en la trazabilidad:
+    'Splitter: [Nombre] · [Ratio] · [Clase AF/AC] · [Etiqueta]'
+    """
+    props = d.propiedades if isinstance(d.propiedades, dict) else {}
+    clase = props.get("clase")
+    if not clase and d.tipo_id:
+        if tipos_cache is not None and d.tipo_id in tipos_cache:
+            t = tipos_cache[d.tipo_id]
+        elif db is not None:
+            t = db.get(FtthTipo, d.tipo_id) if hasattr(db, "get") else None
+        else:
+            t = None
+        if t and getattr(t, "propiedades", None) and isinstance(t.propiedades, dict):
+            clase = t.propiedades.get("clase")
+    if not clase:
+        clase = "AC" if props.get("cliente") else "AF"
+
+    ratio = d.division or props.get("relacion_division") or "1x8"
+    etq = props.get("etiqueta") or (props.get("etiquetas")[0] if isinstance(props.get("etiquetas"), list) and props.get("etiquetas") else None)
+
+    nom = (d.serie or f"Splitter #{d.id}").strip()
+    prefix = "" if nom.lower().startswith("splitter") else "Splitter: "
+    if prefix == "" and not nom.lower().startswith("splitter:"):
+        prefix = "Splitter: "
+        lbl = f"Splitter: {nom} · {ratio} · {str(clase).upper()}"
+    else:
+        lbl = f"{prefix}{nom} · {ratio} · {str(clase).upper()}"
+
+    if etq:
+        lbl += f" · {etq}"
+    return lbl
+
+
+def _nombre_contenedor(elem: Optional[FtthElemento]) -> Optional[str]:
+    """Obtiene la etiqueta del contenedor exterior (Caja NAP, Manga) para la traza."""
+    if not elem:
+        return None
+    cat = str(elem.categoria or "").lower().replace("_", "").replace("-", "").replace(" ", "")
+    props = elem.propiedades_instancia if isinstance(elem.propiedades_instancia, dict) else {}
+    num = props.get("numero") if props.get("numero") is not None else props.get("number")
+    nom = (props.get("nombre") or props.get("name") or "").strip()
+
+    if "cajanap" in cat or "nap" in cat or "caja" in cat:
+        etq = f"CAJA NAP #{num}" if num is not None else (nom or f"CAJA NAP #{elem.id}")
+        return f"{etq} ▼"
+    elif "manga" in cat:
+        etq = f"MANGA #{num}" if num is not None else (nom or f"MANGA #{elem.id}")
+        return f"{etq} ▼"
+    return None
+
+
 def trazar_hilo(db: Session, fibra_id: int, nodo_actual_id: int, visitados: Optional[Set[int]] = None) -> Optional[Dict[str, Any]]:
     """
     Rastrea hacia atrás de dónde proviene la luz de un hilo de fibra que llega a `nodo_actual_id`.
@@ -450,7 +503,12 @@ def trazar_continuidad_externa(db: Session, fibra_id: int, nodo_origen_id: int =
                 if puerto:
                     dev = db.get(FtthDispositivo, puerto.dispositivo_id)
                     dev_tipo = (dev.tipo or "").upper() if dev else "EQUIPO"
-                    pasos.append(f"Conexión en Nodo #{emp.nodo_id}: {dev_tipo} Puerto {puerto.puerto_no}")
+                    if "SPLITTER" in dev_tipo and dev:
+                        spl_lbl = formato_splitter_label(dev, db)
+                        if spl_lbl not in pasos:
+                            pasos.append(spl_lbl)
+                    else:
+                        pasos.append(f"Conexión en Nodo #{emp.nodo_id}: {dev_tipo} Puerto {puerto.puerto_no}")
 
                     # Si es Splitter IN -> OUTs o OUT -> IN
                     if "SPLITTER" in dev_tipo:
@@ -782,15 +840,79 @@ def trazar_luz_direccional(db: Session, fibra_id: Optional[int] = None,
                 "fibra_id": f.id,
             })
 
+    tipos_cache = {t.id: t for t in db.query(FtthTipo).all()}
+    puertos_con_empalme: Set[int] = set()
+    puertos_hacia_fibra: Set[int] = set()
+    for eid in emp_ids:
+        e = emp_por_id.get(eid)
+        if e:
+            if e.puerto_id:
+                puertos_con_empalme.add(e.puerto_id)
+                if (e.fibra_a_id and e.fibra_a_id > 0) or (e.fibra_b_id and e.fibra_b_id > 0):
+                    puertos_hacia_fibra.add(e.puerto_id)
+            props = e.propiedades if isinstance(e.propiedades, dict) else {}
+            pid_orig = props.get("puerto_origen_id") or (-e.fibra_a_id if (e.fibra_a_id and e.fibra_a_id < 0) else None)
+            pid_dest = props.get("puerto_destino_id") or (-e.fibra_b_id if (e.fibra_b_id and e.fibra_b_id < 0) else None)
+            if pid_orig:
+                puertos_con_empalme.add(int(pid_orig))
+                if (e.fibra_b_id and e.fibra_b_id > 0):
+                    puertos_hacia_fibra.add(int(pid_orig))
+            if pid_dest:
+                puertos_con_empalme.add(int(pid_dest))
+                if (e.fibra_a_id and e.fibra_a_id > 0):
+                    puertos_hacia_fibra.add(int(pid_dest))
+
     pasos: List[str] = []
+    splitters_vistos: Set[int] = set()
+    contenedores_vistos: Set[int] = set()
+    cache_elem: Dict[int, Any] = {}
+
     for vert in orden_visita:
         if vert[0] == "p":
             p = puertos.get(vert[1])
             d = disps.get(p.dispositivo_id) if p else None
+            d_tipo = str(d.tipo or "").upper() if d else ""
+
+            if "SPLITTER" in d_tipo and d:
+                # 0. Si el splitter está alojado en una Caja NAP o Manga, emitir la cabecera del contenedor antes
+                elem_id = d.elemento_id
+                if elem_id and elem_id not in contenedores_vistos:
+                    elem = cache_elem.get(elem_id)
+                    if elem is None:
+                        elem = db.get(FtthElemento, elem_id)
+                        cache_elem[elem_id] = elem
+                    c_header = _nombre_contenedor(elem)
+                    if c_header:
+                        contenedores_vistos.add(elem_id)
+                        if c_header not in pasos:
+                            pasos.append(c_header)
+
+                # 1. Registrar el splitter condensado (nombre · ratio · clase AF/AC · etiqueta)
+                if d.id not in splitters_vistos:
+                    splitters_vistos.add(d.id)
+                    desc_spl = formato_splitter_label(d, db, tipos_cache)
+                    if elem_id and elem_id in contenedores_vistos:
+                        desc_spl = f"↳ {desc_spl}"
+                    if desc_spl not in pasos:
+                        pasos.append(desc_spl)
+
+                p_dir = str(p.direccion or "").upper()
+                if p_dir == "OUT":
+                    # Si no tiene conexión activa downstream en la traza, omitir (no mostrar puertos vacíos)
+                    if p.id not in puertos_con_empalme:
+                        continue
+                    # Si conecta hacia un cable/fibra exterior, indicar el puerto OUT que alimenta dicho cable
+                    if p.id in puertos_hacia_fibra:
+                        p_desc = f"{d.serie or 'Splitter'} · Puerto OUT {p.puerto_no or p.etiqueta or ''}".strip()
+                        if elem_id and elem_id in contenedores_vistos:
+                            p_desc = f"↳ {p_desc}"
+                        if p_desc not in pasos:
+                            pasos.append(p_desc)
+                continue
+
             dev_nom = d.serie or (d.tipo or "Equipo").upper() if d else "Puerto"
             etq = (p.etiqueta or "").strip()
             if not etq:
-                d_tipo = str(d.tipo or "").upper() if d else ""
                 if "ODF" in d_tipo:
                     etq = f"P{p.puerto_no}" if p.puerto_no else f"P#{p.id}"
                 elif "SPLITTER" in d_tipo:

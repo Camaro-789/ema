@@ -29,6 +29,18 @@ DEFAULTS_ETIQUETAS = [
     ("OLT Central", "#14b8a6", "armarios"),
     ("Rack Primario", "#6366f1", "armarios"),
     ("HUB Distribución", "#f97316", "armarios"),
+    # OLTs
+    ("OLT Principal", "#14b8a6", "olts"),
+    ("GPON Core", "#0284c7", "olts"),
+    ("Distribución OLT", "#8b5cf6", "olts"),
+    # ODFs
+    ("ODF Feeder", "#0ea5e9", "odfs"),
+    ("ODF Distribución", "#10b981", "odfs"),
+    ("Troncal ODF", "#6366f1", "odfs"),
+    # Switches
+    ("Switch Agregación", "#3b82f6", "switches"),
+    ("Core Metro", "#f59e0b", "switches"),
+    ("Uplink 10G", "#ec4899", "switches"),
     # Postes
     ("Poste Madera", "#d97706", "postes"),
     ("Poste Concreto", "#64748b", "postes"),

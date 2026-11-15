@@ -873,7 +873,7 @@ const FTTHPopPapel = (() => {
             <b style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">▰ ${esc(cable.nombreVisible || cable.nombre)}</b>
             <div class="pop-paper-cable-actions" style="display:flex; gap:3px;">
               <button type="button" class="pop-paper-cable-action" data-edit-cable="${cable.id}" title="Propiedades de fibra" style="cursor:pointer; background:#1f2937; color:#fff; border:1px solid #64748b; padding:1px 5px; font-size:11px; border-radius:2px; line-height:1;">✎</button>
-              <button type="button" class="pop-paper-cable-action is-danger" data-delete-cable="${cable.id}" title="Quitar cable de este nodo (solo si no tiene conexiones activas)" style="cursor:pointer; background:#1f2937; color:#f87171; border:1px solid #ef4444; padding:1px 5px; font-size:11px; border-radius:2px; line-height:1;">×</button>
+              <button type="button" class="pop-paper-cable-action is-danger" data-delete-cable="${cable.id}" data-cable-key="${cKey}" data-cable-side="${side}" title="Quitar cable de este nodo (solo si no tiene conexiones activas)" style="cursor:pointer; background:#1f2937; color:#f87171; border:1px solid #ef4444; padding:1px 5px; font-size:11px; border-radius:2px; line-height:1;">×</button>
             </div>
           </div>
           <small>CABLE REAL · ${fibers.length} HILOS · ${side.toUpperCase()}</small>
@@ -1007,7 +1007,7 @@ const FTTHPopPapel = (() => {
     }));
     modal.querySelectorAll('[data-delete-cable]').forEach(button => button.addEventListener('click', event => {
       event.stopPropagation();
-      borrarCable(Number(button.dataset.deleteCable));
+      borrarCable(Number(button.dataset.deleteCable), button.dataset.cableSide, button.dataset.cableKey);
     }));
     modal.querySelectorAll('[data-port-type]').forEach(point => point.addEventListener('click', event => {
       event.stopPropagation();
@@ -1353,19 +1353,24 @@ const FTTHPopPapel = (() => {
     mostrarAviso('Diagrama auto-ordenado: entradas a la izquierda, splitters al centro y salidas a la derecha.', 'success');
   }
 
-  async function borrarCable(cableId) {
+  async function borrarCable(cableId, cableSide, cableKey) {
     if (!current || !current.id || !cableId) return;
     const cable = (nodeData && nodeData.cables || []).find(c => c.id === cableId);
     const nombreCable = cable ? (cable.nombre || `#${cableId}`) : `#${cableId}`;
+    const sideSuffix = cableSide ? ` (${cableSide.toUpperCase()})` : '';
     
-    // Verificar si el cable tiene hilos con empalmes activos en este nodo
-    const fibers = (nodeData && nodeData.fibras || []).filter(f => f.cable_id === cableId);
-    const fiberIds = new Set(fibers.map(f => f.id));
-    const conns = (nodeData && nodeData.empalmes || []).filter(e =>
-      fiberIds.has(e.fibra_a_id) || fiberIds.has(e.fibra_b_id)
-    );
+    // Verificar si esta tarjeta o lado del cable tiene empalmes activos en este nodo
+    const conns = (nodeData && nodeData.empalmes || []).filter(e => {
+      const matchA = e.fibra_a_id && (nodeData.hilos || []).some(h => 
+        Number(h.cable_id) === cableId && Number(h.fibra_id) === Number(e.fibra_a_id) && (!cableSide || h.lado === cableSide)
+      );
+      const matchB = e.fibra_b_id && (nodeData.hilos || []).some(h => 
+        Number(h.cable_id) === cableId && Number(h.fibra_id) === Number(e.fibra_b_id) && (!cableSide || h.lado === cableSide)
+      );
+      return matchA || matchB;
+    });
     if (conns.length > 0) {
-      alert(`⚠️ No se puede quitar el cable ${nombreCable}:
+      alert(`⚠️ No se puede quitar el cable ${nombreCable}${sideSuffix}:
 Tiene ${conns.length} conexión(es) o fusión(es) activa(s) en este nodo.
 Para proteger la red y evitar pérdida de trazabilidad, debe cortar primero todas sus fusiones antes de quitarlo.`);
       return;

@@ -1958,6 +1958,16 @@ const FTTHTipos = (() => {
       }
       hideForm();
       await renderTabla();
+
+      // Sincronización en vivo estilo OZmap (Flyweight / GPU):
+      // Si el mapa o las carpetas están abiertos, refrescan las etiquetas sin recargar la página
+      document.dispatchEvent(new CustomEvent('ftth-tipo-actualizado', { detail: { id, categoria: cfg.clave, payload } }));
+      if (window.FTTHMapa && typeof window.FTTHMapa.cargarTodosElementos === 'function') {
+        window.FTTHMapa.cargarTodosElementos().catch(e => console.warn('[tipos] sincronización de mapa:', e));
+      }
+      if (window.FTTHCarpetas && typeof window.FTTHCarpetas.loadCarpetas === 'function') {
+        window.FTTHCarpetas.loadCarpetas().catch(e => console.warn('[tipos] sincronización de carpetas:', e));
+      }
     } catch (err) {
       showToast('Error al guardar: ' + err.message, 'error');
     }

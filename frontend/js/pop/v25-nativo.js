@@ -74,6 +74,7 @@ export async function guardarLienzoServidor(armarioId, lienzo) {
 export function abrirArmarioNativo(armarioId, opciones = {}) {
   asegurarCssV25();
   currentArmarioId = armarioId;
+  window.currentArmarioId = armarioId;
 
   if (!modalNativo) {
     modalNativo = document.createElement('div');

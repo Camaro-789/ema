@@ -20,6 +20,52 @@ const FTTHLuzGlobal = (() => {
   let pulseTimer = null;
   let animProgress = 0;
 
+  function initDragAndResize(win) {
+    if (win.__dragInit) return;
+    win.__dragInit = true;
+
+    win.addEventListener('mousedown', (e) => {
+      const header = e.target.closest('.tw-h');
+      if (!header) return;
+      if (e.target.closest('button')) return; // No interferir con los botones
+
+      let isDragging = true;
+      const rect = win.getBoundingClientRect();
+      const initialLeft = rect.left;
+      const initialTop = rect.top;
+      const dragStartX = e.clientX;
+      const dragStartY = e.clientY;
+
+      // Fijar left/top explícitos para permitir mover libremente
+      win.style.left = `${initialLeft}px`;
+      win.style.top = `${initialTop}px`;
+      win.style.right = 'auto';
+      win.style.bottom = 'auto';
+
+      document.body.style.userSelect = 'none';
+
+      const onMouseMove = (ev) => {
+        if (!isDragging) return;
+        const dx = ev.clientX - dragStartX;
+        const dy = ev.clientY - dragStartY;
+        const newLeft = Math.max(5, Math.min(window.innerWidth - win.offsetWidth - 5, initialLeft + dx));
+        const newTop = Math.max(5, Math.min(window.innerHeight - win.offsetHeight - 5, initialTop + dy));
+        win.style.left = `${newLeft}px`;
+        win.style.top = `${newTop}px`;
+      };
+
+      const onMouseUp = () => {
+        isDragging = false;
+        document.body.style.userSelect = '';
+        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mouseup', onMouseUp);
+      };
+
+      window.addEventListener('mousemove', onMouseMove);
+      window.addEventListener('mouseup', onMouseUp);
+    });
+  }
+
   function ensureTorchWin() {
     let win = document.getElementById('torchWin');
     if (!win) {
@@ -28,6 +74,7 @@ const FTTHLuzGlobal = (() => {
       win.className = 'torch-win-floating hidden';
       document.body.appendChild(win);
     }
+    initDragAndResize(win);
     return win;
   }
 
@@ -40,17 +87,70 @@ const FTTHLuzGlobal = (() => {
       : 'Sin lectura dBm';
     const colorHex = datos.color || '#f59e0b';
 
-    const saltosHtml = (datos.items && datos.items.length)
-      ? datos.items.map((it, idx) => `
-          <div class="tw-step-item">
-            <span class="tw-step-num">${idx + 1}</span>
-            <span class="tw-step-name">${it.nombre || it.label || it}</span>
+    const rawItems = Array.isArray(datos.items) ? datos.items : [];
+    // Filtrar puertos OUT desconectados de splitters si vinieran de clientes antiguos
+    const items = rawItems.filter(it => {
+      const s = String(it && (it.nombre || it.label) ? (it.nombre || it.label) : it);
+      if (/splitter.*·\s*puerto\s*out\s*\d+$/i.test(s) && !s.includes('→') && !s.includes('➔') && !s.includes('<=>')) {
+        return false;
+      }
+      return true;
+    });
+
+    const saltosHtml = (items && items.length)
+      ? items.map((it, idx) => {
+          const rawName = String(it && (it.nombre || it.label) ? (it.nombre || it.label) : it);
+          const isNap = rawName.toUpperCase().includes('CAJA NAP') || rawName.toUpperCase().startsWith('NAP');
+          const isManga = rawName.toUpperCase().includes('MANGA');
+          const isSplitter = rawName.toLowerCase().includes('splitter');
+          const isIndented = rawName.startsWith('↳');
+          const isOlt = rawName.toLowerCase().startsWith('olt');
+          const isOdf = rawName.toLowerCase().includes('odf') || rawName.toLowerCase().startsWith('of');
+          const isCable = rawName.toLowerCase().includes('hilo') || rawName.toLowerCase().includes('cable') || rawName.toLowerCase().includes('troncal') || rawName.toLowerCase().includes('drop');
+
+          let iconHtml = '';
+          let rowStyle = '';
+          let numStyle = '';
+          let nameStyle = '';
+
+          if (isNap) {
+            iconHtml = '<span style="font-size:8.5px; background:#cffafe; color:#0e7490; border:1px solid #67e8f9; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;">NAP</span>';
+            rowStyle = 'background:#f0fdfa; border:1px solid #99f6e4; font-weight:700; color:#0f766e;';
+            numStyle = 'background:#0d9488;';
+            nameStyle = 'font-weight:800; color:#115e59; font-size:10.5px;';
+          } else if (isManga) {
+            iconHtml = '<span style="font-size:8.5px; background:#f3e8ff; color:#7e22ce; border:1px solid #d8b4fe; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;">MGA</span>';
+            rowStyle = 'background:#faf5ff; border:1px solid #e9d5ff; font-weight:700; color:#6b21a8;';
+            numStyle = 'background:#7e22ce;';
+            nameStyle = 'font-weight:800; color:#581c87; font-size:10.5px;';
+          } else if (isSplitter) {
+            iconHtml = '<span style="font-size:8.5px; background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;">SPL</span>';
+            rowStyle = isIndented
+              ? 'background:#f0fdf4; border:1px solid #bbf7d0; margin-left:10px;'
+              : 'background:#f0fdf4; border:1px solid #bbf7d0;';
+            numStyle = 'background:#16a34a;';
+            nameStyle = 'font-weight:700; color:#14532d;';
+          } else if (isOlt) {
+            iconHtml = '<span style="font-size:8.5px; background:#e0e7ff; color:#4338ca; border:1px solid #a5b4fc; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;">OLT</span>';
+          } else if (isOdf) {
+            iconHtml = '<span style="font-size:8.5px; background:#fef3c7; color:#b45309; border:1px solid #fde68a; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;">ODF</span>';
+          } else if (isCable) {
+            iconHtml = '<span style="font-size:8.5px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;">FIB</span>';
+          }
+
+          return `
+          <div class="tw-step-item" style="${rowStyle}">
+            <span class="tw-step-num" style="${numStyle}">${idx + 1}</span>
+            <span class="tw-step-name" style="${nameStyle}">
+              ${iconHtml}${rawName}
+            </span>
           </div>
-        `).join('')
+          `;
+        }).join('')
       : '<div class="tw-step-empty">Trazabilidad óptica directa</div>';
 
     win.innerHTML = `
-      <div class="tw-h" style="display:flex; align-items:center; gap:6px;">
+      <div class="tw-h" style="display:flex; align-items:center; gap:6px; cursor:move;">
         <div class="tw-ic"><span class="tw-arrow">${dirFlecha}</span></div>
         <b style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px;">TRAZABILIDAD EN CURSO · LINTERNA ${dirTexto}</b>
         <button type="button" class="tw-btn-detener" title="Detener el paso de luz" style="background:#ef4444; color:#ffffff; border:1px solid #b91c1c; border-radius:4px; font-weight:800; font-size:10px; padding:3px 9px; cursor:pointer; text-transform:uppercase; margin-left:6px; margin-right:4px; display:inline-flex; align-items:center; gap:4px; line-height:1.2; box-shadow:0 1px 3px rgba(0,0,0,0.25); flex-shrink:0;">■ DETENER LUZ</button>
@@ -73,6 +173,7 @@ const FTTHLuzGlobal = (() => {
           </div>
         </div>
       </div>
+      <div class="tw-resize-grip" title="Arrastrar para redimensionar" style="position:absolute; right:2px; bottom:2px; width:12px; height:12px; pointer-events:none; opacity:0.4; font-size:10px; line-height:10px; text-align:right;">◢</div>
     `;
 
     win.classList.remove('hidden');

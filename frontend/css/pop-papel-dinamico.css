@@ -903,7 +903,12 @@
   right: 18px;
   bottom: 18px;
   width: 320px;
-  max-width: 90vw;
+  min-width: 270px;
+  max-width: 95vw;
+  min-height: 220px;
+  max-height: 90vh;
+  resize: both;
+  overflow: hidden;
   z-index: 130000;
   background: #ffffff;
   border: 1px solid #000000;
@@ -914,7 +919,6 @@
   border-radius: 4px;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
   animation: torchWinPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   -webkit-user-select: none;
   user-select: none;
@@ -936,6 +940,8 @@
   padding: 8px 10px;
   background: #0f172a;
   color: #f8fafc;
+  cursor: move;
+  user-select: none;
 }
 
 #torchWin .tw-h b {
@@ -981,6 +987,9 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
 }
 
 #torchWin .tw-row-head {
@@ -1049,6 +1058,11 @@
   margin-top: 6px;
   border-top: 1px dashed #cbd5e1;
   padding-top: 6px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 #torchWin .tw-trajectory small {
@@ -1060,12 +1074,28 @@
 }
 
 #torchWin .tw-steps-list {
-  max-height: 220px;
+  flex: 1;
+  min-height: 80px;
+  max-height: none;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 3px;
   padding-right: 2px;
+}
+
+#torchWin .tw-resize-grip {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  width: 10px;
+  height: 10px;
+  pointer-events: none;
+  opacity: 0.45;
+  font-size: 9px;
+  line-height: 10px;
+  text-align: right;
+  color: #000;
 }
 #torchWin .tw-steps-list::-webkit-scrollbar {
   width: 5px;

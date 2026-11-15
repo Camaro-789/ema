@@ -54,6 +54,7 @@ class DispositivoNuevo(_Comando):
 class DispositivoCambio(_Comando):
     nombre: Optional[str] = None
     etiqueta: Optional[str] = None
+    etiquetas: Optional[List[str]] = None
     tipo_id: Optional[int] = None
     estado: Optional[str] = None
     perdida_db: Optional[float] = None
@@ -269,8 +270,10 @@ def diagrama(
             {"id": d.id, "tipo": d.tipo, "tipo_id": d.tipo_id, "nombre": d.serie,
              "division": d.division, "puertos_in": d.puertos_in, "puertos_out": d.puertos_out,
              "perdida_db": d.atenuacion_db, "estado": d.estado, "bandeja_id": d.bandeja_id,
+             "etiqueta": (d.propiedades or {}).get("etiqueta") or (((d.propiedades or {}).get("etiquetas") or [""])[0]),
+             "etiquetas": (d.propiedades or {}).get("etiquetas") or ([(d.propiedades or {}).get("etiqueta")] if (d.propiedades or {}).get("etiqueta") else []),
              "tamano": int(((db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == d.tipo_id).first().propiedades if d.tipo_id and db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == d.tipo_id).first() else {}).get("tamano")) or (2 if d.tipo == "olt" and ((db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == d.tipo_id).first().propiedades if d.tipo_id and db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == d.tipo_id).first() else {}).get("formato")) == "modular" else 1)),
-             "propiedades": dict((db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == d.tipo_id).first().propiedades if d.tipo_id and db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == d.tipo_id).first() else {}) or {}),
+             "propiedades": {**dict((db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == d.tipo_id).first().propiedades if d.tipo_id and db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == d.tipo_id).first() else {}) or {}), **dict(d.propiedades or {})},
              "posicion": posiciones.get(d.id)} for d in dispositivos
         ],
         "puertos": [
