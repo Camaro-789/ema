@@ -41,7 +41,10 @@ def test_js_modulo_sin_errores_de_sintaxis(ruta):
 
 
 def test_script_inline_de_pop_gestor_v25():
-    html = (FRONTEND / "pop_gestor_v25.html").read_text(encoding="utf-8")
+    plantilla = FRONTEND / "pop_gestor_v25.html"
+    if not plantilla.exists():
+        pytest.skip("pop_gestor_v25.html retirado en favor del motor nativo v25")
+    html = plantilla.read_text(encoding="utf-8")
     codigo = re.search(r"<script>([\s\S]*?)</script>", html).group(1)
     tmp = Path(tempfile.mkdtemp()) / "v25_inline.js"
     tmp.write_text(codigo, encoding="utf-8")

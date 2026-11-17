@@ -259,29 +259,10 @@ const FTTHPopPapel = (() => {
     const esArmario = String(current && current.categoria || '').toLowerCase() === 'armario';
     if (soloPanelDinamico) activeTab = 'dyn';
     if (esArmario) {
-      root.innerHTML = `
-        <div class="pop-paper-v25-host" role="dialog" aria-modal="true" aria-label="POP HTML v25">
-          <button type="button" class="pop-paper-v25-props" id="pop-v25-host-props" style="position:absolute;top:10px;right:224px;z-index:100;height:30px;padding:0 14px;background:#0284c7;color:#fff;border:1px solid #0284c7;font-weight:700;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;letter-spacing:0.04em;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,0.2);" title="Propiedades del POP / Armario">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg>
-            PROPIEDADES POP
-          </button>
-          <button type="button" class="pop-paper-v25-save" id="pop-v25-host-save" style="position:absolute;top:10px;right:96px;z-index:100;height:30px;padding:0 14px;background:#16a34a;color:#fff;border:1px solid #15803d;font-weight:700;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;letter-spacing:0.04em;">💾 GUARDAR</button>
-          <button type="button" class="pop-paper-v25-close" data-action="close">CERRAR</button>
-          <iframe class="pop-paper-v25-frame" src="pop_gestor_v25.html?armario=${encodeURIComponent(current.id)}&_v=${Date.now()}" title="POP gestor v25"></iframe>
-        </div>`;
-      root.querySelector('#pop-v25-host-props')?.addEventListener('click', () => {
-        if (window.FTTHArmarioPropsModal) {
-          window.FTTHArmarioPropsModal.abrir(current.id);
-        }
-      });
-      root.querySelector('#pop-v25-host-save')?.addEventListener('click', () => {
-        const frame = root.querySelector('.pop-paper-v25-frame');
-        if (frame && frame.contentWindow) {
-          frame.contentWindow.postMessage({ source: 'mapolt-pop-v25-parent', type: 'trigger-save' }, window.location.origin);
-        }
-      });
-      root.querySelector('[data-action="close"]').addEventListener('click', cerrar);
-      conectarV25(root.querySelector('.pop-paper-v25-frame'));
+      cerrar();
+      if (window.abrirPopNativo) {
+        return window.abrirPopNativo(current.id, { categoria: 'armario', nodo: current });
+      }
       return;
     }
     function conectarV25(frame) {

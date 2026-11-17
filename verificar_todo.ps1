@@ -95,7 +95,7 @@ foreach ($t in $pruebasPy) {
 
 # ── 3b. Reglas del proyecto (no tocan la base de datos) ──────────────────────
 Titulo 'Reglas del proyecto'
-$pruebasReglas = @('prueba_plantilla_v25.py')
+$pruebasReglas = @()
 foreach ($t in $pruebasReglas) {
     $ruta = Join-Path $backend (Join-Path 'scripts' $t)
     if (-not (Test-Path $ruta)) { Write-Host "  [--]  $t (no existe, se omite)" -ForegroundColor DarkGray; continue }
