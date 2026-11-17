@@ -1227,3 +1227,328 @@
   opacity: 0.45 !important;
 }
 
+
+
+/* ── ESTILO VISUAL OZMAP V6 (Piloto Caja NAP 16P #40 y expansible por fases) ── */
+#pop-papel-modal .oz-v6-cable,
+#pop-papel-modal .oz-v6-splitter {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  width: auto !important;
+  padding: 0 !important;
+  z-index: 4;
+}
+
+#pop-papel-modal .oz-v6-cable.tlit,
+#pop-papel-modal .oz-v6-splitter.tlit {
+  box-shadow: none !important;
+}
+
+#pop-papel-modal .oz-v6-cable-unit {
+  display: flex;
+  align-items: stretch;
+  margin-bottom: 8px;
+}
+
+/* Cuerpo del cable reducido un 40% y con la misma fuente que debajo de los splitters */
+#pop-papel-modal .oz-v6-sheath {
+  width: 88px;
+  min-height: 18px;
+  background: linear-gradient(180deg, rgba(226, 232, 240, 0.58) 0%, rgba(255, 255, 255, 0.82) 24%, rgba(241, 245, 249, 0.74) 80%, rgba(203, 213, 225, 0.62) 100%);
+  border-top: 1px solid #94a3b8;
+  border-bottom: 1px solid #94a3b8;
+  display: flex;
+  align-items: flex-start;
+  padding: 2px 6px;
+  transition: border-color 0.15s ease;
+}
+
+#pop-papel-modal .oz-v6-sheath.is-left {
+  border-left: 1.2px solid #64748b;
+  border-top-left-radius: 5px;
+  border-bottom-left-radius: 5px;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+#pop-papel-modal .oz-v6-sheath.is-right {
+  border-right: 1.2px solid #64748b;
+  border-top-right-radius: 5px;
+  border-bottom-right-radius: 5px;
+  justify-content: flex-start;
+  text-align: left;
+}
+
+#pop-papel-modal .oz-v6-cable:hover .oz-v6-sheath {
+  border-color: #2563eb;
+}
+
+#pop-papel-modal .oz-v6-sheath-text {
+  cursor: pointer;
+}
+
+#pop-papel-modal .oz-v6-sheath-text b {
+  display: block;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #1d1d1f;
+  line-height: 1.15;
+}
+
+#pop-papel-modal .oz-v6-sheath-text small {
+  display: block;
+  font-family: inherit;
+  font-size: 8.5px;
+  color: #64748b;
+  margin-top: 1px;
+}
+
+/* Barra vertical continua del color del buffer (-40%) */
+#pop-papel-modal .oz-v6-buffer-bar {
+  width: 4.5px;
+  border: 1px solid #111111;
+  flex-shrink: 0;
+}
+
+/* Columna de hilos 1..12 (-40% más pequeños, sin letras de colores) */
+#pop-papel-modal .oz-v6-strands-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1px 0;
+}
+
+#pop-papel-modal .pop-paper-cable-row.oz-v6-strand-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0 !important;
+  min-height: 8.5px !important;
+  height: 8.5px !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+}
+
+#pop-papel-modal .oz-v6-dotted {
+  width: 13px;
+  height: 0;
+  border-top: 1.8px dashed #009fe3;
+  display: inline-block;
+}
+
+#pop-papel-modal .oz-v6-strand-port {
+  position: relative;
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50% !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  font-size: 5.5px !important;
+  font-weight: 800 !important;
+  line-height: 1;
+  cursor: crosshair;
+  flex-shrink: 0;
+}
+
+#pop-papel-modal .oz-v6-strand-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-top: 1.8px solid transparent;
+  border-bottom: 1.8px solid transparent;
+  pointer-events: none;
+}
+
+#pop-papel-modal .oz-v6-strand-arrow.is-left {
+  right: -3px;
+  border-left: 2.5px solid #1e293b;
+}
+
+#pop-papel-modal .oz-v6-strand-arrow.is-right {
+  left: -3px;
+  border-right: 2.5px solid #1e293b;
+}
+
+/* Splitter triangular con línea negra y puertos OUT sin color */
+#pop-papel-modal .oz-v6-splitter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+#pop-papel-modal .oz-v6-spl-poly,
+#pop-papel-modal .oz-v6-splitter:hover .oz-v6-spl-poly,
+#pop-papel-modal .oz-v6-spl-poly.is-lit {
+  fill: rgba(255, 255, 255, 0.62);
+  stroke: #000000 !important;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+#pop-papel-modal .oz-v6-spl-out,
+#pop-papel-modal .oz-v6-spl-out.is-torched-port {
+  background: #ffffff !important;
+  border-color: #000000 !important;
+  box-shadow: none !important;
+}
+
+#pop-papel-modal .oz-v6-spl-caption {
+  margin-top: 4px;
+  text-align: center;
+  cursor: pointer;
+}
+
+#pop-papel-modal .oz-v6-spl-caption b {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: #1d1d1f;
+  line-height: 1.15;
+}
+
+#pop-papel-modal .oz-v6-spl-caption small {
+  display: block;
+  font-size: 9px;
+  color: #64748b;
+}
+
+#pop-papel-modal .oz-v6-tags {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+#pop-papel-modal .oz-v6-tag {
+  background: #e0f2fe;
+  color: #0369a1;
+  border: 1px solid #7dd3fc;
+  border-radius: 3px;
+  padding: 0 4px;
+  font-size: 7.5px;
+  font-weight: 700;
+}
+
+/* Cápsula FUS en líneas de fusión */
+#pop-papel-modal .pop-paper-connections .oz-v6-fus-badge {
+  pointer-events: all;
+  cursor: grab;
+}
+
+#pop-papel-modal .pop-paper-connections .oz-v6-fus-badge:hover rect {
+  stroke: #007aff;
+  stroke-width: 1.6;
+}
+
+/* Tooltip minimalista blanco con sombrita pequeña negra */
+.oz-v6-tooltip {
+  position: fixed;
+  pointer-events: none;
+  background: #ffffff;
+  color: #1d1d1f;
+  border: 1px solid #e5e5ea;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font: 600 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.06);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.1s ease;
+  z-index: 230000;
+  white-space: nowrap;
+}
+
+.oz-v6-tooltip.visible {
+  opacity: 1;
+  visibility: visible;
+}
+
+.oz-v6-tooltip .oz-tip-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid #94a3b8;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+/* Menú contextual minimalista blanco con sombrita pequeña negra */
+.oz-v6-ctx-menu {
+  position: fixed;
+  z-index: 225000;
+  min-width: 195px;
+  background: #ffffff;
+  border: 1px solid #e5e5ea;
+  border-radius: 9px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06);
+  padding: 5px;
+  font: 500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #1d1d1f;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.1s ease;
+}
+
+.oz-v6-ctx-menu.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.oz-v6-ctx-menu .oz-ctx-head {
+  padding: 6px 10px 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #6e6e73;
+  border-bottom: 1px solid #f0f0f2;
+  margin-bottom: 3px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.oz-v6-ctx-menu .oz-ctx-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #1d1d1f;
+  font-weight: 500;
+}
+
+.oz-v6-ctx-menu .oz-ctx-item:hover {
+  background: #f0f0f2;
+}
+
+.oz-v6-ctx-menu .oz-ctx-item.is-danger {
+  color: #d70015;
+}
+
+.oz-v6-ctx-menu .oz-ctx-item.is-danger:hover {
+  background: #fff2f2;
+}
+
+/* Buffer colapsado: conserva los puertos montados en la boca del buffer para no perder líneas de fusión */
+#pop-papel-modal .oz-v6-strands-col.is-collapsed {
+  height: 18px !important;
+  overflow: hidden !important;
+  justify-content: center !important;
+  position: relative;
+}
+#pop-papel-modal .oz-v6-strands-col.is-collapsed .oz-v6-strand-row {
+  position: absolute !important;
+  top: 5px !important;
+  left: 0 !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}

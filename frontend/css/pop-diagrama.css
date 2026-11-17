@@ -973,3 +973,332 @@ body.torchlock .conn:not(.lit){opacity:.25}
   font: 700 8px/1 var(--mono, monospace);
   color: #64748b;
 }
+
+/* ── ESTILO OZMAP V6 EN PAPEL DINÁMICO DEL ARMARIO / POP (Cables, Splitters, OLT, ODF, Switch) ── */
+.dnode.oz-dyn-cable,
+.dnode.oz-dyn-splitter,
+.dnode.oz-dyn-odf,
+.dnode.oz-dyn-olt,
+.dnode.oz-dyn-switch {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  width: auto !important;
+  padding: 0 !important;
+}
+.dnode.oz-dyn-odf,
+.dnode.oz-dyn-olt,
+.dnode.oz-dyn-switch {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.oz-dyn-cable-unit {
+  display: flex;
+  align-items: stretch;
+  margin-bottom: 8px;
+}
+.oz-dyn-sheath {
+  width: 88px;
+  min-height: 18px;
+  background: linear-gradient(180deg, rgba(226, 232, 240, 0.58) 0%, rgba(255, 255, 255, 0.82) 24%, rgba(241, 245, 249, 0.74) 80%, rgba(203, 213, 225, 0.62) 100%);
+  border-top: 1px solid #94a3b8;
+  border-bottom: 1px solid #94a3b8;
+  display: flex;
+  align-items: flex-start;
+  padding: 2px 6px;
+}
+.oz-dyn-sheath.is-left {
+  border-left: 1.2px solid #64748b;
+  border-top-left-radius: 5px;
+  border-bottom-left-radius: 5px;
+  justify-content: flex-end;
+  text-align: right;
+}
+.oz-dyn-sheath.is-right {
+  border-right: 1.2px solid #64748b;
+  border-top-right-radius: 5px;
+  border-bottom-right-radius: 5px;
+  justify-content: flex-start;
+  text-align: left;
+}
+.oz-dyn-sheath-text b {
+  display: block;
+  font-family: inherit;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #1d1d1f;
+  line-height: 1.15;
+}
+.oz-dyn-sheath-text small {
+  display: block;
+  font-family: inherit;
+  font-size: 8.5px;
+  color: #64748b;
+  margin-top: 1px;
+}
+.oz-dyn-buffer-bar {
+  width: 4.5px;
+  border: 1px solid #111111;
+  flex-shrink: 0;
+}
+.oz-dyn-strands-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 1px 0;
+}
+.drow.oz-dyn-strand-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 0 !important;
+  min-height: 8.5px !important;
+  height: 8.5px !important;
+  padding: 0 !important;
+  border: none !important;
+  background: transparent !important;
+}
+.oz-dyn-dotted {
+  width: 13px;
+  height: 0;
+  border-top: 1.8px dashed #009fe3;
+  display: inline-block;
+}
+.dport.oz-dyn-strand-port {
+  position: relative !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  transform: none !important;
+  width: 8px !important;
+  height: 8px !important;
+  border-radius: 50% !important;
+  border: 1.2px solid #000 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  font-size: 5.5px !important;
+  font-weight: 800 !important;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.oz-dyn-strand-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 0;
+  height: 0;
+  border-top: 1.8px solid transparent;
+  border-bottom: 1.8px solid transparent;
+  pointer-events: none;
+}
+.oz-dyn-strand-arrow.is-left {
+  right: -3px;
+  border-left: 2.5px solid #1e293b;
+}
+.oz-dyn-strand-arrow.is-right {
+  left: -3px;
+  border-right: 2.5px solid #1e293b;
+}
+.dnode.oz-dyn-splitter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.oz-dyn-spl-poly {
+  fill: rgba(255, 255, 255, 0.62);
+  stroke: #000000 !important;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+.dport.oz-dyn-spl-in,
+.dport.oz-dyn-spl-out {
+  position: absolute !important;
+  width: 8px !important;
+  height: 8px !important;
+  box-sizing: border-box !important;
+  border-radius: 0px !important;
+  background: #ffffff !important;
+  border: 1.5px solid #000000 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  right: auto !important;
+  z-index: 12 !important;
+}
+.oz-dyn-spl-caption {
+  margin-top: 4px;
+  text-align: center;
+}
+.oz-dyn-spl-caption b {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  color: #1d1d1f;
+  line-height: 1.15;
+}
+.oz-dyn-spl-caption small {
+  display: block;
+  font-size: 9px;
+  color: #64748b;
+}
+.oz-dyn-acts {
+  display: inline-flex;
+  gap: 2px;
+  margin-top: 2px;
+}
+.oz-dyn-acts button {
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #1d1d1f;
+  font-size: 8.5px;
+  padding: 0 4px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.oz-dyn-tooltip {
+  position: fixed;
+  pointer-events: none;
+  background: #ffffff;
+  color: #1d1d1f;
+  border: 1px solid #e5e5ea;
+  border-radius: 8px;
+  padding: 5px 10px;
+  font: 600 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14), 0 1px 4px rgba(0, 0, 0, 0.06);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.1s ease;
+  z-index: 230000;
+  white-space: nowrap;
+}
+.oz-dyn-tooltip.visible {
+  opacity: 1;
+  visibility: visible;
+}
+.oz-dyn-tooltip .oz-tip-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1px solid #94a3b8;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+.dport.oz-dyn-odf-port,
+.dport.oz-dyn-olt-port {
+  position: absolute !important;
+  width: 8px !important;
+  height: 8px !important;
+  box-sizing: border-box !important;
+  border-radius: 0px !important;
+  background: #ffffff !important;
+  border: 1.5px solid #000000 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  transform: none !important;
+  right: auto !important;
+  z-index: 12 !important;
+}
+.dport.oz-dyn-odf-port.tlit,
+.dport.oz-dyn-olt-port.tlit,
+.dport.oz-dyn-spl-in.tlit,
+.dport.oz-dyn-spl-out.tlit,
+.dport.oz-dyn-strand-port.tlit {
+  background: #fef08a !important;
+  border-color: #d97706 !important;
+  box-shadow: 0 0 6px #f59e0b !important;
+  color: #111111 !important;
+}
+.oz-dyn-slot-hit {
+  cursor: pointer;
+}
+.oz-dyn-slot-hit:hover rect {
+  fill: #e2e8f0;
+}
+.oz-dyn-slot-edit-btn {
+  position: absolute;
+  width: 13px;
+  height: 11px;
+  border: none;
+  background: transparent;
+  color: #0284c7;
+  font-size: 8.5px;
+  line-height: 1;
+  padding: 0;
+  cursor: pointer;
+  z-index: 15;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.oz-dyn-slot-edit-btn:hover {
+  color: #0369a1;
+  transform: scale(1.15);
+}
+#lineMenu,
+#cableConnMenu,
+#ozDynNodeMenu {
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.16) !important;
+}
+#ozDynNodeMenu {
+  position: fixed;
+  z-index: 130080;
+  padding: 8px;
+  min-width: 196px;
+  font-size: 11px;
+}
+#ozDynNodeMenu .oz-ctx-hdr {
+  font-weight: 700;
+  font-size: 10.5px;
+  color: #0f172a;
+  padding: 2px 4px 6px;
+  border-bottom: 1px solid #e2e8f0;
+  margin-bottom: 5px;
+}
+#ozDynNodeMenu button {
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border: none;
+  background: transparent;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#ozDynNodeMenu button:hover {
+  background: #f1f5f9;
+}
+#ozDynNodeMenu button.danger {
+  color: #dc2626;
+}
+#ozDynNodeMenu button.danger:hover {
+  background: #fef2f2;
+}
+#btnDynCutMode.on {
+  background: #dc2626 !important;
+  color: #ffffff !important;
+  border-color: #b91c1c !important;
+}
+body.dyn-cutting #dynWorld,
+body.dyn-cutting #dynWorld * {
+  cursor: crosshair !important;
+}
+body.dyn-cutting g.conn:hover path.core {
+  stroke: #dc2626 !important;
+  stroke-width: 4.2px !important;
+}
+#tRack,
+#viewRack,
+#leftPanel {
+  display: none !important;
+}
