@@ -24,7 +24,7 @@ const CABLE_SIZES=[4,8,12,16,24,48,96];
 
 let cabinets=[{id:'g1',nombre:'Gabinete 1',tipo:'Rack de piso 19"',u:12}];
 
-let cables=[{id:'C-GEN',nombre:'C-GEN_1X16',hilos:16,cabId:'g1',sub:'Loose 1 · entrada calle'}];
+let cables=[];
 
 let currentCabId='g1',currentCableId='C-GEN',matrixCab='all',dynCab='all';
 
@@ -36,15 +36,7 @@ const PORT_BG={OLT:'#d9f2e4',SWITCH:'#d6ebfb',SPLITTER:'#fde9c4',ODF:'#e3ecff'};
 
 
 
-let equipmentData=[
-
- {id:1,tipo:'OLT',nombre:'OLT 1 (Huawei)',tamano:2},
-
- {id:2,tipo:'ODF',nombre:'ODF 1 (Patch 16P)',tamano:1,faceBExpanded:true},
-
- {id:3,tipo:'SWITCH',nombre:'Switch Core',tamano:1},
-
- {id:4,tipo:'SPLITTER',nombre:'Splitter 1x16',tamano:1}];
+let equipmentData=[];
 
 equipmentData.forEach(e=>{e.cabId='g1';e.etiqueta='';e.estado='Implementado';});
 
@@ -91,26 +83,68 @@ function getEqTags(e){
 }
 
 
-function getTagColor(name) {
+let _mapaColoresEtiquetas = new Map();
+window._mapaColoresEtiquetas = _mapaColoresEtiquetas;
+
+function registrarColorEtiqueta(nombre, color) {
+  if (!nombre || !color) return;
+  _mapaColoresEtiquetas.set(String(nombre).trim().toLowerCase(), color);
+}
+window.registrarColorEtiqueta = registrarColorEtiqueta;
+
+async function cargarCatalogoEtiquetasEngine() {
   try {
-    const list = window._catalogoEtiquetas || (window.parent && window.parent._catalogoEtiquetas);
-    if (Array.isArray(list)) {
-      const f = list.find(x => (x.nombre||'').toLowerCase() === (name||'').toLowerCase());
-      if (f && f.color) return f.color;
+    const pid = window.currentProjectId || 1;
+    const res = await fetch(`/api/etiquetas?proyecto_id=${pid}`);
+    if (res.ok) {
+      const list = await res.json();
+      window._catalogoEtiquetas = list;
+      if (window.parent) window.parent._catalogoEtiquetas = list;
+      list.forEach(e => {
+        if (e.nombre && e.color) {
+          _mapaColoresEtiquetas.set(String(e.nombre).trim().toLowerCase(), e.color);
+        }
+      });
+      if (typeof updateUI === 'function') updateUI();
     }
   } catch (_) {}
+}
+
+function getTagColor(name, entity) {
+  if (!name) return '#0284c7';
+  const norm = String(name).trim().toLowerCase();
+  if (entity) {
+    if (entity.etiquetas_colores && entity.etiquetas_colores[name]) return entity.etiquetas_colores[name];
+    if (entity.etiquetas_colores && entity.etiquetas_colores[norm]) return entity.etiquetas_colores[norm];
+    if (entity.cable_tipo && entity.cable_tipo.etiquetas_colores && entity.cable_tipo.etiquetas_colores[name]) return entity.cable_tipo.etiquetas_colores[name];
+    if (entity.cable_tipo && entity.cable_tipo.etiquetas_colores && entity.cable_tipo.etiquetas_colores[norm]) return entity.cable_tipo.etiquetas_colores[norm];
+    if (entity.propiedades && entity.propiedades.etiquetas_colores && entity.propiedades.etiquetas_colores[name]) return entity.propiedades.etiquetas_colores[name];
+  }
+  if (_mapaColoresEtiquetas && _mapaColoresEtiquetas.has(norm)) {
+    return _mapaColoresEtiquetas.get(norm);
+  }
+  const list = window._catalogoEtiquetas || (window.parent && window.parent._catalogoEtiquetas);
+  if (Array.isArray(list)) {
+    const f = list.find(x => (x.nombre || '').trim().toLowerCase() === norm);
+    if (f && f.color) {
+      if (_mapaColoresEtiquetas) _mapaColoresEtiquetas.set(norm, f.color);
+      return f.color;
+    }
+  }
+  if (_mapaColoresEtiquetas && _mapaColoresEtiquetas.size === 0 && !window.__cargandoEtiquetasEngine) {
+    window.__cargandoEtiquetasEngine = true;
+    cargarCatalogoEtiquetasEngine().finally(() => { window.__cargandoEtiquetasEngine = false; });
+  }
   return '#0284c7';
 }
 
 function eqTagsHtml(e){
-
-
   const tags = getEqTags(e);
-
   if(!tags.length) return '';
-
-  return tags.map(t => `<span class="eqtag" title="Etiqueta: ${escapeMatrixText(t)}" style="display:inline-flex;align-items:center;gap:4px;background:#ffffff;border:1px solid #cbd5e1;padding:1.5px 6px;border-radius:4px;margin:1px;"><span style="width:6.5px;height:6.5px;border-radius:50%;background:#0284c7;display:inline-block;flex-shrink:0;"></span><span style="color:#0f172a;font-size:9px;font-weight:700;">${escapeMatrixText(t)}</span></span>`).join('');
-
+  return tags.map(t => {
+    const col = getTagColor(t, e);
+    return `<span class="eqtag" title="Etiqueta: ${escapeMatrixText(t)}" style="display:inline-flex;align-items:center;gap:4.5px;background:#ffffff;border:1px solid #cbd5e1;padding:2px 7px;border-radius:6px;margin:1px;box-shadow:0 1px 2px rgba(0,0,0,0.05);"><span style="width:7px;height:7px;border-radius:50%;background:${col};display:inline-block;flex-shrink:0;"></span><span style="color:#0f172a;font-size:9.5px;font-weight:700;">${escapeMatrixText(t)}</span></span>`;
+  }).join('');
 }
 
 const eqBadges=e=>`${eqTagsHtml(e)}<span class="est e-${(e.estado||'Implementado').replace(/\s/g,'')}">${escapeMatrixText(e.estado||'Implementado')}</span>`;
@@ -142,6 +176,7 @@ const eqOf=ep=>equipmentData.find(e=>String(e.id)===String(ep.eqId));
 const cableById=id=>cables.find(c=>String(c.id)===String(id));
 window.cableById=cableById;
 try { Object.defineProperty(window, 'cables', { get: () => cables, set: (v) => { cables = v; }, configurable: true }); } catch(_) { window.cables = cables; }
+try { Object.defineProperty(window, 'equipmentData', { get: () => equipmentData, set: (v) => { equipmentData = v; }, configurable: true }); } catch(_) { window.equipmentData = equipmentData; }
 window.cableById = cableById;
 window.updateUI = updateUI;
 window.updateUI=updateUI;

@@ -275,7 +275,7 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
   if (!motorInyectado) {
     const s = document.createElement('script');
     s.id = 'pop-v25-native-engine-script';
-    s.src = 'js/pop/v25-nativo-engine.js?v=202611162010';
+    s.src = 'js/pop/v25-nativo-engine.js?v=202611162145';
     document.body.appendChild(s);
     motorInyectado = true;
   } else {
