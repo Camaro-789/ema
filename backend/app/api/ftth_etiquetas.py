@@ -3,7 +3,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models.ftth_models import FtthEtiqueta
+from sqlalchemy.orm.attributes import flag_modified
+from app.models.ftth_models import FtthEtiqueta, FtthElemento
+from app.models.ftth_logica import FtthDispositivo
 
 router = APIRouter(prefix="/api/etiquetas", tags=["ftth-etiquetas"])
 
@@ -169,14 +171,99 @@ def actualizar_etiqueta(etiqueta_id: int, payload: EtiquetaUpdate, db: Session =
     e = db.query(FtthEtiqueta).filter(FtthEtiqueta.id == etiqueta_id).first()
     if not e:
         raise HTTPException(404, "Etiqueta no encontrada")
+    
+    nombre_anterior = e.nombre
+    color_anterior = e.color or "#0284c7"
+    
+    nombre_cambio = False
+    color_cambio = False
+    nuevo_nombre = nombre_anterior
+    nuevo_color = color_anterior
+
     if payload.nombre is not None:
         nom = payload.nombre.strip()
-        if nom:
+        if nom and nom != nombre_anterior:
+            nuevo_nombre = nom
             e.nombre = nom
-    if payload.color is not None:
+            nombre_cambio = True
+
+    if payload.color is not None and payload.color != color_anterior:
+        nuevo_color = payload.color
         e.color = payload.color
+        color_cambio = True
+
     if payload.grupo is not None:
         e.grupo = payload.grupo.lower().strip()
+
+    elementos_afectados = 0
+    dispositivos_afectados = 0
+
+    if nombre_cambio or color_cambio:
+        pid = e.proyecto_id
+        # 1. Propagación en cascada en FtthElemento (cables, cajas, armarios, etc.)
+        elementos = db.query(FtthElemento).filter(FtthElemento.proyecto_id == pid).all()
+        for elem in elementos:
+            props = dict(elem.propiedades_instancia or {})
+            modificado = False
+
+            etiquetas_arr = list(props.get("etiquetas") or [])
+            if nombre_cambio and nombre_anterior in etiquetas_arr:
+                etiquetas_arr = [nuevo_nombre if t == nombre_anterior else t for t in etiquetas_arr]
+                props["etiquetas"] = etiquetas_arr
+                modificado = True
+
+            if nombre_cambio and props.get("etiqueta") == nombre_anterior:
+                props["etiqueta"] = nuevo_nombre
+                modificado = True
+
+            colores_map = dict(props.get("etiquetas_colores") or {})
+            if nombre_anterior in colores_map:
+                del colores_map[nombre_anterior]
+                colores_map[nuevo_nombre] = nuevo_color
+                props["etiquetas_colores"] = colores_map
+                modificado = True
+            elif nuevo_nombre in etiquetas_arr:
+                colores_map[nuevo_nombre] = nuevo_color
+                props["etiquetas_colores"] = colores_map
+                modificado = True
+
+            if modificado:
+                elem.propiedades_instancia = props
+                flag_modified(elem, "propiedades_instancia")
+                elementos_afectados += 1
+
+        # 2. Propagación en cascada en FtthDispositivo (splitters, ODFs, OLTs, etc.)
+        dispositivos = db.query(FtthDispositivo).filter(FtthDispositivo.proyecto_id == pid).all()
+        for disp in dispositivos:
+            props = dict(disp.propiedades or {})
+            modificado = False
+
+            etiquetas_arr = list(props.get("etiquetas") or [])
+            if nombre_cambio and nombre_anterior in etiquetas_arr:
+                etiquetas_arr = [nuevo_nombre if t == nombre_anterior else t for t in etiquetas_arr]
+                props["etiquetas"] = etiquetas_arr
+                modificado = True
+
+            if nombre_cambio and props.get("etiqueta") == nombre_anterior:
+                props["etiqueta"] = nuevo_nombre
+                modificado = True
+
+            colores_map = dict(props.get("etiquetas_colores") or {})
+            if nombre_anterior in colores_map:
+                del colores_map[nombre_anterior]
+                colores_map[nuevo_nombre] = nuevo_color
+                props["etiquetas_colores"] = colores_map
+                modificado = True
+            elif nuevo_nombre in etiquetas_arr:
+                colores_map[nuevo_nombre] = nuevo_color
+                props["etiquetas_colores"] = colores_map
+                modificado = True
+
+            if modificado:
+                disp.propiedades = props
+                flag_modified(disp, "propiedades")
+                dispositivos_afectados += 1
+
     db.commit()
     db.refresh(e)
     return {
@@ -185,7 +272,9 @@ def actualizar_etiqueta(etiqueta_id: int, payload: EtiquetaUpdate, db: Session =
         "grupo": e.grupo,
         "nombre": e.nombre,
         "color": e.color or "#0284c7",
-        "creado_en": str(e.creado_en) if e.creado_en else None
+        "creado_en": str(e.creado_en) if e.creado_en else None,
+        "elementos_actualizados": elementos_afectados,
+        "dispositivos_actualizados": dispositivos_afectados
     }
 
 @router.delete("/{etiqueta_id}")

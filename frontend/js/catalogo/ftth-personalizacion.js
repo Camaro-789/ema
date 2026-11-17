@@ -6,6 +6,7 @@ const FTTHPersonalizacion = (() => {
   let _submoduloActual = 'colores';
   let _coloresData = [];
   let _etiquetasData = [];
+  let _editingTagId = null;
   let _filtroColores = '';
   let _filtroEtiquetasTexto = '';
   let _filtroEtiquetasGrupo = '';
@@ -529,6 +530,9 @@ const FTTHPersonalizacion = (() => {
           </td>
           <td>
             <div class="ozmap-actions">
+              <button type="button" class="ozmap-action-btn" title="Editar etiqueta" onclick="FTTHPersonalizacion.editarEtiqueta(${e.id})" style="color:#0284c7;margin-right:4px;">
+                <i class="fa-solid fa-pencil"></i>
+              </button>
               <button type="button" class="ozmap-action-btn is-danger" title="Eliminar etiqueta" onclick="FTTHPersonalizacion.eliminarEtiqueta(${e.id}, '${esc(e.nombre)}')">
                 <i class="fa-regular fa-trash-can"></i>
               </button>
@@ -539,21 +543,46 @@ const FTTHPersonalizacion = (() => {
     }).join('');
   }
 
-  function abrirDrawerTag() {
+  function abrirDrawerTag(tagId = null) {
     const drawer = document.getElementById('pers-drawer-tag');
     if (!drawer) return;
     drawer.classList.add('open');
 
+    const titleEl = drawer.querySelector('.pers-drawer-title');
+    const btnSubmit = document.getElementById('btn-guardar-tag');
     const nomInput = document.getElementById('tag-form-nombre');
     const grpSelect = document.getElementById('tag-form-grupo');
     const hexInput = document.getElementById('tag-form-hex');
     const pickInput = document.getElementById('tag-form-picker');
 
+    if (tagId) {
+      const tag = _etiquetasData.find(x => x.id === tagId);
+      if (tag) {
+        _editingTagId = tagId;
+        if (titleEl) titleEl.textContent = 'Editar Etiqueta';
+        if (btnSubmit) btnSubmit.innerHTML = '<i class="fa-solid fa-check"></i> Actualizar Etiqueta';
+        if (nomInput) nomInput.value = tag.nombre || '';
+        if (grpSelect) grpSelect.value = tag.grupo || 'cables';
+        const colorVal = tag.color || '#0284c7';
+        if (hexInput) hexInput.value = colorVal;
+        if (pickInput) pickInput.value = colorVal;
+        nomInput?.focus();
+        return;
+      }
+    }
+
+    _editingTagId = null;
+    if (titleEl) titleEl.textContent = 'Nueva Etiqueta';
+    if (btnSubmit) btnSubmit.innerHTML = '<i class="fa-solid fa-plus"></i> Guardar Etiqueta';
     if (nomInput) nomInput.value = '';
     if (grpSelect) grpSelect.value = _filtroEtiquetasGrupo || 'cables';
     if (hexInput) hexInput.value = '#0284c7';
     if (pickInput) pickInput.value = '#0284c7';
     nomInput?.focus();
+  }
+
+  function editarEtiqueta(id) {
+    abrirDrawerTag(id);
   }
 
   async function guardarEtiqueta() {
@@ -570,18 +599,53 @@ const FTTHPersonalizacion = (() => {
     const pid = window.currentProjectId || 1;
 
     try {
-      const url = window.apiUrl ? window.apiUrl('/api/etiquetas') : '/api/etiquetas';
+      const isEditing = !!_editingTagId;
+      const url = isEditing
+        ? (window.apiUrl ? window.apiUrl(`/api/etiquetas/${_editingTagId}`) : `/api/etiquetas/${_editingTagId}`)
+        : (window.apiUrl ? window.apiUrl('/api/etiquetas') : '/api/etiquetas');
+      const method = isEditing ? 'PATCH' : 'POST';
+      const body = isEditing
+        ? { nombre: nom, color: col, grupo: grp }
+        : { nombre: nom, color: col, grupo: grp, proyecto_id: pid };
+
       const res = await fetch(url, {
-        method: 'POST',
+        method: method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ nombre: nom, color: col, grupo: grp, proyecto_id: pid })
+        body: JSON.stringify(body)
       });
       if (res.ok) {
+        const resultado = await res.json();
         cerrarDrawer();
         await cargarEtiquetas();
         filtrarYRenderizarEtiquetas();
+
+        // Actualizar caché de colores global
+        if (window.registrarColorEtiqueta) {
+          window.registrarColorEtiqueta(nom, col);
+        }
+        if (window._catalogoEtiquetas) {
+          const idx = window._catalogoEtiquetas.findIndex(x => x.id === resultado.id);
+          if (idx >= 0) window._catalogoEtiquetas[idx] = resultado;
+          else window._catalogoEtiquetas.push(resultado);
+        }
+
+        // Sincronizar en vivo todas las vistas activas
+        if (window.FTTHMapa && typeof window.FTTHMapa.cargarTodosElementos === 'function') {
+          window.FTTHMapa.cargarTodosElementos();
+        }
+        if (window.FTTHPopPapel && typeof window.FTTHPopPapel.recargarNodoActual === 'function') {
+          window.FTTHPopPapel.recargarNodoActual();
+        }
+        if (typeof window.updateUI === 'function') {
+          window.updateUI();
+        }
+
+        const msg = isEditing
+          ? `✓ Etiqueta "${nom}" actualizada y sincronizada en elementos (${resultado.elementos_actualizados || 0} cables/cajas, ${resultado.dispositivos_actualizados || 0} equipos)`
+          : `✓ Etiqueta "${nom}" guardada`;
+
         if (window.FTTHTipos && window.FTTHTipos.showToast) {
-          window.FTTHTipos.showToast(`✓ Etiqueta "${nom}" guardada`, 'success');
+          window.FTTHTipos.showToast(msg, 'success');
         }
       } else {
         const err = await res.json().catch(() => ({}));
@@ -669,6 +733,7 @@ const FTTHPersonalizacion = (() => {
     duplicarColor,
     eliminarColor,
     eliminarEtiqueta,
+    editarEtiqueta,
   };
 })();
 

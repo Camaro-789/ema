@@ -1865,6 +1865,46 @@
     renderizarTablaEtiquetasModal(filtradas);
   }
 
+  async function editarEtiquetaModal(id) {
+    const e = (_etiquetasModalList || []).find(x => x.id === id);
+    if (!e) return;
+    const nuevoNom = prompt('Nuevo nombre de la etiqueta:', e.nombre);
+    if (nuevoNom === null) return;
+    const nomLimpio = nuevoNom.trim();
+    if (!nomLimpio) {
+      alert('El nombre no puede estar vacío');
+      return;
+    }
+    const nuevoCol = prompt('Nuevo color hexadecimal (ej. #8b4513):', e.color || '#0284c7');
+    if (nuevoCol === null) return;
+    const colLimpio = nuevoCol.trim() || e.color || '#0284c7';
+
+    try {
+      const url = window.apiUrl ? window.apiUrl(`/api/etiquetas/${id}`) : `/api/etiquetas/${id}`;
+      const res = await fetch(url, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre: nomLimpio, color: colLimpio, grupo: e.grupo })
+      });
+      if (res.ok) {
+        const resultado = await res.json();
+        await cargarEtiquetasModal();
+        if (window.registrarColorEtiqueta) window.registrarColorEtiqueta(nomLimpio, colLimpio);
+        if (window.FTTHMapa && window.FTTHMapa.cargarTodosElementos) window.FTTHMapa.cargarTodosElementos();
+        if (window.FTTHPopPapel && window.FTTHPopPapel.recargarNodoActual) window.FTTHPopPapel.recargarNodoActual();
+        if (typeof window.updateUI === 'function') window.updateUI();
+        if (window.FTTHTipos && window.FTTHTipos.showToast) {
+          window.FTTHTipos.showToast(`✓ Etiqueta actualizada y sincronizada en elementos`, 'success');
+        }
+      } else {
+        const err = await res.json().catch(() => ({}));
+        alert(err.detail || 'Error al actualizar etiqueta');
+      }
+    } catch (_) {
+      alert('Error de conexión al actualizar etiqueta');
+    }
+  }
+
   async function crearEtiquetaDesdeModal() {
     const inputNom = document.getElementById('nueva-etiqueta-nombre');
     const inputCol = document.getElementById('nueva-etiqueta-color');
