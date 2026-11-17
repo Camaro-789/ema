@@ -1548,8 +1548,8 @@ def obtener_nodo(elem_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
 
     # Precargar catálogo de etiquetas del proyecto para enriquecer colores
     etiquetas_db = (
-        db.query(logica.FtthEtiqueta)
-        .filter(logica.FtthEtiqueta.proyecto_id == (elemento.proyecto_id or 1))
+        db.query(fisicos.FtthEtiqueta)
+        .filter(fisicos.FtthEtiqueta.proyecto_id == (elemento.proyecto_id or 1))
         .all()
     )
     etiquetas_catalogo = [
@@ -1810,7 +1810,7 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
     if db is not None:
         try:
             pid = elemento.proyecto_id or 1
-            etiquetas_db = db.query(logica.FtthEtiqueta).filter(logica.FtthEtiqueta.proyecto_id == pid).all()
+            etiquetas_db = db.query(fisicos.FtthEtiqueta).filter(fisicos.FtthEtiqueta.proyecto_id == pid).all()
             etiquetas_catalogo = [
                 {"id": e.id, "nombre": e.nombre, "color": e.color or "#0284c7", "grupo": e.grupo}
                 for e in etiquetas_db
