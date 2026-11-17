@@ -3250,7 +3250,8 @@ function renderOzDynCable(k){
     }
     const subCode=`${bCount}-${escapeMatrixText(k.nombre)} ${b+1}`;
     const acts=b===0?`<span class="dacts oz-dyn-acts"><button title="Editar nombre y etiquetas del cable" onclick="openCablePropsModal('${k.id}')">✎</button><button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Quitar cable" onclick="deleteCable('${k.id}')">✕</button></span>`:'';
-    const tags=b===0?eqTagsHtml(k):'';
+    const tagsRaw=b===0?eqTagsHtml(k):'';
+    const tags=tagsRaw?`<div class="oz-dyn-tags-row" style="display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin-top:2px;">${tagsRaw}</div>`:'';
     const sheath=`<div class="oz-dyn-sheath ${isLeft?'is-left':'is-right'}" onclick="if(!event.target.closest('button'))openCablePropsModal('${k.id}')" title="Propiedades del cable" style="cursor:pointer;"><div class="oz-dyn-sheath-text"><b>${escapeMatrixText(k.nombre)}</b><small>${subCode}</small>${tags}${acts}</div></div>`;
     const bar=`<div class="oz-dyn-buffer-bar" style="background:${bHex}"></div>`;
     const col=`<div class="oz-dyn-strands-col">${rowsHtml}</div>`;
@@ -3293,7 +3294,7 @@ function renderOzDynSplitter(eq){
     <div class="oz-dyn-spl-caption">
       <b>${escapeMatrixText(eq.nombre)}</b>
       <small>(${divStr})</small>
-      ${eqTagsHtml(eq)}
+      <div class="oz-dyn-tags-row" style="display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin-top:2px;">${eqTagsHtml(eq)}</div>
       <span class="dacts oz-dyn-acts">${eqActions(eq)}</span>
     </div>
   </div>`;
@@ -3363,7 +3364,7 @@ function renderOzDynOdf(eq){
     <div class="oz-dyn-spl-caption">
       <b>${escapeMatrixText(eq.nombre)}</b>
       <small>(ODF ${rep.total}P · ${rep.n} Slot${rep.n>1?'s':''})</small>
-      ${eqTagsHtml(eq)}
+      <div class="oz-dyn-tags-row" style="display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin-top:2px;">${eqTagsHtml(eq)}</div>
       <span class="dacts oz-dyn-acts">${eqActions(eq)}</span>
     </div>
   </div>`;
@@ -3473,7 +3474,7 @@ function renderOzDynOlt(eq){
     <div class="oz-dyn-spl-caption">
       <b>${escapeMatrixText(eq.nombre)}</b>
       <small>(OLT · ${eq.tamano}U)</small>
-      ${eqTagsHtml(eq)}
+      <div class="oz-dyn-tags-row" style="display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin-top:2px;">${eqTagsHtml(eq)}</div>
       <span class="dacts oz-dyn-acts">${eqActions(eq)}</span>
     </div>
   </div>`;
@@ -3530,7 +3531,7 @@ function renderOzDynSwitch(eq){
     <div class="oz-dyn-spl-caption">
       <b>${escapeMatrixText(eq.nombre)}</b>
       <small>(SWITCH · ${eq.tamano}U)</small>
-      ${eqTagsHtml(eq)}
+      <div class="oz-dyn-tags-row" style="display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin-top:2px;">${eqTagsHtml(eq)}</div>
       <span class="dacts oz-dyn-acts">${eqActions(eq)}</span>
     </div>
   </div>`;
@@ -7044,3 +7045,45 @@ function abrirPropsArmario(ev) {
 
 </html>
 
+
+
+function makeModalsDraggable(){
+  document.querySelectorAll('.modal h2').forEach(h2=>{
+    if(h2.__dragInit) return;
+    h2.__dragInit = true;
+    h2.style.cursor = 'grab';
+    h2.title = 'Arrastra para mover la ventana';
+    let isDragging = false, startX = 0, startY = 0, initLeft = 0, initTop = 0;
+    const modal = h2.closest('.modal');
+    if(!modal) return;
+    h2.addEventListener('mousedown', (e)=>{
+      if(e.target.closest('button') || e.target.closest('input') || e.target.closest('span[onclick]')) return;
+      isDragging = true;
+      h2.style.cursor = 'grabbing';
+      startX = e.clientX; startY = e.clientY;
+      const r = modal.getBoundingClientRect();
+      initLeft = r.left; initTop = r.top;
+      modal.style.position = 'fixed';
+      modal.style.left = initLeft + 'px';
+      modal.style.top = initTop + 'px';
+      modal.style.margin = '0';
+      modal.style.transform = 'none';
+      const onMove = (ev)=>{
+        if(!isDragging) return;
+        const dx = ev.clientX - startX, dy = ev.clientY - startY;
+        modal.style.left = Math.max(10, Math.min(window.innerWidth - modal.offsetWidth - 10, initLeft + dx)) + 'px';
+        modal.style.top = Math.max(10, Math.min(window.innerHeight - 60, initTop + dy)) + 'px';
+      };
+      const onUp = ()=>{
+        isDragging = false;
+        h2.style.cursor = 'grab';
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+      };
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    });
+  });
+}
+document.addEventListener('DOMContentLoaded', makeModalsDraggable);
+setTimeout(makeModalsDraggable, 500);

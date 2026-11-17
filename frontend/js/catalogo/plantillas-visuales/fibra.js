@@ -331,10 +331,17 @@ const FTTHPlantillaFibra = (() => {
       ? '<span style="background:#dbeafe;color:#1d4ed8;font-size:9.5px;font-weight:800;padding:1px 7px;border-radius:999px;text-transform:uppercase;">Entrada</span>'
       : '<span style="background:#dcfce7;color:#15803d;font-size:9.5px;font-weight:800;padding:1px 7px;border-radius:999px;text-transform:uppercase;">Salida</span>';
 
-    html += `<div class="fiber-meta" style="margin-bottom:6px;display:flex;align-items:center;gap:8px;background:#ffffff;border:1px solid #e2e8f0;padding:3px 10px;border-radius:20px;box-shadow:0 2px 6px rgba(0,0,0,0.04);">`;
+    let tagsList = d.etiquetas || (d.cable_tipo && d.cable_tipo.etiquetas) || (d.propiedades_tipo && d.propiedades_tipo.etiquetas) || [];
+    if (typeof tagsList === 'string') tagsList = tagsList.split(',').map(s => s.trim()).filter(Boolean);
+    if (!Array.isArray(tagsList)) tagsList = [];
+    const tagsHtml = tagsList.map(t => `<span class="eqtag" style="background:#e0f2fe;color:#0284c7;font-size:9.5px;font-weight:700;padding:2px 7px;border:1px solid #bae6fd;border-radius:12px;line-height:1;display:inline-flex;align-items:center;" title="Etiqueta: ${escapeHtml(t)}">${escapeHtml(t)}</span>`).join('');
+    const tagsWrapper = tagsHtml ? `<div class="pv-cable-tags" style="display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;margin-left:4px;">${tagsHtml}</div>` : '';
+
+    html += `<div class="fiber-meta" style="margin-bottom:6px;display:flex;align-items:center;gap:6px;background:#ffffff;border:1px solid #e2e8f0;padding:3px 10px;border-radius:20px;box-shadow:0 2px 6px rgba(0,0,0,0.04);flex-wrap:wrap;">`;
     html += tagLado;
-    html += `<strong style="font-size:11px;color:#0f172a;cursor:pointer;" onclick="if(window.showPropertiesModalById) window.showPropertiesModalById(${idCable || 0})">${escapeHtml(modelo)}</strong>`;
+    html += `<strong style="font-size:11px;color:#0f172a;cursor:pointer;" onclick="if(window.FTTHFibraInspector&&window.FTTHFibraInspector.abrir){window.FTTHFibraInspector.abrir(${idCable || 0});}else if(window.showPropertiesModalById){window.showPropertiesModalById(${idCable || 0});}">${escapeHtml(modelo)}</strong>`;
     html += `<span style="font-size:11px;color:#64748b;font-weight:500;">${total} Hilos</span>`;
+    html += tagsWrapper;
     html += `</div>`;
 
     // SVG de la fibra: tantos hilos como declare el tipo

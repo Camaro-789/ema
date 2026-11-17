@@ -413,9 +413,6 @@ const FTTHFibraInspector = (() => {
           <button class="active" id="ffi-tab-info" data-panel="ffi-panel-info" role="tab">
             <i class="fa-solid fa-circle-info"></i> Información
           </button>
-          <button id="ffi-tab-etiquetas" data-panel="ffi-panel-etiquetas" role="tab">
-            <i class="fa-solid fa-tags"></i> Etiquetas
-          </button>
           <button id="ffi-tab-ruta" data-panel="ffi-panel-ruta" role="tab">
             <i class="fa-solid fa-route"></i> Ruta de fibra
           </button>
@@ -564,54 +561,7 @@ const FTTHFibraInspector = (() => {
             </div>
           </div>
 
-          <!-- PANEL ETIQUETAS (Conectado a backend grupo 'cables') -->
-          <div class="panel" id="ffi-panel-etiquetas">
-            <div class="form-section-title">Etiquetas asignadas al cable</div>
-            <div id="ffi-tab-tags-selected" class="ffi-tags-container" style="min-height:44px; margin-bottom:12px;">
-              <span class="ffi-tag-empty">Sin etiquetas asignadas</span>
-            </div>
 
-            <div class="form-section-title">Asignar etiqueta existente (Grupo Cables)</div>
-            <div class="field-row" style="margin-bottom:14px;">
-              <label>Etiqueta:</label>
-              <div class="control">
-                <select id="ffi-field-etiquetas">
-                  <option value="">+ Seleccionar etiqueta existente...</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="divider"></div>
-
-            <div class="form-section-title">Crear nueva etiqueta en backend (Grupo Cables)</div>
-            <div class="field-row">
-              <label>Nombre:</label>
-              <div class="control">
-                <input type="text" id="ffi-new-tag-name" placeholder="Ej. Troncal, Alimentador, Distribución..." style="border:1px solid #000;">
-              </div>
-            </div>
-            <div class="field-row">
-              <label>Color:</label>
-              <div class="control" style="gap:8px; flex-wrap:wrap;">
-                <input type="color" id="ffi-new-tag-color" value="#0284c7" title="Color de la etiqueta" style="width:34px; height:28px; padding:1px; cursor:pointer; border:1px solid #000; background:#fff;">
-                <div id="ffi-tag-presets" style="display:flex; gap:5px; align-items:center;">
-                  <span class="ffi-preset-dot" data-col="#0284c7" style="background:#0284c7;" title="Azul"></span>
-                  <span class="ffi-preset-dot" data-col="#10b981" style="background:#10b981;" title="Verde"></span>
-                  <span class="ffi-preset-dot" data-col="#f59e0b" style="background:#f59e0b;" title="Ámbar"></span>
-                  <span class="ffi-preset-dot" data-col="#ef4444" style="background:#ef4444;" title="Rojo"></span>
-                  <span class="ffi-preset-dot" data-col="#8b5cf6" style="background:#8b5cf6;" title="Púrpura"></span>
-                  <span class="ffi-preset-dot" data-col="#06b6d4" style="background:#06b6d4;" title="Cian"></span>
-                  <span class="ffi-preset-dot" data-col="#64748b" style="background:#64748b;" title="Gris"></span>
-                  <span class="ffi-preset-dot" data-col="#111111" style="background:#111111;" title="Negro"></span>
-                </div>
-              </div>
-            </div>
-            <div style="display:flex; justify-content:flex-end; margin-top:10px;">
-              <button type="button" id="ffi-btn-tag-save" class="btn btn-primary" style="background:#000; color:#fff; border:1px solid #000; box-shadow:2px 2px 0 #000; font-weight:700;">
-                <i class="fa-solid fa-plus"></i> Crear y Guardar Etiqueta
-              </button>
-            </div>
-          </div>
 
           <!-- PANEL RUTA DE FIBRA -->
           <div class="panel" id="ffi-panel-ruta">
@@ -636,7 +586,62 @@ const FTTHFibraInspector = (() => {
     _bindEvents();
   }
 
+
+  let _panelDragged = false;
+  function _bindDragInspector() {
+    const aside = _rootEl ? _rootEl.querySelector('#ffi-aside') : null;
+    const header = _rootEl ? _rootEl.querySelector('.inspector-header') : null;
+    if (!aside || !header || header.__dragInit) return;
+    header.__dragInit = true;
+    header.style.cursor = 'grab';
+    header.title = 'Arrastra para mover este panel a cualquier parte de la pantalla';
+
+    let isDragging = false;
+    let startX = 0, startY = 0;
+    let initialLeft = 0, initialTop = 0;
+
+    header.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button') || e.target.closest('input') || e.target.closest('select')) return;
+      isDragging = true;
+      _panelDragged = true;
+      header.style.cursor = 'grabbing';
+      startX = e.clientX;
+      startY = e.clientY;
+      const rect = aside.getBoundingClientRect();
+      initialLeft = rect.left;
+      initialTop = rect.top;
+
+      aside.style.left = initialLeft + 'px';
+      aside.style.top = initialTop + 'px';
+      aside.style.right = 'auto';
+      aside.style.bottom = 'auto';
+      aside.style.transform = 'none';
+      aside.style.margin = '0';
+
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mouseup', onMouseUp);
+    });
+
+    function onMouseMove(e) {
+      if (!isDragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      const newLeft = Math.max(8, Math.min(window.innerWidth - aside.offsetWidth - 8, initialLeft + dx));
+      const newTop = Math.max(8, Math.min(window.innerHeight - 60, initialTop + dy));
+      aside.style.left = newLeft + 'px';
+      aside.style.top = newTop + 'px';
+    }
+
+    function onMouseUp() {
+      isDragging = false;
+      header.style.cursor = 'grab';
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+    }
+  }
+
   function _bindEvents() {
+    _bindDragInspector();
     if (!_rootEl) return;
 
     // Cerrar: solo con X, botón Cancelar, o Escape

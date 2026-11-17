@@ -576,6 +576,8 @@
 
       if (!cableMap.has(id)) {
 
+        const tagsC = (fiber.cable_tipo && fiber.cable_tipo.etiquetas) || [];
+        const tagC = (fiber.cable_tipo && fiber.cable_tipo.etiqueta) || tagsC[0] || '';
         cableMap.set(id, {
 
           id,
@@ -587,6 +589,10 @@
           cabId: 'mapolt',
 
           sub: fiber.cable_tipo && fiber.cable_tipo.nombre || '',
+
+          etiquetas: tagsC,
+
+          etiqueta: tagC,
 
           mapolt: true,
 
