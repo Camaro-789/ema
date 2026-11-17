@@ -27,6 +27,29 @@ const FTTHFibraInspector = (() => {
     return enc ? (enc.color || '#0284c7') : '#0284c7';
   }
 
+
+  function _sincronizarEtiquetasConLienzo(tags) {
+    try {
+      const winList = [window, window.parent].filter(Boolean);
+      for (const w of winList) {
+        let cab = null;
+        if (typeof w.cableById === 'function') cab = w.cableById(_cableId);
+        if (!cab && Array.isArray(w.cables)) cab = w.cables.find(c => String(c.id) === String(_cableId));
+        if (cab) {
+          cab.etiquetas = [...tags];
+          cab.etiqueta = tags[0] || '';
+        }
+        if (w.armarioDataCache && typeof w.armarioDataCache.clear === 'function') {
+          w.armarioDataCache.clear();
+        }
+        if (typeof w.updateUI === 'function') w.updateUI();
+        if (w.FTTHDiagrama && typeof w.FTTHDiagrama.boxId === 'function' && w.FTTHDiagrama.boxId()) {
+          w.FTTHDiagrama.abrir(w.FTTHDiagrama.boxId());
+        }
+      }
+    } catch (_) {}
+  }
+
   function _renderEtiquetasUI() {
     const contenedores = [
       document.getElementById('ffi-tags-selected'),
@@ -38,9 +61,10 @@ const FTTHFibraInspector = (() => {
       ? '<span class="ffi-tag-empty">Sin etiquetas asignadas</span>'
       : _etiquetasSeleccionadas.map(tag => {
           const color = _getColorEtiqueta(tag);
-          return `<span class="ffi-tag-pill" style="background:${color};" data-tag="${escapeHtml(tag)}">` +
-                 `<span>${escapeHtml(tag)}</span>` +
-                 `<span class="ffi-tag-remove" title="Quitar etiqueta" data-remove-tag="${escapeHtml(tag)}">&times;</span>` +
+          return `<span class="ffi-tag-pill" style="display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;box-shadow:0 1px 3px rgba(0,0,0,0.06);" data-tag="${escapeHtml(tag)}">` +
+                 `<span style="width:9px;height:9px;border-radius:50%;background:${color};flex-shrink:0;box-shadow:0 0 0 1px rgba(0,0,0,0.2);"></span>` +
+                 `<span style="font-size:11px;font-weight:600;color:#0f172a;">${escapeHtml(tag)}</span>` +
+                 `<span class="ffi-tag-remove" style="color:#64748b;margin-left:3px;cursor:pointer;font-weight:bold;font-size:13px;" title="Quitar etiqueta" data-remove-tag="${escapeHtml(tag)}">&times;</span>` +
                  `</span>`;
         }).join('');
 
@@ -683,6 +707,7 @@ const FTTHFibraInspector = (() => {
       if (val && !_etiquetasSeleccionadas.includes(val)) {
         _etiquetasSeleccionadas.push(val);
         _renderEtiquetasUI();
+        _sincronizarEtiquetasConLienzo(_etiquetasSeleccionadas);
       }
     });
 
@@ -693,6 +718,7 @@ const FTTHFibraInspector = (() => {
         const tagToRemove = btnRemove.dataset.removeTag;
         _etiquetasSeleccionadas = _etiquetasSeleccionadas.filter(t => t !== tagToRemove);
         _renderEtiquetasUI();
+        _sincronizarEtiquetasConLienzo(_etiquetasSeleccionadas);
       }
     });
 
@@ -760,6 +786,7 @@ const FTTHFibraInspector = (() => {
           if (inputName) inputName.value = '';
           if (boxCreate) boxCreate.style.display = 'none';
           _renderEtiquetasUI();
+          _sincronizarEtiquetasConLienzo(_etiquetasSeleccionadas);
           if (window.FTTHTipos && window.FTTHTipos.showToast) {
             window.FTTHTipos.showToast(`✓ Etiqueta "${creada.nombre}" guardada en grupo cables`, 'success');
           }

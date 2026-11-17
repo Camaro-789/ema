@@ -514,8 +514,9 @@ const FTTHPersonalizacion = (() => {
       return `
         <tr>
           <td>
-            <span class="etiqueta-badge" style="background:${esc(e.color || '#0284c7')};">
-              ${esc(e.nombre)}
+            <span class="etiqueta-badge-clean" style="display:inline-flex;align-items:center;gap:8px;padding:3px 10px;border:1px solid #e2e8f0;border-radius:6px;background:#ffffff;">
+              <span style="width:10px;height:10px;border-radius:50%;background:${esc(e.color || '#0284c7')};flex-shrink:0;box-shadow:0 0 0 1px rgba(0,0,0,0.15);"></span>
+              <span style="font-size:12px;font-weight:600;color:#0f172a;">${esc(e.nombre)}</span>
             </span>
           </td>
           <td>

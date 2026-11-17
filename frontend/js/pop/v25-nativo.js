@@ -28,6 +28,7 @@ let lastRenderedArmarioId = null;
 let lastDataSig = '';
 let cachedCatalogs = null;
 const armarioDataCache = new Map();
+window.armarioDataCache = armarioDataCache;
 
 async function obtenerCatalogosNativo() {
   if (cachedCatalogs) return cachedCatalogs;
@@ -156,7 +157,11 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
           lastRenderedArmarioId = String(currentArmarioId);
           lastDataSig = firmaDatosNodo(datos);
           applyFn(datos);
-          setTimeout(sincronizarLuzAlAbrir, 30);
+          setTimeout(() => {
+            if (typeof window.switchView === 'function') window.switchView('dyn');
+            else if (typeof window.updateUI === 'function') window.updateUI();
+            sincronizarLuzAlAbrir();
+          }, 40);
         }
       } else if (type === 'sync-connections') {
         const res = await sincronizarConexionesServidor(currentArmarioId, payload);
@@ -276,26 +281,34 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
   } else {
     const applyFn = window.applyMapOltData || (window.MapOltV25 && window.MapOltV25.applyMapOltData);
     if (typeof applyFn === 'function') {
-      // Si es el mismo armario que ya estaba en pantalla, se muestra en 0ms sin parpadear
       const cached = armarioDataCache.get(String(currentArmarioId));
-      if (cached && lastRenderedArmarioId !== String(currentArmarioId)) {
+      if (cached) {
         actualizarCabeceraArmario(cached);
         lastRenderedArmarioId = String(currentArmarioId);
         lastDataSig = firmaDatosNodo(cached);
         applyFn(cached);
       }
-      sincronizarLuzAlAbrir();
-      if (typeof window.drawDyn === 'function') requestAnimationFrame(() => window.drawDyn());
-      // Refrescar en segundo plano y solo re-aplicar si cambió algo en el servidor
+      // Forzar montaje y dibujo inmediato del papel dinámico
+      setTimeout(() => {
+        if (typeof window.switchView === 'function') {
+          window.switchView('dyn');
+        } else if (typeof window.updateUI === 'function') {
+          window.updateUI();
+        }
+        sincronizarLuzAlAbrir();
+      }, 50);
+
+      // Refrescar en segundo plano
       cargarDatosNodo(currentArmarioId).then(d => {
         actualizarCabeceraArmario(d);
         const nuevaFirma = firmaDatosNodo(d);
-        if (lastRenderedArmarioId !== String(currentArmarioId) || nuevaFirma !== lastDataSig) {
+        if (nuevaFirma !== lastDataSig) {
           lastRenderedArmarioId = String(currentArmarioId);
           lastDataSig = nuevaFirma;
           applyFn(d);
         }
         sincronizarLuzAlAbrir();
+        if (typeof window.updateUI === 'function') window.updateUI();
       }).catch(console.error);
     }
   }

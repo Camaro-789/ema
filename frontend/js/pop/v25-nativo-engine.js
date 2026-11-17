@@ -90,13 +90,26 @@ function getEqTags(e){
 
 }
 
+
+function getTagColor(name) {
+  try {
+    const list = window._catalogoEtiquetas || (window.parent && window.parent._catalogoEtiquetas);
+    if (Array.isArray(list)) {
+      const f = list.find(x => (x.nombre||'').toLowerCase() === (name||'').toLowerCase());
+      if (f && f.color) return f.color;
+    }
+  } catch (_) {}
+  return '#0284c7';
+}
+
 function eqTagsHtml(e){
+
 
   const tags = getEqTags(e);
 
   if(!tags.length) return '';
 
-  return tags.map(t => `<span class="eqtag" title="Etiqueta: ${escapeMatrixText(t)}">${escapeMatrixText(t)}</span>`).join('');
+  return tags.map(t => `<span class="eqtag" title="Etiqueta: ${escapeMatrixText(t)}" style="display:inline-flex;align-items:center;gap:4px;background:#ffffff;border:1px solid #cbd5e1;padding:1.5px 6px;border-radius:4px;margin:1px;"><span style="width:6.5px;height:6.5px;border-radius:50%;background:#0284c7;display:inline-block;flex-shrink:0;"></span><span style="color:#0f172a;font-size:9px;font-weight:700;">${escapeMatrixText(t)}</span></span>`).join('');
 
 }
 
@@ -127,6 +140,11 @@ function mkEp(eqId,type,port,face=null,extra={}){const key=`${eqId}|${type}|${fa
 const eqOf=ep=>equipmentData.find(e=>String(e.id)===String(ep.eqId));
 
 const cableById=id=>cables.find(c=>String(c.id)===String(id));
+window.cableById=cableById;
+try { Object.defineProperty(window, 'cables', { get: () => cables, set: (v) => { cables = v; }, configurable: true }); } catch(_) { window.cables = cables; }
+window.cableById = cableById;
+window.updateUI = updateUI;
+window.updateUI=updateUI;
 
 const cabById=id=>cabinets.find(c=>c.id===id);
 
@@ -1531,14 +1549,14 @@ function renderOzDynCable(k){
     }
     const subCode=`${bCount}-${escapeMatrixText(k.nombre)} ${b+1}`;
     const acts=b===0?`<span class="dacts oz-dyn-acts"><button title="Editar nombre y etiquetas del cable" onclick="openCablePropsModal('${k.id}')">✎</button><button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Quitar cable" onclick="deleteCable('${k.id}')">✕</button></span>`:'';
-    const tagsRaw=b===0?eqTagsHtml(k):'';
-    const tags=tagsRaw?`<div class="oz-dyn-tags-row" style="display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin-top:2px;">${tagsRaw}</div>`:'';
-    const sheath=`<div class="oz-dyn-sheath ${isLeft?'is-left':'is-right'}" onclick="if(!event.target.closest('button'))openCablePropsModal('${k.id}')" title="Propiedades del cable" style="cursor:pointer;"><div class="oz-dyn-sheath-text"><b>${escapeMatrixText(k.nombre)}</b><small>${subCode}</small>${tags}${acts}</div></div>`;
+    const sheath=`<div class="oz-dyn-sheath ${isLeft?'is-left':'is-right'}" onclick="if(!event.target.closest('button'))openCablePropsModal('${k.id}')" title="Propiedades del cable" style="cursor:pointer;"><div class="oz-dyn-sheath-text"><b>${escapeMatrixText(k.nombre)}</b><small>${subCode}</small>${acts}</div></div>`;
     const bar=`<div class="oz-dyn-buffer-bar" style="background:${bHex}"></div>`;
     const col=`<div class="oz-dyn-strands-col">${rowsHtml}</div>`;
     unitsHtml+=`<div class="oz-dyn-cable-unit">${isLeft?`${sheath}${bar}${col}`:`${col}${bar}${sheath}`}</div>`;
   }
-  return `<div class="dnode oz-dyn-cable" data-node="${k.id}">${unitsHtml}</div>`;
+  const tagsHtml=eqTagsHtml(k);
+  const captionHtml=tagsHtml?`<div class="oz-dyn-cable-caption" style="margin-top:5px;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;"><div class="oz-dyn-tags-row" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;justify-content:center;margin-top:2px;">${tagsHtml}</div></div>`:'';
+  return `<div class="dnode oz-dyn-cable" data-node="${k.id}">${unitsHtml}${captionHtml}</div>`;
 }
 
 function renderOzDynSplitter(eq){
@@ -6293,25 +6311,20 @@ window.onload=()=>{switchView('dyn');updateUI();};
       if (!id) return;
 
       if (!cableMap.has(id)) {
-
+        const tagsC = (fiber.cable_tipo && fiber.cable_tipo.etiquetas) || fiber.etiquetas || [];
+        const tagC = (fiber.cable_tipo && fiber.cable_tipo.etiqueta) || fiber.etiqueta || (Array.isArray(tagsC) && tagsC[0]) || '';
         cableMap.set(id, {
-
           id,
-
           nombre: fiber.cable || `Cable #${id}`,
-
           hilos: 0,
-
           cabId: 'mapolt',
-
-          sub: fiber.cable_tipo && fiber.cable_tipo.nombre || '',
-
+          sub: (fiber.cable_tipo && fiber.cable_tipo.nombre) || '',
+          etiquetas: Array.isArray(tagsC) ? [...tagsC] : (tagsC ? [tagsC] : []),
+          etiqueta: tagC,
+          cable_tipo: fiber.cable_tipo,
           mapolt: true,
-
           fibras: []
-
         });
-
       }
 
       const cable = cableMap.get(id);
@@ -6629,7 +6642,10 @@ window.onload=()=>{switchView('dyn');updateUI();};
     aplicarLienzoServidor(propsNodo.diagrama_lienzo || data.diagrama_lienzo || null);
 
     updateUI();
-
+    if (typeof switchView === 'function') {
+      setTimeout(() => switchView('dyn'), 40);
+      setTimeout(() => { if (typeof redraw === 'function') redraw(); }, 90);
+    }
     ensureSaveButton();
 
   }
