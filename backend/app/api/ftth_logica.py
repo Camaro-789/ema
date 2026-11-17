@@ -876,6 +876,10 @@ class DispositivoNota(BaseModel):
     implantado: Optional[bool] = None
     cliente: Optional[bool] = None
     clase: Optional[str] = None
+    propiedades: Optional[Dict[str, Any]] = None
+    etiquetas: Optional[Union[List[str], str]] = None
+    etiqueta: Optional[str] = None
+    etiquetas_colores: Optional[Dict[str, str]] = None
 
 
 class PuertoUpdate(BaseModel):
@@ -2192,6 +2196,33 @@ def actualizar_dispositivo(
         es_ac_req = str(payload.clase).strip().upper() == "AC"
         props_inst["clase"] = "AC" if es_ac_req else "AF"
         props_inst["cliente"] = bool(es_ac_req)
+
+    if payload.propiedades is not None:
+        props_inst.update(payload.propiedades)
+    if payload.etiquetas is not None:
+        tags_list = payload.etiquetas if isinstance(payload.etiquetas, list) else [t.strip() for t in str(payload.etiquetas).split(',') if t.strip()]
+        props_inst["etiquetas"] = tags_list
+        props_inst["etiqueta"] = ", ".join(tags_list)
+    elif payload.etiqueta is not None:
+        props_inst["etiqueta"] = payload.etiqueta
+        if "etiquetas" not in props_inst or not props_inst["etiquetas"]:
+            props_inst["etiquetas"] = [payload.etiqueta] if payload.etiqueta else []
+
+    tags_finales = props_inst.get("etiquetas") or []
+    if tags_finales:
+        colores_map = dict(props_inst.get("etiquetas_colores") or {})
+        if payload.etiquetas_colores:
+            colores_map.update(payload.etiquetas_colores)
+        faltantes = [t for t in tags_finales if t not in colores_map]
+        if faltantes:
+            pid = elemento.proyecto_id or dispositivo.proyecto_id or 1
+            etiquetas_db = db.query(fisicos.FtthEtiqueta).filter(
+                (fisicos.FtthEtiqueta.proyecto_id == pid) | (fisicos.FtthEtiqueta.proyecto_id == 1) | (fisicos.FtthEtiqueta.proyecto_id.is_(None))
+            ).all()
+            tag_color_lookup = {e.nombre.strip().lower(): (e.color or "#0ea5e9") for e in etiquetas_db}
+            for t in faltantes:
+                colores_map[t] = tag_color_lookup.get(t.strip().lower(), "#0ea5e9")
+        props_inst["etiquetas_colores"] = colores_map
 
     dispositivo.propiedades = props_inst
     flag_modified(dispositivo, "propiedades")

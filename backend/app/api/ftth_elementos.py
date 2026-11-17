@@ -129,6 +129,19 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
         el.poste_ref_id = payload["poste_ref_id"]
     if "propiedades_instancia" in payload:
         nuevo_propiedades.update(payload["propiedades_instancia"] or {})
+        tags_arr = nuevo_propiedades.get("etiquetas") or ([nuevo_propiedades.get("etiqueta")] if nuevo_propiedades.get("etiqueta") else [])
+        if tags_arr:
+            colores_map = dict(nuevo_propiedades.get("etiquetas_colores") or {})
+            faltantes = [t for t in tags_arr if t not in colores_map]
+            if faltantes:
+                pid = el.proyecto_id or payload.get("proyecto_id") or 1
+                tags_db = db.query(models.FtthEtiqueta).filter(
+                    (models.FtthEtiqueta.proyecto_id == pid) | (models.FtthEtiqueta.proyecto_id == 1) | (models.FtthEtiqueta.proyecto_id.is_(None))
+                ).all()
+                lookup = {e.nombre.strip().lower(): (e.color or "#0284c7") for e in tags_db}
+                for t in faltantes:
+                    colores_map[t] = lookup.get(t.strip().lower(), "#0284c7")
+            nuevo_propiedades["etiquetas_colores"] = colores_map
 
     # Sincronización de nombre / name
     if "name" in nuevo_propiedades and "nombre" not in nuevo_propiedades:
@@ -219,6 +232,10 @@ def feature_from_elemento(el: models.FtthElemento, tipo: models.FtthTipo = None)
     color_no_imp = tipo_props.get("colorNoImp") or "#4b5563"
     color_final = color_imp if implantado else color_no_imp
 
+    tags_list = inst.get("etiquetas") or ([inst.get("etiqueta")] if inst.get("etiqueta") else [])
+    tag_str = inst.get("etiqueta") or (tags_list[0] if tags_list else "")
+    tag_colores = inst.get("etiquetas_colores") or {}
+
     props = {
         "id": el.id,
         "categoria": el.categoria,
@@ -232,6 +249,9 @@ def feature_from_elemento(el: models.FtthElemento, tipo: models.FtthTipo = None)
         "observaciones": getattr(tipo, "observaciones", None),
         "poste_ref_id": el.poste_ref_id,
         "numero": inst.get("numero"),
+        "etiquetas": tags_list,
+        "etiqueta": tag_str,
+        "etiquetas_colores": tag_colores,
         "propiedades_tipo": tipo_props,
         "propiedades_instancia": inst,
         "sin_plantilla": tipo is None,

@@ -417,6 +417,10 @@ const FTTHMapa = (() => {
               'icon-anchor': 'bottom',
               'text-field': ['case',
                 ['has', 'pendiente'], ['get', 'tipo_nombre'],
+                ['!=', ['coalesce', ['get', 'etiqueta'], ''], ''],
+                ['concat', ['get', 'tipo_nombre'], ' #',
+                  ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]],
+                  '\n[', ['get', 'etiqueta'], ']'],
                 ['concat', ['get', 'tipo_nombre'], ' #',
                   ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]]]],
               'text-size': 12,
@@ -476,6 +480,10 @@ const FTTHMapa = (() => {
               'icon-anchor': 'bottom',
               'text-field': ['case',
                 ['has', 'pendiente'], ['get', 'tipo_nombre'],
+                ['!=', ['coalesce', ['get', 'etiqueta'], ''], ''],
+                ['concat', ['get', 'tipo_nombre'], ' #',
+                  ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]],
+                  '\n[', ['get', 'etiqueta'], ']'],
                 ['concat', ['get', 'tipo_nombre'], ' #',
                   ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]]]],
               'text-size': 12,
@@ -1120,9 +1128,16 @@ const FTTHMapa = (() => {
     const obs = (instProps.observaciones || instProps.notes || '').trim();
     const tieneObs = obs && obs.toLowerCase() !== 'sin descripción' && obs.toLowerCase() !== 'sin descripcion';
 
+    const tagCols = (props && props.etiquetas_colores) || (instProps && instProps.etiquetas_colores) || {};
     const tagsHtml = tags.length ? `
       <div style="display:flex; flex-wrap:wrap; gap:4px; margin:4px 0 6px 0;">
-        ${tags.map(t => `<span style="display:inline-block; padding:2px 7px; background:#0284c7; color:#ffffff; border-radius:10px; font-size:10px; font-weight:600; line-height:1.2;">${escapeHtml(t)}</span>`).join('')}
+        ${tags.map(t => {
+          const col = tagCols[t] || _getColorEtiquetaModal(t) || '#0284c7';
+          return `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 7px; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; font-size:10px; font-weight:700; color:#0f172a; box-shadow:0 1px 2px rgba(0,0,0,0.05);">
+            <span style="width:6px; height:6px; border-radius:50%; background:${col}; display:inline-block; flex-shrink:0;"></span>
+            <span>${escapeHtml(t)}</span>
+          </span>`;
+        }).join('')}
       </div>` : '';
 
     const div = document.createElement('div');
@@ -2880,6 +2895,11 @@ const FTTHMapa = (() => {
 
     instProps.etiquetas = [..._propEtiquetasSeleccionadas];
     instProps.etiqueta = _propEtiquetasSeleccionadas.join(', ');
+    const tagCols = {};
+    _propEtiquetasSeleccionadas.forEach(t => {
+      tagCols[t] = _getColorEtiquetaModal(t);
+    });
+    instProps.etiquetas_colores = tagCols;
 
     const body = {};
     if (lat !== null && !isNaN(lat)) body.lat = lat;
@@ -2897,27 +2917,10 @@ const FTTHMapa = (() => {
 
       if (!res.ok) throw new Error(`Error ${res.status}`);
 
-      if (lat !== null && lon !== null) {
-        _currentFeatures = _currentFeatures.map(f => {
-          if (f.properties && f.properties.id === _activePropElemId) {
-            return {
-              ...f,
-              geometry: { type: 'Point', coordinates: [lon, lat] },
-              properties: {
-                ...f.properties,
-                propiedades_instancia: { ...(f.properties.propiedades_instancia || {}), ...instProps }
-              }
-            };
-          }
-          return f;
-        });
-        const src = getMap()?.getSource('ftth-elementos');
-        if (src) src.setData({ type: 'FeatureCollection', features: _currentFeatures });
-      }
-
       if (modal) modal.classList.add('hidden');
       if (window.FTTHCarpetas) FTTHCarpetas.loadCarpetas();
       if (window.FTTHTipos) FTTHTipos.showToast('✓ Propiedades guardadas', 'success');
+      await cargarTodosElementos();
     } catch (err) {
       if (window.FTTHTipos) FTTHTipos.showToast('Error guardando: ' + err.message, 'error');
     }

@@ -682,6 +682,43 @@ const FTTHPopPapel = (() => {
       if (!devices.length && !cables.length) {
         return `<div class="pop-paper-world-note">${esc(category)}<br>Panel dinámico vacío preparado para conexiones reales.</div>`;
       }
+
+      function renderEtiquetasPills(etiquetas, coloresMap, entity) {
+        const list = Array.isArray(etiquetas) ? etiquetas : (etiquetas ? [etiquetas] : []);
+        if (!list.length) return '';
+        const getColor = (name) => {
+          if (!name) return '#0284c7';
+          const norm = String(name).trim().toLowerCase();
+          if (coloresMap && coloresMap[name]) return coloresMap[name];
+          if (coloresMap && coloresMap[norm]) return coloresMap[norm];
+          if (entity) {
+            if (entity.etiquetas_colores && entity.etiquetas_colores[name]) return entity.etiquetas_colores[name];
+            if (entity.etiquetas_colores && entity.etiquetas_colores[norm]) return entity.etiquetas_colores[norm];
+            if (entity.cable_tipo && entity.cable_tipo.etiquetas_colores && entity.cable_tipo.etiquetas_colores[name]) return entity.cable_tipo.etiquetas_colores[name];
+            if (entity.cable_tipo && entity.cable_tipo.etiquetas_colores && entity.cable_tipo.etiquetas_colores[norm]) return entity.cable_tipo.etiquetas_colores[norm];
+            if (entity.propiedades && entity.propiedades.etiquetas_colores && entity.propiedades.etiquetas_colores[name]) return entity.propiedades.etiquetas_colores[name];
+            if (entity.propiedades && entity.propiedades.etiquetas_colores && entity.propiedades.etiquetas_colores[norm]) return entity.propiedades.etiquetas_colores[norm];
+          }
+          const cat = window._catalogoEtiquetas || (window.parent && window.parent._catalogoEtiquetas);
+          if (Array.isArray(cat)) {
+            const f = cat.find(x => (x.nombre || '').trim().toLowerCase() === norm);
+            if (f && f.color) return f.color;
+          }
+          const mapGlobal = window._mapaColoresEtiquetas || (window.parent && window.parent._mapaColoresEtiquetas);
+          if (mapGlobal && mapGlobal.has && mapGlobal.has(norm)) return mapGlobal.get(norm);
+          return '#0284c7';
+        };
+        return `<div class="oz-v6-tags" style="display:flex; flex-wrap:wrap; gap:3px; margin-top:3px; align-items:center;">` +
+          list.map(t => {
+            const col = getColor(t);
+            return `<span class="oz-v6-tag-pill" title="Etiqueta: ${esc(t)}" style="display:inline-flex; align-items:center; gap:4.5px; background:#ffffff; border:1px solid #cbd5e1; padding:1.5px 6px; border-radius:5px; box-shadow:0 1px 2px rgba(0,0,0,0.06); line-height:1.2;">` +
+              `<span style="width:6.5px; height:6.5px; border-radius:50%; background:${col}; display:inline-block; flex-shrink:0;"></span>` +
+              `<span style="color:#0f172a; font-size:9px; font-weight:700;">${esc(t)}</span>` +
+              `</span>`;
+          }).join('') +
+          `</div>`;
+      }
+
       const deviceHtml = devices.map((device, index) => {
         const catalogType = splitterTypes.find(type => Number(type.id) === Number(device.tipo_id));
         const props = catalogType && catalogType.propiedades || {};
@@ -730,10 +767,13 @@ const FTTHPopPapel = (() => {
           const divisionStr = device.division || (outList.length ? `1:${outList.length}` : '1:8');
           const titulo = device.serie || `SPLITTER ${claseSplitter} ${divisionStr}`;
           const devProps = device.propiedades || {};
-          const devTagsList = Array.isArray(devProps.etiquetas) ? devProps.etiquetas : (devProps.etiqueta ? [devProps.etiqueta] : []);
-          const tagsBadgesHtml = devTagsList.length ? `<div style="display:flex; flex-wrap:wrap; gap:3px; margin-top:3px;">` +
-            devTagsList.map(t => `<span style="font-size:7.5px; font-weight:700; color:#fff; background:#0284c7; border-radius:3px; padding:1px 4px; line-height:1;">${esc(t)}</span>`).join('') +
-            `</div>` : '';
+          const devTagsList = Array.isArray(device.etiquetas) && device.etiquetas.length
+            ? device.etiquetas
+            : (Array.isArray(devProps.etiquetas) && devProps.etiquetas.length
+              ? devProps.etiquetas
+              : (device.etiqueta ? [device.etiqueta] : (devProps.etiqueta ? [devProps.etiqueta] : [])));
+          const devColores = device.etiquetas_colores || devProps.etiquetas_colores || {};
+          const ozTagsHtml = renderEtiquetasPills(devTagsList, devColores, device);
           const subtitulo = `SPLITTER ${claseSplitter} · ${divisionStr} · ${device.atenuacion_db != null ? device.atenuacion_db + ' dB' : '14.0 dB'} · IN: ${pInPot}`;
           if (esDisenoOzmap()) {
             const SPL_W = 38;
@@ -761,9 +801,6 @@ const FTTHPopPapel = (() => {
             }).join('');
             const divNorm = String(divisionStr).replace(':', 'x');
             const splTip = `<b>${esc(titulo)}</b> (${esc(divNorm)} ${esc(claseSplitter)}) · Atenuación: -${device.atenuacion_db != null ? device.atenuacion_db : '10.5'} dB · Arrastra para mover · Clic der. = Opciones`;
-            const ozTagsHtml = devTagsList.length ? `<div class="oz-v6-tags">` +
-              devTagsList.map(t => `<span class="oz-v6-tag">${esc(t)}</span>`).join('') +
-              `</div>` : '';
             return `<article class="pop-paper-cable pop-paper-cable--splitter oz-v6-splitter" data-drag-item="device" data-item-id="${device.id}" style="left:${Number(position.x) || 0}px;top:${Number(position.y) || 0}px; position:absolute;">
               <div class="oz-v6-spl-stage" style="position:relative; width:${SPL_W}px; height:${SPL_H}px;" data-oz-tip="${esc(splTip)}">
                 <svg width="${SPL_W}" height="${SPL_H}" viewBox="0 0 ${SPL_W} ${SPL_H}" style="overflow:visible; display:block;">
@@ -797,7 +834,7 @@ const FTTHPopPapel = (() => {
                 </div>
               </div>
               <small style="color:#d7dee8; font-size:8px;">${esc(subtitulo)}</small>
-              ${tagsBadgesHtml}
+              ${ozTagsHtml}
             </div>
             <div class="pop-paper-cable-body" style="max-height:none; overflow:visible; padding:3px 0;">
               ${outRows || '<div class="pop-paper-cable-empty">Sin salidas</div>'}
@@ -809,6 +846,15 @@ const FTTHPopPapel = (() => {
             <span class="pop-paper-port-label">${visualType === 'OLT' ? (row < 8 ? `PON ${row + 1}` : `UP ${row - 7}`) : `P ${row + 1}`}</span>
             ${renderPort(outputs[row] || { direccion: 'OUT', puerto_no: row + 1, estado: 'libre' }, 'right')}
           </div>`).join('');
+        const devPropsGen = device.propiedades || {};
+        const devGenTags = Array.isArray(device.etiquetas) && device.etiquetas.length
+          ? device.etiquetas
+          : (Array.isArray(devPropsGen.etiquetas) && devPropsGen.etiquetas.length
+            ? devPropsGen.etiquetas
+            : (device.etiqueta ? [device.etiqueta] : (devPropsGen.etiqueta ? [devPropsGen.etiqueta] : [])));
+        const devGenCols = device.etiquetas_colores || devPropsGen.etiquetas_colores || {};
+        const devGenTagsHtml = renderEtiquetasPills(devGenTags, devGenCols, device);
+
         return `<article class="pop-paper-device pop-paper-device--${visualType.toLowerCase()}" data-drag-item="device" data-item-id="${device.id}" style="left:${Number(position.x) || 0}px;top:${Number(position.y) || 0}px">
             <div class="pop-paper-device-head">
               <b>${esc(device.serie || `${visualType} 1x${rows}`)}</b>
@@ -817,6 +863,7 @@ const FTTHPopPapel = (() => {
                 <button type="button" class="pop-paper-device-action is-danger" data-delete-device="${device.id}" title="Eliminar">×</button>
               </div>
               <small>${visualType} 1:${rows}<br>${device.atenuacion_db == null ? 'Sin pérdida' : `${device.atenuacion_db} dB`} · ${esc(division)}<br>Nodo #${esc(current.id)}<br>${device.estado === 'operativo' ? 'Implementado' : esc(device.estado || 'Implementado')}</small>
+              ${devGenTagsHtml}
             </div>
             <div class="pop-paper-device-body">${portRows}</div>
           </article>`;
@@ -837,14 +884,22 @@ const FTTHPopPapel = (() => {
         if (!id) return;
         const side = (hilo.lado === 'salida') ? 'salida' : 'entrada';
         const key = `${id}_${side}`;
-        if (!grupos.has(key)) grupos.set(key, {
-          id,
-          key,
-          nombre: hilo.cable || `Cable #${id}`,
-          lado: side,
-          cable_tipo: hilo.cable_tipo || {},
-          fibras: [],
-        });
+        if (!grupos.has(key)) {
+          const cTipo = hilo.cable_tipo || {};
+          const tags = (cTipo.etiquetas && cTipo.etiquetas.length) ? cTipo.etiquetas : (hilo.etiquetas || (cTipo.etiqueta ? [cTipo.etiqueta] : (hilo.etiqueta ? [hilo.etiqueta] : [])));
+          const tagCols = cTipo.etiquetas_colores || hilo.etiquetas_colores || {};
+          grupos.set(key, {
+            id,
+            key,
+            nombre: hilo.cable || `Cable #${id}`,
+            lado: side,
+            cable_tipo: cTipo,
+            etiquetas: Array.isArray(tags) ? [...tags] : (tags ? [tags] : []),
+            etiqueta: (Array.isArray(tags) ? tags.join(', ') : String(tags || '')),
+            etiquetas_colores: tagCols,
+            fibras: [],
+          });
+        }
         const grupo = grupos.get(key);
         grupo.fibras.push(hilo);
       });
@@ -927,11 +982,13 @@ const FTTHPopPapel = (() => {
 
           const subCode = `${bFibers.length}-${esc(cable.nombre)} ${bNum}`;
           const cableTip = `<b>${esc(cable.nombreVisible || cable.nombre)}</b> · ${fibers.length} Hilos · ${isLeft ? 'Entrada (L)' : 'Salida (R)'} · Arrastra para mover · Clic der. = Opciones`;
+          const tagsCableHtml = renderEtiquetasPills(cable.etiquetas, cable.etiquetas_colores, cable);
 
           const sheathEl = `<div class="oz-v6-sheath ${isLeft ? 'is-left' : 'is-right'}" data-oz-tip="${esc(cableTip)}">
             <div class="oz-v6-sheath-text" data-edit-cable="${cable.id}">
               <b>${esc(cable.nombreVisible || cable.nombre)}</b>
               <small>${subCode}</small>
+              ${tagsCableHtml}
             </div>
           </div>`;
 
@@ -1042,6 +1099,7 @@ const FTTHPopPapel = (() => {
             </div>
           </div>
           <small>CABLE REAL · ${fibers.length} HILOS · ${side.toUpperCase()}</small>
+          ${renderEtiquetasPills(cable.etiquetas, cable.etiquetas_colores, cable)}
         </div>
         <div class="pop-paper-cable-body" style="max-height:none; overflow:visible;">${bodyContent}</div>
       </article>`;
@@ -2026,14 +2084,23 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       const serie = editor.querySelector('#devEditSerie').value.trim();
       const attVal = editor.querySelector('#devEditAtt').value.trim();
       const potVal = editor.querySelector('#devEditPotencia').value.trim();
+      const tagColMap = {};
+      selectedSplitterTags.forEach(t => {
+        const enc = catalogoSplitterTags.find(e => (e.nombre || '').toLowerCase() === t.toLowerCase());
+        tagColMap[t] = enc ? (enc.color || '#0ea5e9') : '#0ea5e9';
+      });
       const payload = {
         serie: serie,
         atenuacion_db: attVal !== '' ? parseFloat(attVal) : null,
         potencia_manual_dbm: potVal !== '' ? parseFloat(potVal) : -999.0,
+        etiquetas: selectedSplitterTags,
+        etiqueta: selectedSplitterTags.join(', '),
+        etiquetas_colores: tagColMap,
         propiedades: {
           ...devProps,
           etiquetas: selectedSplitterTags,
-          etiqueta: selectedSplitterTags.join(', ')
+          etiqueta: selectedSplitterTags.join(', '),
+          etiquetas_colores: tagColMap
         }
       };
       try {
@@ -2045,6 +2112,16 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.detail || 'No se pudo actualizar el dispositivo.');
         backdrop.remove();
+        device.serie = serie;
+        device.etiquetas = selectedSplitterTags;
+        device.etiqueta = selectedSplitterTags.join(', ');
+        device.etiquetas_colores = tagColMap;
+        device.propiedades = {
+          ...(device.propiedades || {}),
+          etiquetas: selectedSplitterTags,
+          etiqueta: selectedSplitterTags.join(', '),
+          etiquetas_colores: tagColMap
+        };
         await cargarNodo();
         alert('✓ Splitter actualizado: la nueva potencia calibrada prevalece y se ha propagado a todas las salidas.');
       } catch (err) {

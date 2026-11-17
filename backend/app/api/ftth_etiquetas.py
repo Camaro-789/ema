@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from app.database import get_db
 from sqlalchemy.orm.attributes import flag_modified
+import app.models.spatial  # Asegurar registro de MapProject para claves foraneas
 from app.models.ftth_models import FtthEtiqueta, FtthElemento
 from app.models.ftth_logica import FtthDispositivo
 
@@ -58,10 +59,28 @@ DEFAULTS_ETIQUETAS = [
     ("Cliente Corporativo", "#8b5cf6", "clientes"),
 ]
 
-def _sembrar_defaults(db: Session, proyecto_id: int):
+def _sembrar_defaults(db: Session, proyecto_id: int, grupo: Optional[str] = None):
+    existentes = {
+        e.nombre.strip().lower()
+        for e in db.query(FtthEtiqueta).all()
+    }
+    agregados = False
     for nom, col, grp in DEFAULTS_ETIQUETAS:
-        db.add(FtthEtiqueta(proyecto_id=proyecto_id, nombre=nom, color=col, grupo=grp))
-    db.commit()
+        if grupo and grp.lower() != grupo.lower():
+            continue
+        if nom.strip().lower() not in existentes:
+            try:
+                db.add(FtthEtiqueta(proyecto_id=proyecto_id, nombre=nom, color=col, grupo=grp))
+                db.flush()
+                existentes.add(nom.strip().lower())
+                agregados = True
+            except Exception:
+                db.rollback()
+    if agregados:
+        try:
+            db.commit()
+        except Exception:
+            db.rollback()
 
 class EtiquetaCreate(BaseModel):
     nombre: str = Field(..., min_length=1, max_length=100)
@@ -92,17 +111,27 @@ def listar_etiquetas(
     db: Session = Depends(get_db)
 ):
     pid = proyecto_id or 1
-    total = db.query(FtthEtiqueta).filter(FtthEtiqueta.proyecto_id == pid).count()
+    total = db.query(FtthEtiqueta).count()
     if total == 0:
         _sembrar_defaults(db, pid)
 
-    query = db.query(FtthEtiqueta).filter(FtthEtiqueta.proyecto_id == pid)
+    # Consulta etiquetas del proyecto O catálogo base (proyecto_id == 1 o null)
+    query = db.query(FtthEtiqueta).filter(
+        (FtthEtiqueta.proyecto_id == pid) | (FtthEtiqueta.proyecto_id == 1) | (FtthEtiqueta.proyecto_id.is_(None))
+    )
     if grupo:
         grp_norm = grupo.lower().strip()
         query = query.filter((FtthEtiqueta.grupo == grp_norm) | (FtthEtiqueta.grupo == "general"))
     
     etiquetas = query.order_by(FtthEtiqueta.grupo, FtthEtiqueta.nombre).all()
     
+    # Deduplicar por nombre (preferir el del proyecto activo si coincide)
+    dedup = {}
+    for e in etiquetas:
+        key = e.nombre.strip().lower()
+        if key not in dedup or e.proyecto_id == pid:
+            dedup[key] = e
+
     return [
         {
             "id": e.id,
@@ -112,7 +141,7 @@ def listar_etiquetas(
             "color": e.color or "#0284c7",
             "creado_en": str(e.creado_en) if e.creado_en else None
         }
-        for e in etiquetas
+        for e in dedup.values()
     ]
 
 @router.post("", response_model=dict)
@@ -123,19 +152,23 @@ def crear_etiqueta(payload: EtiquetaCreate, db: Session = Depends(get_db)):
     
     grupo_limpio = (payload.grupo or "cables").lower().strip()
     
-    # Buscar si ya existe para este proyecto y este grupo
+    # Buscar si ya existe por nombre
     existente = (
         db.query(FtthEtiqueta)
         .filter(
-            FtthEtiqueta.proyecto_id == (payload.proyecto_id or 1),
-            FtthEtiqueta.grupo == grupo_limpio,
             FtthEtiqueta.nombre.ilike(nombre_limpio)
         )
         .first()
     )
     if existente:
+        modificado = False
         if payload.color and payload.color != existente.color:
             existente.color = payload.color
+            modificado = True
+        if payload.grupo and payload.grupo.lower() != (existente.grupo or "").lower():
+            existente.grupo = grupo_limpio
+            modificado = True
+        if modificado:
             db.commit()
             db.refresh(existente)
         return {
@@ -154,9 +187,23 @@ def crear_etiqueta(payload: EtiquetaCreate, db: Session = Depends(get_db)):
         nombre=nombre_limpio,
         color=color_val
     )
-    db.add(nueva)
-    db.commit()
-    db.refresh(nueva)
+    try:
+        db.add(nueva)
+        db.commit()
+        db.refresh(nueva)
+    except Exception:
+        db.rollback()
+        existente = db.query(FtthEtiqueta).filter(FtthEtiqueta.nombre.ilike(nombre_limpio)).first()
+        if existente:
+            return {
+                "id": existente.id,
+                "proyecto_id": existente.proyecto_id,
+                "grupo": existente.grupo,
+                "nombre": existente.nombre,
+                "color": existente.color or "#0284c7",
+                "creado_en": str(existente.creado_en) if existente.creado_en else None
+            }
+        raise HTTPException(500, "No se pudo registrar la etiqueta.")
     return {
         "id": nueva.id,
         "proyecto_id": nueva.proyecto_id,
@@ -199,9 +246,8 @@ def actualizar_etiqueta(etiqueta_id: int, payload: EtiquetaUpdate, db: Session =
     dispositivos_afectados = 0
 
     if nombre_cambio or color_cambio:
-        pid = e.proyecto_id
         # 1. Propagación en cascada en FtthElemento (cables, cajas, armarios, etc.)
-        elementos = db.query(FtthElemento).filter(FtthElemento.proyecto_id == pid).all()
+        elementos = db.query(FtthElemento).all()
         for elem in elementos:
             props = dict(elem.propiedades_instancia or {})
             modificado = False
@@ -233,7 +279,7 @@ def actualizar_etiqueta(etiqueta_id: int, payload: EtiquetaUpdate, db: Session =
                 elementos_afectados += 1
 
         # 2. Propagación en cascada en FtthDispositivo (splitters, ODFs, OLTs, etc.)
-        dispositivos = db.query(FtthDispositivo).filter(FtthDispositivo.proyecto_id == pid).all()
+        dispositivos = db.query(FtthDispositivo).all()
         for disp in dispositivos:
             props = dict(disp.propiedades or {})
             modificado = False

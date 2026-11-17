@@ -272,10 +272,11 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
     }
   };
 
+  window._mapaColoresEtiquetas = window._mapaColoresEtiquetas || new Map();
   if (!motorInyectado) {
     const s = document.createElement('script');
     s.id = 'pop-v25-native-engine-script';
-    s.src = 'js/pop/v25-nativo-engine.js?v=202611162145';
+    s.src = 'js/pop/v25-nativo-engine.js?v=202611162235';
     document.body.appendChild(s);
     motorInyectado = true;
   } else {

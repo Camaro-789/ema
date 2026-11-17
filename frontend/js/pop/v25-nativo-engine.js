@@ -83,12 +83,13 @@ function getEqTags(e){
 }
 
 
-let _mapaColoresEtiquetas = new Map();
-window._mapaColoresEtiquetas = _mapaColoresEtiquetas;
+window._mapaColoresEtiquetas = window._mapaColoresEtiquetas || new Map();
+var _mapaColoresEtiquetas = window._mapaColoresEtiquetas;
 
 function registrarColorEtiqueta(nombre, color) {
   if (!nombre || !color) return;
-  _mapaColoresEtiquetas.set(String(nombre).trim().toLowerCase(), color);
+  const mapa = window._mapaColoresEtiquetas || (window._mapaColoresEtiquetas = new Map());
+  mapa.set(String(nombre).trim().toLowerCase(), color);
 }
 window.registrarColorEtiqueta = registrarColorEtiqueta;
 
@@ -100,9 +101,10 @@ async function cargarCatalogoEtiquetasEngine() {
       const list = await res.json();
       window._catalogoEtiquetas = list;
       if (window.parent) window.parent._catalogoEtiquetas = list;
+      const mapa = window._mapaColoresEtiquetas || (window._mapaColoresEtiquetas = new Map());
       list.forEach(e => {
         if (e.nombre && e.color) {
-          _mapaColoresEtiquetas.set(String(e.nombre).trim().toLowerCase(), e.color);
+          mapa.set(String(e.nombre).trim().toLowerCase(), e.color);
         }
       });
       if (typeof updateUI === 'function') updateUI();
@@ -120,18 +122,19 @@ function getTagColor(name, entity) {
     if (entity.cable_tipo && entity.cable_tipo.etiquetas_colores && entity.cable_tipo.etiquetas_colores[norm]) return entity.cable_tipo.etiquetas_colores[norm];
     if (entity.propiedades && entity.propiedades.etiquetas_colores && entity.propiedades.etiquetas_colores[name]) return entity.propiedades.etiquetas_colores[name];
   }
-  if (_mapaColoresEtiquetas && _mapaColoresEtiquetas.has(norm)) {
-    return _mapaColoresEtiquetas.get(norm);
+  const mapa = window._mapaColoresEtiquetas || (window.parent && window.parent._mapaColoresEtiquetas);
+  if (mapa && mapa.has && mapa.has(norm)) {
+    return mapa.get(norm);
   }
   const list = window._catalogoEtiquetas || (window.parent && window.parent._catalogoEtiquetas);
   if (Array.isArray(list)) {
     const f = list.find(x => (x.nombre || '').trim().toLowerCase() === norm);
     if (f && f.color) {
-      if (_mapaColoresEtiquetas) _mapaColoresEtiquetas.set(norm, f.color);
+      if (mapa && mapa.set) mapa.set(norm, f.color);
       return f.color;
     }
   }
-  if (_mapaColoresEtiquetas && _mapaColoresEtiquetas.size === 0 && !window.__cargandoEtiquetasEngine) {
+  if ((!mapa || mapa.size === 0) && !window.__cargandoEtiquetasEngine) {
     window.__cargandoEtiquetasEngine = true;
     cargarCatalogoEtiquetasEngine().finally(() => { window.__cargandoEtiquetasEngine = false; });
   }
@@ -5773,6 +5776,8 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
   'use strict';
 
+  var _mapaColoresEtiquetas = window._mapaColoresEtiquetas || (window.parent && window.parent._mapaColoresEtiquetas) || (window._mapaColoresEtiquetas = new Map());
+
 
 
   function post(type, payload, requestId) {
@@ -6284,9 +6289,10 @@ window.onload=()=>{switchView('dyn');updateUI();};
     if (Array.isArray(data.etiquetas_catalogo)) {
       window._catalogoEtiquetas = data.etiquetas_catalogo;
       if (window.parent) window.parent._catalogoEtiquetas = data.etiquetas_catalogo;
+      const mapa = window._mapaColoresEtiquetas || (window.parent && window.parent._mapaColoresEtiquetas) || (window._mapaColoresEtiquetas = new Map());
       data.etiquetas_catalogo.forEach((it) => {
         if (it && it.nombre && it.color) {
-          _mapaColoresEtiquetas.set(String(it.nombre).trim().toLowerCase(), it.color);
+          mapa.set(String(it.nombre).trim().toLowerCase(), it.color);
         }
       });
     }
