@@ -213,7 +213,7 @@ const FTTHPlantillaFibra = (() => {
 
     // ── Chaqueta exterior (jacket) ─────────────────────────────────────────
     const jacketH = Math.min(60, Math.max(40, total * HILO_SEP * 0.45));
-    const onclickProps = idCable ? `onclick="if(window.showPropertiesModalById) window.showPropertiesModalById(${idCable});" style="cursor:pointer;"` : '';
+    const onclickProps = idCable ? `onclick="if(window.FTTHFibraInspector&&window.FTTHFibraInspector.abrir){window.FTTHFibraInspector.abrir(${idCable});}else if(window.showPropertiesModalById){window.showPropertiesModalById(${idCable});}" style="cursor:pointer;"` : '';
     svg += `<g class="fiber-jacket" ${onclickProps}>`;
     svg += `<title>Ver propiedades del cable</title>`;
     svg += `<rect x="${MXR(X_CHAQUETA, ANCHO_CHAQUETA)}" y="${centroY - jacketH / 2}" width="${ANCHO_CHAQUETA}" height="${jacketH}" rx="10" fill="#1e293b"/>`;

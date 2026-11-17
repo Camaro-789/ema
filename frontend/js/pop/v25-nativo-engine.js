@@ -1532,7 +1532,7 @@ function renderOzDynCable(k){
     const subCode=`${bCount}-${escapeMatrixText(k.nombre)} ${b+1}`;
     const acts=b===0?`<span class="dacts oz-dyn-acts"><button title="Editar nombre y etiquetas del cable" onclick="openCablePropsModal('${k.id}')">✎</button><button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Quitar cable" onclick="deleteCable('${k.id}')">✕</button></span>`:'';
     const tags=b===0?eqTagsHtml(k):'';
-    const sheath=`<div class="oz-dyn-sheath ${isLeft?'is-left':'is-right'}"><div class="oz-dyn-sheath-text"><b>${escapeMatrixText(k.nombre)}</b><small>${subCode}</small>${tags}${acts}</div></div>`;
+    const sheath=`<div class="oz-dyn-sheath ${isLeft?'is-left':'is-right'}" onclick="if(!event.target.closest('button'))openCablePropsModal('${k.id}')" title="Propiedades del cable" style="cursor:pointer;"><div class="oz-dyn-sheath-text"><b>${escapeMatrixText(k.nombre)}</b><small>${subCode}</small>${tags}${acts}</div></div>`;
     const bar=`<div class="oz-dyn-buffer-bar" style="background:${bHex}"></div>`;
     const col=`<div class="oz-dyn-strands-col">${rowsHtml}</div>`;
     unitsHtml+=`<div class="oz-dyn-cable-unit">${isLeft?`${sheath}${bar}${col}`:`${col}${bar}${sheath}`}</div>`;
@@ -1968,6 +1968,12 @@ window.hideOzDynNodeMenu=hideOzDynNodeMenu;
 
 function openCablePropsModal(cableId){
   const k=cableById(cableId);if(!k)return;
+  const cId = Number(k.id);
+  const inspector = window.FTTHFibraInspector || (window.parent && window.parent.FTTHFibraInspector);
+  if(cId && inspector && typeof inspector.abrir === 'function'){
+    inspector.abrir(cId);
+    return;
+  }
   const curTags=getEqTags(k);
   openDynModal(`<div class="modal" style="width:410px"><h2><span>Propiedades · ${escapeMatrixText(k.nombre)}</span><span style="cursor:pointer" onclick="closeDynModal()">✕</span></h2>
     <div class="bd">
@@ -8585,7 +8591,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
     return `<section class="mx-accordion" id="mxpanel-${pid}" data-mx-linked="${linked > 0 ? 'true' : 'false'}">
 
-      ${matrixPanelHeader(pid, escapeMatrixText(k.nombre), `Cable de entrada · ${k.hilos} hilos (${numBuffers} Buffers) · ${escapeMatrixText(cabNameOf(k.cabId))}`, 'CABLE', `${linked} enlaces`, open, `<button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Eliminar cable" onclick="deleteCable('${k.id}')">✕</button>`)}
+      ${matrixPanelHeader(pid, escapeMatrixText(k.nombre), `Cable de entrada · ${k.hilos} hilos (${numBuffers} Buffers) · ${escapeMatrixText(cabNameOf(k.cabId))}`, 'CABLE', `${linked} enlaces`, open, `<button title="Ver propiedades del cable" onclick="openCablePropsModal('${k.id}')">✎</button><button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Eliminar cable" onclick="deleteCable('${k.id}')">✕</button>`)}
 
       <div class="mx-accordion-body ${open ? '' : 'collapsed'}">
 
