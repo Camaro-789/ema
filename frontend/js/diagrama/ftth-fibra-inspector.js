@@ -459,9 +459,41 @@ const FTTHFibraInspector = (() => {
                 <div id="ffi-tags-selected" class="ffi-tags-container">
                   <span class="ffi-tag-empty">Sin etiquetas asignadas</span>
                 </div>
-                <button type="button" class="btn" id="ffi-link-go-tags" style="font-size:10.5px; padding:4px 8px; font-weight:700; text-align:center; background:#f8fafc;">
-                  🏷 Gestionar y crear en Pestaña Etiquetas &rarr;
-                </button>
+                <!-- Selección rápida de existentes o abrir creador -->
+                <div style="display:flex; gap:6px; width:100%;">
+                  <select id="ffi-field-etiquetas" style="flex:1;">
+                    <option value="">+ Seleccionar etiqueta existente...</option>
+                  </select>
+                  <button type="button" id="ffi-btn-nueva-etiqueta" class="btn" style="padding:5px 9px; font-size:11px; font-weight:700; white-space:nowrap; background:#0284c7; color:#ffffff; border:1px solid #000000;" title="Crear nueva etiqueta para cables">
+                    + Nueva
+                  </button>
+                </div>
+                <!-- Mini caja para crear y guardar etiqueta en backend (grupo cables) -->
+                <div id="ffi-tag-create-box" style="display:none; flex-direction:column; gap:6px; padding:8px; background:#f8fafc; border:1px solid #000000; box-shadow:2px 2px 0 #0284c7;">
+                  <div style="font-size:9.5px; font-weight:800; text-transform:uppercase; color:#0284c7; letter-spacing:0.5px;">
+                    Nueva Etiqueta (Grupo Cables)
+                  </div>
+                  <div style="display:flex; gap:6px; align-items:center;">
+                    <input type="text" id="ffi-new-tag-name" placeholder="Nombre de etiqueta..." style="flex:1; height:28px; font-size:11px; padding:4px 8px; border:1px solid #000000;">
+                    <input type="color" id="ffi-new-tag-color" value="#0284c7" title="Color de la etiqueta" style="width:32px; height:28px; padding:1px; cursor:pointer; border:1px solid #000000; background:#ffffff;">
+                  </div>
+                  <div style="display:flex; gap:4px; align-items:center; margin-top:1px;">
+                    <span style="font-size:9.5px; color:#555555; font-weight:700;">Colores:</span>
+                    <span class="ffi-preset-dot" data-col="#0284c7" style="background:#0284c7;" title="Azul"></span>
+                    <span class="ffi-preset-dot" data-col="#10b981" style="background:#10b981;" title="Verde"></span>
+                    <span class="ffi-preset-dot" data-col="#f59e0b" style="background:#f59e0b;" title="Ámbar"></span>
+                    <span class="ffi-preset-dot" data-col="#ef4444" style="background:#ef4444;" title="Rojo"></span>
+                    <span class="ffi-preset-dot" data-col="#8b5cf6" style="background:#8b5cf6;" title="Púrpura"></span>
+                    <span class="ffi-preset-dot" data-col="#06b6d4" style="background:#06b6d4;" title="Cian"></span>
+                    <span class="ffi-preset-dot" data-col="#111111" style="background:#111111;" title="Negro"></span>
+                  </div>
+                  <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:3px;">
+                    <button type="button" id="ffi-btn-tag-cancel" class="btn" style="padding:4px 8px; font-size:10.5px;">Cancelar</button>
+                    <button type="button" id="ffi-btn-tag-save" class="btn btn-primary" style="padding:4px 10px; font-size:10.5px; background:#0284c7; border:1px solid #000000; box-shadow:2px 2px 0 #000000; color:#ffffff;">
+                      Crear y Guardar
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -659,9 +691,26 @@ const FTTHFibraInspector = (() => {
       }
     });
 
-    // Enlace directo desde Info a pestaña Etiquetas
-    _rootEl.querySelector('#ffi-link-go-tags')?.addEventListener('click', () => {
-      _rootEl.querySelector('#ffi-tab-etiquetas')?.click();
+    // Botón + Nueva: toggle de la caja para crear etiqueta
+    const btnNueva = _rootEl.querySelector('#ffi-btn-nueva-etiqueta');
+    const boxCreate = _rootEl.querySelector('#ffi-tag-create-box');
+    const btnCancelTag = _rootEl.querySelector('#ffi-btn-tag-cancel');
+
+    btnNueva?.addEventListener('click', () => {
+      if (boxCreate) {
+        const isHidden = (boxCreate.style.display === 'none' || !boxCreate.style.display);
+        boxCreate.style.display = isHidden ? 'flex' : 'none';
+        if (isHidden) {
+          const inp = _rootEl.querySelector('#ffi-new-tag-name');
+          if (inp) inp.focus();
+        }
+      }
+    });
+
+    btnCancelTag?.addEventListener('click', () => {
+      if (boxCreate) boxCreate.style.display = 'none';
+      const inp = _rootEl.querySelector('#ffi-new-tag-name');
+      if (inp) inp.value = '';
     });
 
     // Paleta de presets de colores para nueva etiqueta
@@ -704,6 +753,7 @@ const FTTHFibraInspector = (() => {
             _etiquetasSeleccionadas.push(creada.nombre);
           }
           if (inputName) inputName.value = '';
+          if (boxCreate) boxCreate.style.display = 'none';
           _renderEtiquetasUI();
           if (window.FTTHTipos && window.FTTHTipos.showToast) {
             window.FTTHTipos.showToast(`✓ Etiqueta "${creada.nombre}" guardada en grupo cables`, 'success');
