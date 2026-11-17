@@ -1546,6 +1546,18 @@ def obtener_nodo(elem_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
 
     hilos: List[Dict[str, Any]] = []
 
+    # Precargar catálogo de etiquetas del proyecto para enriquecer colores
+    etiquetas_db = (
+        db.query(logica.FtthEtiqueta)
+        .filter(logica.FtthEtiqueta.proyecto_id == (elemento.proyecto_id or 1))
+        .all()
+    )
+    etiquetas_catalogo = [
+        {"id": e.id, "nombre": e.nombre, "color": e.color or "#0284c7", "grupo": e.grupo}
+        for e in etiquetas_db
+    ]
+    etiquetas_map = {e.nombre.strip().lower(): (e.color or "#0284c7") for e in etiquetas_db}
+
     # Una sola precarga para todos los cables anclados (4 consultas fijas).
     precarga = _precargar_cables(db, cables_relacionados)
 
@@ -1588,6 +1600,10 @@ def obtener_nodo(elem_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
                     "reserva_B_m": cable.reserva_B_m or 0,
                     "etiquetas": props_inst.get("etiquetas") or ([props_inst.get("etiqueta")] if props_inst.get("etiqueta") else []),
                     "etiqueta": props_inst.get("etiqueta") or (props_inst.get("etiquetas")[0] if props_inst.get("etiquetas") else ""),
+                    "etiquetas_colores": {
+                        t: (props_inst.get("etiquetas_colores") or {}).get(t) or etiquetas_map.get(str(t).strip().lower(), "#0284c7")
+                        for t in (props_inst.get("etiquetas") or ([props_inst.get("etiqueta")] if props_inst.get("etiqueta") else []))
+                    },
                 },
                 "tubo_no": tubo.tubo_no if tubo else None,
                 "hilo_no_en_tubo": fibra.hilo_no_en_tubo,
@@ -1656,6 +1672,10 @@ def obtener_nodo(elem_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
                     "reserva_B_m": cable.reserva_B_m or 0,
                     "etiquetas": props_inst.get("etiquetas") or ([props_inst.get("etiqueta")] if props_inst.get("etiqueta") else []),
                     "etiqueta": props_inst.get("etiqueta") or (props_inst.get("etiquetas")[0] if props_inst.get("etiquetas") else ""),
+                    "etiquetas_colores": {
+                        t: (props_inst.get("etiquetas_colores") or {}).get(t) or etiquetas_map.get(str(t).strip().lower(), "#0284c7")
+                        for t in (props_inst.get("etiquetas") or ([props_inst.get("etiqueta")] if props_inst.get("etiqueta") else []))
+                    },
                 },
                 "tubo_no": tubo.tubo_no if tubo else None,
                 "hilo_no_en_tubo": fibra.hilo_no_en_tubo,
@@ -1785,6 +1805,20 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
     for e in empalmes:
         por_bandeja.setdefault(e.get("bandeja_id"), []).append(e)
 
+    etiquetas_map: Dict[str, str] = {}
+    etiquetas_catalogo: List[Dict[str, Any]] = []
+    if db is not None:
+        try:
+            pid = elemento.proyecto_id or 1
+            etiquetas_db = db.query(logica.FtthEtiqueta).filter(logica.FtthEtiqueta.proyecto_id == pid).all()
+            etiquetas_catalogo = [
+                {"id": e.id, "nombre": e.nombre, "color": e.color or "#0284c7", "grupo": e.grupo}
+                for e in etiquetas_db
+            ]
+            etiquetas_map = {e.nombre.strip().lower(): (e.color or "#0284c7") for e in etiquetas_db}
+        except Exception:
+            pass
+
     tipos_disp_ids = {d.tipo_id for d in dispositivos_db if d.tipo_id}
     tipos_disp_map = {}
     if db is not None and tipos_disp_ids:
@@ -1811,6 +1845,10 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
 
         etiquetas_val = props_inst.get("etiquetas") or []
         etiqueta_val = props_inst.get("etiqueta") or (etiquetas_val[0] if etiquetas_val else "")
+        disp_colores = {
+            t: (props_inst.get("etiquetas_colores") or {}).get(t) or etiquetas_map.get(str(t).strip().lower(), "#0284c7")
+            for t in etiquetas_val
+        }
 
         dispositivos_lista.append({
             "id": d.id,
@@ -1821,6 +1859,7 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
             "propiedades": props_inst,
             "etiqueta": etiqueta_val,
             "etiquetas": etiquetas_val,
+            "etiquetas_colores": disp_colores,
             "clase": "AC" if es_ac else "AF",
             "cliente": bool(es_ac),
             "implantado": implantado_val,
@@ -1904,6 +1943,7 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
         # (dividir en este punto, o asignarle el extremo que le falta). El diagrama
         # solo pinta botones a partir de esto.
         "cables_divisibles": cables_divisibles or [],
+        "etiquetas_catalogo": etiquetas_catalogo if 'etiquetas_catalogo' in locals() else [],
         "resumen": {
             "bandejas": len(bandejas_db),
             "slots_totales": sum((b.slots or 0) for b in bandejas_db),

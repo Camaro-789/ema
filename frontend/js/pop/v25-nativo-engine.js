@@ -6246,6 +6246,15 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
     }
 
+    if (Array.isArray(data.etiquetas_catalogo)) {
+      window._catalogoEtiquetas = data.etiquetas_catalogo;
+      if (window.parent) window.parent._catalogoEtiquetas = data.etiquetas_catalogo;
+      data.etiquetas_catalogo.forEach((it) => {
+        if (it && it.nombre && it.color) {
+          _mapaColoresEtiquetas.set(String(it.nombre).trim().toLowerCase(), it.color);
+        }
+      });
+    }
     const devices = Array.isArray(data.dispositivos) ? data.dispositivos : [];
 
     const ports = Array.isArray(data.puertos) ? data.puertos : [];
@@ -6313,6 +6322,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
       if (!cableMap.has(id)) {
         const tagsC = (fiber.cable_tipo && fiber.cable_tipo.etiquetas) || fiber.etiquetas || [];
         const tagC = (fiber.cable_tipo && fiber.cable_tipo.etiqueta) || fiber.etiqueta || (Array.isArray(tagsC) && tagsC[0]) || '';
+        const tagsCol = (fiber.cable_tipo && fiber.cable_tipo.etiquetas_colores) || fiber.etiquetas_colores || {};
         cableMap.set(id, {
           id,
           nombre: fiber.cable || `Cable #${id}`,
@@ -6321,6 +6331,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
           sub: (fiber.cable_tipo && fiber.cable_tipo.nombre) || '',
           etiquetas: Array.isArray(tagsC) ? [...tagsC] : (tagsC ? [tagsC] : []),
           etiqueta: tagC,
+          etiquetas_colores: tagsCol,
           cable_tipo: fiber.cable_tipo,
           mapolt: true,
           fibras: []

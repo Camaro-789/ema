@@ -774,12 +774,20 @@ const FTTHFibraInspector = (() => {
         });
         if (res.ok) {
           const creada = await res.json();
-          const idx = _catalogoEtiquetas.findIndex(e => e.id === creada.id || (e.nombre || '').toLowerCase() === (creada.nombre || '').toLowerCase());
-          if (idx >= 0) {
-            _catalogoEtiquetas[idx] = creada;
-          } else {
-            _catalogoEtiquetas.push(creada);
+          const winList = [window, window.parent].filter(Boolean);
+          for (const w of winList) {
+            w._catalogoEtiquetas = w._catalogoEtiquetas || [];
+            const idx = w._catalogoEtiquetas.findIndex(e => e.id === creada.id || (e.nombre || '').toLowerCase() === (creada.nombre || '').toLowerCase());
+            if (idx >= 0) w._catalogoEtiquetas[idx] = creada;
+            else w._catalogoEtiquetas.push(creada);
+            if (typeof w.registrarColorEtiqueta === 'function') {
+              w.registrarColorEtiqueta(creada.nombre, creada.color);
+            }
           }
+          const idx = _catalogoEtiquetas.findIndex(e => e.id === creada.id || (e.nombre || '').toLowerCase() === (creada.nombre || '').toLowerCase());
+          if (idx >= 0) _catalogoEtiquetas[idx] = creada;
+          else _catalogoEtiquetas.push(creada);
+
           if (!_etiquetasSeleccionadas.includes(creada.nombre)) {
             _etiquetasSeleccionadas.push(creada.nombre);
           }
@@ -1141,6 +1149,9 @@ const FTTHFibraInspector = (() => {
     instPropsOrig.color = colorVal;
     instPropsOrig.etiquetas = [..._etiquetasSeleccionadas];
     instPropsOrig.etiqueta = _etiquetasSeleccionadas.join(', ');
+    const colMapSave = {};
+    _etiquetasSeleccionadas.forEach(t => { colMapSave[t] = _getColorEtiqueta(t); });
+    instPropsOrig.etiquetas_colores = colMapSave;
     instPropsOrig.implantado = impVal;
     instPropsOrig.notes = obsVal;
 
@@ -1200,6 +1211,7 @@ const FTTHFibraInspector = (() => {
   return {
     abrir,
     cerrarInspector,
+    getColor: _getColorEtiqueta,
     // Funciones puras: las usan las pruebas y cualquier panel que necesite
     // saber por dónde pasa una fibra sin abrir el inspector.
     resolverRecorridoFibra,

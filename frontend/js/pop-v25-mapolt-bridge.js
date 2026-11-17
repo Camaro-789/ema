@@ -576,28 +576,21 @@
 
       if (!cableMap.has(id)) {
 
-        const tagsC = (fiber.cable_tipo && fiber.cable_tipo.etiquetas) || [];
-        const tagC = (fiber.cable_tipo && fiber.cable_tipo.etiqueta) || tagsC[0] || '';
+        const tagsC = (fiber.cable_tipo && fiber.cable_tipo.etiquetas) || fiber.etiquetas || [];
+        const tagC = (fiber.cable_tipo && fiber.cable_tipo.etiqueta) || fiber.etiqueta || tagsC[0] || '';
+        const tagsCol = (fiber.cable_tipo && fiber.cable_tipo.etiquetas_colores) || fiber.etiquetas_colores || {};
         cableMap.set(id, {
-
           id,
-
           nombre: fiber.cable || `Cable #${id}`,
-
           hilos: 0,
-
           cabId: 'mapolt',
-
           sub: fiber.cable_tipo && fiber.cable_tipo.nombre || '',
-
-          etiquetas: tagsC,
-
+          etiquetas: Array.isArray(tagsC) ? [...tagsC] : (tagsC ? [tagsC] : []),
           etiqueta: tagC,
-
+          etiquetas_colores: tagsCol,
+          cable_tipo: fiber.cable_tipo,
           mapolt: true,
-
           fibras: []
-
         });
 
       }

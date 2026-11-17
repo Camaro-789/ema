@@ -335,9 +335,16 @@ const FTTHPlantillaFibra = (() => {
     if (typeof tagsList === 'string') tagsList = tagsList.split(',').map(s => s.trim()).filter(Boolean);
     if (!Array.isArray(tagsList)) tagsList = [];
     const tagsHtml = tagsList.map(t => {
-      const col = (window.FTTHFibraInspector && typeof window.FTTHFibraInspector.getColor === 'function')
-        ? window.FTTHFibraInspector.getColor(t)
-        : '#0284c7';
+      let col = '#0284c7';
+      if (d.etiquetas_colores && d.etiquetas_colores[t]) {
+        col = d.etiquetas_colores[t];
+      } else if (d.cable_tipo && d.cable_tipo.etiquetas_colores && d.cable_tipo.etiquetas_colores[t]) {
+        col = d.cable_tipo.etiquetas_colores[t];
+      } else if (window.FTTHFibraInspector && typeof window.FTTHFibraInspector.getColor === 'function') {
+        col = window.FTTHFibraInspector.getColor(t);
+      } else if (typeof getTagColor === 'function') {
+        col = getTagColor(t, d);
+      }
       return `<span class="eqtag" style="display:inline-flex;align-items:center;gap:4.5px;background:#ffffff;border:1px solid #cbd5e1;padding:2px 7px;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Etiqueta: ${escapeHtml(t)}"><span style="width:7px;height:7px;border-radius:50%;background:${col};display:inline-block;flex-shrink:0;"></span><span style="color:#0f172a;font-size:9.5px;font-weight:700;">${escapeHtml(t)}</span></span>`;
     }).join('');
     const tagsWrapper = tagsHtml ? `<div class="pv-cable-tags" style="display:inline-flex;flex-wrap:wrap;gap:4px;align-items:center;margin-left:4px;">${tagsHtml}</div>` : '';
