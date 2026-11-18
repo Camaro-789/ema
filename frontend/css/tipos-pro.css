@@ -61,25 +61,47 @@
    tope práctico para que ninguna ventana emergente lo vuelva a tapar. */
 #toast.toast {
   position: fixed;
-  top: 20px;
-  right: -320px;
-  background: #16a34a;
-  color: #fff;
-  padding: 12px 20px;
-  border-radius: 8px;
-  font-size: 13px;
+  bottom: 28px;
+  left: 50%;
+  right: auto !important;
+  top: auto !important;
+  transform: translate(-50%, 18px);
+  background: rgba(15, 23, 42, 0.94);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #f8fafc;
+  padding: 8px 18px;
+  border-radius: 6px;
+  font-size: 12.5px;
   font-weight: 600;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  letter-spacing: 0.015em;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 3.5px solid #22c55e;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35), 0 8px 10px -6px rgba(0, 0, 0, 0.35);
   z-index: 2147483000;
-  transition: right 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  pointer-events: none !important;
+  opacity: 0;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+  max-width: 560px;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 #toast.toast.show {
-  right: 20px;
+  transform: translate(-50%, 0);
+  opacity: 1;
 }
 
 #toast.toast.toast-error {
-  background: #dc2626;
+  background: rgba(15, 23, 42, 0.94);
+  border-left: 3.5px solid #ef4444;
+}
+
+#toast.toast.toast-info {
+  background: rgba(15, 23, 42, 0.94);
+  border-left: 3.5px solid #38bdf8;
 }
 
 /* ── Ventana del panel: ocupa la zona de trabajo (barra de tipos a la izq.) ── */

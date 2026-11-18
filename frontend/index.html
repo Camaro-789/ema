@@ -819,22 +819,30 @@
       /* Toast */
       .ftth-toast {
         position: fixed;
-        bottom: 24px;
+        bottom: 28px;
         left: 50%;
         transform: translateX(-50%);
         padding: 8px 18px;
         border-radius: 6px;
-        font-size: 13px;
+        font-size: 12.5px;
         font-weight: 600;
-        z-index: 9999;
-        color: white;
-        box-shadow: 0 6px 18px rgba(0,0,0,0.18);
+        letter-spacing: 0.015em;
+        z-index: 2147483000;
+        background: rgba(15, 23, 42, 0.94);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        color: #f8fafc;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        border-left: 3.5px solid #22c55e;
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.35);
+        pointer-events: none !important;
         animation: toast-in 0.2s ease;
       }
-      .ftth-toast.success { background: #16a34a; }
-      .ftth-toast.error   { background: #dc2626; }
+      .ftth-toast.success { background: rgba(15, 23, 42, 0.94); border-left: 3.5px solid #22c55e; }
+      .ftth-toast.error   { background: rgba(15, 23, 42, 0.94); border-left: 3.5px solid #ef4444; }
+      .ftth-toast.info    { background: rgba(15, 23, 42, 0.94); border-left: 3.5px solid #38bdf8; }
       @keyframes toast-in {
-        from { opacity: 0; transform: translate(-50%, 10px); }
+        from { opacity: 0; transform: translate(-50%, 14px); }
         to   { opacity: 1; transform: translate(-50%, 0); }
       }
 

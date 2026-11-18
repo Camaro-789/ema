@@ -42,6 +42,128 @@ const FTTHPopPapel = (() => {
   const nodeCache = new Map();
   let cachedCatalogPromise = null;
 
+  // Pila de Deshacer y Rehacer (Undo / Redo)
+  const undoStack = [];
+  const redoStack = [];
+  const MAX_HISTORY = 40;
+
+  function pushUndo(action) {
+    redoStack.length = 0;
+    undoStack.push(action);
+    if (undoStack.length > MAX_HISTORY) undoStack.shift();
+    actualizarBotonesUndoRedo();
+  }
+
+  function actualizarBotonesUndoRedo() {
+    if (!modal) return;
+    const btnUndo = modal.querySelector('[data-tool="undo"]');
+    const btnRedo = modal.querySelector('[data-tool="redo"]');
+    if (btnUndo) {
+      btnUndo.style.opacity = undoStack.length > 0 ? '1' : '0.4';
+      btnUndo.style.cursor = undoStack.length > 0 ? 'pointer' : 'default';
+      btnUndo.title = undoStack.length > 0 ? `Deshacer (${undoStack.length})` : 'Deshacer (Ctrl+Z)';
+    }
+    if (btnRedo) {
+      btnRedo.style.opacity = redoStack.length > 0 ? '1' : '0.4';
+      btnRedo.style.cursor = redoStack.length > 0 ? 'pointer' : 'default';
+      btnRedo.title = redoStack.length > 0 ? `Rehacer (${redoStack.length})` : 'Rehacer (Ctrl+Y)';
+    }
+  }
+
+  async function ejecutarUndo() {
+    if (!undoStack.length) {
+      mostrarAviso('No hay acciones previas para deshacer.', 'info');
+      return;
+    }
+    const act = undoStack.pop();
+    try {
+      if (act.type === 'crear_conexion') {
+        const id = act.empalmeId;
+        if (id) {
+          await fetch(apiUrl(`/api/elementos/${current.id}/empalmes/${id}`), { method: 'DELETE' });
+        }
+        redoStack.push(act);
+        nodeCache.delete(current.id);
+        await cargarNodo();
+        mostrarAviso('↶ Deshecho: conexión eliminada.', 'info');
+      } else if (act.type === 'borrar_conexion') {
+        const res = await fetch(apiUrl(`/api/elementos/${current.id}/empalmes`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(act.payload)
+        });
+        const rec = await res.json().catch(() => ({}));
+        act.nuevoEmpalmeId = rec.id;
+        redoStack.push(act);
+        nodeCache.delete(current.id);
+        await cargarNodo();
+        mostrarAviso('↶ Deshecho: conexión restaurada.', 'info');
+      } else if (act.type === 'mover') {
+        if (act.kind === 'cable') {
+          cablePositions[act.id] = { ...act.oldPos };
+          if (act.cableId) cablePositions[act.cableId] = { ...act.oldPos };
+        } else if (act.kind === 'device') {
+          devicePositions[act.id] = { ...act.oldPos };
+        }
+        redoStack.push(act);
+        guardarEstadoCaja();
+        render();
+        mostrarAviso('↶ Deshecho: elemento reposicionado.', 'info');
+      }
+    } catch (e) {
+      mostrarAviso('Error al deshacer: ' + e.message, 'error');
+    } finally {
+      actualizarBotonesUndoRedo();
+    }
+  }
+
+  async function ejecutarRedo() {
+    if (!redoStack.length) {
+      mostrarAviso('No hay acciones para rehacer.', 'info');
+      return;
+    }
+    const act = redoStack.pop();
+    try {
+      if (act.type === 'crear_conexion') {
+        const res = await fetch(apiUrl(`/api/elementos/${current.id}/empalmes`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(act.payload)
+        });
+        const rec = await res.json().catch(() => ({}));
+        act.empalmeId = rec.id;
+        undoStack.push(act);
+        nodeCache.delete(current.id);
+        await cargarNodo();
+        mostrarAviso('↷ Rehecho: conexión restaurada.', 'info');
+      } else if (act.type === 'borrar_conexion') {
+        const idABorrar = act.nuevoEmpalmeId || act.empalmeId;
+        if (idABorrar) {
+          await fetch(apiUrl(`/api/elementos/${current.id}/empalmes/${idABorrar}`), { method: 'DELETE' });
+        }
+        undoStack.push(act);
+        nodeCache.delete(current.id);
+        await cargarNodo();
+        mostrarAviso('↷ Rehecho: conexión eliminada nuevamente.', 'info');
+      } else if (act.type === 'mover') {
+        if (act.kind === 'cable') {
+          cablePositions[act.id] = { ...act.newPos };
+          if (act.cableId) cablePositions[act.cableId] = { ...act.newPos };
+        } else if (act.kind === 'device') {
+          devicePositions[act.id] = { ...act.newPos };
+        }
+        undoStack.push(act);
+        guardarEstadoCaja();
+        render();
+        mostrarAviso('↷ Rehecho: elemento movido.', 'info');
+      }
+    } catch (e) {
+      mostrarAviso('Error al rehacer: ' + e.message, 'error');
+    } finally {
+      actualizarBotonesUndoRedo();
+    }
+  }
+
   function renderEtiquetasPills(etiquetas, coloresMap, entity) {
     const list = Array.isArray(etiquetas) ? etiquetas : (etiquetas ? [etiquetas] : []);
     if (!list.length) return '';
@@ -1331,6 +1453,14 @@ const FTTHPopPapel = (() => {
         mostrarAviso(torchDirection ? `Linterna ${torchDirection === 'left' ? 'izquierda (hacia origen)' : 'derecha (hacia clientes)'} activa. Haz clic en un hilo o puerto para fijar trazabilidad.` : 'Linterna apagada.', 'info');
         return;
       }
+      if (tool === 'undo') {
+        ejecutarUndo();
+        return;
+      }
+      if (tool === 'redo') {
+        ejecutarRedo();
+        return;
+      }
       mostrarAviso(`${labels[tool] || tool}: lista.`, 'info');
     }));
     const world = modal.querySelector('#pop-paper-world');
@@ -1437,18 +1567,30 @@ const FTTHPopPapel = (() => {
       world.addEventListener('pointerup', () => {
         if (dragging && dragging.element) {
           dragging.element.classList.remove('is-dragging');
+          let posFinal = null;
           if (dragging.kind === 'cable') {
-            const posFinal = {
+            posFinal = {
               x: Number.parseFloat(dragging.element.style.left) || 0,
               y: Number.parseFloat(dragging.element.style.top) || 0
             };
             cablePositions[dragging.id] = posFinal;
             if (dragging.cableId) cablePositions[dragging.cableId] = posFinal;
           } else if (dragging.kind === 'device') {
-            devicePositions[dragging.id] = {
+            posFinal = {
               x: Number.parseFloat(dragging.element.style.left) || 0,
               y: Number.parseFloat(dragging.element.style.top) || 0
             };
+            devicePositions[dragging.id] = posFinal;
+          }
+          if (posFinal && (Math.abs(posFinal.x - dragging.left) > 1 || Math.abs(posFinal.y - dragging.top) > 1)) {
+            pushUndo({
+              type: 'mover',
+              kind: dragging.kind,
+              id: dragging.id,
+              cableId: dragging.cableId,
+              oldPos: { x: dragging.left, y: dragging.top },
+              newPos: { ...posFinal }
+            });
           }
           soltarAnclasAuto();
           dibujarConexiones();
@@ -1580,6 +1722,7 @@ const FTTHPopPapel = (() => {
         }
       });
     }
+    actualizarBotonesUndoRedo();
   }
   function mostrarPropiedadesFusion(empalme, connKey) {
     if (!empalme) return;
@@ -1706,39 +1849,41 @@ const FTTHPopPapel = (() => {
 
   async function borrarCable(cableId, cableSide, cableKey) {
     if (!current || !current.id || !cableId) return;
-    const cable = (nodeData && nodeData.cables || []).find(c => c.id === cableId);
-    const nombreCable = cable ? (cable.nombre || `#${cableId}`) : `#${cableId}`;
-    const sideSuffix = cableSide ? ` (${cableSide.toUpperCase()})` : '';
-    
-    // Verificar si esta tarjeta o lado del cable tiene empalmes activos en este nodo
+    const cId = Number(cableId);
+    const cable = (nodeData && (nodeData.cables_entrada || []).concat(nodeData.cables_salida || []).concat(nodeData.cables || [])).find(c => Number(c.id) === cId);
+    const nombreCable = cable ? (cable.nombreVisible || cable.nombre || ('#' + cId)) : ('#' + cId);
+    const sideSuffix = cableSide ? (' (' + cableSide.toUpperCase() + ')') : '';
+
+    // Regla: No se puede eliminar un cable si tiene conexiones de trazabilidad activas en este nodo
     const conns = (nodeData && nodeData.empalmes || []).filter(e => {
-      const matchA = e.fibra_a_id && (nodeData.hilos || []).some(h => 
-        Number(h.cable_id) === cableId && Number(h.fibra_id) === Number(e.fibra_a_id) && (!cableSide || h.lado === cableSide)
-      );
-      const matchB = e.fibra_b_id && (nodeData.hilos || []).some(h => 
-        Number(h.cable_id) === cableId && Number(h.fibra_id) === Number(e.fibra_b_id) && (!cableSide || h.lado === cableSide)
-      );
-      return matchA || matchB;
+      return Number(e.fibra_a_cable_id) === cId ||
+             Number(e.fibra_b_cable_id) === cId ||
+             (e.propiedades && (Number(e.propiedades.cable_id) === cId || Number(e.propiedades.cable_a_id) === cId || Number(e.propiedades.cable_b_id) === cId));
     });
     if (conns.length > 0) {
-      alert(`⚠️ No se puede quitar el cable ${nombreCable}${sideSuffix}:
-Tiene ${conns.length} conexión(es) o fusión(es) activa(s) en este nodo.
-Para proteger la red y evitar pérdida de trazabilidad, debe cortar primero todas sus fusiones antes de quitarlo.`);
+      mostrarAviso(`⚠️ No se puede eliminar el cable "${nombreCable}": tiene ${conns.length} conexión(es) activa(s) en este diagrama. Debes desconectar sus hilos primero.`, 'error');
       return;
     }
-    if (!window.confirm(`¿Desea quitar el cable ${nombreCable} de esta caja/manga?
-El cable se desvinculará de este nodo pero se mantendrá en el mapa.`)) return;
+
+    if (!window.confirm('¿Desea quitar el cable ' + nombreCable + sideSuffix + ' de este nodo?')) return;
+
     try {
-      const response = await fetch(apiUrl(`/api/elementos/${current.id}/cables/${cableId}`), {
+      const response = await fetch(apiUrl('/api/elementos/' + current.id + '/cables/' + cId), {
         method: 'DELETE'
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || 'No se pudo quitar el cable del nodo.');
-      if (cablePositions[cableId]) {
-        delete cablePositions[cableId];
+
+      nodeCache.delete(current.id);
+
+      if (cablePositions) {
+        delete cablePositions[cId];
+        delete cablePositions[String(cId)];
+        if (cableKey) delete cablePositions[cableKey];
         guardarEstadoCaja();
       }
-      mostrarAviso('Cable quitado del nodo correctamente.', 'success');
+
+      mostrarAviso('Cable ' + nombreCable + ' quitado del nodo.', 'success');
       await cargarNodo();
     } catch (err) {
       mostrarAviso(err.message, 'error');
@@ -1747,34 +1892,94 @@ El cable se desvinculará de este nodo pero se mantendrá en el mapa.`)) return;
 
   async function borrarDispositivo(deviceId) {
     if (!current || !current.id || !deviceId) return;
-    // Verificar si el splitter tiene puertos ocupados o conexiones activas
-    const devPorts = (nodeData && nodeData.puertos || []).filter(p => p.dispositivo_id === deviceId);
-    const portIds = new Set(devPorts.map(p => p.id));
-    const conns = (nodeData && nodeData.empalmes || []).filter(e =>
-      portIds.has(e.puerto_id) ||
-      portIds.has(e.puerto_origen_id) ||
-      (e.fibra_a_id && portIds.has(-e.fibra_a_id)) ||
-      (e.fibra_b_id && portIds.has(-e.fibra_b_id))
-    );
-    if (conns.length > 0) {
-      alert(`⚠️ No se puede eliminar el splitter #${deviceId}:
-Tiene ${conns.length} conexión(es) activa(s) (hilos o jumpers conectados).
-Para proteger la red y evitar pérdida de trazabilidad, debe cortar primero todas sus conexiones para que el splitter quede completamente vacío.`);
-      return;
+    const dId = Number(deviceId);
+    const dev = (nodeData && nodeData.dispositivos || []).find(d => Number(d.id) === dId);
+    const nombreDev = dev ? (dev.serie || ('Splitter #' + dId)) : ('Splitter #' + dId);
+
+    // Regla: No se puede eliminar si dependen otros splitters o clientes de sus salidas (OUT)
+    const outPorts = (nodeData && nodeData.puertos || []).filter(p => Number(p.dispositivo_id) === dId && String(p.direccion || '').toUpperCase() === 'OUT');
+    const outPortIds = new Set(outPorts.map(p => Number(p.id)));
+    if (outPortIds.size > 0) {
+      const empalmesOut = (nodeData && nodeData.empalmes || []).filter(e => {
+        return outPortIds.has(Number(e.puerto_id)) ||
+               outPortIds.has(Number(e.puerto_origen_id)) ||
+               (e.fibra_a_id && outPortIds.has(-Number(e.fibra_a_id))) ||
+               (e.fibra_b_id && outPortIds.has(-Number(e.fibra_b_id)));
+      });
+
+      if (empalmesOut.length > 0) {
+        const dependientes = [];
+        empalmesOut.forEach(emp => {
+          let otroPid = null;
+          if (emp.propiedades && emp.propiedades.puerto_b_id) otroPid = Number(emp.propiedades.puerto_b_id);
+          else if (emp.fibra_a_id && outPortIds.has(-Number(emp.fibra_a_id)) && emp.fibra_b_id && Number(emp.fibra_b_id) < 0) otroPid = -Number(emp.fibra_b_id);
+          else if (emp.fibra_b_id && outPortIds.has(-Number(emp.fibra_b_id)) && emp.fibra_a_id && Number(emp.fibra_a_id) < 0) otroPid = -Number(emp.fibra_a_id);
+
+          if (otroPid) {
+            const otroPuerto = (nodeData && nodeData.puertos || []).find(p => Number(p.id) === otroPid);
+            if (otroPuerto && Number(otroPuerto.dispositivo_id) !== dId) {
+              const otroDev = (nodeData && nodeData.dispositivos || []).find(d => Number(d.id) === Number(otroPuerto.dispositivo_id));
+              const n = otroDev ? (otroDev.serie || `Splitter #${otroDev.id}`) : `Splitter`;
+              if (!dependientes.includes(n)) dependientes.push(n);
+            }
+          }
+        });
+
+        if (dependientes.length > 0) {
+          mostrarAviso(`⚠️ No se puede eliminar ${nombreDev}: el splitter '${dependientes.join(', ')}' depende de sus salidas (OUT). Debes eliminar primero los splitters dependientes.`, 'error');
+          return;
+        } else {
+          mostrarAviso(`⚠️ No se puede eliminar ${nombreDev}: tiene ${empalmesOut.length} conexión(es) activa(s) en sus salidas (OUT) hacia clientes o cables. Debes desconectar o eliminar primero los elementos que dependen de él.`, 'error');
+          return;
+        }
+      }
     }
-    if (!window.confirm(`¿Desea eliminar este splitter (#${deviceId}) vacío de la base de datos?
-Esta acción quitará el equipo y sus puertos vacíos.`)) return;
+
+    if (!window.confirm('¿Desea eliminar ' + nombreDev + '? Se liberará su conexión de entrada.')) return;
+
     try {
-      const response = await fetch(apiUrl(`/api/elementos/${current.id}/dispositivos/${deviceId}`), {
+      const response = await fetch(apiUrl('/api/elementos/' + current.id + '/dispositivos/' + dId), {
         method: 'DELETE'
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || 'No se pudo eliminar el dispositivo.');
-      if (devicePositions[deviceId]) {
-        delete devicePositions[deviceId];
+
+      // Invalida caché en memoria del nodo para evitar que reaparezca
+      nodeCache.delete(current.id);
+
+      // Limpia posiciones locales y guardadas
+      if (devicePositions) {
+        delete devicePositions[dId];
+        delete devicePositions[String(dId)];
         guardarEstadoCaja();
       }
-      mostrarAviso('Splitter eliminado correctamente.', 'success');
+
+      // Actualización optimista inmediata en memoria (0ms)
+      if (nodeData) {
+        if (Array.isArray(nodeData.dispositivos)) {
+          nodeData.dispositivos = nodeData.dispositivos.filter(d => Number(d.id) !== dId);
+        }
+        const devPorts = (nodeData.puertos || []).filter(p => Number(p.dispositivo_id) === dId);
+        const portIds = new Set(devPorts.map(p => Number(p.id)));
+        if (Array.isArray(nodeData.puertos)) {
+          nodeData.puertos = nodeData.puertos.filter(p => Number(p.dispositivo_id) !== dId);
+        }
+        if (Array.isArray(nodeData.empalmes)) {
+          nodeData.empalmes = nodeData.empalmes.filter(e =>
+            !portIds.has(Number(e.puerto_id)) &&
+            !portIds.has(Number(e.puerto_origen_id)) &&
+            !(e.fibra_a_id && portIds.has(-Number(e.fibra_a_id))) &&
+            !(e.fibra_b_id && portIds.has(-Number(e.fibra_b_id)))
+          );
+        }
+      }
+
+      // Re-renderizado instantáneo
+      render();
+      dibujarConexiones();
+      mostrarAviso(nombreDev + ' eliminado correctamente.', 'success');
+
+      // Sincronizar en segundo plano con el backend
       await cargarNodo();
     } catch (err) {
       mostrarAviso(err.message, 'error');
@@ -1794,12 +1999,22 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       return;
     }
     if (!window.confirm('¿Desea cortar esta conexión / fusión?')) return;
+    const empalmePrev = (nodeData && nodeData.empalmes || []).find(e => Number(e.id) === Number(id));
+    let payloadPrev = null;
+    if (empalmePrev) {
+      if (empalmePrev.fibra_a_id && empalmePrev.puerto_id) payloadPrev = { fibra_a_id: empalmePrev.fibra_a_id, puerto_id: empalmePrev.puerto_id, tipo: 'fusion' };
+      else if (empalmePrev.fibra_a_id && empalmePrev.fibra_b_id) payloadPrev = { fibra_a_id: empalmePrev.fibra_a_id, fibra_b_id: empalmePrev.fibra_b_id, tipo: 'fusion' };
+      else if (empalmePrev.puerto_origen_id && empalmePrev.puerto_id) payloadPrev = { puerto_origen_id: empalmePrev.puerto_origen_id, puerto_id: empalmePrev.puerto_id, tipo: 'jumper' };
+    }
     try {
       const response = await fetch(apiUrl(`/api/elementos/${current.id}/empalmes/${id}`), {
         method: 'DELETE'
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || 'No se pudo cortar el empalme.');
+      if (payloadPrev) {
+        pushUndo({ type: 'borrar_conexion', empalmeId: id, payload: payloadPrev });
+      }
       if (connectionWaypoints[key]) {
         delete connectionWaypoints[key];
         guardarEstadoCaja();
@@ -1888,6 +2103,7 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.detail || 'No se pudo crear la conexión.');
+      pushUndo({ type: 'crear_conexion', empalmeId: data.id, payload: payload });
       mostrarAviso('Conexión / fusión realizada con éxito.', 'success');
       await cargarNodo();
     } catch (err) {
@@ -1897,13 +2113,73 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
   function apiUrl(path) {
     return `${window.location.origin}${path.startsWith('/') ? path : `/${path}`}`;
   }
+  // ── INSPECTOR DE PROPIEDADES DE SPLITTER Y CONFIGURACIÓN DE PUERTOS ──
   async function editarDispositivo(deviceId) {
     const device = (nodeData && nodeData.dispositivos || []).find(item => String(item.id) === String(deviceId));
     if (!device) return;
-    const pIn = (nodeData && nodeData.puertos || []).find(p => p.dispositivo_id === device.id && String(p.direccion || '').toUpperCase() === 'IN');
-    const potActual = device.potencia_manual_dbm != null ? device.potencia_manual_dbm : (pIn && pIn.potencia_dbm != null ? pIn.potencia_dbm : '');
 
-    // Cargar etiquetas específicas de Splitter
+    // Catálogo de tipos para extraer datos de plantilla
+    const catTipos = (splitterTypes || []).concat((catalogTypes && catalogTypes['splitter']) || []);
+    const tipoPlantilla = catTipos.find(t => Number(t.id) === Number(device.tipo_id)) || {};
+    const propsTipo = (tipoPlantilla && tipoPlantilla.propiedades) || device.propiedades_tipo || {};
+    const devProps = device.propiedades || {};
+
+    const tipoNombre = device.tipo_nombre || tipoPlantilla.nombre_id || propsTipo.codigo || propsTipo.nombre || (device.division ? `Splitter ${device.division}` : 'Splitter');
+    const divisionStr = device.division || propsTipo.division || (tipoNombre.match(/\d+x\d+/i) ? tipoNombre.match(/\d+x\d+/i)[0] : '1x16');
+    const esBalanceado = propsTipo.balanceado !== false && !String(divisionStr).toLowerCase().includes('desb') && !String(propsTipo.codigo || '').toLowerCase().includes('desb');
+
+    // Determinar puertos IN y OUT
+    const puertosSplitter = (nodeData && nodeData.puertos || []).filter(p => Number(p.dispositivo_id) === Number(device.id));
+    const pInList = puertosSplitter.filter(p => String(p.direccion || '').toUpperCase() === 'IN');
+    const pOutList = puertosSplitter.filter(p => String(p.direccion || '').toUpperCase() === 'OUT').sort((a,b) => (a.puerto_no || 0) - (b.puerto_no || 0));
+
+    const numIn = pInList.length || device.puertos_in || 1;
+    const numOut = pOutList.length || device.puertos_out || 16;
+
+    // Extracción automática del Tipo de Entrada (no editable): Fusión o Conector
+    let tipoEntrada = 'Fusión';
+    if (pInList.length) {
+      const inId = pInList[0].id;
+      const empIn = (nodeData && nodeData.empalmes || []).find(e =>
+        Number(e.puerto_id) === Number(inId) || Number(e.puerto_origen_id) === Number(inId) ||
+        (e.fibra_a_id && Number(e.fibra_a_id) === -Number(inId)) || (e.fibra_b_id && Number(e.fibra_b_id) === -Number(inId))
+      );
+      if (empIn) {
+        tipoEntrada = (empIn.tipo === 'conector' || (empIn.propiedades && empIn.propiedades.tipo_enlace === 'conector')) ? 'Conector' : 'Fusión';
+      }
+    }
+
+    // Extracción automática del Tipo de Salida (no editable): Conector o Fusión
+    let tipoSalida = 'Conector';
+    if (pOutList.length) {
+      const outIds = new Set(pOutList.map(p => Number(p.id)));
+      const empOut = (nodeData && nodeData.empalmes || []).filter(e =>
+        outIds.has(Number(e.puerto_id)) || outIds.has(Number(e.puerto_origen_id)) ||
+        (e.fibra_a_id && outIds.has(-Number(e.fibra_a_id))) || (e.fibra_b_id && outIds.has(-Number(e.fibra_b_id)))
+      );
+      if (empOut.length && empOut.every(e => e.tipo === 'paso' || e.tipo === 'fusion')) {
+        tipoSalida = 'Fusión';
+      }
+    }
+
+    // Permite conexión del cliente (AC)
+    const esCliente = device.cliente === true || String(device.clase || '').toUpperCase() === 'AC' || devProps.cliente === true || String(devProps.clase || '').toUpperCase() === 'AC';
+    const implantado = device.implantado !== false && devProps.implantado !== false;
+
+    // Fechas formateadas
+    function formatearFecha(f) {
+      if (!f) return '—';
+      try {
+        const d = new Date(f);
+        if (isNaN(d.getTime())) return String(f);
+        const pad = n => String(n).padStart(2, '0');
+        return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+      } catch (_) { return String(f); }
+    }
+    const creadoFmt = formatearFecha(device.creado_en);
+    const actualizadoFmt = formatearFecha(device.actualizado_en || device.creado_en);
+
+    // Cargar catálogo de etiquetas de splitters
     let catalogoSplitterTags = [];
     try {
       const pid = window.currentProjectId || 1;
@@ -1913,100 +2189,242 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       console.warn('Error cargando etiquetas de splitter:', e);
     }
 
-    const devProps = device.propiedades || {};
-    let selectedSplitterTags = Array.isArray(devProps.etiquetas) ? [...devProps.etiquetas] : (devProps.etiqueta ? [devProps.etiqueta] : []);
+    let selectedSplitterTags = Array.isArray(device.etiquetas) ? [...device.etiquetas] : (Array.isArray(devProps.etiquetas) ? [...devProps.etiquetas] : (device.etiqueta ? [device.etiqueta] : []));
 
-    const editor = document.createElement('div');
-    editor.className = 'pop-fusion-dialog';
-    editor.style.cssText = `
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 400px;
-      max-width: 90vw;
-      background: #ffffff;
-      border: 1px solid #e5e5ea;
-      border-radius: 10px;
-      box-shadow: 0 12px 34px rgba(0,0,0,0.16), 0 2px 6px rgba(0,0,0,0.06);
-      overflow: hidden;
-      z-index: 500;
-      font-family: inherit;
-    `;
-    editor.innerHTML = `
-      <div style="background:#ffffff; color:#1d1d1f; padding:11px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f0f0f2;">
-        <b style="font-size:12px; font-weight:700;">Editar Splitter · Propiedades y Calibración</b>
-        <button type="button" data-note-cancel style="background:transparent; border:none; color:#6e6e73; font-size:16px; cursor:pointer; line-height:1;">&times;</button>
-      </div>
-      <div style="padding:14px; font-size:11px; display:flex; flex-direction:column; gap:10px;">
-        <div>
-          <label style="display:block; font-weight:700; color:#334155; margin-bottom:4px;">Nombre / Descripción:</label>
-          <input type="text" id="devEditSerie" value="${esc(device.serie || '')}" placeholder="Ej. Splitter AF 1:16 Poste 4" style="width:100%; box-sizing:border-box; border:1px solid #000; padding:6px; font-size:11px;" />
-        </div>
-        <div>
-          <label style="display:block; font-weight:700; color:#334155; margin-bottom:4px;">Etiquetas de Splitter:</label>
-          <div id="devSplitterTagsWrap" style="display:flex; flex-wrap:wrap; gap:4px; min-height:28px; padding:4px 6px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; margin-bottom:4px;"></div>
-          <div style="display:flex; gap:4px;">
-            <select id="devSplitterTagSelect" style="flex:1; height:28px; font-size:11px; border:1px solid #cbd5e1; border-radius:4px;"></select>
-            <button type="button" id="btnDevNewSplitterTag" style="padding:0 8px; font-size:11px; background:#0284c7; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">+ Nueva</button>
-          </div>
-          <div id="devNewSplitterTagBox" style="display:none; flex-direction:column; gap:4px; padding:6px; background:#f1f5f9; border-radius:4px; margin-top:4px; border:1px solid #cbd5e1;">
-            <div style="display:flex; gap:4px; align-items:center;">
-              <input type="text" id="inputNewSplitterTagName" placeholder="Nombre etiqueta splitter..." style="flex:1; height:24px; font-size:11px; padding:0 6px; border:1px solid #cbd5e1; border-radius:3px;">
-              <input type="color" id="inputNewSplitterTagColor" value="#0ea5e9" style="width:26px; height:24px; padding:0; cursor:pointer; border:1px solid #cbd5e1; border-radius:3px;">
-            </div>
-            <div style="display:flex; justify-content:flex-end; gap:4px;">
-              <button type="button" id="btnCancelSplitterTag" style="padding:2px 6px; font-size:10px; background:#e2e8f0; border:none; border-radius:3px; cursor:pointer;">Cancelar</button>
-              <button type="button" id="btnSaveSplitterTag" style="padding:2px 8px; font-size:10px; background:#10b981; color:#fff; border:none; border-radius:3px; cursor:pointer; font-weight:600;">Crear y agregar</button>
-            </div>
-          </div>
-        </div>
-        <div>
-          <label style="display:block; font-weight:700; color:#334155; margin-bottom:4px;">Atenuación de división (dB):</label>
-          <input type="number" step="0.1" id="devEditAtt" value="${device.atenuacion_db != null ? device.atenuacion_db : ''}" placeholder="Ej. 14.0 o 10.7" style="width:100%; box-sizing:border-box; border:1px solid #000; padding:6px; font-size:11px;" />
-        </div>
-        <div>
-          <label style="display:block; font-weight:700; color:#334155; margin-bottom:2px;">Potencia de Campo en entrada IN (dBm):</label>
-          <small style="display:block; color:#64748b; margin-bottom:5px; font-size:9.5px; line-height:1.3;">
-            Al ingresar un valor medido en campo, este prevalecerá sobre el teórico y propagará a todas las salidas y cajas siguientes.
-          </small>
-          <input type="number" step="0.01" id="devEditPotencia" value="${potActual !== '' ? Number(potActual).toFixed(2) : ''}" placeholder="Ej. +2.15 o -11.50 (dejar vacío para cálculo automático)" style="width:100%; box-sizing:border-box; border:1px solid #000; padding:6px; font-size:11px;" />
-        </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding-top:10px; border-top:1px solid #e2e8f0;">
-          <button type="button" data-note-cancel class="pop-paper-btn" style="background:#f1f5f9; color:#0f172a; padding:6px 14px; cursor:pointer;">Cancelar</button>
-          <button type="button" data-note-save class="pop-paper-btn is-dark" style="background:#0f172a; color:#fff; font-weight:700; padding:6px 14px; cursor:pointer;">Guardar Cambios</button>
-        </div>
-      </div>
-    `;
-    const existingModal = document.getElementById('pop-device-edit-modal-wrap');
+    // Construir Modal Inspector con el estilo de Fibra Inspector (~40% más compacto y desplazable)
+    const existingModal = document.getElementById('ftth-splitter-inspector-root');
     if (existingModal) existingModal.remove();
-    const backdrop = document.createElement('div');
-    backdrop.id = 'pop-device-edit-modal-wrap';
-    backdrop.style.cssText = `
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.65);
-      z-index: 120000;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+
+    const rootEl = document.createElement('div');
+    rootEl.id = 'ftth-splitter-inspector-root';
+    rootEl.className = 'inspector-root active';
+    rootEl.style.cssText = 'position:fixed; inset:0; pointer-events:none; z-index:120000;';
+
+    rootEl.innerHTML = `
+      <aside class="inspector" id="fsi-aside" role="dialog" style="position:fixed; top:64px; right:24px; width:440px; max-width:95vw; max-height:86vh; display:flex; flex-direction:column; background:#ffffff; border-radius:10px; border:1px solid #cbd5e1; box-shadow:0 14px 40px rgba(0,0,0,0.22); overflow:hidden; pointer-events:auto; z-index:120000;">
+        <header class="inspector-header" id="fsi-header" style="background:#ffffff; border-bottom:1px solid #e2e8f0; border-top:3.5px solid #0284c7; padding:9px 14px; display:flex; justify-content:space-between; align-items:center; cursor:grab; user-select:none;">
+          <div style="pointer-events:none;">
+            <div class="inspector-eyebrow" style="font-size:9.5px; font-weight:800; letter-spacing:0.7px; text-transform:uppercase; color:#0284c7; display:flex; align-items:center; gap:5px;">
+              <span style="font-size:12px; opacity:0.6;">⠿</span> Propiedades de Splitter
+            </div>
+            <div class="inspector-title" id="fsi-title" style="font-size:14.5px; font-weight:700; color:#0f172a; margin-top:1px;">${esc(device.serie || tipoNombre)}</div>
+          </div>
+          <button class="inspector-close" id="fsi-close" title="Cerrar" style="background:none; border:none; font-size:18px; line-height:1; color:#64748b; cursor:pointer; padding:3px 6px;">&times;</button>
+        </header>
+
+        <nav class="segmented" role="tablist" style="margin:10px 14px 0 14px; display:flex; background:#f1f5f9; padding:3px; border-radius:8px;">
+          <button type="button" class="active" id="fsi-tab-propiedades" data-panel="fsi-panel-propiedades" role="tab" style="flex:1; padding:6px 10px; font-size:11px; font-weight:600; border:none; border-radius:6px; cursor:pointer; background:#ffffff; color:#0f172a; box-shadow:0 1px 3px rgba(0,0,0,0.08);">
+            <i class="fa-solid fa-sliders" style="margin-right:5px;"></i> Propiedades
+          </button>
+          <button type="button" id="fsi-tab-puertos" data-panel="fsi-panel-puertos" role="tab" style="flex:1; padding:6px 10px; font-size:11px; font-weight:600; border:none; border-radius:6px; cursor:pointer; background:transparent; color:#64748b;">
+            <i class="fa-solid fa-network-wired" style="margin-right:5px;"></i> Configuraciones de los puertos
+          </button>
+        </nav>
+
+        <div class="inspector-body" style="flex:1; overflow-y:auto; padding:14px;">
+          <!-- PANEL 1: PROPIEDADES (ESTILO FIBRA INSPECTOR) -->
+          <div class="panel active" id="fsi-panel-propiedades">
+            <div class="form-section-title" style="font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#475569; margin-bottom:8px;">Identificación</div>
+
+            <div class="field-row" style="margin-bottom:8px;">
+              <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Nombre:</label>
+              <div class="control"><input type="text" id="fsi-field-serie" value="${esc(device.serie || '')}" placeholder="Ej. SPLITTER AF 1:16" style="width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px; padding:5px 8px; font-size:11.5px;"></div>
+            </div>
+
+            <div class="two-col" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
+              <div class="field-row">
+                <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Tipo:</label>
+                <div class="control"><input type="text" readonly value="${esc(tipoNombre)}" style="width:100%; box-sizing:border-box; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:5px 8px; font-size:11.5px; color:#475569;"></div>
+              </div>
+              <div class="field-row">
+                <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Balanceado:</label>
+                <div class="control"><input type="text" readonly value="${esBalanceado ? 'Sí' : 'No'}" style="width:100%; box-sizing:border-box; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:5px 8px; font-size:11.5px; color:#475569;"></div>
+              </div>
+            </div>
+
+            <div class="two-col" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:8px;">
+              <div class="field-row">
+                <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Tipo de Entrada:</label>
+                <div class="control"><input type="text" readonly value="${tipoEntrada}" title="Extraído automáticamente según el tipo de conexión" style="width:100%; box-sizing:border-box; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:5px 8px; font-size:11.5px; color:#475569;"></div>
+              </div>
+              <div class="field-row">
+                <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Tipo de Salida:</label>
+                <div class="control"><input type="text" readonly value="${tipoSalida}" title="Extraído automáticamente" style="width:100%; box-sizing:border-box; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:5px 8px; font-size:11.5px; color:#475569;"></div>
+              </div>
+            </div>
+
+            <div class="two-col" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+              <div class="field-row">
+                <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Número de entradas:</label>
+                <div class="control"><input type="text" readonly value="${numIn}" style="width:100%; box-sizing:border-box; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:5px 8px; font-size:11.5px; color:#475569;"></div>
+              </div>
+              <div class="field-row">
+                <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Número de salidas:</label>
+                <div class="control"><input type="text" readonly value="${numOut}" style="width:100%; box-sizing:border-box; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:5px 8px; font-size:11.5px; color:#475569;"></div>
+              </div>
+            </div>
+
+            <div class="divider" style="height:1px; background:#e2e8f0; margin:12px 0;"></div>
+
+            <div class="form-section-title" style="font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#475569; margin-bottom:8px;">Opciones y Estado</div>
+
+            <div class="two-col" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+              <div class="field-row">
+                <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Permite conexión cliente:</label>
+                <div class="control" style="margin-top:4px;">
+                  <label style="font-size:11px; color:#0f172a; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                    <input type="checkbox" id="fsi-chk-cliente" ${esCliente ? 'checked' : ''}> Sí (Splitter AC)
+                  </label>
+                </div>
+              </div>
+              <div class="field-row">
+                <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Implantado:</label>
+                <div class="control" style="margin-top:4px;">
+                  <label style="font-size:11px; color:#0f172a; display:inline-flex; align-items:center; gap:5px; cursor:pointer;">
+                    <input type="checkbox" id="fsi-chk-implantado" ${implantado ? 'checked' : ''}> Implantado
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="two-col" style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+              <div class="field-row">
+                <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Creado:</label>
+                <div class="control"><input type="text" readonly value="${creadoFmt}" style="width:100%; box-sizing:border-box; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:5px 8px; font-size:10.5px; color:#64748b;"></div>
+              </div>
+              <div class="field-row">
+                <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Actualizado en:</label>
+                <div class="control"><input type="text" readonly value="${actualizadoFmt}" style="width:100%; box-sizing:border-box; background:#f8fafc; border:1px solid #e2e8f0; border-radius:4px; padding:5px 8px; font-size:10.5px; color:#64748b;"></div>
+              </div>
+            </div>
+
+            <div class="divider" style="height:1px; background:#e2e8f0; margin:12px 0;"></div>
+
+            <div class="form-section-title" style="font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:0.5px; color:#475569; margin-bottom:8px;">Etiquetas y Observaciones</div>
+
+            <div class="field-row" style="margin-bottom:10px;">
+              <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Etiquetas de Splitter:</label>
+              <div id="fsi-tags-wrap" style="display:flex; flex-wrap:wrap; gap:4px; min-height:28px; padding:3px 5px; background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; margin-bottom:5px;"></div>
+              <div style="display:flex; gap:5px;">
+                <select id="fsi-tag-select" style="flex:1; height:28px; font-size:10.5px; border:1px solid #cbd5e1; border-radius:4px; padding:0 5px;"></select>
+                <button type="button" id="fsi-btn-new-tag" style="padding:0 8px; font-size:10.5px; background:#0284c7; color:#fff; border:none; border-radius:4px; cursor:pointer; font-weight:600;">+ Nueva</button>
+              </div>
+              <div id="fsi-new-tag-box" style="display:none; flex-direction:column; gap:4px; padding:6px; background:#f1f5f9; border-radius:4px; margin-top:5px; border:1px solid #cbd5e1;">
+                <div style="display:flex; gap:5px; align-items:center;">
+                  <input type="text" id="fsi-new-tag-name" placeholder="Nombre etiqueta..." style="flex:1; height:24px; font-size:10.5px; padding:0 5px; border:1px solid #cbd5e1; border-radius:3px;">
+                  <input type="color" id="fsi-new-tag-color" value="#0ea5e9" style="width:26px; height:24px; padding:0; cursor:pointer; border:1px solid #cbd5e1; border-radius:3px;">
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:4px; margin-top:2px;">
+                  <button type="button" id="fsi-btn-tag-cancel" style="padding:2px 7px; font-size:9.5px; background:#e2e8f0; border:none; border-radius:3px; cursor:pointer;">Cancelar</button>
+                  <button type="button" id="fsi-btn-tag-save" style="padding:2px 8px; font-size:9.5px; background:#10b981; color:#fff; border:none; border-radius:3px; cursor:pointer; font-weight:600;">Crear y agregar</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="field-row" style="margin-bottom:12px;">
+              <label style="display:block; font-size:10.5px; font-weight:700; color:#334155; margin-bottom:3px;">Observaciones:</label>
+              <textarea id="fsi-field-obs" rows="2" placeholder="Observaciones o notas sobre este splitter..." style="width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:4px; padding:5px 7px; font-size:11px; resize:vertical;">${esc(device.observaciones || '')}</textarea>
+            </div>
+          </div>
+
+          <!-- PANEL 2: CONFIGURACIONES DE LOS PUERTOS (FOTO 1 - SOLO SALIDAS OUT) -->
+          <div class="panel" id="fsi-panel-puertos" style="display:none;">
+            <div style="background:linear-gradient(90deg, #0284c7, #38bdf8); color:#ffffff; padding:7px 11px; font-weight:700; font-size:12px; border-radius:4px 4px 0 0; display:flex; justify-content:space-between; align-items:center;">
+              <span>Configuraciones de los puertos</span>
+              <span style="font-size:10.5px; font-weight:500; opacity:0.9;">${numOut} salidas</span>
+            </div>
+            <div style="border:1px solid #e2e8f0; border-top:none; border-radius:0 0 4px 4px; overflow-x:auto;">
+              <table style="width:100%; border-collapse:collapse; background:#ffffff; font-size:10.5px; text-align:center;">
+                <thead>
+                  <tr style="background:#f8fafc; border-bottom:1px solid #e2e8f0; color:#475569; font-weight:700;">
+                    <th style="padding:6px 4px; border-right:1px solid #f1f5f9;">Puerto</th>
+                    <th style="padding:6px 4px; border-right:1px solid #f1f5f9;">Atenuaci...</th>
+                    <th style="padding:6px 4px; border-right:1px solid #f1f5f9;">Potencia de insta...</th>
+                    <th style="padding:6px 4px; border-right:1px solid #f1f5f9;">Potencia actu...</th>
+                    <th style="padding:6px 4px; border-right:1px solid #f1f5f9;">Bloqueado</th>
+                    <th style="padding:6px 4px; border-right:1px solid #f1f5f9;">Etiquetas</th>
+                    <th style="padding:6px 4px; border-right:1px solid #f1f5f9;">Observación</th>
+                    <th style="padding:6px 4px; width:34px;"></th>
+                  </tr>
+                </thead>
+                <tbody id="fsi-table-puertos-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <footer class="inspector-footer" id="fsi-footer-propiedades" style="padding:10px 14px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end;">
+          <button type="button" id="fsi-btn-save-props" style="width:100%; padding:8px 16px; font-size:11px; font-weight:700; text-transform:uppercase; background:#0f172a; color:#ffffff; border:none; border-radius:4px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.12);">
+            GUARDAR CAMBIOS
+          </button>
+        </footer>
+        </div>
+      </aside>
     `;
-    backdrop.appendChild(editor);
-    document.body.appendChild(backdrop);
+
+    document.body.appendChild(rootEl);
+
+    // Hacer el panel desplazable (Drag and Drop por la cabecera)
+    const asideEl = rootEl.querySelector('#fsi-aside');
+    const headerEl = rootEl.querySelector('#fsi-header');
+    if (asideEl && headerEl) {
+      let isDragging = false;
+      let startX = 0, startY = 0, initialLeft = 0, initialTop = 0;
+
+      headerEl.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button, input, select, textarea')) return;
+        isDragging = true;
+        headerEl.style.cursor = 'grabbing';
+        const rect = asideEl.getBoundingClientRect();
+        initialLeft = rect.left;
+        initialTop = rect.top;
+        asideEl.style.left = `${initialLeft}px`;
+        asideEl.style.top = `${initialTop}px`;
+        asideEl.style.right = 'auto';
+        asideEl.style.bottom = 'auto';
+        asideEl.style.transform = 'none';
+        startX = e.clientX;
+        startY = e.clientY;
+        headerEl.setPointerCapture(e.pointerId);
+        e.preventDefault();
+      });
+
+      headerEl.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+        let newLeft = initialLeft + dx;
+        let newTop = initialTop + dy;
+        newLeft = Math.max(10, Math.min(window.innerWidth - asideEl.offsetWidth - 10, newLeft));
+        newTop = Math.max(10, Math.min(window.innerHeight - 60, newTop));
+        asideEl.style.left = `${newLeft}px`;
+        asideEl.style.top = `${newTop}px`;
+      });
+
+      const stopDrag = (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        headerEl.style.cursor = 'grab';
+        try { headerEl.releasePointerCapture(e.pointerId); } catch (_) {}
+      };
+
+      headerEl.addEventListener('pointerup', stopDrag);
+      headerEl.addEventListener('pointercancel', stopDrag);
+    }
 
     // Renderizar tags de splitter y vincular eventos
     function renderSplitterTagsUI() {
-      const wrap = editor.querySelector('#devSplitterTagsWrap');
-      const sel = editor.querySelector('#devSplitterTagSelect');
+      const wrap = rootEl.querySelector('#fsi-tags-wrap');
+      const sel = rootEl.querySelector('#fsi-tag-select');
       if (!wrap || !sel) return;
 
       if (!selectedSplitterTags.length) {
-        wrap.innerHTML = '<span style="color:#94a3b8; font-style:italic;">Sin etiquetas de splitter</span>';
+        wrap.innerHTML = '<span style="color:#94a3b8; font-style:italic; font-size:11px;">Sin etiquetas asignadas</span>';
       } else {
         wrap.innerHTML = selectedSplitterTags.map(t => {
-          const enc = catalogoSplitterTags.find(e => e.nombre.toLowerCase() === t.toLowerCase());
+          const enc = catalogoSplitterTags.find(e => (e.nombre || '').toLowerCase() === t.toLowerCase());
           const col = enc ? (enc.color || '#0284c7') : '#0284c7';
-          return `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 6px; border-radius:10px; font-size:10px; font-weight:600; color:#fff; background:${col};">` +
+          return `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:10px; font-size:10px; font-weight:600; color:#fff; background:${col};">` +
                  `<span>${esc(t)}</span>` +
                  `<span style="cursor:pointer; opacity:0.8; font-size:11px;" data-remove-splitter-tag="${esc(t)}">&times;</span>` +
                  `</span>`;
@@ -2021,7 +2439,7 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
 
     renderSplitterTagsUI();
 
-    editor.querySelector('#devSplitterTagSelect')?.addEventListener('change', (e) => {
+    rootEl.querySelector('#fsi-tag-select')?.addEventListener('change', (e) => {
       const val = e.target.value;
       if (val && !selectedSplitterTags.includes(val)) {
         selectedSplitterTags.push(val);
@@ -2029,7 +2447,7 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       }
     });
 
-    editor.querySelector('#devSplitterTagsWrap')?.addEventListener('click', (e) => {
+    rootEl.querySelector('#fsi-tags-wrap')?.addEventListener('click', (e) => {
       const rem = e.target.closest('[data-remove-splitter-tag]');
       if (rem) {
         const tag = rem.dataset.removeSplitterTag;
@@ -2038,23 +2456,23 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       }
     });
 
-    const boxTag = editor.querySelector('#devNewSplitterTagBox');
-    const inputNom = editor.querySelector('#inputNewSplitterTagName');
-    const inputCol = editor.querySelector('#inputNewSplitterTagColor');
+    const boxTag = rootEl.querySelector('#fsi-new-tag-box');
+    const inputNom = rootEl.querySelector('#fsi-new-tag-name');
+    const inputCol = rootEl.querySelector('#fsi-new-tag-color');
 
-    editor.querySelector('#btnDevNewSplitterTag')?.addEventListener('click', () => {
+    rootEl.querySelector('#fsi-btn-new-tag')?.addEventListener('click', () => {
       if (boxTag) {
         boxTag.style.display = boxTag.style.display === 'none' ? 'flex' : 'none';
         if (boxTag.style.display === 'flex' && inputNom) inputNom.focus();
       }
     });
 
-    editor.querySelector('#btnCancelSplitterTag')?.addEventListener('click', () => {
+    rootEl.querySelector('#fsi-btn-tag-cancel')?.addEventListener('click', () => {
       if (boxTag) boxTag.style.display = 'none';
       if (inputNom) inputNom.value = '';
     });
 
-    editor.querySelector('#btnSaveSplitterTag')?.addEventListener('click', async () => {
+    rootEl.querySelector('#fsi-btn-tag-save')?.addEventListener('click', async () => {
       const nom = (inputNom?.value || '').trim();
       if (!nom) return;
       const col = inputCol?.value || '#0ea5e9';
@@ -2080,30 +2498,39 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
       }
     });
 
-    editor.querySelectorAll('[data-note-cancel]').forEach(b => b.onclick = () => backdrop.remove());
-    editor.querySelector('[data-note-save]').onclick = async () => {
-      const serie = editor.querySelector('#devEditSerie').value.trim();
-      const attVal = editor.querySelector('#devEditAtt').value.trim();
-      const potVal = editor.querySelector('#devEditPotencia').value.trim();
+    // Guardar cambios de Propiedades generales
+    rootEl.querySelector('#fsi-btn-save-props').onclick = async () => {
+      const serie = rootEl.querySelector('#fsi-field-serie').value.trim();
+      const obs = rootEl.querySelector('#fsi-field-obs').value.trim();
+      const esCli = rootEl.querySelector('#fsi-chk-cliente').checked;
+      const esImp = rootEl.querySelector('#fsi-chk-implantado').checked;
+
       const tagColMap = {};
       selectedSplitterTags.forEach(t => {
         const enc = catalogoSplitterTags.find(e => (e.nombre || '').toLowerCase() === t.toLowerCase());
         tagColMap[t] = enc ? (enc.color || '#0ea5e9') : '#0ea5e9';
       });
+
       const payload = {
         serie: serie,
-        atenuacion_db: attVal !== '' ? parseFloat(attVal) : null,
-        potencia_manual_dbm: potVal !== '' ? parseFloat(potVal) : -999.0,
+        observaciones: obs,
+        cliente: esCli,
+        clase: esCli ? 'AC' : 'AF',
+        implantado: esImp,
         etiquetas: selectedSplitterTags,
         etiqueta: selectedSplitterTags.join(', '),
         etiquetas_colores: tagColMap,
         propiedades: {
           ...devProps,
+          cliente: esCli,
+          clase: esCli ? 'AC' : 'AF',
+          implantado: esImp,
           etiquetas: selectedSplitterTags,
           etiqueta: selectedSplitterTags.join(', '),
           etiquetas_colores: tagColMap
         }
       };
+
       try {
         const response = await fetch(apiUrl(`/api/elementos/${current.id}/dispositivos/${deviceId}`), {
           method: 'PATCH',
@@ -2111,25 +2538,242 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
           body: JSON.stringify(payload)
         });
         const data = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(data.detail || 'No se pudo actualizar el dispositivo.');
-        backdrop.remove();
+        if (!response.ok) throw new Error(data.detail || 'No se pudo actualizar el splitter.');
+
         device.serie = serie;
+        device.observaciones = obs;
+        device.cliente = esCli;
+        device.clase = esCli ? 'AC' : 'AF';
+        device.implantado = esImp;
         device.etiquetas = selectedSplitterTags;
         device.etiqueta = selectedSplitterTags.join(', ');
         device.etiquetas_colores = tagColMap;
-        device.propiedades = {
-          ...(device.propiedades || {}),
-          etiquetas: selectedSplitterTags,
-          etiqueta: selectedSplitterTags.join(', '),
-          etiquetas_colores: tagColMap
-        };
+        device.propiedades = payload.propiedades;
+
+        rootEl.querySelector('#fsi-title').textContent = serie || tipoNombre;
+        mostrarAviso('✓ Propiedades de splitter guardadas con éxito.', 'success');
+        nodeCache.delete(current.id);
         await cargarNodo();
-        alert('✓ Splitter actualizado: la nueva potencia calibrada prevalece y se ha propagado a todas las salidas.');
       } catch (err) {
-        alert('Error al actualizar splitter: ' + err.message);
+        mostrarAviso(err.message, 'error');
       }
     };
+
+    // Renderizar tabla de puertos (Foto 1 - EXCLUSIVAMENTE SALIDAS OUT, SIN PUERTO IN)
+    function renderPuertosTable() {
+      const tbody = rootEl.querySelector('#fsi-table-puertos-body');
+      if (!tbody) return;
+
+      const outPorts = puertosSplitter
+        .filter(p => String(p.direccion || '').toUpperCase() === 'OUT')
+        .sort((a,b) => (a.puerto_no || 0) - (b.puerto_no || 0));
+
+      tbody.innerHTML = outPorts.map(p => {
+        const numDisplay = p.puerto_no;
+        const attVal = p.atenuacion_db != null ? Number(p.atenuacion_db).toFixed(1) : (device.atenuacion_db != null ? Number(device.atenuacion_db).toFixed(1) : '10.5');
+        const potInstVal = p.potencia_instalacion != null ? `${Number(p.potencia_instalacion).toFixed(2)}` : '-';
+        const potActVal = p.potencia_actual != null ? `${Number(p.potencia_actual).toFixed(2)}` : (p.potencia_dbm != null ? `${Number(p.potencia_dbm).toFixed(2)}` : '-');
+        const bloqVal = p.bloqueado ? 'Sí' : 'No';
+        const tagsVal = p.etiquetas ? p.etiquetas : '-';
+        const obsVal = p.observacion ? p.observacion : '-';
+
+        return `
+          <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#ffffff'">
+            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; font-weight:700; color:#0f172a;">${numDisplay}</td>
+            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#475569;">${attVal}</td>
+            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#64748b;">${potInstVal}</td>
+            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#64748b;">${potActVal}</td>
+            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#475569;">${bloqVal}</td>
+            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#64748b; font-size:10px;">${esc(tagsVal)}</td>
+            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#64748b; font-size:10px; max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(obsVal)}</td>
+            <td style="padding:6px 4px;">
+              <button type="button" class="fsi-btn-edit-puerto" data-puerto-id="${p.id}" title="Editar puerto OUT ${numDisplay}" style="background:transparent; border:1px solid #94a3b8; border-radius:3px; padding:1px 4px; cursor:pointer; color:#0284c7; font-size:12px; line-height:1;">
+                ✏️
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('.fsi-btn-edit-puerto').forEach(btn => {
+        btn.onclick = () => abrirModalEditarPuerto(btn.dataset.puertoId);
+      });
+    }
+
+    // Modal flotante de edición de puerto (Foto 2)
+    function abrirModalEditarPuerto(puertoId) {
+      const p = puertosSplitter.find(x => Number(x.id) === Number(puertoId));
+      if (!p) return;
+      const portTitle = `OUT ${p.puerto_no}`;
+
+      const editDialog = document.createElement('div');
+      editDialog.id = 'pop-port-edit-modal-wrap';
+      editDialog.style.cssText = `
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.65);
+        z-index: 130000;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      `;
+
+      editDialog.innerHTML = `
+        <div style="background:#ffffff; width:380px; max-width:92vw; border-radius:4px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.25); font-family:inherit;">
+          <div style="background:#0f172a; color:#ffffff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <span style="background:#f59e0b; color:#ffffff; width:22px; height:22px; display:inline-flex; align-items:center; justify-content:center; border-radius:3px; font-size:12px;">✏️</span>
+              <b style="font-size:12px; letter-spacing:0.5px; text-transform:uppercase;">EDITAR PUERTO - ${portTitle}</b>
+            </div>
+            <button type="button" id="fpi-close" style="background:transparent; border:none; color:#ffffff; font-size:16px; cursor:pointer; line-height:1;">&times;</button>
+          </div>
+
+          <div style="padding:16px; font-size:11px; display:flex; flex-direction:column; gap:12px;">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+              <label style="font-weight:700; color:#334155; flex:1;">Potencia de instalación (dBm):</label>
+              <input type="number" step="0.01" id="fpi-pot-inst" value="${p.potencia_instalacion != null ? p.potencia_instalacion : ''}" style="width:160px; height:28px; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:3px; padding:0 8px; font-size:11px;">
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+              <label style="font-weight:700; color:#334155; flex:1;">Potencia actual (dBm):</label>
+              <input type="number" step="0.01" id="fpi-pot-act" value="${p.potencia_actual != null ? p.potencia_actual : ''}" placeholder="Ej: -10.00" style="width:160px; height:28px; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:3px; padding:0 8px; font-size:11px;">
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+              <label style="font-weight:700; color:#334155; flex:1;">Bloqueado:</label>
+              <div style="width:160px; display:flex; align-items:center; gap:6px;">
+                <input type="checkbox" id="fpi-bloqueado" ${p.bloqueado ? 'checked' : ''} style="cursor:pointer;">
+                <span id="fpi-bloqueado-txt" style="color:#475569; font-weight:600;">${p.bloqueado ? 'Sí' : 'No'}</span>
+              </div>
+            </div>
+
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+              <label style="font-weight:700; color:#334155; flex:1;">Etiquetas:</label>
+              <select id="fpi-etiquetas" style="width:160px; height:28px; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:3px; padding:0 6px; font-size:11px;">
+                <option value="">(Sin etiquetas)</option>
+                ${catalogoSplitterTags.map(t => `<option value="${esc(t.nombre)}" ${p.etiquetas === t.nombre ? 'selected' : ''}>${esc(t.nombre)}</option>`).join('')}
+              </select>
+            </div>
+
+            <div style="display:flex; flex-direction:column; gap:4px;">
+              <label style="font-weight:700; color:#334155;">Observación:</label>
+              <textarea id="fpi-obs" rows="3" style="width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:3px; padding:6px 8px; font-size:11px; resize:vertical;">${esc(p.observacion || '')}</textarea>
+            </div>
+
+            <div style="border-top:1px dashed #cbd5e1; margin-top:4px; padding-top:12px; display:flex; justify-content:flex-end; gap:8px;">
+              <button type="button" id="fpi-btn-cancel" style="background:#ffffff; color:#0f172a; border:1.5px solid #0f172a; font-weight:700; font-size:11px; padding:6px 16px; border-radius:2px; cursor:pointer; text-transform:uppercase;">Cancelar</button>
+              <button type="button" id="fpi-btn-save" style="background:#0f172a; color:#ffffff; border:none; font-weight:700; font-size:11px; padding:6px 18px; border-radius:2px; cursor:pointer; text-transform:uppercase;">GUARDAR</button>
+            </div>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(editDialog);
+
+      editDialog.querySelector('#fpi-close').onclick = () => editDialog.remove();
+      editDialog.querySelector('#fpi-btn-cancel').onclick = () => editDialog.remove();
+
+      const chkBloq = editDialog.querySelector('#fpi-bloqueado');
+      const txtBloq = editDialog.querySelector('#fpi-bloqueado-txt');
+      chkBloq.addEventListener('change', () => {
+        txtBloq.textContent = chkBloq.checked ? 'Sí' : 'No';
+      });
+
+      editDialog.querySelector('#fpi-btn-save').onclick = async () => {
+        const potInstVal = editDialog.querySelector('#fpi-pot-inst').value.trim();
+        const potActVal = editDialog.querySelector('#fpi-pot-act').value.trim();
+        const bloqVal = chkBloq.checked;
+        const tagVal = editDialog.querySelector('#fpi-etiquetas').value;
+        const obsVal = editDialog.querySelector('#fpi-obs').value.trim();
+
+        const payload = {
+          potencia_instalacion: potInstVal !== '' ? parseFloat(potInstVal) : null,
+          limpiar_potencia_instalacion: potInstVal === '',
+          potencia_actual: potActVal !== '' ? parseFloat(potActVal) : null,
+          limpiar_potencia_actual: potActVal === '',
+          bloqueado: bloqVal,
+          etiquetas: tagVal,
+          observacion: obsVal
+        };
+
+        try {
+          const response = await fetch(apiUrl(`/api/elementos/${current.id}/puertos/${p.id}`), {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.detail || 'No se pudo actualizar el puerto.');
+
+          // Actualizar datos en memoria
+          p.potencia_instalacion = payload.potencia_instalacion;
+          p.potencia_actual = payload.potencia_actual;
+          p.bloqueado = payload.bloqueado;
+          p.etiquetas = payload.etiquetas;
+          p.observacion = payload.observacion;
+
+          const np = (nodeData.puertos || []).find(x => Number(x.id) === Number(p.id));
+          if (np) {
+            np.potencia_instalacion = payload.potencia_instalacion;
+            np.potencia_actual = payload.potencia_actual;
+            np.bloqueado = payload.bloqueado;
+            np.etiquetas = payload.etiquetas;
+            np.observacion = payload.observacion;
+          }
+
+          editDialog.remove();
+          renderPuertosTable();
+          mostrarAviso(`✓ Puerto ${portTitle} actualizado correctamente.`, 'success');
+          nodeCache.delete(current.id);
+          await cargarNodo();
+        } catch (err) {
+          alert(err.message);
+        }
+      };
+    }
+
+    // Navegación de pestañas
+    const tabProps = rootEl.querySelector('#fsi-tab-propiedades');
+    const tabPorts = rootEl.querySelector('#fsi-tab-puertos');
+    const panelProps = rootEl.querySelector('#fsi-panel-propiedades');
+    const panelPorts = rootEl.querySelector('#fsi-panel-puertos');
+    const footerProps = rootEl.querySelector('#fsi-footer-propiedades');
+
+    tabProps.onclick = () => {
+      tabProps.classList.add('active');
+      tabProps.style.background = '#ffffff';
+      tabProps.style.color = '#0f172a';
+      tabProps.style.boxShadow = '0 1px 3px rgba(0,0,0,0.08)';
+      tabPorts.classList.remove('active');
+      tabPorts.style.background = 'transparent';
+      tabPorts.style.color = '#64748b';
+      tabPorts.style.boxShadow = 'none';
+      panelProps.style.display = 'block';
+      panelPorts.style.display = 'none';
+      if (footerProps) footerProps.style.display = 'flex';
+    };
+
+    tabPorts.onclick = () => {
+      tabPorts.classList.add('active');
+      tabPorts.style.background = '#ffffff';
+      tabPorts.style.color = '#0f172a';
+      tabPorts.style.boxShadow = '0 1px 3px rgba(0,0,0,0.08)';
+      tabProps.classList.remove('active');
+      tabProps.style.background = 'transparent';
+      tabProps.style.color = '#64748b';
+      tabProps.style.boxShadow = 'none';
+      panelProps.style.display = 'none';
+      panelPorts.style.display = 'block';
+      if (footerProps) footerProps.style.display = 'none';
+      renderPuertosTable();
+    };
+
+    // Cerrar Inspector
+    const closeInspector = () => rootEl.remove();
+    rootEl.querySelector('#fsi-close').onclick = closeInspector;
+    rootEl.querySelector('#fsi-backdrop').onclick = closeInspector;
   }
+  window.FTTHSplitterInspector = { abrir: editarDispositivo };
   function mostrarSelectorSplitter() {
     if (!window.FTTHTipos || !window.FTTHTipos.getTipos) {
       mostrarAviso('No está disponible el catálogo de tipos de splitter.', 'error');
@@ -3691,7 +4335,7 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     dibujarConexiones();
   });
 
-      async function recargarNodoActual() {
+    async function recargarNodoActual() {
     if (current && current.id) {
       nodeCache.delete(current.id);
       try {
@@ -3702,6 +4346,38 @@ Esta acción quitará el equipo y sus puertos vacíos.`)) return;
     }
   }
 
-  return { abrir, cerrar, toggleBufferUI, recargarNodoActual };
+  // Atajos de teclado para Deshacer (Ctrl+Z) y Rehacer (Ctrl+Y / Ctrl+Shift+Z)
+  window.addEventListener('keydown', e => {
+    const isUndo = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey;
+    const isRedo = (e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey));
+    const tag = (e.target && e.target.tagName || '').toLowerCase();
+    if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+    if (isUndo) {
+      if (modal && !modal.classList.contains('hidden')) {
+        e.preventDefault();
+        ejecutarUndo();
+      }
+    } else if (isRedo) {
+      if (modal && !modal.classList.contains('hidden')) {
+        e.preventDefault();
+        ejecutarRedo();
+      }
+    }
+  });
+
+  // Vincular botones de barra legacy si existen en index.html
+  document.querySelectorAll('[data-tooltip="Deshacer"]').forEach(b => {
+    b.addEventListener('click', () => {
+      if (window.FTTHPopPapel && window.FTTHPopPapel.ejecutarUndo) window.FTTHPopPapel.ejecutarUndo();
+      else if (window.FTTHFusiones && window.FTTHFusiones.undo) window.FTTHFusiones.undo();
+    });
+  });
+  document.querySelectorAll('[data-tooltip="Rehacer"]').forEach(b => {
+    b.addEventListener('click', () => {
+      if (window.FTTHPopPapel && window.FTTHPopPapel.ejecutarRedo) window.FTTHPopPapel.ejecutarRedo();
+    });
+  });
+
+  return { abrir, cerrar, toggleBufferUI, recargarNodoActual, ejecutarUndo, ejecutarRedo, undo: ejecutarUndo, redo: ejecutarRedo };
 })();
 window.FTTHPopPapel = FTTHPopPapel;

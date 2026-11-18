@@ -113,7 +113,7 @@
 :is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__nodo {
     width: 18px;
     height: 18px;
-    border-radius: 50%;
+    border-radius: 2px;
     background: #1d1d1f;
     border: 3px solid #ffffff;
     box-shadow: 0 0 0 1.5px #1d1d1f, 0 2px 6px rgba(0, 0, 0, 0.15);
@@ -253,7 +253,7 @@
 :is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__color {
     width: 14px;
     height: 14px;
-    border-radius: 50%;
+    border-radius: 2px;
     border: 2px solid var(--pv-color, #d1d1d6);
     background: var(--pv-color, transparent);
     box-shadow:
@@ -578,7 +578,7 @@
     top: 14px;
     right: 14px;
     bottom: 14px;
-    width: 440px;
+    width: 572px;
     max-width: calc(100vw - 28px);
     background: #ffffff;
     border: 1px solid rgba(15, 23, 42, 0.25) !important;
@@ -999,3 +999,168 @@
     background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px !important;
 }
 .inspector-root .route-empty b { color: #0f172a; }
+
+/* ============================================================
+   PANEL INSPECTOR Y MODALES DE SPLITTER (ESTILO FIBRA / APPLE)
+   ============================================================ */
+
+.splitter-inspector-modal {
+    position: fixed;
+    z-index: 150000;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 680px;
+    max-width: 95vw;
+    max-height: 88vh;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.22);
+    border-radius: 12px;
+    box-shadow:
+        0 18px 45px rgba(0, 0, 0, 0.22),
+        0 4px 14px rgba(0, 0, 0, 0.08),
+        inset 0 0 0 1.5px #0284c7,
+        inset 0 3.5px 0 0 #0284c7;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #0f172a;
+    -webkit-font-smoothing: antialiased;
+}
+
+.splitter-inspector-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid #e2e8f0;
+    border-top: 3.5px solid #0284c7;
+    background: #ffffff;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-shrink: 0;
+    user-select: none;
+    cursor: grab;
+}
+.splitter-inspector-header:active {
+    cursor: grabbing;
+}
+
+.splitter-table-container {
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+}
+
+.splitter-ports-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 11.5px;
+    text-align: left;
+}
+
+.splitter-ports-table thead tr.table-blue-head th {
+    background: #5b9bd5;
+    color: #ffffff;
+    padding: 8px 10px;
+    font-weight: 700;
+    font-size: 12px;
+    border: none;
+    letter-spacing: 0.2px;
+}
+
+.splitter-ports-table thead tr.table-sub-head th {
+    background: #f8fafc;
+    color: #334155;
+    padding: 7px 10px;
+    font-weight: 600;
+    font-size: 11px;
+    border-bottom: 1px solid #cbd5e1;
+    border-right: 1px solid #e2e8f0;
+}
+.splitter-ports-table thead tr.table-sub-head th:last-child {
+    border-right: none;
+}
+
+.splitter-ports-table tbody tr {
+    border-bottom: 1px solid #eef2f7;
+    transition: background 0.12s ease;
+}
+.splitter-ports-table tbody tr:nth-child(even) {
+    background: #f8fafc;
+}
+.splitter-ports-table tbody tr:hover {
+    background: #f1f5f9;
+}
+.splitter-ports-table td {
+    padding: 7px 10px;
+    color: #1e293b;
+    border-right: 1px solid #f1f5f9;
+    vertical-align: middle;
+}
+.splitter-ports-table td:last-child {
+    border-right: none;
+    text-align: center;
+}
+
+.btn-port-pencil {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    color: #475569;
+    padding: 3px 6px;
+    font-size: 11px;
+    cursor: pointer;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s ease;
+}
+.btn-port-pencil:hover {
+    background: #0284c7;
+    border-color: #0284c7;
+    color: #ffffff;
+    transform: scale(1.08);
+}
+
+/* Modal Sub-dialog Editar Puerto */
+.splitter-port-edit-dialog {
+    position: fixed;
+    z-index: 155000;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 440px;
+    max-width: 94vw;
+    background: #ffffff;
+    border: 1px solid rgba(15, 23, 42, 0.22);
+    border-radius: 10px;
+    box-shadow:
+        0 18px 45px rgba(0, 0, 0, 0.28),
+        0 4px 14px rgba(0, 0, 0, 0.12);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: #0f172a;
+}
+
+.splitter-details-fieldset {
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    padding: 10px 14px 12px;
+    margin-bottom: 12px;
+    background: #ffffff;
+}
+
+.splitter-details-legend {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+    padding: 0 6px;
+}
+
+

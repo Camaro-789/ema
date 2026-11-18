@@ -52,6 +52,12 @@ def _dict(obj: Any) -> dict:
     return {}
 
 
+# Margen máximo (dB) que una medición de campo puede quedar POR ENCIMA del valor
+# teórico calculado (error del power meter / conectores). Un elemento pasivo nunca
+# entrega más potencia de la que recibe.
+TOLERANCIA_MEDICION_DB = 1.0
+
+
 def perdida_splitter(division: Optional[str]) -> float:
     if not division:
         return 10.70
@@ -321,6 +327,7 @@ def enriquecer_diagrama_con_trazabilidad(nodo_id: int, hilos: List[Dict[str, Any
 
     puertos_map = {p["id"]: p for p in puertos}
     dev_map = {d["id"]: d for d in dispositivos}
+    hilos_map = {h.get("fibra_id") or h.get("id"): h for h in hilos if (h.get("fibra_id") or h.get("id"))}
 
     # 1. Cargar calibraciones / medidas manuales de campo si existen
     try:
@@ -361,6 +368,26 @@ def enriquecer_diagrama_con_trazabilidad(nodo_id: int, hilos: List[Dict[str, Any
                 att_splitter = dev.get("atenuacion_db") if dev.get("atenuacion_db") is not None else perdida_splitter(div)
 
                 p_in = next((p for p in puertos if p.get("dispositivo_id") == dev_id and str(p.get("direccion", "")).upper() == "IN"), None)
+
+                # Si el splitter tiene potencia_manual_dbm de entrada fijada por el usuario
+                dev_pot_manual = dev.get("potencia_manual_dbm")
+                if dev_pot_manual is not None and dev_pot_manual > -900:
+                    if p_in and (p_in.get("potencia_dbm") != dev_pot_manual or not p_in.get("calibrado")):
+                        p_in["potencia_dbm"] = dev_pot_manual
+                        p_in["calibrado"] = True
+                        p_in["estado_luz"] = "iluminado"
+                        p_in["senal"] = "PON"
+                        p_in["origen"] = f"Calibración IN Splitter #{dev_id}"
+                        p_in["trazabilidad"] = {
+                            "origen_tipo": "splitter_in_manual",
+                            "origen_id": p_in.get("id"),
+                            "origen_resumen": f"Splitter {dev.get('serie') or dev_id} IN",
+                            "tx_dbm": dev_pot_manual,
+                            "potencia_dbm": dev_pot_manual,
+                            "ruta": [f"Calibración Splitter IN [{dev_pot_manual:+.2f} dBm]"]
+                        }
+                        cambio = True
+
                 if p_in and p_in.get("potencia_dbm") is not None:
                     pot_in = p_in["potencia_dbm"]
                     origen_in = p_in.get("origen") or f"Splitter #{dev_id}"
@@ -369,7 +396,32 @@ def enriquecer_diagrama_con_trazabilidad(nodo_id: int, hilos: List[Dict[str, Any
 
                     for p_out in puertos:
                         if p_out.get("dispositivo_id") == dev_id and str(p_out.get("direccion", "")).upper() == "OUT":
-                            pot_out = round(pot_in - att_splitter, 2)
+                            pp = p_out.get("propiedades") if isinstance(p_out.get("propiedades"), dict) else {}
+                            pot_override = p_out.get("potencia_actual")
+                            if pot_override is None:
+                                pot_override = pp.get("potencia_actual")
+
+                            att_port = p_out.get("atenuacion_db")
+                            if att_port is None:
+                                att_port = pp.get("atenuacion_db")
+                            if att_port is None:
+                                att_port = att_splitter
+
+                            pot_teorica = round(pot_in - att_port, 2)
+                            p_out["potencia_teorica"] = pot_teorica
+                            # Un splitter es pasivo: una medición no puede superar al teórico
+                            # más la tolerancia. Si lo supera (dato inválido), se ignora.
+                            if pot_override is not None and float(pot_override) > pot_teorica + TOLERANCIA_MEDICION_DB:
+                                p_out["medicion_invalida"] = True
+                                pot_override = None
+
+                            if pot_override is not None:
+                                pot_out = round(float(pot_override), 2)
+                                p_desc = f"Splitter {div} (Puerto #{p_out.get('puerto_no')} calibrado a {pot_out:+.2f} dBm)"
+                            else:
+                                pot_out = round(pot_in - att_port, 2)
+                                p_desc = f"Splitter {div} (-{att_port:.1f} dB) ➔ {pot_out:+.2f} dBm"
+
                             if p_out.get("potencia_dbm") != pot_out:
                                 p_out["potencia_dbm"] = pot_out
                                 p_out["estado_luz"] = "iluminado"
@@ -379,11 +431,35 @@ def enriquecer_diagrama_con_trazabilidad(nodo_id: int, hilos: List[Dict[str, Any
                                     p_out["trazabilidad"] = {
                                         **traza_in,
                                         "potencia_dbm": pot_out,
-                                        "ruta": list(traza_in["ruta"]) + [f"Splitter {div} (-{att_splitter:.1f} dB) ➔ {pot_out:+.2f} dBm"]
+                                        "ruta": list(traza_in["ruta"]) + [p_desc]
                                     }
                                 cambio = True
+                else:
+                    # Si el IN no tiene luz, pero p_out tiene potencia_actual calibrada
+                    for p_out in puertos:
+                        if p_out.get("dispositivo_id") == dev_id and str(p_out.get("direccion", "")).upper() == "OUT":
+                            pp = p_out.get("propiedades") if isinstance(p_out.get("propiedades"), dict) else {}
+                            pot_override = p_out.get("potencia_actual")
+                            if pot_override is None:
+                                pot_override = pp.get("potencia_actual")
+                            if pot_override is not None:
+                                pot_out = round(float(pot_override), 2)
+                                if p_out.get("potencia_dbm") != pot_out:
+                                    p_out["potencia_dbm"] = pot_out
+                                    p_out["estado_luz"] = "iluminado"
+                                    p_out["senal"] = "PON"
+                                    p_out["origen"] = f"Splitter #{dev_id} · Puerto {p_out.get('puerto_no')}"
+                                    p_out["trazabilidad"] = {
+                                        "origen_tipo": "splitter_puerto_manual",
+                                        "origen_id": p_out.get("id"),
+                                        "origen_resumen": f"Splitter {dev.get('serie') or dev_id} · OUT {p_out.get('puerto_no')}",
+                                        "tx_dbm": pot_out,
+                                        "potencia_dbm": pot_out,
+                                        "ruta": [f"Puerto OUT #{p_out.get('puerto_no')} calibrado a {pot_out:+.2f} dBm"]
+                                    }
+                                    cambio = True
 
-        # B. Empalmes: Fibra -> Puerto, o Puerto -> Puerto (salida splitter -> entrada otro splitter)
+        # B. Empalmes: Fibra -> Puerto, Puerto -> Puerto, o Puerto -> Fibra
         for emp in empalmes:
             fa = emp.get("fibra_a_id")
             fb = emp.get("fibra_b_id")
@@ -437,6 +513,30 @@ def enriquecer_diagrama_con_trazabilidad(nodo_id: int, hilos: List[Dict[str, Any
                             "potencia_dbm": pot_calc,
                             "ruta": list(traza_obj["ruta"]) + [f"Fusión/Jumper (-{p_perdida:.2f} dB) ➔ Puerto #{pid_dest} [{pot_calc:+.2f} dBm]"]
                         }
+                    cambio = True
+
+            # Destino Fibra (ej. salida de Splitter conectada hacia hilo de fibra)
+            fid_dest = None
+            if fa and fa > 0 and (pid_orig or (pid_dest and pid_dest != fa)):
+                fid_dest = fa
+            elif fb and fb > 0 and (pid_orig or (pid_dest and pid_dest != fb)):
+                fid_dest = fb
+
+            if fid_dest and fid_dest in hilos_map:
+                pot_calc = round(pot_orig - p_perdida, 2)
+                hf = hilos_map[fid_dest]
+                if hf.get("potencia_dbm") != pot_calc:
+                    hf["potencia_dbm"] = pot_calc
+                    hf["estado_luz"] = "iluminado"
+                    hf["senal"] = senal_tipo
+                    hf["origen"] = orig_desc
+                    if traza_obj and "ruta" in traza_obj:
+                        hf["trazabilidad"] = {
+                            **traza_obj,
+                            "potencia_dbm": pot_calc,
+                            "ruta": list(traza_obj["ruta"]) + [f"Fusión a Fibra (-{p_perdida:.2f} dB) ➔ {pot_calc:+.2f} dBm"]
+                        }
+                    hilos_con_luz[fid_dest] = hf["trazabilidad"]
                     cambio = True
 
 

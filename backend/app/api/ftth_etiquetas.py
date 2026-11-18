@@ -120,8 +120,12 @@ def listar_etiquetas(
         (FtthEtiqueta.proyecto_id == pid) | (FtthEtiqueta.proyecto_id == 1) | (FtthEtiqueta.proyecto_id.is_(None))
     )
     if grupo:
-        grp_norm = grupo.lower().strip()
-        query = query.filter((FtthEtiqueta.grupo == grp_norm) | (FtthEtiqueta.grupo == "general"))
+        grupos_lista = [g.strip().lower() for g in grupo.split(",") if g.strip()]
+        if len(grupos_lista) == 1:
+            grp_norm = grupos_lista[0]
+            query = query.filter((FtthEtiqueta.grupo == grp_norm) | (FtthEtiqueta.grupo == "general"))
+        elif len(grupos_lista) > 1:
+            query = query.filter((FtthEtiqueta.grupo.in_(grupos_lista)) | (FtthEtiqueta.grupo == "general"))
     
     etiquetas = query.order_by(FtthEtiqueta.grupo, FtthEtiqueta.nombre).all()
     

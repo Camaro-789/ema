@@ -78,10 +78,49 @@
 
 #pop-papel-modal .pop-paper-top {
 
+    position: relative;
+
     height: 46px; flex: 0 0 46px; display: flex; align-items: stretch;
 
     background: #fff; border-bottom: 1px solid #000; z-index: 2;
 
+}
+
+#pop-papel-modal .pop-paper-top-center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    pointer-events: auto;
+}
+
+#pop-papel-modal .pop-paper-btn--auto-layout {
+    font-size: 11px;
+    font-weight: 800;
+    padding: 6px 18px;
+    background: #ffffff;
+    color: #0f172a;
+    border: 1.5px solid #000000;
+    box-shadow: 2px 2px 0 #000000;
+    border-radius: 3px;
+    letter-spacing: 0.04em;
+    cursor: pointer;
+    transition: all 0.12s ease;
+}
+
+#pop-papel-modal .pop-paper-btn--auto-layout:hover {
+    background: #f1f5f9;
+    box-shadow: 1px 1px 0 #000000;
+    transform: translate(1px, 1px);
+}
+
+#pop-papel-modal .pop-paper-btn--auto-layout:active {
+    box-shadow: none;
+    transform: translate(2px, 2px);
 }
 
 #pop-papel-modal .pop-paper-brand {
@@ -1391,10 +1430,23 @@
 }
 
 #pop-papel-modal .oz-v6-spl-out,
+#pop-papel-modal .oz-v6-spl-out.is-torched-port,
+#pop-papel-modal .oz-v6-spl-in,
+#pop-papel-modal .oz-v6-spl-in.is-lit {
+  border-radius: 0px !important;
+  box-sizing: border-box !important;
+}
+
+#pop-papel-modal .oz-v6-spl-out,
 #pop-papel-modal .oz-v6-spl-out.is-torched-port {
   background: #ffffff !important;
   border-color: #000000 !important;
   box-shadow: none !important;
+}
+
+#pop-papel-modal .oz-v6-spl-out:hover,
+#pop-papel-modal .oz-v6-spl-in:hover {
+  border-radius: 0px !important;
 }
 
 #pop-papel-modal .oz-v6-spl-caption {

@@ -2262,6 +2262,43 @@ def actualizar_dispositivo(
     }
 
 
+def _validar_potencia_actual_puerto(elem_id: int, puerto, valor: float, db: Session) -> None:
+    """Valida una medición de campo contra el motor de potencias (trazabilidad).
+
+    Un splitter es pasivo: la potencia medida en un OUT no puede superar a la
+    teórica (potencia que llega al IN - atenuación del puerto) más la tolerancia.
+    Si el IN no tiene luz no hay referencia y se acepta el valor.
+    """
+    from app.domain.trazabilidad_optica import TOLERANCIA_MEDICION_DB
+
+    if str(puerto.direccion or "").upper() != "OUT":
+        return
+    # Calcular la traza SIN la medición anterior de este puerto.
+    props_prev = dict(puerto.propiedades or {})
+    sin_override = dict(props_prev)
+    sin_override.pop("potencia_actual", None)
+    puerto.propiedades = sin_override
+    db.flush()
+    try:
+        dto = obtener_nodo(elem_id, db)
+    finally:
+        puerto.propiedades = props_prev
+        db.flush()
+    p_dto = next((x for x in dto.get("puertos", []) if x.get("id") == puerto.id), None)
+    teorica = p_dto.get("potencia_teorica") if p_dto else None
+    if teorica is None:
+        return
+    maximo = round(teorica + TOLERANCIA_MEDICION_DB, 2)
+    if valor > maximo:
+        raise HTTPException(
+            422,
+            f"Potencia imposible: un splitter es pasivo y no amplifica. "
+            f"Valor teórico en OUT {puerto.puerto_no}: {teorica:.2f} dBm "
+            f"(máximo aceptado {maximo:.2f} dBm con tolerancia de "
+            f"{TOLERANCIA_MEDICION_DB:.1f} dB). Ingresaste {valor:.2f} dBm.",
+        )
+
+
 @router.patch(
     "/elementos/{elem_id}/puertos/{puerto_id}",
     summary="Actualizar configuración individual de un puerto de splitter o dispositivo",
@@ -2297,7 +2334,9 @@ def actualizar_puerto_dispositivo(
         p_props.pop("potencia_actual", None)
     elif payload.potencia_actual is not None:
         val_act = float(payload.potencia_actual)
-        p_props["potencia_actual"] = -abs(val_act) if val_act != 0 else 0.0
+        val_act = -abs(val_act) if val_act != 0 else 0.0
+        _validar_potencia_actual_puerto(elem_id, puerto, val_act, db)
+        p_props["potencia_actual"] = val_act
 
     if payload.bloqueado is not None:
         p_props["bloqueado"] = bool(payload.bloqueado)
@@ -2366,15 +2405,64 @@ def eliminar_dispositivo(
 
     puerto_ids = [p.id for p in db.query(logica.FtthPuerto).filter_by(dispositivo_id=dispositivo.id).all()]
     if puerto_ids:
-        conns = db.query(logica.FtthEmpalme).filter(
+        # Regla: No se puede eliminar si dependen otros splitters o clientes de sus salidas (OUT)
+        puertos_out = db.query(logica.FtthPuerto).filter(
+            logica.FtthPuerto.dispositivo_id == dispositivo.id,
+            logica.FtthPuerto.direccion == "OUT"
+        ).all()
+        p_out_ids = [p.id for p in puertos_out]
+        if p_out_ids:
+            empalmes_out = db.query(logica.FtthEmpalme).filter(
+                logica.FtthEmpalme.nodo_id == elemento.id,
+                or_(
+                    logica.FtthEmpalme.puerto_id.in_(p_out_ids),
+                    logica.FtthEmpalme.fibra_a_id.in_([-pid for pid in p_out_ids]),
+                    logica.FtthEmpalme.fibra_b_id.in_([-pid for pid in p_out_ids]),
+                )
+            ).all()
+            if empalmes_out:
+                nombres_dependientes = []
+                for emp in empalmes_out:
+                    otro_pid = None
+                    props_emp = dict(emp.propiedades or {})
+                    if props_emp.get("puerto_b_id"):
+                        otro_pid = props_emp.get("puerto_b_id")
+                    elif emp.fibra_a_id in [-pid for pid in p_out_ids] and emp.fibra_b_id and emp.fibra_b_id < 0:
+                        otro_pid = -emp.fibra_b_id
+                    elif emp.fibra_b_id in [-pid for pid in p_out_ids] and emp.fibra_a_id and emp.fibra_a_id < 0:
+                        otro_pid = -emp.fibra_a_id
+
+                    if otro_pid:
+                        otro_disp = db.query(logica.FtthDispositivo).join(
+                            logica.FtthPuerto, logica.FtthPuerto.dispositivo_id == logica.FtthDispositivo.id
+                        ).filter(logica.FtthPuerto.id == otro_pid).first()
+                        if otro_disp and otro_disp.id != dispositivo.id:
+                            nom = otro_disp.serie or f"Splitter #{otro_disp.id}"
+                            if nom not in nombres_dependientes:
+                                nombres_dependientes.append(nom)
+
+                if nombres_dependientes:
+                    raise HTTPException(
+                        400,
+                        f"No se puede eliminar este splitter: el splitter '{', '.join(nombres_dependientes)}' depende de sus salidas (OUT). "
+                        f"Debes eliminar primero los splitters dependientes."
+                    )
+                else:
+                    raise HTTPException(
+                        400,
+                        f"No se puede eliminar este splitter: tiene {len(empalmes_out)} conexión(es) en sus puertos de salida (OUT) hacia clientes o cables de salida. "
+                        f"Debes desconectar o eliminar primero los elementos dependientes."
+                    )
+
+        # Si no tiene dependencias aguas abajo, se liberan limpiamente las conexiones de entrada (IN)
+        db.query(logica.FtthEmpalme).filter(
             logica.FtthEmpalme.nodo_id == elemento.id,
             or_(
                 logica.FtthEmpalme.puerto_id.in_(puerto_ids),
-                logica.FtthEmpalme.fibra_a_id.in_([-pid for pid in puerto_ids])
+                logica.FtthEmpalme.fibra_a_id.in_([-pid for pid in puerto_ids]),
+                logica.FtthEmpalme.fibra_b_id.in_([-pid for pid in puerto_ids]),
             )
-        ).count()
-        if conns > 0:
-            raise HTTPException(400, f"No se puede eliminar el splitter #{dispositivo_id}: tiene {conns} conexión(es) activa(s). Desconecte primero todos sus puertos.")
+        ).delete(synchronize_session=False)
 
     puertos = (
         db.query(logica.FtthPuerto)
@@ -2438,24 +2526,20 @@ def quitar_cable_del_nodo(
         .all()
     ]
 
-    # Comprobar si el cable tiene conexiones o fusiones activas en este nodo
+    # Regla: No se puede eliminar el cable si tiene conexiones activas en este nodo
     if ids_fibras:
-        conns_activas = (
-            db.query(logica.FtthEmpalme)
-            .filter(
-                logica.FtthEmpalme.nodo_id == elemento.id,
-                or_(
-                    logica.FtthEmpalme.fibra_a_id.in_(ids_fibras),
-                    logica.FtthEmpalme.fibra_b_id.in_(ids_fibras),
-                ),
-            )
-            .all()
-        )
-        if conns_activas:
+        conns_activas = db.query(logica.FtthEmpalme).filter(
+            logica.FtthEmpalme.nodo_id == elemento.id,
+            or_(
+                logica.FtthEmpalme.fibra_a_id.in_(ids_fibras),
+                logica.FtthEmpalme.fibra_b_id.in_(ids_fibras),
+            ),
+        ).count()
+        if conns_activas > 0:
             raise HTTPException(
                 400,
-                f"El cable #{cable_id} tiene {len(conns_activas)} conexión(es) o fusión(es) activa(s) en este nodo. "
-                "Para proteger la red, debe cortar primero todas sus conexiones antes de quitarlo.",
+                f"No se puede eliminar el cable del diagrama: tiene {conns_activas} conexión(es) activa(s) en este nodo. "
+                f"Debes desconectar sus hilos primero."
             )
 
     consulta = db.query(logica.FtthFibraExtremo).filter(

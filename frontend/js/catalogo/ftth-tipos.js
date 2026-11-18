@@ -1206,10 +1206,17 @@ const FTTHTipos = (() => {
     const toast = document.getElementById('toast');
     if (!toast) return;
     toast.innerText = msg;
-    toast.classList.toggle('toast-error', type === 'error');
+    toast.classList.remove('toast-error', 'toast-success', 'toast-info');
+    if (type === 'error') {
+      toast.classList.add('toast-error');
+    } else if (type === 'info' || type === 'warning') {
+      toast.classList.add('toast-info');
+    } else {
+      toast.classList.add('toast-success');
+    }
     toast.classList.add('show');
     clearTimeout(_toastTimer);
-    _toastTimer = setTimeout(() => toast.classList.remove('show'), 2500);
+    _toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
   }
 
   // ── Formulario dinámico ──────────────────────────────────────────────────
