@@ -1291,6 +1291,9 @@
                     <svg viewBox="0 0 24 24" fill="none"><path d="M4.27148 15.9209L4.27148 18.7285C4.27148 19.6931 5.05344 20.4751 6.01807 20.4751L8.82568 20.4751C9.23261 20.4751 9.62279 20.3134 9.91044 20.0258L19.7523 10.1839C20.3611 9.57515 20.3611 8.58462 19.7523 7.97583L16.7708 4.99434C16.162 4.38555 15.1714 4.38555 14.5626 4.99434L4.72076 14.8362C4.43316 15.1238 4.27148 15.514 4.27148 15.9209Z" fill="currentColor"/></svg>
                     Guardar
                 </button>
+                <button type="button" class="prop-btn" id="prop-btn-expand" title="Maximizar / Reducir" style="padding:0 8px;">
+                    <i class="fa-solid fa-up-right-and-down-left-from-center" style="font-size:11px;"></i>
+                </button>
                 <button type="button" class="prop-btn" id="prop-btn-close">Cerrar</button>
             </div>
 
@@ -2070,6 +2073,39 @@ function toggleSubmenuTipos() {
     if (propSaveBtn) propSaveBtn.addEventListener('click', () => FTTHMapa.guardarPropiedadesElemento());
     const propCloseBtn = document.getElementById('prop-btn-close');
     if (propCloseBtn) propCloseBtn.addEventListener('click', () => document.getElementById('element-properties-modal').classList.add('hidden'));
+
+    let isPropCardMaximized = false;
+    let prevPropCardStyle = null;
+    const propCardEl = document.getElementById('prop-modal-container');
+    document.getElementById('prop-btn-expand')?.addEventListener('click', () => {
+      if (!propCardEl) return;
+      isPropCardMaximized = !isPropCardMaximized;
+      if (isPropCardMaximized) {
+        prevPropCardStyle = {
+          width: propCardEl.style.width,
+          height: propCardEl.style.height,
+          maxWidth: propCardEl.style.maxWidth,
+          maxHeight: propCardEl.style.maxHeight,
+          borderRadius: propCardEl.style.borderRadius
+        };
+        propCardEl.style.transition = 'none';
+        propCardEl.style.width = 'calc(100vw - 20px)';
+        propCardEl.style.height = 'calc(100vh - 20px)';
+        propCardEl.style.maxWidth = '100vw';
+        propCardEl.style.maxHeight = '100vh';
+        propCardEl.style.borderRadius = '8px';
+      } else if (prevPropCardStyle) {
+        propCardEl.style.transition = 'none';
+        propCardEl.style.width = prevPropCardStyle.width || '';
+        propCardEl.style.height = prevPropCardStyle.height || '';
+        propCardEl.style.maxWidth = prevPropCardStyle.maxWidth || '';
+        propCardEl.style.maxHeight = prevPropCardStyle.maxHeight || '';
+        propCardEl.style.borderRadius = prevPropCardStyle.borderRadius || '';
+      }
+      if (window.FTTHMapa && typeof window.FTTHMapa.placePropIndicator === 'function') {
+        window.FTTHMapa.placePropIndicator();
+      }
+    });
 
     // Pesta�as del modal de propiedades
     document.querySelectorAll('.prop-tab-button').forEach(btn => {

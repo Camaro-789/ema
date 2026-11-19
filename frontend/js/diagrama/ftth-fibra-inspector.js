@@ -428,9 +428,14 @@ const FTTHFibraInspector = (() => {
             <div class="inspector-eyebrow">Propiedades de fibra</div>
             <div class="inspector-title" id="ffi-title">Cargando...</div>
           </div>
-          <button class="inspector-close" id="ffi-close" title="Cerrar">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button type="button" id="ffi-toggle-expand" class="inspector-close" title="Maximizar / Reducir" style="cursor:pointer;">
+              <i class="fa-solid fa-up-right-and-down-left-from-center" style="font-size:11px;"></i>
+            </button>
+            <button class="inspector-close" id="ffi-close" title="Cerrar">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
         </header>
 
         <nav class="segmented" role="tablist">
@@ -672,6 +677,49 @@ const FTTHFibraInspector = (() => {
     // (el backdrop ya no captura clics — el mapa debe seguir manejable)
     const cerrar = () => cerrarInspector();
     _rootEl.querySelector('#ffi-close')?.addEventListener('click', cerrar);
+
+    let isFibraMaximized = false;
+    let prevFibraStyle = null;
+    const fibraAside = _rootEl.querySelector('#ffi-aside');
+    _rootEl.querySelector('#ffi-toggle-expand')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!fibraAside) return;
+      isFibraMaximized = !isFibraMaximized;
+      if (isFibraMaximized) {
+        prevFibraStyle = {
+          width: fibraAside.style.width,
+          height: fibraAside.style.height,
+          maxHeight: fibraAside.style.maxHeight,
+          maxWidth: fibraAside.style.maxWidth,
+          top: fibraAside.style.top,
+          left: fibraAside.style.left,
+          right: fibraAside.style.right,
+          bottom: fibraAside.style.bottom,
+          borderRadius: fibraAside.style.borderRadius
+        };
+        fibraAside.style.transition = 'none';
+        fibraAside.style.top = '10px';
+        fibraAside.style.left = '10px';
+        fibraAside.style.right = '10px';
+        fibraAside.style.bottom = '10px';
+        fibraAside.style.width = 'calc(100vw - 20px)';
+        fibraAside.style.height = 'calc(100vh - 20px)';
+        fibraAside.style.maxWidth = '100vw';
+        fibraAside.style.maxHeight = '100vh';
+        fibraAside.style.borderRadius = '6px';
+      } else if (prevFibraStyle) {
+        fibraAside.style.transition = 'none';
+        fibraAside.style.top = prevFibraStyle.top || '14px';
+        fibraAside.style.left = prevFibraStyle.left || '';
+        fibraAside.style.right = prevFibraStyle.right || '14px';
+        fibraAside.style.bottom = prevFibraStyle.bottom || 'auto';
+        fibraAside.style.width = prevFibraStyle.width || '';
+        fibraAside.style.height = prevFibraStyle.height || '';
+        fibraAside.style.maxWidth = prevFibraStyle.maxWidth || '';
+        fibraAside.style.maxHeight = prevFibraStyle.maxHeight || '';
+        fibraAside.style.borderRadius = prevFibraStyle.borderRadius || '';
+      }
+    });
     _rootEl.querySelector('#ffi-btn-cancel')?.addEventListener('click', cerrar);
 
     // ESC para cerrar

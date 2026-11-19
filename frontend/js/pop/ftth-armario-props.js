@@ -1,8 +1,10 @@
 /**
- * FTTHArmarioPropsModal — Panel de Propiedades de Armario / POP
- * Adaptado fielmente al estilo visual de caja, manga y poste (Apple Minimal).
- * Dimensiones fijas y estables: no cambia de tamaño al navegar entre pestañas.
- * Drag & drop fluido desde la cabecera.
+ * FTTHArmarioPropsModal — Panel Inspector de Propiedades de Armario / POP
+ * Rediseñado con el estilo visual unificado de Inspector (Apple Minimal).
+ * Cabecera con ceja, título, badge de estado, maximizar y cerrar; cuerpo con scroll interior;
+ * pie fijo con botón de Historial de cambios a la izquierda y Cancelar/Guardar a la derecha.
+ * Conexión completa de Etiquetas con backend (/api/etiquetas y PUT /api/elementos/{id}).
+ * Ciclo de vida robusto: se abre y cierra infinitas veces sin trabarse ni dejar estado residual.
  */
 const FTTHArmarioPropsModal = (() => {
   let _armarioId = null;
@@ -13,7 +15,9 @@ const FTTHArmarioPropsModal = (() => {
   let _overlayEl = null;
   let _windowEl = null;
   let _openedTimestamp = 0;
-  let _mouseDownOnOverlay = false;
+  let _isMaximized = false;
+  let _prevWindowStyle = null;
+  let _tagColorSeleccionado = '#0284c7';
 
   function parseInstProps(raw) {
     if (!raw) return {};
@@ -44,286 +48,270 @@ const FTTHArmarioPropsModal = (() => {
     return 'http://127.0.0.1:8000' + (path.startsWith('/') ? path : '/' + path);
   }
 
-  function asegurarEstilos() {
-    if (document.querySelector('link[data-armario-props-css]')) return;
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'css/armario-props.css?v=' + Date.now();
-    link.dataset.armarioPropsCss = '1';
-    document.head.appendChild(link);
+  function _onKeyDownEsc(e) {
+    if (e.key === 'Escape' || e.keyCode === 27) {
+      cerrar();
+    }
   }
 
   function crearModalDOM() {
-    if (_overlayEl) return;
-    asegurarEstilos();
+    // Si ya existía un overlay previo en el DOM, removerlo para empezar con estado limpio
+    const old = document.getElementById('popPropArmarioOverlay');
+    if (old) old.remove();
 
     _overlayEl = document.createElement('div');
-    _overlayEl.className = 'pop-prop-overlay hidden';
+    _overlayEl.className = 'pop-prop-overlay';
     _overlayEl.id = 'popPropArmarioOverlay';
+    _overlayEl.style.cssText = 'position:fixed; inset:0; z-index:2000000 !important; background:rgba(15,23,42,0.48); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center;';
 
     _overlayEl.innerHTML = `
-      <div class="pop-prop-window" id="popPropArmarioWindow">
-        <!-- Cabecera Apple Minimalista -->
-        <div class="prop-header" id="popPropArmarioHeader">
-          <div class="prop-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <rect x="4" y="2" width="16" height="20" rx="2"></rect>
-              <line x1="8" y1="6" x2="16" y2="6"></line>
-              <line x1="8" y1="12" x2="16" y2="12"></line>
-              <line x1="8" y1="18" x2="16" y2="18"></line>
-              <circle cx="6" cy="6" r="0.8" fill="currentColor"></circle>
-              <circle cx="6" cy="12" r="0.8" fill="currentColor"></circle>
-              <circle cx="6" cy="18" r="0.8" fill="currentColor"></circle>
-            </svg>
+      <aside class="inspector pop-prop-window" id="popPropArmarioWindow" role="dialog" style="position:relative; width:572px; max-width:95vw; height:680px; max-height:88vh; display:flex; flex-direction:column; background:#ffffff; border-radius:10px; border:1px solid #cbd5e1; box-shadow:0 14px 40px rgba(0,0,0,0.22); overflow:hidden; pointer-events:auto; z-index:2000001; margin:0 auto;">
+        
+        <!-- Cabecera Inspector con barra azul superior -->
+        <header class="inspector-header" id="popPropArmarioHeader" style="background:#ffffff; border-bottom:1px solid #e2e8f0; border-top:3.5px solid #0284c7; padding:9px 14px; display:flex; justify-content:space-between; align-items:center; cursor:grab; user-select:none; flex-shrink:0;">
+          <div style="pointer-events:none;">
+            <div class="inspector-eyebrow" style="font-size:9.5px; font-weight:800; letter-spacing:0.7px; text-transform:uppercase; color:#0284c7; display:flex; align-items:center; gap:5px;">
+              <i class="fa-solid fa-server"></i> POP / ARMARIO · PROPIEDADES
+            </div>
+            <div class="inspector-title" id="pop-prop-title-text" style="font-size:14.5px; font-weight:700; color:#0f172a; margin-top:1px;">Armario</div>
           </div>
-          <h1 id="pop-prop-title-text">CO_1</h1>
-          <div id="pop-prop-header-badge" class="prop-status">Implantado</div>
-          <div class="prop-spacer"></div>
-          <button type="button" class="prop-btn" id="pop-prop-btn-save" title="Guardar cambios">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
-            Guardar
-          </button>
-          <button type="button" class="prop-btn" id="pop-prop-btn-close">Cerrar</button>
-        </div>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span id="pop-prop-header-badge" style="font-size:10px; font-weight:700; padding:2px 8px; border-radius:12px; background:#e0f2fe; color:#0369a1; text-transform:uppercase;">Implantado</span>
+            <button type="button" id="pop-prop-btn-expand" title="Maximizar / Reducir" style="background:none; border:none; font-size:12px; line-height:1; color:#64748b; cursor:pointer; padding:4px 6px; border-radius:4px; display:inline-flex; align-items:center; justify-content:center;">
+              <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+            </button>
+            <button type="button" class="inspector-close" id="pop-prop-btn-close" title="Cerrar (Esc)" style="background:none; border:none; font-size:18px; line-height:1; color:#64748b; cursor:pointer; padding:3px 6px;">&times;</button>
+          </div>
+        </header>
 
-        <!-- Pestañas de navegación -->
-        <nav class="prop-tabs" id="pop-prop-tabs">
-          <button class="prop-tab-button active" data-pop-tab="info" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+        <!-- Segmented Tabs -->
+        <nav class="segmented" id="pop-prop-tabs" role="tablist" style="margin:10px 14px 0 14px; display:flex; background:#f1f5f9; padding:3px; border-radius:8px; flex-shrink:0;">
+          <button class="segmented-btn is-active" data-pop-tab="info" type="button" style="flex:1; padding:6px 10px; font-size:11px; font-weight:700; border:none; border-radius:6px; background:#ffffff; color:#0f172a; cursor:pointer; box-shadow:0 1px 3px rgba(0,0,0,0.08);">
             Información
           </button>
-          <button class="prop-tab-button" data-pop-tab="history" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-            Historial <span class="prop-count" id="pop-history-count">1</span>
+          <button class="segmented-btn" data-pop-tab="history" type="button" style="flex:1; padding:6px 10px; font-size:11px; font-weight:700; border:none; border-radius:6px; background:transparent; color:#64748b; cursor:pointer;">
+            Historial (<span id="pop-history-count">1</span>)
           </button>
-          <button class="prop-tab-button" data-pop-tab="photos" type="button">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-            Fotos <span class="prop-count" id="pop-photos-count">0</span>
+          <button class="segmented-btn" data-pop-tab="photos" type="button" style="flex:1; padding:6px 10px; font-size:11px; font-weight:700; border:none; border-radius:6px; background:transparent; color:#64748b; cursor:pointer;">
+            Fotos (<span id="pop-photos-count">0</span>)
           </button>
-          <div class="prop-indicator" id="pop-prop-indicator"></div>
         </nav>
 
-        <!-- Escenario de contenido (altura fija, scroll interior) -->
-        <div class="prop-stage" id="popPropArmarioStage">
+        <!-- Cuerpo scrollable -->
+        <div class="prop-stage" id="popPropArmarioStage" style="flex:1; overflow-y:auto; padding:14px; display:flex; flex-direction:column; gap:12px;">
+          
           <!-- PÁGINA 1: INFORMACIÓN -->
-          <section id="pop-tab-page-info" class="prop-page current">
-            <div class="prop-grid">
-              <!-- Nombre -->
-              <div class="prop-field">
-                <label>Nombre</label>
-                <input type="text" id="pop-prop-name" placeholder="Ej. CO_1, Central Office...">
+          <section class="prop-page is-active" id="pop-page-info" style="display:flex; flex-direction:column; gap:12px;">
+            
+            <!-- Grupo General -->
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+              <div style="font-size:10.5px; font-weight:800; text-transform:uppercase; color:#475569; letter-spacing:0.5px;">Identificación General</div>
+              
+              <div>
+                <label style="display:block; font-size:10.5px; font-weight:600; color:#334155; margin-bottom:4px;">Nombre del Armario / POP *</label>
+                <input type="text" id="pop-prop-name" required placeholder="Ej. CO_1" style="width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:6px; padding:6px 10px; font-size:11.5px; background:#fff;">
               </div>
 
-              <!-- Tipo -->
-              <div class="prop-field">
-                <label>Tipo</label>
-                <select id="pop-prop-tipo"></select>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
+                <div>
+                  <label style="display:block; font-size:10.5px; font-weight:600; color:#334155; margin-bottom:4px;">Tipo de Armario</label>
+                  <select id="pop-prop-tipo" style="width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:6px; padding:6px 10px; font-size:11.5px; background:#fff;">
+                    <option value="1">Comum</option>
+                  </select>
+                </div>
+                <div>
+                  <label style="display:block; font-size:10.5px; font-weight:600; color:#334155; margin-bottom:4px;">Tipo de Hub</label>
+                  <select id="pop-prop-tipo-hub" style="width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:6px; padding:6px 10px; font-size:11.5px; background:#fff;">
+                    <option value="OLT HUB">OLT HUB</option>
+                    <option value="DISTRIBUCION">DISTRIBUCIÓN</option>
+                    <option value="ACCESO">ACCESO</option>
+                  </select>
+                </div>
               </div>
+            </div>
 
-              <!-- Tipo de Hub -->
-              <div class="prop-field">
-                <label>Tipo de Hub</label>
-                <select id="pop-prop-tipo-hub">
-                  <option value="OLT HUB">OLT HUB</option>
-                  <option value="OLT DE AREA">OLT DE AREA</option>
-                  <option value="PRIMARIO">PRIMARIO</option>
-                </select>
-              </div>
-
-              <!-- Compartida -->
-              <div class="prop-field">
-                <label>Compartida</label>
-                <label class="prop-checkbox-label">
-                  <input type="checkbox" id="pop-prop-compartida">
-                  <span>Estructura compartida</span>
+            <!-- Grupo Estado e Implantación -->
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+              <div style="font-size:10.5px; font-weight:800; text-transform:uppercase; color:#475569; letter-spacing:0.5px;">Estado de Implantación</div>
+              
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                <label style="display:flex; align-items:center; gap:6px; font-size:11px; cursor:pointer; background:#fff; padding:6px 8px; border-radius:6px; border:1px solid #e2e8f0;">
+                  <input type="radio" name="pop-prop-estado" value="implantado" checked> Implantado
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; font-size:11px; cursor:pointer; background:#fff; padding:6px 8px; border-radius:6px; border:1px solid #e2e8f0;">
+                  <input type="radio" name="pop-prop-estado" value="en_proyecto"> En proyecto
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; font-size:11px; cursor:pointer; background:#fff; padding:6px 8px; border-radius:6px; border:1px solid #e2e8f0;">
+                  <input type="radio" name="pop-prop-estado" value="no_implantado"> No implantado
+                </label>
+                <label style="display:flex; align-items:center; gap:6px; font-size:11px; cursor:pointer; background:#fff; padding:6px 8px; border-radius:6px; border:1px solid #e2e8f0;">
+                  <input type="radio" name="pop-prop-estado" value="certificado"> Certificado
                 </label>
               </div>
 
-              <!-- Etiquetas -->
-              <div class="prop-field prop-full">
-                <label>Etiquetas</label>
-                <div class="prop-tags-container" id="pop-prop-tags-selected">
-                  <span class="prop-tag-empty">Sin etiquetas asignadas</span>
-                </div>
-                <div style="display:flex; gap:8px; width:100%;">
-                  <select id="pop-prop-tags-select" style="flex:1;">
-                    <option value="">+ Seleccionar etiqueta existente...</option>
-                  </select>
-                  <button type="button" id="pop-prop-btn-nueva-tag" class="prop-band-btn" style="background:#0284c7; border-color:#0284c7; color:#fff; border-radius:6px; padding:5px 12px; font-size:11.5px; cursor:pointer;" title="Crear etiqueta con cualquier nombre">
-                    + Nueva
-                  </button>
-                </div>
+              <label style="display:flex; align-items:center; gap:8px; font-size:11px; cursor:pointer; margin-top:2px;">
+                <input type="checkbox" id="pop-prop-compartida"> Estructura compartida con terceros
+              </label>
+            </div>
 
-                <!-- Formulario inline crear etiqueta -->
-                <div id="pop-prop-tag-create-box" class="prop-tag-create-box">
-                  <div style="display:flex; gap:8px; align-items:center;">
-                    <input type="text" id="pop-prop-new-tag-name" placeholder="Nombre de etiqueta..." style="flex:1; height:30px; font-size:12px; padding:4px 8px; border:1px solid #cbd5e1; border-radius:6px; background:#fff;">
-                    <input type="color" id="pop-prop-new-tag-color" value="#0284c7" title="Color de la etiqueta" style="width:34px; height:30px; padding:1px; cursor:pointer; border:1px solid #cbd5e1; border-radius:6px; background:#fff;">
-                  </div>
-                  <div style="display:flex; justify-content:flex-end; gap:6px;">
-                    <button type="button" id="pop-prop-btn-tag-cancel" class="prop-btn" style="padding:4px 10px; font-size:11px;">Cancelar</button>
-                    <button type="button" id="pop-prop-btn-tag-save" class="prop-btn" style="padding:4px 12px; font-size:11px; background:#10b981; border-color:#10b981; color:#fff; font-weight:600;">Crear y agregar</button>
-                  </div>
-                </div>
+            <!-- Grupo Ubicación y Coordenadas -->
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:10px;">
+              <div style="font-size:10.5px; font-weight:800; text-transform:uppercase; color:#475569; letter-spacing:0.5px;">Ubicación Física</div>
+              
+              <div>
+                <label style="display:block; font-size:10.5px; font-weight:600; color:#334155; margin-bottom:4px;">Dirección / Referencia</label>
+                <input type="text" id="pop-prop-direccion" placeholder="Ej. Calle Principal con Av. 2" style="width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:6px; padding:6px 10px; font-size:11.5px; background:#fff;">
               </div>
 
-              <!-- Estado de implantación -->
-              <div class="prop-field prop-full">
-                <label>Estado de implantación</label>
-                <div class="prop-radios">
-                  <label class="prop-radio-label">
-                    <input type="radio" name="pop-prop-estado" value="en_proyecto"> En proyecto
-                  </label>
-                  <label class="prop-radio-label">
-                    <input type="radio" name="pop-prop-estado" value="no_implantado"> No implantado
-                  </label>
-                  <label class="prop-radio-label">
-                    <input type="radio" name="pop-prop-estado" value="implantado"> Implantado
-                  </label>
-                  <label class="prop-radio-label">
-                    <input type="radio" name="pop-prop-estado" value="certificado"> Certificado
-                  </label>
+              <div style="display:flex; justify-content:space-between; align-items:center; background:#fff; border:1px solid #e2e8f0; padding:8px 10px; border-radius:6px;">
+                <div>
+                  <div style="font-size:9.5px; font-weight:700; color:#64748b; text-transform:uppercase;">Coordenadas GPS</div>
+                  <div id="pop-prop-coord-text" style="font-size:11.5px; font-weight:700; color:#0f172a; font-family:monospace;">-</div>
                 </div>
-              </div>
-
-              <!-- Dirección -->
-              <div class="prop-field prop-full">
-                <label>Dirección</label>
-                <div style="display:flex; gap:8px; align-items:center;">
-                  <input type="text" id="pop-prop-direccion" placeholder="Calle, Av, Sector..." style="flex:1;">
-                  <button type="button" class="prop-band-btn" id="pop-prop-btn-pin" style="color:var(--prop-ink); border-color:var(--prop-line); background:#fff;" title="Ver en Google Maps">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                    Maps
+                <div style="display:flex; gap:6px;">
+                  <button type="button" id="pop-prop-btn-copy-coords" class="btn sm" style="display:inline-flex; align-items:center; gap:4px; font-size:10px; padding:4px 8px;">
+                    <i class="fa-solid fa-copy"></i> <span id="pop-prop-copy-label">Copiar</span>
+                  </button>
+                  <button type="button" id="pop-prop-btn-maps-coords" class="btn sm" style="display:inline-flex; align-items:center; gap:4px; font-size:10px; padding:4px 8px;">
+                    <i class="fa-solid fa-map-location-dot"></i> Maps
                   </button>
                 </div>
-              </div>
-
-              <!-- Coordenadas (banda oscura estilo caja/poste) -->
-              <div class="prop-coord-band prop-full">
-                <div class="prop-label">Coordenadas</div>
-                <div class="prop-coord-row">
-                  <div class="prop-coord-value" id="pop-prop-coord-text">-</div>
-                  <button class="prop-band-btn" id="pop-prop-btn-copy-coords" type="button">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                    <span id="pop-prop-copy-label">Copiar</span>
-                  </button>
-                  <button class="prop-band-btn" id="pop-prop-btn-maps-coords" type="button">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>
-                    Maps
-                  </button>
-                </div>
-              </div>
-
-              <!-- Observaciones -->
-              <div class="prop-field prop-full">
-                <label>Observaciones</label>
-                <textarea id="pop-prop-observaciones" class="prop-remarcado" placeholder="Detalles técnicos, notas de acceso o precauciones del armario..."></textarea>
               </div>
             </div>
+
+            <!-- Grupo Etiquetas (Conectado con Backend) -->
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px; display:flex; flex-direction:column; gap:8px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div style="font-size:10.5px; font-weight:800; text-transform:uppercase; color:#475569; letter-spacing:0.5px;">Etiquetas Asignadas</div>
+                <button type="button" id="pop-prop-btn-toggle-new-tag" style="background:none; border:none; color:#0284c7; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:4px;">
+                  <i class="fa-solid fa-plus"></i> Nueva Etiqueta
+                </button>
+              </div>
+
+              <div id="pop-prop-tags-selected" style="display:flex; flex-wrap:wrap; gap:5px; min-height:26px; padding:4px; background:#fff; border:1px solid #e2e8f0; border-radius:6px;"></div>
+
+              <div style="display:flex; gap:6px; align-items:center;">
+                <select id="pop-prop-tags-select" style="flex:1; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:6px; padding:5px 8px; font-size:11px; background:#fff;">
+                  <option value="">+ Seleccionar etiqueta existente...</option>
+                </select>
+              </div>
+
+              <!-- Bloque Crear Nueva Etiqueta Inline -->
+              <div id="pop-prop-new-tag-box" style="display:none; flex-direction:column; gap:8px; background:#f1f5f9; border:1px dashed #cbd5e1; border-radius:6px; padding:10px; margin-top:4px;">
+                <div style="font-size:10px; font-weight:700; color:#334155; text-transform:uppercase;">Crear nueva etiqueta en catálogo</div>
+                <div style="display:flex; gap:6px;">
+                  <input type="text" id="pop-prop-new-tag-name" placeholder="Nombre de etiqueta..." style="flex:1; border:1px solid #cbd5e1; border-radius:6px; padding:5px 8px; font-size:11px; background:#fff;">
+                </div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                  <span style="font-size:10px; color:#64748b; font-weight:600;">Color:</span>
+                  <div id="pop-prop-color-dots" style="display:flex; gap:4px; align-items:center;">
+                    <span data-color="#0284c7" style="width:18px; height:18px; border-radius:50%; background:#0284c7; cursor:pointer; display:inline-block; border:2px solid #0f172a;" title="Azul"></span>
+                    <span data-color="#10b981" style="width:18px; height:18px; border-radius:50%; background:#10b981; cursor:pointer; display:inline-block; border:2px solid transparent;" title="Esmeralda"></span>
+                    <span data-color="#f59e0b" style="width:18px; height:18px; border-radius:50%; background:#f59e0b; cursor:pointer; display:inline-block; border:2px solid transparent;" title="Ámbar"></span>
+                    <span data-color="#ef4444" style="width:18px; height:18px; border-radius:50%; background:#ef4444; cursor:pointer; display:inline-block; border:2px solid transparent;" title="Rojo"></span>
+                    <span data-color="#8b5cf6" style="width:18px; height:18px; border-radius:50%; background:#8b5cf6; cursor:pointer; display:inline-block; border:2px solid transparent;" title="Púrpura"></span>
+                    <span data-color="#ec4899" style="width:18px; height:18px; border-radius:50%; background:#ec4899; cursor:pointer; display:inline-block; border:2px solid transparent;" title="Rosa"></span>
+                    <span data-color="#64748b" style="width:18px; height:18px; border-radius:50%; background:#64748b; cursor:pointer; display:inline-block; border:2px solid transparent;" title="Gris"></span>
+                  </div>
+                  <input type="color" id="pop-prop-new-tag-color-picker" value="#0284c7" style="width:22px; height:22px; border:none; padding:0; background:none; cursor:pointer;" title="Personalizado">
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:2px;">
+                  <button type="button" id="pop-prop-btn-cancel-new-tag" class="btn sm" style="font-size:10px; padding:3px 8px;">Cancelar</button>
+                  <button type="button" id="pop-prop-btn-save-new-tag" class="btn sm dark" style="font-size:10px; padding:3px 12px; font-weight:700;">Crear y Asignar</button>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Observaciones -->
+            <div>
+              <label style="display:block; font-size:10.5px; font-weight:600; color:#334155; margin-bottom:4px;">Observaciones y Notas</label>
+              <textarea id="pop-prop-observaciones" rows="3" placeholder="Añadir notas operativas..." style="width:100%; box-sizing:border-box; border:1px solid #cbd5e1; border-radius:6px; padding:6px 10px; font-size:11.5px; background:#fff; resize:vertical;"></textarea>
+            </div>
+
           </section>
 
           <!-- PÁGINA 2: HISTORIAL -->
-          <section id="pop-tab-page-history" class="prop-page">
-            <ul class="prop-timeline" id="pop-timeline-list">
-              <li class="prop-timeline-item">
-                <div class="prop-timeline-dot"></div>
-                <div>
-                  <div class="prop-timeline-title">Armario registrado en el sistema</div>
-                  <div class="prop-timeline-meta" id="pop-hist-date-1">Infraestructura inicial POP / Central Office</div>
-                </div>
-              </li>
-              <li class="prop-timeline-item">
-                <div class="prop-timeline-dot"></div>
-                <div>
-                  <div class="prop-timeline-title">Sincronización de gabinetes y tarjetas OLT</div>
-                  <div class="prop-timeline-meta">Matriz de conexiones y puertos actualizada</div>
-                </div>
-              </li>
-              <li class="prop-timeline-item">
-                <div class="prop-timeline-dot"></div>
-                <div>
-                  <div class="prop-timeline-title">Última inspección de nodo</div>
-                  <div class="prop-timeline-meta" id="pop-hist-date-2">Estado verificado y certificado</div>
-                </div>
-              </li>
-            </ul>
-          </section>
-
-          <!-- PÁGINA 3: FOTOS -->
-          <section id="pop-tab-page-photos" class="prop-page">
-            <div class="prop-photo-grid" id="pop-photos-grid">
-              <div class="prop-photo add" id="pop-photo-add-btn" title="Añadir fotografía">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
-                <span>Subir foto</span>
-              </div>
-              <div class="prop-photo">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                <span>Rack Principal</span>
-              </div>
-              <div class="prop-photo">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
-                <span>Entrada de Cables</span>
+          <section class="prop-page" id="pop-page-history" style="display:none; flex-direction:column; gap:10px;">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+              <div style="font-size:12px; font-weight:700; color:#0f172a;">Historial de Modificaciones</div>
+              <div style="font-size:11px; color:#64748b; margin-top:4px;">Registro de versiones y auditoría del armario.</div>
+              <div style="margin-top:12px; border-left:2px solid #0284c7; padding-left:10px; display:flex; flex-direction:column; gap:2px;">
+                <span style="font-size:10px; font-weight:700; color:#0284c7;">CREACIÓN INICIAL</span>
+                <span style="font-size:11px; color:#1e293b;">Armario creado y sincronizado en Map OLT</span>
+                <span style="font-size:9.5px; color:#94a3b8;">Sistema automático</span>
               </div>
             </div>
           </section>
+
+          <!-- PÁGINA 3: FOTOS -->
+          <section class="prop-page" id="pop-page-photos" style="display:none; flex-direction:column; gap:10px;">
+            <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px;">
+              <div style="font-size:12px; font-weight:700; color:#0f172a;">Fotografías del Armario</div>
+              <div style="font-size:11px; color:#64748b; margin-top:4px;">Adjuntos y fotos de campo.</div>
+              <div style="margin-top:12px; border:2px dashed #cbd5e1; border-radius:6px; padding:20px; text-align:center; cursor:pointer;" onclick="document.getElementById('pop-prop-file-photo').click()">
+                <input type="file" id="pop-prop-file-photo" style="display:none" accept="image/*" multiple>
+                <i class="fa-solid fa-cloud-arrow-up" style="font-size:22px; color:#64748b; margin-bottom:4px;"></i>
+                <div style="font-size:11px; font-weight:600; color:#334155;">Haz clic para subir fotos</div>
+              </div>
+            </div>
+          </section>
+
         </div>
-      </div>
+
+        <!-- Footer fijo con Historial a la izquierda y Guardar a la derecha -->
+        <footer class="inspector-footer" style="padding:10px 14px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-shrink:0;">
+          <button type="button" id="pop-prop-btn-history-bottom" style="display:inline-flex; align-items:center; gap:6px; padding:7px 12px; font-size:11px; font-weight:600; color:#334155; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; cursor:pointer;">
+            <i class="fa-solid fa-clock-rotate-left"></i> Historial de cambios
+          </button>
+          <div style="display:flex; gap:8px;">
+            <button type="button" id="pop-prop-btn-cancel-bottom" class="btn" style="padding:7px 14px; font-size:11px;">
+              Cancelar
+            </button>
+            <button type="button" id="pop-prop-btn-save" class="btn dark" style="padding:7px 18px; font-size:11px; font-weight:700;">
+              Guardar Cambios
+            </button>
+          </div>
+        </footer>
+
+      </aside>
     `;
 
     document.body.appendChild(_overlayEl);
     _windowEl = document.getElementById('popPropArmarioWindow');
 
-    _overlayEl.addEventListener('mousedown', (e) => {
-      _mouseDownOnOverlay = (e.target === _overlayEl);
-    });
-
-    _overlayEl.addEventListener('click', (e) => {
-      // Evitar que el clic que abrió la ventana cierre el modal inmediatamente
-      if (Date.now() - _openedTimestamp < 350) return;
-      if (e.target === _overlayEl && _mouseDownOnOverlay) {
-        cerrar();
-      }
-      _mouseDownOnOverlay = false;
-    });
-
     _enlazarEventosVentana();
     _enlazarPestanas();
+    _enlazarEventosEtiquetas();
+
+    document.removeEventListener('keydown', _onKeyDownEsc);
+    document.addEventListener('keydown', _onKeyDownEsc);
   }
 
   function _enlazarPestanas() {
-    const tabs = _windowEl.querySelectorAll('.prop-tab-button');
-    const indicator = _windowEl.querySelector('#pop-prop-indicator');
-    const pages = _windowEl.querySelectorAll('.prop-page');
+    if (!_overlayEl) return;
+    const tabs = _overlayEl.querySelectorAll('#pop-prop-tabs button');
+    const pages = {
+      info: document.getElementById('pop-page-info'),
+      history: document.getElementById('pop-page-history'),
+      photos: document.getElementById('pop-page-photos')
+    };
 
-    function updateIndicator(btn) {
-      if (!indicator || !btn) return;
-      const tabRect = btn.getBoundingClientRect();
-      const navRect = btn.parentElement.getBoundingClientRect();
-      const left = tabRect.left - navRect.left;
-      indicator.style.width = tabRect.width + 'px';
-      indicator.style.transform = `translateX(${left}px)`;
-    }
-
-    tabs.forEach(btn => {
-      btn.addEventListener('click', () => {
-        const targetId = btn.getAttribute('data-pop-tab');
-        tabs.forEach(t => t.classList.remove('active'));
-        btn.classList.add('active');
-        updateIndicator(btn);
-
-        pages.forEach(p => {
-          if (p.id === `pop-tab-page-${targetId}`) {
-            p.classList.add('current');
-          } else {
-            p.classList.remove('current');
-          }
+    tabs.forEach(tab => {
+      tab.onclick = () => {
+        const key = tab.dataset.popTab;
+        tabs.forEach(t => {
+          const isActive = t === tab;
+          t.classList.toggle('is-active', isActive);
+          t.style.background = isActive ? '#ffffff' : 'transparent';
+          t.style.color = isActive ? '#0f172a' : '#64748b';
+          t.style.boxShadow = isActive ? '0 1px 3px rgba(0,0,0,0.08)' : 'none';
         });
-        // IMPORTANTE: Dimensiones fijas, sin cambios bruscos de altura
-      });
+        Object.entries(pages).forEach(([k, page]) => {
+          if (page) page.style.display = (k === key) ? 'flex' : 'none';
+        });
+      };
     });
-
-    const activeBtn = _windowEl.querySelector('.prop-tab-button.active');
-    if (activeBtn) setTimeout(() => updateIndicator(activeBtn), 50);
   }
 
   function _actualizarBadgeEstado(estado) {
@@ -341,16 +329,47 @@ const FTTHArmarioPropsModal = (() => {
   function _enlazarEventosVentana() {
     const header = document.getElementById('popPropArmarioHeader');
     const btnClose = document.getElementById('pop-prop-btn-close');
+    const btnCancelBottom = document.getElementById('pop-prop-btn-cancel-bottom');
     const btnSave = document.getElementById('pop-prop-btn-save');
+    const btnExpand = document.getElementById('pop-prop-btn-expand');
+    const btnHistoryBottom = document.getElementById('pop-prop-btn-history-bottom');
 
-    // Cerrar
     btnClose?.addEventListener('click', cerrar);
+    btnCancelBottom?.addEventListener('click', cerrar);
+    btnSave?.addEventListener('click', () => guardar(true));
 
-    // Guardar
-    btnSave?.addEventListener('click', () => guardar(false));
+    btnHistoryBottom?.addEventListener('click', () => {
+      const tabHistory = _overlayEl.querySelector('#pop-prop-tabs [data-pop-tab="history"]');
+      if (tabHistory) tabHistory.click();
+    });
 
-    // Radios de estado actualizan badge de cabecera
-    const radios = document.querySelectorAll('input[name="pop-prop-estado"]');
+    // Maximizar / Reducir sin animación
+    btnExpand?.addEventListener('click', () => {
+      if (!_windowEl) return;
+      _isMaximized = !_isMaximized;
+      if (_isMaximized) {
+        _prevWindowStyle = {
+          width: _windowEl.style.width,
+          height: _windowEl.style.height,
+          maxHeight: _windowEl.style.maxHeight,
+          maxWidth: _windowEl.style.maxWidth
+        };
+        _windowEl.style.transition = 'none';
+        _windowEl.style.width = 'calc(100vw - 32px)';
+        _windowEl.style.height = 'calc(100vh - 32px)';
+        _windowEl.style.maxWidth = '100vw';
+        _windowEl.style.maxHeight = '100vh';
+      } else if (_prevWindowStyle) {
+        _windowEl.style.transition = 'none';
+        _windowEl.style.width = _prevWindowStyle.width || '572px';
+        _windowEl.style.height = _prevWindowStyle.height || '680px';
+        _windowEl.style.maxWidth = _prevWindowStyle.maxWidth || '95vw';
+        _windowEl.style.maxHeight = _prevWindowStyle.maxHeight || '88vh';
+      }
+    });
+
+    // Estado radio buttons
+    const radios = _overlayEl.querySelectorAll('input[name="pop-prop-estado"]');
     radios.forEach(r => {
       r.addEventListener('change', () => {
         if (r.checked) _actualizarBadgeEstado(r.value);
@@ -358,8 +377,7 @@ const FTTHArmarioPropsModal = (() => {
     });
 
     // Copiar coordenadas
-    const btnCopy = document.getElementById('pop-prop-btn-copy-coords');
-    btnCopy?.addEventListener('click', () => {
+    document.getElementById('pop-prop-btn-copy-coords')?.addEventListener('click', () => {
       const coordText = document.getElementById('pop-prop-coord-text')?.textContent;
       if (!coordText || coordText === '-') return;
       if (navigator.clipboard?.writeText) {
@@ -370,33 +388,62 @@ const FTTHArmarioPropsModal = (() => {
       const label = document.getElementById('pop-prop-copy-label');
       if (label) {
         label.textContent = '¡Copiado!';
-        btnCopy.classList.add('copied');
-        setTimeout(() => {
-          label.textContent = 'Copiar';
-          btnCopy.classList.remove('copied');
-        }, 1500);
+        setTimeout(() => { label.textContent = 'Copiar'; }, 1500);
       }
     });
 
-    // Abrir en Maps (desde banda y desde botón de dirección)
-    const abrirMaps = () => {
+    // Abrir Google Maps
+    document.getElementById('pop-prop-btn-maps-coords')?.addEventListener('click', () => {
       const coordText = document.getElementById('pop-prop-coord-text')?.textContent;
       if (coordText && coordText !== '-') {
         window.open(`https://www.google.com/maps?q=${encodeURIComponent(coordText)}`, '_blank');
-        return;
       }
-      const dir = document.getElementById('pop-prop-direccion')?.value;
-      if (dir) {
-        window.open(`https://www.google.com/maps?search=${encodeURIComponent(dir)}`, '_blank');
+    });
+
+    // Clic en backdrop para cerrar
+    _overlayEl.addEventListener('click', (e) => {
+      if (Date.now() - _openedTimestamp < 300) return;
+      if (e.target === _overlayEl) {
+        cerrar();
       }
-    };
+    });
 
-    document.getElementById('pop-prop-btn-pin')?.addEventListener('click', abrirMaps);
-    document.getElementById('pop-prop-btn-maps-coords')?.addEventListener('click', abrirMaps);
+    // Drag header
+    let isDragging = false, startX = 0, startY = 0, initLeft = 0, initTop = 0;
+    header?.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button, input, select')) return;
+      isDragging = true;
+      startX = e.clientX;
+      startY = e.clientY;
+      const rect = _windowEl.getBoundingClientRect();
+      initLeft = rect.left;
+      initTop = rect.top;
+      _windowEl.style.position = 'fixed';
+      _windowEl.style.left = initLeft + 'px';
+      _windowEl.style.top = initTop + 'px';
+      _windowEl.style.transform = 'none';
+      _windowEl.style.margin = '0';
 
-    // Eventos de etiquetas
-    const tagsContainer = document.getElementById('pop-prop-tags-selected');
-    tagsContainer?.addEventListener('click', (e) => {
+      const onMouseMove = (ev) => {
+        if (!isDragging) return;
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        _windowEl.style.left = Math.max(10, Math.min(window.innerWidth - 100, initLeft + dx)) + 'px';
+        _windowEl.style.top = Math.max(10, Math.min(window.innerHeight - 80, initTop + dy)) + 'px';
+      };
+      const onMouseUp = () => {
+        isDragging = false;
+        document.removeEventListener('mousemove', onMouseMove);
+        document.removeEventListener('mouseup', onMouseUp);
+      };
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mouseup', onMouseUp);
+    });
+  }
+
+  function _enlazarEventosEtiquetas() {
+    // Eliminar etiqueta seleccionada
+    document.getElementById('pop-prop-tags-selected')?.addEventListener('click', (e) => {
       const removeBtn = e.target.closest('[data-remove-tag]');
       if (removeBtn) {
         const tag = removeBtn.getAttribute('data-remove-tag');
@@ -405,42 +452,68 @@ const FTTHArmarioPropsModal = (() => {
       }
     });
 
-    const selectorTags = document.getElementById('pop-prop-tags-select');
-    selectorTags?.addEventListener('change', (e) => {
-      const val = e.target.value;
+    // Seleccionar etiqueta existente desde el select
+    document.getElementById('pop-prop-tags-select')?.addEventListener('change', (e) => {
+      const val = (e.target.value || '').trim();
       if (val && !_etiquetasSeleccionadas.includes(val)) {
         _etiquetasSeleccionadas.push(val);
         _renderEtiquetasUI();
       }
+      e.target.value = '';
     });
 
-    const btnNuevaTag = document.getElementById('pop-prop-btn-nueva-tag');
-    const boxCreate = document.getElementById('pop-prop-tag-create-box');
-    const inputTagName = document.getElementById('pop-prop-new-tag-name');
-    const inputTagColor = document.getElementById('pop-prop-new-tag-color');
-    const btnCancelTag = document.getElementById('pop-prop-btn-tag-cancel');
-    const btnSaveTag = document.getElementById('pop-prop-btn-tag-save');
+    // Toggle bloque crear nueva etiqueta
+    const btnToggleNew = document.getElementById('pop-prop-btn-toggle-new-tag');
+    const boxNew = document.getElementById('pop-prop-new-tag-box');
+    const inputNewName = document.getElementById('pop-prop-new-tag-name');
+    const btnCancelNew = document.getElementById('pop-prop-btn-cancel-new-tag');
+    const btnSaveNew = document.getElementById('pop-prop-btn-save-new-tag');
+    const colorPicker = document.getElementById('pop-prop-new-tag-color-picker');
+    const colorDots = document.getElementById('pop-prop-color-dots');
 
-    btnNuevaTag?.addEventListener('click', () => {
-      if (boxCreate) {
-        const isHidden = boxCreate.style.display === 'none' || !boxCreate.style.display;
-        boxCreate.style.display = isHidden ? 'flex' : 'none';
-        if (isHidden && inputTagName) inputTagName.focus();
+    btnToggleNew?.addEventListener('click', () => {
+      if (!boxNew) return;
+      const isVisible = boxNew.style.display === 'flex';
+      boxNew.style.display = isVisible ? 'none' : 'flex';
+      if (!isVisible && inputNewName) inputNewName.focus();
+    });
+
+    btnCancelNew?.addEventListener('click', () => {
+      if (boxNew) boxNew.style.display = 'none';
+      if (inputNewName) inputNewName.value = '';
+    });
+
+    // Dots de colores
+    colorDots?.addEventListener('click', (e) => {
+      const dot = e.target.closest('[data-color]');
+      if (dot) {
+        _tagColorSeleccionado = dot.dataset.color || '#0284c7';
+        if (colorPicker) colorPicker.value = _tagColorSeleccionado;
+        colorDots.querySelectorAll('[data-color]').forEach(d => {
+          d.style.borderColor = (d === dot) ? '#0f172a' : 'transparent';
+        });
       }
     });
 
-    btnCancelTag?.addEventListener('click', () => {
-      if (boxCreate) boxCreate.style.display = 'none';
-      if (inputTagName) inputTagName.value = '';
+    colorPicker?.addEventListener('input', (e) => {
+      _tagColorSeleccionado = e.target.value || '#0284c7';
+      colorDots?.querySelectorAll('[data-color]').forEach(d => {
+        d.style.borderColor = (d.dataset.color.toLowerCase() === _tagColorSeleccionado.toLowerCase()) ? '#0f172a' : 'transparent';
+      });
     });
 
-    btnSaveTag?.addEventListener('click', async () => {
-      const nom = (inputTagName?.value || '').trim();
-      if (!nom) return;
-      const col = inputTagColor?.value || '#0284c7';
+    // Guardar nueva etiqueta en backend y asignar
+    btnSaveNew?.addEventListener('click', async () => {
+      const nom = (inputNewName?.value || '').trim();
+      if (!nom) {
+        if (inputNewName) inputNewName.focus();
+        return;
+      }
+      const col = _tagColorSeleccionado || '#0284c7';
+      const pid = window.currentProjectId || 1;
+
       try {
-        const pid = window.currentProjectId || 1;
-        const res = await fetch(apiUrl('/api/etiquetas'), {
+        const resp = await fetch(apiUrl('/api/etiquetas'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -450,68 +523,38 @@ const FTTHArmarioPropsModal = (() => {
             proyecto_id: pid
           })
         });
-        if (res.ok) {
-          const creada = await res.json();
-          _catalogoEtiquetas.push(creada);
-          if (!_etiquetasSeleccionadas.includes(creada.nombre)) {
-            _etiquetasSeleccionadas.push(creada.nombre);
-          }
-          if (boxCreate) boxCreate.style.display = 'none';
-          if (inputTagName) inputTagName.value = '';
-          _renderEtiquetasUI();
-          if (window.FTTHTipos && window.FTTHTipos.showToast) {
-            window.FTTHTipos.showToast(`✓ Etiqueta "${nom}" creada para armarios`, 'success');
+
+        if (resp.ok) {
+          const nueva = await resp.json();
+          // Añadir al catálogo local si no existe
+          const existe = _catalogoEtiquetas.some(e => (e.nombre || '').toLowerCase() === nueva.nombre.toLowerCase());
+          if (!existe) _catalogoEtiquetas.push(nueva);
+          if (!_etiquetasSeleccionadas.includes(nueva.nombre)) {
+            _etiquetasSeleccionadas.push(nueva.nombre);
           }
         } else {
-          const err = await res.json().catch(() => ({}));
-          alert(err.detail || 'Error al crear la etiqueta');
+          // Si ya existía o respondió conflicto, usar de todos modos
+          if (!_etiquetasSeleccionadas.includes(nom)) {
+            _etiquetasSeleccionadas.push(nom);
+          }
+          if (!_catalogoEtiquetas.some(e => (e.nombre || '').toLowerCase() === nom.toLowerCase())) {
+            _catalogoEtiquetas.push({ nombre: nom, color: col, grupo: 'armarios' });
+          }
         }
-      } catch (e) {
-        alert('Error de conexión al crear etiqueta');
+
+        if (boxNew) boxNew.style.display = 'none';
+        if (inputNewName) inputNewName.value = '';
+        _renderEtiquetasUI();
+      } catch (err) {
+        console.error('[FTTHArmarioPropsModal] Error creando etiqueta:', err);
+        if (!_etiquetasSeleccionadas.includes(nom)) {
+          _etiquetasSeleccionadas.push(nom);
+        }
+        if (boxNew) boxNew.style.display = 'none';
+        if (inputNewName) inputNewName.value = '';
+        _renderEtiquetasUI();
       }
     });
-
-    // Arrastre suave de la ventana desde la cabecera
-    let isDragging = false;
-    let startX = 0;
-    let startY = 0;
-    let initialLeft = 0;
-    let initialTop = 0;
-
-    header?.addEventListener('mousedown', (e) => {
-      if (e.target.closest('button') || e.target.closest('input')) return;
-      isDragging = true;
-      startX = e.clientX;
-      startY = e.clientY;
-      const rect = _windowEl.getBoundingClientRect();
-      initialLeft = rect.left;
-      initialTop = rect.top;
-
-      _windowEl.style.position = 'fixed';
-      _windowEl.style.left = initialLeft + 'px';
-      _windowEl.style.top = initialTop + 'px';
-      _windowEl.style.transform = 'none';
-      _windowEl.style.margin = '0';
-
-      document.addEventListener('mousemove', onMouseMove);
-      document.addEventListener('mouseup', onMouseUp);
-    });
-
-    function onMouseMove(e) {
-      if (!isDragging) return;
-      const dx = e.clientX - startX;
-      const dy = e.clientY - startY;
-      const newLeft = Math.max(10, Math.min(window.innerWidth - 100, initialLeft + dx));
-      const newTop = Math.max(10, Math.min(window.innerHeight - 80, initialTop + dy));
-      _windowEl.style.left = newLeft + 'px';
-      _windowEl.style.top = newTop + 'px';
-    }
-
-    function onMouseUp() {
-      isDragging = false;
-      document.removeEventListener('mousemove', onMouseMove);
-      document.removeEventListener('mouseup', onMouseUp);
-    }
   }
 
   function _getColorEtiqueta(nombre) {
@@ -525,36 +568,38 @@ const FTTHArmarioPropsModal = (() => {
     if (!contenedor || !selector) return;
 
     if (!_etiquetasSeleccionadas || _etiquetasSeleccionadas.length === 0) {
-      contenedor.innerHTML = '<span class="prop-tag-empty">Sin etiquetas asignadas</span>';
+      contenedor.innerHTML = '<span style="font-size:10px; color:#94a3b8; font-style:italic;">Sin etiquetas asignadas</span>';
     } else {
       contenedor.innerHTML = _etiquetasSeleccionadas.map(tag => {
         const color = _getColorEtiqueta(tag);
-        return `<span class="prop-tag-pill" style="background:${color};" data-tag="${esc(tag)}">` +
+        return `<span style="display:inline-flex; align-items:center; gap:5px; font-size:10.5px; font-weight:700; background:${color}; color:#fff; padding:2px 8px; border-radius:12px; box-shadow:0 1px 3px rgba(0,0,0,0.12);">` +
                `<span>${esc(tag)}</span>` +
-               `<span class="prop-tag-remove" title="Quitar etiqueta" data-remove-tag="${esc(tag)}">&times;</span>` +
+               `<span data-remove-tag="${esc(tag)}" title="Quitar etiqueta" style="cursor:pointer; font-size:13px; line-height:1; opacity:0.85; margin-left:2px;">&times;</span>` +
                `</span>`;
       }).join('');
     }
 
     const seleccionadasSet = new Set((_etiquetasSeleccionadas || []).map(t => t.toLowerCase()));
-    const disponibles = (_catalogoEtiquetas || []).filter(e => !seleccionadasSet.has((e.nombre || '').toLowerCase()));
+    const disponibles = (_catalogoEtiquetas || []).filter(e => e && e.nombre && !seleccionadasSet.has(e.nombre.toLowerCase()));
+
+    // Ordenar alfabéticamente
+    disponibles.sort((a, b) => (a.nombre || '').localeCompare(b.nombre || ''));
+
     selector.innerHTML = '<option value="">+ Seleccionar etiqueta existente...</option>' +
       disponibles.map(e => `<option value="${esc(e.nombre)}">${esc(e.nombre)}</option>`).join('');
   }
 
   async function abrir(armarioId, cachedFeature = null) {
     _openedTimestamp = Date.now();
-    _mouseDownOnOverlay = false;
     _armarioId = armarioId;
     if (cachedFeature) {
       _armarioData = cachedFeature;
     }
-    crearModalDOM();
-    if (_armarioData) {
-      _rellenarFormulario();
-    }
 
-    // Centrar inicialmente
+    // Siempre recrear DOM para garantizar que no hay estados ocultos ni listeners zombis
+    crearModalDOM();
+
+    // Centrar
     if (_windowEl) {
       _windowEl.style.position = 'relative';
       _windowEl.style.left = '';
@@ -563,30 +608,67 @@ const FTTHArmarioPropsModal = (() => {
       _windowEl.style.margin = '0 auto';
     }
 
-    _overlayEl.classList.remove('hidden');
+    // Mostrar overlay inmediatamente
+    if (_overlayEl) {
+      _overlayEl.style.display = 'flex';
+      _overlayEl.classList.remove('hidden');
+    }
 
-    // Cargar catálogos
+    // Rellenar con los datos preliminares en memoria
+    if (_armarioData) {
+      _rellenarFormulario();
+    }
+
+    // Activar pestaña inicial
+    const tabInfo = _overlayEl ? _overlayEl.querySelector('#pop-prop-tabs [data-pop-tab="info"]') : null;
+    if (tabInfo) tabInfo.click();
+
+    // Cargar datos y catálogos en paralelo desde el backend
     const pid = window.currentProjectId || 1;
     try {
-      const [elemRes, tiposRes, etiqRes] = await Promise.all([
-        fetch(apiUrl(`/api/elementos/${armarioId}`)),
-        fetch(apiUrl(`/api/tipos?categoria=armario&proyecto_id=${pid}`)),
-        fetch(apiUrl(`/api/etiquetas?grupo=armarios&proyecto_id=${pid}`))
+      const [elemRes, tiposRes, etiqArmRes, etiqAllRes] = await Promise.all([
+        fetch(apiUrl(`/api/elementos/${armarioId}`)).catch(() => null),
+        fetch(apiUrl(`/api/tipos/armario?proyecto_id=${pid}`)).catch(() => null),
+        fetch(apiUrl(`/api/etiquetas?grupo=armarios&proyecto_id=${pid}`)).catch(() => null),
+        fetch(apiUrl(`/api/etiquetas?proyecto_id=${pid}`)).catch(() => null)
       ]);
 
-      if (elemRes.ok) {
+      if (elemRes && elemRes.ok) {
         _armarioData = await elemRes.json();
       }
-      if (tiposRes.ok) {
-        _catalogoTipos = await tiposRes.json();
+
+      if (tiposRes && tiposRes.ok) {
+        const tiposJson = await tiposRes.json();
+        _catalogoTipos = Array.isArray(tiposJson) ? tiposJson : [];
+      } else {
+        _catalogoTipos = [];
       }
-      if (etiqRes.ok) {
-        _catalogoEtiquetas = await etiqRes.json();
+
+      // Combinar etiquetas de armarios y generales sin duplicados
+      const tagMap = new Map();
+      if (etiqArmRes && etiqArmRes.ok) {
+        const arr = await etiqArmRes.json();
+        if (Array.isArray(arr)) {
+          arr.forEach(e => { if (e && e.nombre) tagMap.set(e.nombre.toLowerCase(), e); });
+        }
       }
+      if (etiqAllRes && etiqAllRes.ok) {
+        const arrAll = await etiqAllRes.json();
+        if (Array.isArray(arrAll)) {
+          arrAll.forEach(e => {
+            if (e && e.nombre && !tagMap.has(e.nombre.toLowerCase())) {
+              tagMap.set(e.nombre.toLowerCase(), e);
+            }
+          });
+        }
+      }
+      _catalogoEtiquetas = Array.from(tagMap.values());
+
     } catch (e) {
       console.error('[FTTHArmarioPropsModal] Error cargando datos:', e);
     }
 
+    // Rellenar formulario con datos frescos
     _rellenarFormulario();
   }
 
@@ -594,46 +676,41 @@ const FTTHArmarioPropsModal = (() => {
     if (!_armarioData) return;
     const props = _armarioData.properties || _armarioData;
     const inst = parseInstProps(props.propiedades_instancia);
-
     const nombre = inst.name || inst.nombre || props.nombre || props.tipo_nombre || `Armario #${_armarioId}`;
     
-    // Título de la ventana
     const titleText = document.getElementById('pop-prop-title-text');
     if (titleText) titleText.textContent = nombre;
 
-    // Nombre input
     const inputName = document.getElementById('pop-prop-name');
     if (inputName) inputName.value = nombre;
 
-    // Tipo select
     const selTipo = document.getElementById('pop-prop-tipo');
     if (selTipo) {
-      const tiposHtml = (_catalogoTipos || []).map(t => `
+      const tiposArray = Array.isArray(_catalogoTipos) ? _catalogoTipos : [];
+      const tiposHtml = tiposArray.map(t => `
         <option value="${t.id}">${esc(t.nombre_id || t.nombre || `Tipo #${t.id}`)}</option>
       `).join('');
-      selTipo.innerHTML = tiposHtml || `
-        <option value="${props.tipo_id || 1}">Comum</option>
-        <option value="2">Gabinete Exterior</option>
-        <option value="3">Rack 19"</option>
-      `;
+      selTipo.innerHTML = tiposHtml || '<option value="1">Comum</option>';
       if (props.tipo_id) selTipo.value = String(props.tipo_id);
     }
 
-    // Tipo de Hub select
     const selHub = document.getElementById('pop-prop-tipo-hub');
     if (selHub) {
       selHub.value = inst.tipo_hub || inst.nivel || 'OLT HUB';
     }
 
-    // Etiquetas
+    // Cargar etiquetas del armario
     let tags = [];
-    if (Array.isArray(inst.etiquetas)) tags = [...inst.etiquetas];
-    else if (typeof inst.etiquetas === 'string' && inst.etiquetas.trim()) tags = inst.etiquetas.split(',').map(s => s.trim()).filter(Boolean);
-    else if (typeof inst.etiqueta === 'string' && inst.etiqueta.trim()) tags = inst.etiqueta.split(',').map(s => s.trim()).filter(Boolean);
+    if (Array.isArray(inst.etiquetas)) {
+      tags = [...inst.etiquetas];
+    } else if (typeof inst.etiquetas === 'string' && inst.etiquetas.trim()) {
+      tags = inst.etiquetas.split(',').map(s => s.trim()).filter(Boolean);
+    } else if (typeof inst.etiqueta === 'string' && inst.etiqueta.trim()) {
+      tags = inst.etiqueta.split(',').map(s => s.trim()).filter(Boolean);
+    }
     _etiquetasSeleccionadas = tags;
     _renderEtiquetasUI();
 
-    // Estado de implantación (radios) y badge
     const estado = (inst.estado_implantacion || (inst.implantado === false ? 'no_implantado' : 'implantado')).toLowerCase();
     const radio = document.querySelector(`input[name="pop-prop-estado"][value="${estado}"]`) ||
                   document.querySelector(`input[name="pop-prop-estado"][value="implantado"]`);
@@ -642,23 +719,15 @@ const FTTHArmarioPropsModal = (() => {
       _actualizarBadgeEstado(radio.value);
     }
 
-    // Compartida checkbox
     const chkCompartida = document.getElementById('pop-prop-compartida');
-    if (chkCompartida) {
-      chkCompartida.checked = Boolean(inst.compartida);
-    }
+    if (chkCompartida) chkCompartida.checked = Boolean(inst.compartida);
 
-    // Dirección
     const inputDir = document.getElementById('pop-prop-direccion');
-    if (inputDir) {
-      inputDir.value = inst.direccion || inst.address || '';
-    }
+    if (inputDir) inputDir.value = inst.direccion || inst.address || '';
 
-    // Coordenadas (desde geometry GeoJSON, properties, coords_json o mapa)
     let lat = props.lat != null ? props.lat : null;
     let lon = props.lon != null ? props.lon : null;
-
-    if (_armarioData && _armarioData.geometry && Array.isArray(_armarioData.geometry.coordinates)) {
+    if (_armarioData.geometry && Array.isArray(_armarioData.geometry.coordinates)) {
       lon = _armarioData.geometry.coordinates[0];
       lat = _armarioData.geometry.coordinates[1];
     } else if (props.coords_json && Array.isArray(props.coords_json)) {
@@ -667,19 +736,6 @@ const FTTHArmarioPropsModal = (() => {
     } else if (inst.lat != null && inst.lon != null) {
       lat = inst.lat;
       lon = inst.lon;
-    }
-
-    // Si faltan, buscar en la cache de elementos del mapa activo
-    if ((lat == null || lon == null) && typeof window !== 'undefined') {
-      const parentWin = window.parent || window;
-      const mapaObj = parentWin.FTTHMapa || window.FTTHMapa;
-      if (mapaObj && typeof mapaObj.obtenerFeature === 'function') {
-        const featMap = mapaObj.obtenerFeature(_armarioId);
-        if (featMap && featMap.geometry && featMap.geometry.coordinates) {
-          lon = featMap.geometry.coordinates[0];
-          lat = featMap.geometry.coordinates[1];
-        }
-      }
     }
 
     const coordEl = document.getElementById('pop-prop-coord-text');
@@ -693,11 +749,8 @@ const FTTHArmarioPropsModal = (() => {
       }
     }
 
-    // Observaciones
     const txtObs = document.getElementById('pop-prop-observaciones');
-    if (txtObs) {
-      txtObs.value = inst.observaciones || inst.notes || props.observaciones || '';
-    }
+    if (txtObs) txtObs.value = inst.observaciones || inst.notes || props.observaciones || '';
   }
 
   async function guardar(cerrarAlFinal = false) {
@@ -706,69 +759,65 @@ const FTTHArmarioPropsModal = (() => {
     const nombre = (document.getElementById('pop-prop-name')?.value || '').trim() || `Armario #${_armarioId}`;
     const tipoId = Number(document.getElementById('pop-prop-tipo')?.value) || undefined;
     const tipoHub = document.getElementById('pop-prop-tipo-hub')?.value || 'OLT HUB';
-    const estado = document.querySelector('input[name="pop-prop-estado"]:checked')?.value || 'implantado';
+    const estadoRadio = document.querySelector('input[name="pop-prop-estado"]:checked');
+    const estado = estadoRadio ? estadoRadio.value : 'implantado';
     const compartida = Boolean(document.getElementById('pop-prop-compartida')?.checked);
     const direccion = (document.getElementById('pop-prop-direccion')?.value || '').trim();
     const observaciones = (document.getElementById('pop-prop-observaciones')?.value || '').trim();
 
-    const instPrev = parseInstProps((_armarioData?.properties?.propiedades_instancia) || (_armarioData?.propiedades_instancia) || {});
-    const nuevoInst = {
+    const propsPrev = _armarioData ? (_armarioData.properties || _armarioData) : {};
+    const instPrev = parseInstProps(propsPrev.propiedades_instancia);
+
+    const instPayload = {
       ...instPrev,
       name: nombre,
       nombre: nombre,
       tipo_hub: tipoHub,
       nivel: tipoHub,
-      etiquetas: [..._etiquetasSeleccionadas],
-      etiqueta: _etiquetasSeleccionadas.join(', '),
       estado_implantacion: estado,
       implantado: estado === 'implantado' || estado === 'certificado',
       compartida: compartida,
       direccion: direccion,
-      observaciones: observaciones,
-      notes: observaciones
+      etiquetas: [..._etiquetasSeleccionadas],
+      etiqueta: _etiquetasSeleccionadas[0] || '',
+      observaciones: observaciones
     };
 
     const payload = {
-      propiedades_instancia: nuevoInst
+      nombre: nombre,
+      tipo_id: tipoId,
+      observaciones: observaciones,
+      propiedades_instancia: instPayload
     };
-    if (tipoId) payload.tipo_id = tipoId;
 
     try {
-      if (window.FTTHTipos && window.FTTHTipos.showToast) {
-        window.FTTHTipos.showToast('Guardando propiedades del POP...', 'info');
-      }
-
-      const res = await fetch(apiUrl(`/api/elementos/${_armarioId}`), {
+      const resp = await fetch(apiUrl(`/api/elementos/${_armarioId}`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
 
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || `Error HTTP ${res.status}`);
+      if (!resp.ok) {
+        const errData = await resp.json().catch(() => ({}));
+        throw new Error(errData.detail || 'Error al guardar propiedades');
       }
 
-      const actualizado = await res.json();
-      _armarioData = actualizado;
-
-      // Actualizar título en ventana emergente
-      const titleText = document.getElementById('pop-prop-title-text');
-      if (titleText) titleText.textContent = nombre;
-
-      // Actualizar cabecera en el gestor POP si está abierto
-      const brandInfo = document.getElementById('popBrandInfo');
-      if (brandInfo) {
-        brandInfo.innerHTML = `<b>POP · ${esc(nombre)}</b><small>Central Office Principal · Armario #${_armarioId}</small>`;
-      }
-
-      // Actualizar en el mapa si está disponible
-      if (window.FTTHCarpetas && window.FTTHCarpetas.loadCarpetas) {
-        window.FTTHCarpetas.loadCarpetas();
+      if (_armarioData && _armarioData.properties) {
+        _armarioData.properties.nombre = nombre;
+        _armarioData.properties.tipo_id = tipoId;
+        _armarioData.properties.propiedades_instancia = instPayload;
       }
 
       if (window.FTTHTipos && window.FTTHTipos.showToast) {
-        window.FTTHTipos.showToast('✓ Propiedades de POP guardadas', 'success');
+        window.FTTHTipos.showToast('Propiedades del armario actualizadas con éxito.', 'success');
+      } else if (typeof window.toast === 'function') {
+        window.toast('Propiedades del armario actualizadas con éxito');
+      }
+
+      // Actualizar cabecera del POP si está abierto
+      const brandInfo = document.getElementById('popBrandInfo');
+      if (brandInfo) {
+        brandInfo.innerHTML = `<b>POP · ${esc(nombre)}</b><small>Central Office Principal · Armario #${_armarioId}</small>`;
       }
 
       if (cerrarAlFinal) {
@@ -786,8 +835,11 @@ const FTTHArmarioPropsModal = (() => {
 
   function cerrar() {
     if (_overlayEl) {
-      _overlayEl.classList.add('hidden');
+      _overlayEl.remove();
+      _overlayEl = null;
+      _windowEl = null;
     }
+    document.removeEventListener('keydown', _onKeyDownEsc);
   }
 
   return {

@@ -1567,8 +1567,9 @@ const FTTHTipos = (() => {
   /** Sincroniza el check "Permite conexión del cliente" cuando cambia la Clase (AF/AC). */
   function sincronizarClaseSplitter(select) {
     const clase = select && select.value ? String(select.value).toUpperCase() : 'AF';
+    // No desmarcar cliente obligatoriamente al cambiar a AF
     const chkCliente = document.getElementById('f_cliente');
-    if (chkCliente) chkCliente.checked = (clase === 'AC');
+    if (chkCliente && chkCliente.checked === undefined) chkCliente.checked = true;
   }
 
   /** Sincroniza el selector Clase (AF/AC) cuando cambia el check "Permite conexión del cliente". */
@@ -1596,13 +1597,8 @@ const FTTHTipos = (() => {
         || datos.atenuacion === null || datos.atenuacion === '';
       if (!esEdicion || sinAtenuacion) datos.atenuacion = nominalDe(division);
       const claseDeclarada = String(datos.clase || '').trim().toUpperCase();
-      if (claseDeclarada === 'AC' || datos.cliente === true) {
-        datos.clase = 'AC';
-        datos.cliente = true;
-      } else {
-        datos.clase = 'AF';
-        datos.cliente = false;
-      }
+      datos.clase = (claseDeclarada === 'AC') ? 'AC' : 'AF';
+      datos.cliente = (datos.cliente !== undefined) ? Boolean(datos.cliente) : true;
     }
     if (clave === 'cables' && String(datos.estructura || '') === 'drop') {
       // Un drop guarda el total en `fibras`, pero el formulario lo enseña en el
@@ -1866,9 +1862,9 @@ const FTTHTipos = (() => {
       valores.relacion_division = division;
       valores.entradas = entradas;
       valores.salidas = salidas;
-      const clase = String(valores.clase || (valores.cliente ? 'AC' : 'AF')).trim().toUpperCase() === 'AC' ? 'AC' : 'AF';
+      const clase = String(valores.clase || 'AF').trim().toUpperCase() === 'AC' ? 'AC' : 'AF';
       valores.clase = clase;
-      valores.cliente = (clase === 'AC');
+      valores.cliente = (valores.cliente !== undefined) ? Boolean(valores.cliente) : true;
     }
 
     // ── OLT Híbrida: si es modular, el total de puertos PON se calcula desde los slots ──

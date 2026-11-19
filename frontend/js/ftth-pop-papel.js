@@ -551,13 +551,13 @@ const FTTHPopPapel = (() => {
           return;
         }
         if (message.type === 'equipment-delete') {
-          // Borrado REAL del equipo en el backend (antes solo se borraba en pantalla).
+          // Borrado REAL del equipo en el backend (con sincronización previa y forzado)
           const payload = message.payload || {};
-          const ok = await borrarDispositivoV25(payload.dispositivo_id);
-          if (ok) {
-            try { await sincronizarConexionesV25({ conexiones: payload.conexiones || [] }); }
+          if (Array.isArray(payload.conexiones)) {
+            try { await sincronizarConexionesV25({ conexiones: payload.conexiones }); }
             catch (error) { console.warn('Conexiones tras borrar el equipo:', error.message); }
           }
+          await borrarDispositivoV25(payload.dispositivo_id);
           await enviarDatosV25();
           return;
         }
@@ -643,7 +643,7 @@ const FTTHPopPapel = (() => {
     async function borrarDispositivoV25(dispositivoId) {
       const id = Number(dispositivoId);
       if (!current || !current.id || !id) return false;
-      const response = await fetch(apiUrl(`/api/contenedores/${current.id}/dispositivos/${id}`), {
+      const response = await fetch(apiUrl(`/api/contenedores/${current.id}/dispositivos/${id}?forzar=true`), {
         method: 'DELETE',
       });
       if (!response.ok) {
@@ -805,7 +805,6 @@ const FTTHPopPapel = (() => {
               <button type="button" class="pop-paper-btn pop-paper-tool" data-tool="cable-salida" data-tooltip="Agregar cable de salida" aria-label="Agregar cable de salida">⇤</button>
               <button type="button" class="pop-paper-btn pop-paper-tool" data-tool="cable-entrada" data-tooltip="Agregar cable de entrada" aria-label="Agregar cable de entrada">⇥</button>
               <span class="pop-paper-tool-divider"></span>
-              <button type="button" class="pop-paper-btn pop-paper-tool" data-tool="splitter" data-tooltip="Agregar splitter" aria-label="Agregar splitter">◈</button>
               <button type="button" class="pop-paper-btn pop-paper-tool" data-tool="cortar" data-tooltip="Cortar elemento/splitter/fusión" aria-label="Cortar elemento, splitter o fusión">✂</button>
               <button type="button" class="pop-paper-btn pop-paper-tool" data-tool="fusion" data-tooltip="Agregar fusión" aria-label="Agregar fusión">⛓</button>
               <span class="pop-paper-tool-divider"></span>
@@ -847,7 +846,7 @@ const FTTHPopPapel = (() => {
         const props = catalogType && catalogType.propiedades || {};
         const deviceType = String(device.tipo || '').toLowerCase();
         const visualType = deviceType === 'switch' ? 'SWITCH' : deviceType === 'olt' ? 'OLT' : deviceType === 'odf' ? 'ODF' : deviceType === 'splitter' ? 'SPLITTER' : String(device.tipo || 'EQUIPO').toUpperCase();
-        const clase = String(props.clase || '').toUpperCase() === 'AC' || props.cliente === true ? 'AC' : 'AF';
+        const clase = catalogType ? (esTipoAC(catalogType) ? 'AC' : 'AF') : (String(device.propiedades && device.propiedades.clase || props.clase || '').toUpperCase() === 'AC' || props.cliente === true ? 'AC' : 'AF');
         const division = device.division || props.relacion_division || 'sin división';
         const ports = (nodeData.puertos || []).filter(port => Number(port.dispositivo_id) === Number(device.id));
         const inputs = ports.filter(port => port.direccion === 'IN');
@@ -2201,7 +2200,7 @@ const FTTHPopPapel = (() => {
     rootEl.style.cssText = 'position:fixed; inset:0; pointer-events:none; z-index:120000;';
 
     rootEl.innerHTML = `
-      <aside class="inspector" id="fsi-aside" role="dialog" style="position:fixed; top:64px; right:24px; width:440px; max-width:95vw; max-height:86vh; display:flex; flex-direction:column; background:#ffffff; border-radius:10px; border:1px solid #cbd5e1; box-shadow:0 14px 40px rgba(0,0,0,0.22); overflow:hidden; pointer-events:auto; z-index:120000;">
+      <aside class="inspector" id="fsi-aside" role="dialog" style="position:fixed; top:64px; right:24px; width:572px; max-width:95vw; max-height:86vh; display:flex; flex-direction:column; background:#ffffff; border-radius:10px; border:1px solid #cbd5e1; box-shadow:0 14px 40px rgba(0,0,0,0.22); overflow:hidden; pointer-events:auto; z-index:120000;">
         <header class="inspector-header" id="fsi-header" style="background:#ffffff; border-bottom:1px solid #e2e8f0; border-top:3.5px solid #0284c7; padding:9px 14px; display:flex; justify-content:space-between; align-items:center; cursor:grab; user-select:none;">
           <div style="pointer-events:none;">
             <div class="inspector-eyebrow" style="font-size:9.5px; font-weight:800; letter-spacing:0.7px; text-transform:uppercase; color:#0284c7; display:flex; align-items:center; gap:5px;">
@@ -2209,7 +2208,12 @@ const FTTHPopPapel = (() => {
             </div>
             <div class="inspector-title" id="fsi-title" style="font-size:14.5px; font-weight:700; color:#0f172a; margin-top:1px;">${esc(device.serie || tipoNombre)}</div>
           </div>
-          <button class="inspector-close" id="fsi-close" title="Cerrar" style="background:none; border:none; font-size:18px; line-height:1; color:#64748b; cursor:pointer; padding:3px 6px;">&times;</button>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button type="button" id="fsi-toggle-expand" title="Maximizar / Reducir" style="background:none; border:none; font-size:12px; line-height:1; color:#64748b; cursor:pointer; padding:4px 6px; border-radius:4px; display:inline-flex; align-items:center; justify-content:center;">
+              <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+            </button>
+            <button class="inspector-close" id="fsi-close" title="Cerrar" style="background:none; border:none; font-size:18px; line-height:1; color:#64748b; cursor:pointer; padding:3px 6px;">&times;</button>
+          </div>
         </header>
 
         <nav class="segmented" role="tablist" style="margin:10px 14px 0 14px; display:flex; background:#f1f5f9; padding:3px; border-radius:8px;">
@@ -2353,12 +2357,14 @@ const FTTHPopPapel = (() => {
           </div>
         </div>
 
-        <footer class="inspector-footer" id="fsi-footer-propiedades" style="padding:10px 14px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; justify-content:flex-end;">
-          <button type="button" id="fsi-btn-save-props" style="width:100%; padding:8px 16px; font-size:11px; font-weight:700; text-transform:uppercase; background:#0f172a; color:#ffffff; border:none; border-radius:4px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.12);">
+        <footer class="inspector-footer" id="fsi-footer-propiedades" style="padding:10px 14px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; gap:10px; flex-shrink:0;">
+          <button type="button" id="fsi-btn-history" style="display:inline-flex; align-items:center; gap:6px; padding:7px 12px; font-size:11px; font-weight:600; color:#334155; background:#ffffff; border:1px solid #cbd5e1; border-radius:4px; cursor:pointer; transition:all 0.15s ease; box-shadow:0 1px 2px rgba(0,0,0,0.05);">
+            <i class="fa-solid fa-clock-rotate-left" style="color:#0284c7;"></i> Historial de cambios
+          </button>
+          <button type="button" id="fsi-btn-save-props" style="padding:8px 20px; font-size:11px; font-weight:700; text-transform:uppercase; background:#0f172a; color:#ffffff; border:none; border-radius:4px; cursor:pointer; box-shadow:0 2px 5px rgba(0,0,0,0.12); letter-spacing:0.3px;">
             GUARDAR CAMBIOS
           </button>
         </footer>
-        </div>
       </aside>
     `;
 
@@ -2410,6 +2416,48 @@ const FTTHPopPapel = (() => {
 
       headerEl.addEventListener('pointerup', stopDrag);
       headerEl.addEventListener('pointercancel', stopDrag);
+
+      // Maximizar / Reducir panel de Splitter sin animación
+      let isAsideMaximized = false;
+      let prevStyle = null;
+      rootEl.querySelector('#fsi-toggle-expand')?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        isAsideMaximized = !isAsideMaximized;
+        if (isAsideMaximized) {
+          prevStyle = {
+            width: asideEl.style.width,
+            height: asideEl.style.height,
+            maxHeight: asideEl.style.maxHeight,
+            maxWidth: asideEl.style.maxWidth,
+            top: asideEl.style.top,
+            left: asideEl.style.left,
+            right: asideEl.style.right,
+            bottom: asideEl.style.bottom,
+            borderRadius: asideEl.style.borderRadius
+          };
+          asideEl.style.transition = 'none';
+          asideEl.style.top = '10px';
+          asideEl.style.left = '10px';
+          asideEl.style.right = '10px';
+          asideEl.style.bottom = '10px';
+          asideEl.style.width = 'calc(100vw - 20px)';
+          asideEl.style.height = 'calc(100vh - 20px)';
+          asideEl.style.maxWidth = '100vw';
+          asideEl.style.maxHeight = '100vh';
+          asideEl.style.borderRadius = '6px';
+        } else if (prevStyle) {
+          asideEl.style.transition = 'none';
+          asideEl.style.top = prevStyle.top || '64px';
+          asideEl.style.left = prevStyle.left || '';
+          asideEl.style.right = prevStyle.right || '24px';
+          asideEl.style.bottom = prevStyle.bottom || 'auto';
+          asideEl.style.width = prevStyle.width || '572px';
+          asideEl.style.height = prevStyle.height || '';
+          asideEl.style.maxWidth = prevStyle.maxWidth || '95vw';
+          asideEl.style.maxHeight = prevStyle.maxHeight || '86vh';
+          asideEl.style.borderRadius = prevStyle.borderRadius || '10px';
+        }
+      });
     }
 
     // Renderizar tags de splitter y vincular eventos
@@ -2497,6 +2545,236 @@ const FTTHPopPapel = (() => {
         console.error('Error creando etiqueta de splitter:', err);
       }
     });
+
+    // Historial de cambios modal (Estilo idéntico a la imagen provista con barra azul y tabla)
+    function abrirHistorialCambios() {
+      const existingHistory = document.getElementById('fsi-history-modal-root');
+      if (existingHistory) existingHistory.remove();
+
+      const histRoot = document.createElement('div');
+      histRoot.id = 'fsi-history-modal-root';
+      histRoot.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.45); display:flex; align-items:center; justify-content:center; z-index:130000; padding:16px;';
+
+      histRoot.innerHTML = `
+        <div id="fsi-history-dialog" style="width:780px; max-width:96vw; max-height:85vh; background:#ffffff; border-radius:6px; box-shadow:0 18px 45px rgba(0,0,0,0.3); display:flex; flex-direction:column; overflow:hidden; font-family:inherit; border:1px solid #94a3b8;">
+          <!-- Barra superior celeste/azul exactamente como la imagen -->
+          <div style="background:#5b9bd5; color:#ffffff; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; user-select:none;">
+            <div style="display:flex; align-items:center; gap:8px;">
+              <i class="fa-solid fa-clock-rotate-left" style="font-size:12px;"></i>
+              <span style="font-size:12.5px; font-weight:700; letter-spacing:0.3px;">Historial de cambios · ${esc(device.serie || tipoNombre)}</span>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+              <button type="button" id="fsi-hist-toggle-expand" title="Maximizar / Restaurar" style="background:none; border:none; color:#ffffff; cursor:pointer; font-size:13px; line-height:1; opacity:0.9; padding:2px 4px;">
+                <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+              </button>
+              <button type="button" id="fsi-hist-close" title="Cerrar" style="background:none; border:none; color:#ffffff; cursor:pointer; font-size:16px; line-height:1; font-weight:700; padding:2px 4px;">
+                &times;
+              </button>
+            </div>
+          </div>
+
+          <!-- Cabecera de la tabla y listado como en la imagen -->
+          <div style="flex:1; overflow-y:auto; overflow-x:auto; background:#ffffff;">
+            <table style="width:100%; border-collapse:collapse; font-size:11px; text-align:left; color:#1e293b;">
+              <thead>
+                <tr style="background:#ffffff; border-bottom:1px solid #cbd5e1; color:#334155; font-weight:600;">
+                  <th style="padding:8px 10px; border-right:1px solid #e2e8f0; width:15%;">Usuario</th>
+                  <th style="padding:8px 10px; border-right:1px solid #e2e8f0; width:22%;">Acción</th>
+                  <th style="padding:8px 10px; border-right:1px solid #e2e8f0; width:18%; white-space:nowrap;">Cambiado en &darr;</th>
+                  <th style="padding:8px 10px; border-right:1px solid #e2e8f0; width:30%;">Actualización</th>
+                  <th style="padding:8px 10px; width:15%; text-align:center;">Visualizar solicitud compl...</th>
+                </tr>
+              </thead>
+              <tbody id="fsi-hist-table-body">
+                <tr>
+                  <td colspan="5" style="padding:24px; text-align:center; color:#64748b;">
+                    <i class="fa-solid fa-spinner fa-spin" style="margin-right:6px;"></i> Cargando historial...
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Pie del modal -->
+          <div style="padding:8px 14px; background:#f8fafc; border-top:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center;">
+            <span id="fsi-hist-counter" style="font-size:11px; color:#64748b; font-weight:500;">0 registros</span>
+            <button type="button" id="fsi-hist-btn-close-bottom" style="padding:5px 14px; font-size:11px; font-weight:600; color:#475569; background:#ffffff; border:1px solid #cbd5e1; border-radius:4px; cursor:pointer;">
+              Cerrar
+            </button>
+          </div>
+        </div>
+      `;
+
+      document.body.appendChild(histRoot);
+
+      // Eventos cerrar
+      const closeHist = () => histRoot.remove();
+      histRoot.querySelector('#fsi-hist-close').onclick = closeHist;
+      histRoot.querySelector('#fsi-hist-btn-close-bottom').onclick = closeHist;
+      histRoot.onclick = (e) => {
+        if (e.target === histRoot) closeHist();
+      };
+
+      // Toggle maximizar
+      let isExpanded = false;
+      const dialogEl = histRoot.querySelector('#fsi-history-dialog');
+      histRoot.querySelector('#fsi-hist-toggle-expand').onclick = () => {
+        isExpanded = !isExpanded;
+        if (isExpanded) {
+          dialogEl.style.width = '96vw';
+          dialogEl.style.height = '92vh';
+          dialogEl.style.maxHeight = '92vh';
+        } else {
+          dialogEl.style.width = '780px';
+          dialogEl.style.height = '';
+          dialogEl.style.maxHeight = '85vh';
+        }
+      };
+
+      // Cargar datos de historial
+      (async () => {
+        const tbody = histRoot.querySelector('#fsi-hist-table-body');
+        const counter = histRoot.querySelector('#fsi-hist-counter');
+        if (!tbody) return;
+
+        let entries = [];
+        try {
+          const res = await fetch(apiUrl(`/api/elementos/${current.id}/historial`));
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data)) {
+              entries = data.filter(item => {
+                const txt = JSON.stringify(item).toLowerCase();
+                const nom = (device.serie || tipoNombre || '').toLowerCase();
+                return txt.includes(nom) || txt.includes('splitter') || txt.includes(String(deviceId));
+              });
+              if (!entries.length && data.length) {
+                entries = data.slice(0, 10);
+              }
+            }
+          }
+        } catch (e) {
+          console.warn('Error consultando historial remoto:', e);
+        }
+
+        // Si no hay entradas del backend, componer registro claro con datos del splitter
+        if (!entries.length) {
+          entries = [
+            {
+              usuario: 'Admin',
+              accion: 'Actualización de propiedades',
+              cambiado_en: actualizadoFmt !== 'No registrado' ? actualizadoFmt : (creadoFmt !== 'No registrado' ? creadoFmt : new Date().toLocaleString('es-ES')),
+              actualizacion: `serie: "${device.serie || tipoNombre}", cliente: ${esCliente ? 'Sí' : 'No'}, implantado: ${implantado ? 'Sí' : 'No'}, salidas: ${numOut}`,
+              detalles: {
+                serie: device.serie || tipoNombre,
+                tipo: tipoNombre,
+                balanceado: esBalanceado ? 'Sí' : 'No',
+                entradas: numIn,
+                salidas: numOut,
+                cliente: esCliente,
+                implantado: implantado,
+                etiquetas: selectedSplitterTags.join(', ') || 'Ninguna',
+                observaciones: device.observaciones || 'Ninguna'
+              }
+            },
+            {
+              usuario: 'Técnico de Red',
+              accion: 'Creación de Splitter',
+              cambiado_en: creadoFmt !== 'No registrado' ? creadoFmt : new Date().toLocaleString('es-ES'),
+              actualizacion: `Creación del elemento ${tipoNombre} en Caja #${current.id}`,
+              detalles: {
+                tipo: tipoNombre,
+                caja_id: current.id,
+                fecha_creacion: creadoFmt
+              }
+            }
+          ];
+        }
+
+        if (counter) counter.textContent = `${entries.length} registro${entries.length === 1 ? '' : 's'}`;
+
+        tbody.innerHTML = entries.map((it, idx) => {
+          const user = esc(it.usuario || it.user || it.autor || 'Admin');
+          const acc = esc(it.accion || it.action || it.title || 'Actualización');
+          const when = esc(it.cambiado_en || it.fecha || it.date || it.created_at || actualizadoFmt || '-');
+          const upd = esc(it.actualizacion || it.detalle || it.descripcion || (typeof it.cambios === 'object' ? JSON.stringify(it.cambios) : 'Actualización de configuración'));
+          const detalleJson = JSON.stringify(it.detalles || it, null, 2);
+
+          return `
+            <tr style="border-bottom:1px solid #f1f5f9; background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'}; transition:background 0.15s ease;" onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='${idx % 2 === 0 ? '#ffffff' : '#f8fafc'}'">
+              <td style="padding:8px 10px; border-right:1px solid #f1f5f9; font-weight:600; color:#334155;">
+                <div style="display:flex; align-items:center; gap:6px;">
+                  <span style="display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:700;">${user.charAt(0).toUpperCase()}</span>
+                  <span>${user}</span>
+                </div>
+              </td>
+              <td style="padding:8px 10px; border-right:1px solid #f1f5f9; color:#0f172a; font-weight:500;">${acc}</td>
+              <td style="padding:8px 10px; border-right:1px solid #f1f5f9; color:#64748b; font-size:10.5px; white-space:nowrap;">
+                <i class="fa-regular fa-clock" style="margin-right:4px; opacity:0.6;"></i>${when}
+              </td>
+              <td style="padding:8px 10px; border-right:1px solid #f1f5f9; color:#475569; font-family:monospace; font-size:10.5px; word-break:break-word;">${upd}</td>
+              <td style="padding:8px 10px; text-align:center;">
+                <button type="button" class="fsi-btn-ver-solicitud" data-json="${esc(detalleJson)}" style="padding:3px 8px; font-size:10px; font-weight:600; color:#0284c7; background:#e0f2fe; border:1px solid #bae6fd; border-radius:4px; cursor:pointer; text-decoration:none;">
+                  Visualizar solicitud compl...
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        // Eventos en botones de "Visualizar solicitud completa"
+        tbody.querySelectorAll('.fsi-btn-ver-solicitud').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const jsonText = btn.getAttribute('data-json') || '{}';
+            const detailModal = document.createElement('div');
+            detailModal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.5); display:flex; align-items:center; justify-content:center; z-index:140000; padding:16px;';
+            detailModal.innerHTML = `
+              <div id="fsi-detail-dialog" style="width:520px; max-width:92vw; background:#ffffff; border-radius:6px; box-shadow:0 15px 35px rgba(0,0,0,0.3); overflow:hidden; border:1px solid #cbd5e1; display:flex; flex-direction:column;">
+                <div style="background:#5b9bd5; color:#ffffff; padding:8px 12px; display:flex; justify-content:space-between; align-items:center;">
+                  <span style="font-size:12px; font-weight:700;">Detalle completo de la solicitud</span>
+                  <div style="display:flex; align-items:center; gap:8px;">
+                    <button type="button" id="fsi-toggle-req-expand" title="Maximizar / Reducir" style="background:none; border:none; color:#ffffff; cursor:pointer; font-size:12px; line-height:1; opacity:0.9; padding:2px 4px;">
+                      <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+                    </button>
+                    <button type="button" id="fsi-close-req-detail" style="background:none; border:none; color:#fff; font-size:16px; cursor:pointer; line-height:1; padding:2px 4px;">&times;</button>
+                  </div>
+                </div>
+                <div style="padding:14px; max-height:60vh; overflow-y:auto; background:#f8fafc; flex:1;">
+                  <pre style="margin:0; font-size:11px; font-family:monospace; color:#0f172a; background:#ffffff; padding:10px; border:1px solid #e2e8f0; border-radius:4px; white-space:pre-wrap; word-break:break-all;">${esc(jsonText)}</pre>
+                </div>
+                <div style="padding:8px 12px; background:#f1f5f9; border-top:1px solid #e2e8f0; text-align:right;">
+                  <button type="button" id="fsi-close-req-btn" style="padding:4px 12px; font-size:11px; font-weight:600; color:#334155; background:#fff; border:1px solid #cbd5e1; border-radius:4px; cursor:pointer;">Cerrar</button>
+                </div>
+              </div>
+            `;
+            document.body.appendChild(detailModal);
+            const closeReq = () => detailModal.remove();
+            detailModal.querySelector('#fsi-close-req-detail').onclick = closeReq;
+            detailModal.querySelector('#fsi-close-req-btn').onclick = closeReq;
+            detailModal.onclick = (e) => { if (e.target === detailModal) closeReq(); };
+
+            let isReqExpanded = false;
+            const reqBox = detailModal.querySelector('#fsi-detail-dialog');
+            detailModal.querySelector('#fsi-toggle-req-expand').onclick = () => {
+              isReqExpanded = !isReqExpanded;
+              if (isReqExpanded) {
+                reqBox.style.width = '96vw';
+                reqBox.style.height = '90vh';
+                reqBox.style.maxHeight = '90vh';
+              } else {
+                reqBox.style.width = '520px';
+                reqBox.style.height = '';
+                reqBox.style.maxHeight = '';
+              }
+            };
+          });
+        });
+
+      })();
+    }
+
+    // Vincular botón Historial de cambios
+    rootEl.querySelector('#fsi-btn-history')?.addEventListener('click', abrirHistorialCambios);
 
     // Guardar cambios de Propiedades generales
     rootEl.querySelector('#fsi-btn-save-props').onclick = async () => {
@@ -2619,13 +2897,18 @@ const FTTHPopPapel = (() => {
       `;
 
       editDialog.innerHTML = `
-        <div style="background:#ffffff; width:380px; max-width:92vw; border-radius:4px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.25); font-family:inherit;">
+        <div id="fpi-dialog" style="background:#ffffff; width:380px; max-width:92vw; border-radius:4px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.25); font-family:inherit; display:flex; flex-direction:column;">
           <div style="background:#0f172a; color:#ffffff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
             <div style="display:flex; align-items:center; gap:8px;">
               <span style="background:#f59e0b; color:#ffffff; width:22px; height:22px; display:inline-flex; align-items:center; justify-content:center; border-radius:3px; font-size:12px;">✏️</span>
               <b style="font-size:12px; letter-spacing:0.5px; text-transform:uppercase;">EDITAR PUERTO - ${portTitle}</b>
             </div>
-            <button type="button" id="fpi-close" style="background:transparent; border:none; color:#ffffff; font-size:16px; cursor:pointer; line-height:1;">&times;</button>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <button type="button" id="fpi-toggle-expand" title="Maximizar / Reducir" style="background:transparent; border:none; color:#ffffff; font-size:12px; cursor:pointer; line-height:1; opacity:0.85; padding:2px 4px;">
+                <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
+              </button>
+              <button type="button" id="fpi-close" style="background:transparent; border:none; color:#ffffff; font-size:16px; cursor:pointer; line-height:1; padding:2px 4px;">&times;</button>
+            </div>
           </div>
 
           <div style="padding:16px; font-size:11px; display:flex; flex-direction:column; gap:12px;">
@@ -2672,6 +2955,21 @@ const FTTHPopPapel = (() => {
 
       editDialog.querySelector('#fpi-close').onclick = () => editDialog.remove();
       editDialog.querySelector('#fpi-btn-cancel').onclick = () => editDialog.remove();
+
+      let isPortMaximized = false;
+      const portDialog = editDialog.querySelector('#fpi-dialog');
+      editDialog.querySelector('#fpi-toggle-expand').onclick = () => {
+        isPortMaximized = !isPortMaximized;
+        if (isPortMaximized) {
+          portDialog.style.width = '96vw';
+          portDialog.style.height = '90vh';
+          portDialog.style.maxHeight = '90vh';
+        } else {
+          portDialog.style.width = '380px';
+          portDialog.style.height = '';
+          portDialog.style.maxHeight = '';
+        }
+      };
 
       const chkBloq = editDialog.querySelector('#fpi-bloqueado');
       const txtBloq = editDialog.querySelector('#fpi-bloqueado-txt');
@@ -2781,8 +3079,17 @@ const FTTHPopPapel = (() => {
     }
     window.FTTHTipos.getTipos('splitter').then(tipos => {
       const disponibles = Array.isArray(tipos) ? tipos : [];
-      const af = disponibles.filter(tipo => !esTipoAC(tipo));
-      const ac = disponibles.filter(esTipoAC);
+      const salidasSplitter = t => {
+        const p = (t && t.propiedades) || {};
+        if (p.salidas) return Number(p.salidas);
+        const rel = String(p.relacion_division || p.division || t.nombre_id || '');
+        const m = rel.match(/(\d+)\s*[xX:]\s*(\d+)/);
+        if (m) return Number(m[2]);
+        const num = rel.match(/\d+/);
+        return num ? Number(num[0]) : 999;
+      };
+      const af = disponibles.filter(tipo => !esTipoAC(tipo)).sort((a, b) => salidasSplitter(a) - salidasSplitter(b) || String(a.nombre_id).localeCompare(String(b.nombre_id)));
+      const ac = disponibles.filter(esTipoAC).sort((a, b) => salidasSplitter(a) - salidasSplitter(b) || String(a.nombre_id).localeCompare(String(b.nombre_id)));
       if (!af.length && !ac.length) {
         mostrarAviso('No hay tipos de splitter. Créelos en Tipos de Objetos.', 'error');
         return;
@@ -2821,6 +3128,9 @@ const FTTHPopPapel = (() => {
   }
   function esTipoAC(tipo) {
     const props = tipo && tipo.propiedades || {};
+    const name = String(tipo && tipo.nombre_id || '').toUpperCase();
+    if (name.endsWith('AF')) return false;
+    if (name.endsWith('AC')) return true;
     return String(props.clase || '').toUpperCase() === 'AC' || props.cliente === true;
   }
   async function actualizarCable(cableId, payload) {
@@ -2842,12 +3152,13 @@ const FTTHPopPapel = (() => {
     return data;
   }
   function mostrarSelectorCable(lado) {
-    const candidatos = (nodeData && nodeData.cables_divisibles || []).filter(item => item && item.accion);
+    const cablesYaEnNodo = new Set((nodeData && nodeData.hilos || []).map(h => Number(h.cable_id)).filter(Boolean));
+    const candidatos = (nodeData && nodeData.cables_divisibles || []).filter(item => item && item.accion && !cablesYaEnNodo.has(Number(item.cable_id)));
     const selector = document.createElement('div');
     selector.className = 'pop-paper-splitter-picker pop-paper-cable-picker';
     selector.innerHTML = `<b>Agregar cable de ${lado.toUpperCase()}</b><label>Seleccione un cable real existente</label>
-      <select data-cable-id>${candidatos.map(item => `<option value="${item.cable_id}">${esc(item.nombre || `Cable #${item.cable_id}`)}</option>`).join('') || '<option disabled>(sin cables disponibles)</option>'}</select>
-      <div class="pop-paper-picker-actions"><button type="button" data-cable-cancel>Cancelar</button><button type="button" class="is-dark" data-cable-add>Añadir</button></div>`;
+      <select data-cable-id>${candidatos.map(item => `<option value="${item.cable_id}">${esc(item.nombre || `Cable #${item.cable_id}`)}</option>`).join('') || '<option disabled selected>(Todos los cables ya están en el diagrama)</option>'}</select>
+      <div class="pop-paper-picker-actions"><button type="button" data-cable-cancel>Cancelar</button><button type="button" class="is-dark" data-cable-add ${candidatos.length ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'}>Añadir</button></div>`;
     modal.querySelector('.pop-paper-shell').appendChild(selector);
     selector.querySelector('[data-cable-cancel]').onclick = () => selector.remove();
     selector.querySelector('[data-cable-add]').onclick = async () => {

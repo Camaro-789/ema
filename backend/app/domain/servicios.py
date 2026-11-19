@@ -598,7 +598,7 @@ def mover_dispositivo(db: Session, contenedor_id: int, dispositivo_id: int,
     }
 
 
-def eliminar_dispositivo(db: Session, contenedor_id: int, dispositivo_id: int) -> Dict[str, Any]:
+def eliminar_dispositivo(db: Session, contenedor_id: int, dispositivo_id: int, forzar: bool = False) -> Dict[str, Any]:
     elemento = contenedor(db, contenedor_id)
     equipo = (
         db.query(logica.FtthDispositivo)
@@ -615,23 +615,35 @@ def eliminar_dispositivo(db: Session, contenedor_id: int, dispositivo_id: int) -
         .filter(logica.FtthPuerto.dispositivo_id == equipo.id).all()
     ]
     conexiones = 0
+    neg_puertos = [-p for p in puertos] if puertos else []
     if puertos:
         conexiones = db.query(logica.FtthEmpalme).filter(
-            logica.FtthEmpalme.puerto_id.in_(puertos)).count()
+            (logica.FtthEmpalme.puerto_id.in_(puertos)) |
+            (logica.FtthEmpalme.fibra_a_id.in_(neg_puertos)) |
+            (logica.FtthEmpalme.fibra_b_id.in_(neg_puertos))
+        ).count()
         conexiones += db.query(logica.FtthConexionMeta).filter(
             logica.FtthConexionMeta.puerto_id.in_(puertos)).count()
-    if conexiones:
+    if conexiones and not forzar:
         mensaje = next(r["mensaje_es"] for r in reglas.reglas()["reglas"]
                        if r["id"] == "no_borrar_con_conexiones")
         raise ErrorConflicto(mensaje, {"conexiones": conexiones})
 
     if puertos:
+        if neg_puertos:
+            db.query(logica.FtthEmpalme).filter(
+                (logica.FtthEmpalme.puerto_id.in_(puertos)) |
+                (logica.FtthEmpalme.fibra_a_id.in_(neg_puertos)) |
+                (logica.FtthEmpalme.fibra_b_id.in_(neg_puertos))
+            ).delete(synchronize_session=False)
         db.query(logica.FtthConexionMeta).filter(
             logica.FtthConexionMeta.puerto_id.in_(puertos)
         ).delete(synchronize_session=False)
-    borrados = db.query(logica.FtthPuerto).filter(
-        logica.FtthPuerto.dispositivo_id == equipo.id
-    ).delete(synchronize_session=False)
+        borrados = db.query(logica.FtthPuerto).filter(
+            logica.FtthPuerto.dispositivo_id == equipo.id
+        ).delete(synchronize_session=False)
+    else:
+        borrados = 0
     db.query(logica.FtthDiagramaPosicion).filter(
         logica.FtthDiagramaPosicion.dispositivo_id == equipo.id
     ).delete(synchronize_session=False)

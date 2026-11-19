@@ -376,82 +376,173 @@ const cableEnd=c=>c.from.type==='CABLE'?c.from:c.to.type==='CABLE'?c.to:null;
 
 const odfPortColor=(id,n)=>{const c=connOf(mkEp(id,'ODF',n,'B'))||connOf(mkEp(id,'ODF',n,'A'));return c?connColor(c):null};
 
-const role=ep=>ep.type==='CABLE'?'cable':ep.type==='ODF'?(ep.face==='B'?'odfB':'odfA'):'dev';
+const role = ep => ep.type === 'CABLE' ? 'cable' : ep.type === 'ODF' ? 'odf' : ep.type === 'SPLITTER' ? 'splitter' : (ep.type === 'SWITCH' ? 'switch' : 'olt');
 
-const rank=ep=>({cable:1,dev:2,odfB:3,odfA:4})[role(ep)];
+const rank = ep => ({ olt: 10, switch: 9, splitter: 8, odf: 6, cable: 1 })[role(ep)] || 2;
 
-function validateStep(a,b,opt={}){
+function validateStep(a, b, opt = {}) {
+  let asOrigin = !!opt.asOrigin;
 
-  const asOrigin=!!opt.asOrigin;
+  if (a.key === b.key) return bad('Origen y destino son el mismo puerto.');
 
-  if(a.key===b.key)return bad('Origen y destino son el mismo puerto.');
+  const pa = portInfo(a), pb = portInfo(b);
 
-  const pa=portInfo(a),pb=portInfo(b);
+  // 1. Verificación de medio físico: Cobre (RJ45) vs Fibra
+  const ka = pa.kind, kb = pb.kind;
+  const isCopperA = ka === 'RJ45' || pa.media === 'cobre';
+  const isCopperB = kb === 'RJ45' || pb.media === 'cobre';
 
-  const pair=[role(a),role(b)].sort().join('+');
-
-  const okPair=['cable+odfB','dev+odfA','cable+dev'].includes(pair)||(pair==='dev+dev'&&String(a.eqId)!==String(b.eqId));
-
-  if(!okPair)return bad(`Combinación no válida: ${epLabel(a)} ↔ ${epLabel(b)}. Usa cable → ODF cara B y ODF cara A → equipo.`);
-
-  {const ka=pa.kind,kb=pb.kind;
-
-   if((ka==='RJ45'||kb==='RJ45')&&ka!==kb)return bad('Un puerto RJ45 (cobre) solo se conecta con otro RJ45. No se puede unir con un SFP, un ODF, un hilo ni un splitter.');}
-
-  for(const ep of[a,b]){const o=otherEnd(ep);if(o)return bad(`${epLabel(ep)} ya está conectado con ${epLabel(o)}. Desconéctalo primero (clic sobre la línea).`);}
-
-  const spl=[a,b].filter(e=>e.type==='SPLITTER');
-
-  if(spl.length){
-
-    const okOther=ep=>ep.type==='SPLITTER'||ep.type==='ODF'||ep.type==='CABLE'||(ep.type==='OLT'&&portInfo(ep).kind==='PON');
-
-    if(!okOther(a)||!okOther(b))return bad('Un splitter solo se conecta a puertos PON, a otros splitters y a ODF (o a un cable de calle con señal PON). No se conecta a switches, routers ni a puertos SFP/RJ45.');
-
-    const isIn=ep=>ep.type==='SPLITTER'&&ep.port==='IN';
-
-    for(const x of spl){const y=x===a?b:a;
-
-      if((y.type==='CABLE'||portInfo(y).kind==='PON')&&!isIn(x))return bad('La PON o el cable de calle entran por la entrada IN del splitter.');
-
-      if(portInfo(y).kind==='PON'){const q=eqOf(x);if(q&&q.clase==='AC')return bad('Una PON solo puede conectarse a un splitter AF (primario), no a un AC (cliente).');}}
-
-    if(spl.length===2&&isIn(a)===isIn(b))return bad('Entre splitters conecta una salida OUT con una entrada IN.');
-
+  if (isCopperA !== isCopperB) {
+    return bad('Incompatibilidad de medio físico: un puerto RJ45 (cobre) no puede unirse a un puerto óptico (PON, SFP, ODF, Splitter o Hilo).');
   }
 
-  if(pb.kind==='PON'){   // la PON solo puede ser destino en "vista de subida": traza que nace en un hilo de ACCESO
-
-    const oc=originConnOf(a);
-
-    const upstream=asOrigin?(pa.kind==='HILO'&&opt.signal==='ACCESO'):!!(oc&&portInfo(oc.from).kind==='HILO'&&chainDomain(a)==='ACCESO');
-
-    if(!upstream)return bad('Una PON es origen. Solo puede recibir una conexión en vista de subida: la trazabilidad debe nacer en un hilo marcado como señal de ACCESO.');
-
+  // 2. Si ambos son cobre (RJ45)
+  if (isCopperA && isCopperB) {
+    if (a.type === 'ODF' || b.type === 'ODF' || a.type === 'SPLITTER' || b.type === 'SPLITTER' || a.type === 'CABLE' || b.type === 'CABLE') {
+      return bad('Un puerto RJ45 de cobre no puede conectarse a ODF, splitters ni cables de fibra.');
+    }
   }
 
-  if(pa.kind==='PON'&&!asOrigin)return bad('Una PON siempre es origen: inicia la edición desde ella.');
+  // 3. No colisión de emisores activos PON
+  if (pa.kind === 'PON' && pb.kind === 'PON') {
+    return bad('Colisión óptica: no se pueden conectar dos puertos PON transmisores entre sí.');
+  }
 
-  if(asOrigin){const co=canBeOrigin(a,opt.signal);if(!co.ok)return co;}
+  // 4. Puertos ya ocupados (físico 1:1)
+  for (const ep of [a, b]) {
+    const o = otherEnd(ep);
+    if (o) return bad(`${epLabel(ep)} ya está conectado con ${epLabel(o)}. Desconéctalo primero (clic sobre la línea).`);
+  }
 
-  if(chainOf(a).has(b.key))return bad('Esta conexión cerraría un lazo dentro de la misma cadena.');
+  // 5. Mismo equipo en puertos que son el mismo punto interno
+  if (a.type === b.type && String(a.eqId) === String(b.eqId)) {
+    if (a.type === 'ODF' && a.port === b.port) {
+      return bad('Las caras A y B del mismo puerto del ODF ya están unidas internamente por su acoplador.');
+    }
+  }
 
-  const doms=new Set([...activeDomains(a),...activeDomains(b)]);
+  // Helper para verificar si un camino óptico termina entrando en un splitter
+  function forwardWalkToSplitter(startEp) {
+    const seen = new Set();
+    function check(cur) {
+      const c = connOf(cur);
+      if (!c || seen.has(c.id)) return null;
+      seen.add(c.id);
+      const end = c.from.key === cur.key ? c.to : c.from;
+      if (end.type === 'SPLITTER') return end;
+      if (end.type === 'ODF') {
+        const oppFace = end.face === 'A' ? 'B' : 'A';
+        return check(mkEp(end.eqId, 'ODF', end.port, oppFace, end.extra));
+      }
+      return null;
+    }
+    if (startEp.type === 'ODF') {
+      const oppFace = startEp.face === 'A' ? 'B' : 'A';
+      return check(mkEp(startEp.eqId, 'ODF', startEp.port, oppFace, startEp.extra));
+    }
+    return check(startEp);
+  }
 
-  const dA=asOrigin?(pa.domain||opt.signal||null):chainDomain(a),dB=chainDomain(b);
+  // 6. Reglas universales de Splitter
+  const spl = [a, b].filter(e => e.type === 'SPLITTER');
+  if (spl.length) {
+    const okOther = ep => ep.type === 'SPLITTER' || ep.type === 'ODF' || ep.type === 'CABLE' || (ep.type === 'OLT' && portInfo(ep).kind === 'PON');
+    if (!okOther(a) || !okOther(b)) {
+      return bad('Un splitter óptico solo se conecta a puertos PON, a otros splitters, a ODF o a cables de fibra.');
+    }
 
-  if(dA)doms.add(dA);if(dB)doms.add(dB);
+    const isIn = ep => ep.type === 'SPLITTER' && ep.port === 'IN';
 
-  if(doms.size>1)return bad(DOMAIN_MSG);
+    for (const x of spl) {
+      const y = x === a ? b : a;
+      // Si el otro extremo es directamente una PON o ya transporta luz de PON:
+      const hasPonSource = portInfo(y).kind === 'PON' || originsIn(y).some(o => portInfo(o).kind === 'PON');
+      if (hasPonSource) {
+        if (!isIn(x)) {
+          return bad(`Colisión óptica: la potencia de la PON no puede entrar por una salida (${x.port}) del splitter. Debe entrar por la entrada IN.`);
+        }
+        const q = eqOf(x);
+        if (q && q.clase === 'AC' && portInfo(y).kind === 'PON') {
+          return bad('Una PON solo puede conectarse a un splitter AF (primario), no a un AC (cliente).');
+        }
+      }
+    }
 
-  if(doms.has('ENLACE')&&[a,b].some(ep=>[...chainOf(ep)].some(k=>{const e=EP.get(k);return e&&e.type==='SPLITTER';})))return bad('Los splitters solo transportan señal PON (ACCESO). No se pueden usar en una cadena de enlace de datos.');
+    // Entre dos splitters: cascada OUT -> IN
+    if (spl.length === 2 && isIn(a) === isIn(b)) {
+      return bad('Entre splitters conecta una salida OUT con una entrada IN (cascada).');
+    }
+  }
 
-  if(asOrigin){const ex=originsIn(a,b);if(ex.length)return bad(`Ya existe un origen en esta cadena (${epLabel(ex[0])}). Solo un origen inicia la potencia.`);}
+  // 7. PON como origen o destino: prevenir alimentación inversa
+  if (pa.kind === 'PON' || pb.kind === 'PON') {
+    const ponEp = pa.kind === 'PON' ? a : b;
+    const otherEp = ponEp === a ? b : a;
+    const hitSpl = forwardWalkToSplitter(otherEp);
+    if (hitSpl && hitSpl.port !== 'IN') {
+      return bad(`Colisión óptica: la potencia de la PON entraría por una salida (${hitSpl.port}) del splitter a través del ODF. La señal de la OLT solo puede alimentar la entrada IN.`);
+    }
+  }
 
-  else if(originsIn(a,b).length>1)return bad('Esta conexión uniría dos orígenes distintos. Solo un origen inicia la potencia.');
+  if (pb.kind === 'PON') {
+    const oc = originConnOf(a);
+    const upstream = asOrigin ? (pa.kind === 'HILO' && opt.signal === 'ACCESO') : !!(oc && portInfo(oc.from).kind === 'HILO' && chainDomain(a) === 'ACCESO');
+    if (!upstream && pa.kind !== 'ODF' && pa.kind !== 'SPLITTER') {
+      return bad('Una PON es origen. Solo puede recibir una conexión en vista de subida desde la red de acceso.');
+    }
+  }
+  if (pa.kind === 'PON' && !asOrigin) {
+    asOrigin = true;
+  }
 
-  return{ok:true};
+  if (asOrigin) {
+    const co = canBeOrigin(a, opt.signal);
+    if (!co.ok) return co;
+  }
 
+  // 8. Lazos dentro de la misma cadena
+  if (chainOf(a).has(b.key)) {
+    return bad('Esta conexión cerraría un lazo dentro de la misma cadena.');
+  }
+
+  // 9. Dominios (ACCESO vs ENLACE)
+  const doms = new Set([...activeDomains(a), ...activeDomains(b)]);
+  const dA = asOrigin ? (pa.domain || opt.signal || null) : chainDomain(a);
+  const dB = chainDomain(b);
+  if (dA) doms.add(dA);
+  if (dB) doms.add(dB);
+
+  if (doms.size > 1 && doms.has('ACCESO') && doms.has('ENLACE')) {
+    return bad(DOMAIN_MSG);
+  }
+
+  if (doms.has('ENLACE') && [a, b].some(ep => [...chainOf(ep)].some(k => { const e = EP.get(k); return e && e.type === 'SPLITTER'; }))) {
+    return bad('Los splitters solo transportan señal PON (ACCESO). No se pueden usar en una cadena de enlace de datos.');
+  }
+
+  // 10. Orígenes activos
+  if (asOrigin) {
+    const ex = originsIn(a, b);
+    if (ex.length) {
+      if (originsIn(a).length === 0 && originsIn(b).length === 1) {
+        asOrigin = false;
+        if (opt) opt.asOrigin = false;
+      } else {
+        return bad(`Ya existe un origen en esta cadena (${epLabel(ex[0])}). Solo un origen inicia la potencia.`);
+      }
+    }
+  } else if (originsIn(a, b).length > 1) {
+    const origA = originsIn(a);
+    const origB = originsIn(b);
+    if (origA.length > 0 && origB.length > 0) {
+      const diff = origA.some(oa => !origB.some(ob => ob.key === oa.key));
+      if (diff) {
+        return bad(`Esta conexión uniría dos orígenes distintos (${epLabel(origA[0])} y ${epLabel(origB[0])}). Solo un origen inicia la potencia.`);
+      }
+    }
+  }
+
+  return { ok: true };
 }
 
 const canConnect=(a,b,asOrigin=false)=>validateStep(a,b,{asOrigin});
@@ -474,9 +565,10 @@ function tryConnect(a,b,asOrigin=false,opt={}){
 
   if(asOrigin&&portInfo(from).needsSignal)c.signal=opt.signal||null;
 
+  if(typeof pushUndoState==='function')pushUndoState();
   connections.push(c);
-
   if(!opt.silent)logTrace('add',c);
+  if(typeof triggerAutoSave==='function') triggerAutoSave();
 
   return{ok:true,conn:c,msg:`Conectado: ${epLabel(from)} → ${epLabel(to)}${asOrigin?` · origen TX ${fmt(getTx(from))} dBm`:''}`};
 
@@ -487,7 +579,7 @@ function logTrace(kind,c){traceLog.push({n:++traceN,kind,ts:new Date(),connId:c.
 const traceLog=[];let traceN=0;
 
 const removeConnection=id=>{
-
+  if(typeof pushUndoState==='function')pushUndoState();
   const c=connections.find(x=>x.id===id);if(c)logTrace('del',c);
 
   connections=connections.filter(x=>x.id!==id);
@@ -757,9 +849,50 @@ document.addEventListener('click',e=>{
   if(!e.target.closest('#ozDynNodeMenu')&&typeof hideOzDynNodeMenu==='function')hideOzDynNodeMenu();
   if(typeof dyn!=='undefined'&&dyn.cutMode&&e.target.closest('#dynWrap')&&!e.target.closest('.dbar,button')){
     const gCut=e.target.closest('.conn,.conn-chip');
-    if(gCut){const cid=+gCut.getAttribute('data-id');if(cid){removeConnection(cid);toast('✂ Conexión cortada.');updateUI();}return;}
-    const nCut=e.target.closest('.dnode');
-    if(nCut){const nid=nCut.dataset.node;if(cableById(nid))deleteCable(nid);else deleteEquipment(nid);return;}
+    if(gCut){
+        const cid=+gCut.getAttribute('data-id');
+        if(cid){
+          const c=connections.find(x=>x.id===cid);
+          const hasSignal = typeof energy !== 'undefined' && energy && energy.has(cid);
+          const doCut = () => {
+            removeConnection(cid);
+            toast('✂ Conexión cortada. Puedes pulsar Deshacer (Ctrl+Z) para recuperarla.');
+            updateUI();
+            if (typeof toggleDynCutMode === 'function') toggleDynCutMode();
+          };
+          if(hasSignal && c){
+            askConfirm('Cortar conexión activa',
+              `Esta línea entre <b>${escapeMatrixText(epLabel(c.from))}</b> y <b>${escapeMatrixText(epLabel(c.to))}</b> transporta señal activa hacia elementos dependientes.<br>¿Confirmas desconectarla?`,
+              'CORTAR', doCut);
+          } else {
+            doCut();
+          }
+        }
+        return;
+      }
+      const nCut=e.target.closest('.dnode');
+      if(nCut){
+        const nid=nCut.dataset.node;
+        const k=cableById(nid);
+        const eq=!k?equipmentData.find(e=>String(e.id)===String(nid)):null;
+        if(k){
+          deleteCable(nid);
+          if (typeof toggleDynCutMode === 'function') toggleDynCutMode();
+        } else if(eq){
+          deleteEquipment(nid);
+          if (typeof toggleDynCutMode === 'function') toggleDynCutMode();
+        }
+        return;
+      }
+      // Clic en vacío mientras cortar está activo: desactivar cortar
+      if (typeof toggleDynCutMode === 'function') toggleDynCutMode();
+      return;
+  }
+
+  // Clic en vacío mientras la linterna/luz está activa: apagarla
+  if(typeof torch!=='undefined'&&torch.dir&&e.target.closest('#dynWrap')&&!e.target.closest('.conn,.conn-chip,[data-ep],.mx-trace-event,.dnode,.dbar,button,input,select,.v25-right-dock')){
+    if (typeof torchClear === 'function') torchClear();
+    return;
   }
   const g=e.target.closest&&e.target.closest('.conn,.conn-chip');
   if(g&&(currentView==='rack'||torch.dir))return;
@@ -2838,6 +2971,10 @@ function torchClear(){
 
   window.torchLock = null;
 
+  if (typeof torch !== 'undefined' && torch) { torch.dir = null; }
+
+  if (typeof applyTorchState === 'function') applyTorchState();
+
   if (typeof torch !== 'undefined') torch.dir = null;
 
   document.querySelectorAll('.torch-btn-l, #torchL, #topTorchL, .torch-btn-r, #torchR, #topTorchR').forEach(b => b.classList.remove('on'));
@@ -3004,6 +3141,28 @@ function showHoverTrace(cid,x,y){
 
 $('dynWrap').addEventListener('mousemove',e=>{
 
+  if (typeof session !== 'undefined' && session && session.cursor) {
+    const ptEl = e.target.closest && e.target.closest('[data-ep]');
+    const curHover = document.querySelector('.tgt-hover-target');
+    if (curHover && curHover !== ptEl) {
+      curHover.classList.remove('tgt-hover-target');
+      if (curHover.dataset.t0 !== undefined) curHover.title = curHover.dataset.t0;
+    }
+    if (ptEl) {
+      const ep = EP.get(ptEl.dataset.ep);
+      if (ep && ep.key !== session.cursor.key) {
+        const first = session.newOrigin && !session.steps.length;
+        const r = validateStep(session.cursor, ep, { asOrigin: first, signal: session.signal });
+        if (r.ok) {
+          ptEl.classList.add('tgt-hover-target');
+        } else {
+          ptEl.title = r.msg;
+        }
+      }
+    }
+  }
+
+
   hov.x=e.clientX;hov.y=e.clientY;
 
   if(currentView==='dyn'&&!dyn.waypointDrag){
@@ -3121,6 +3280,12 @@ $('dynWorld').addEventListener('mousedown',e=>{
   if(n&&!e.target.closest('.dacts,.dport,.conn,button,input,select')){
 
     const id=n.dataset.node;
+
+    if(typeof window.v25SelectElement === 'function'){
+      const k=cableById(id);
+      const eq=!k?equipmentData.find(e=>String(e.id)===String(id)):null;
+      window.v25SelectElement(k || eq);
+    }
 
     if(id&&dyn.layout&&dyn.layout[id]){
 
@@ -3998,141 +4163,84 @@ let dockOpen=true;
 function toggleDock(){dockOpen=!dockOpen;renderDock();renderEditBar();}
 
 function renderDock(){
-
-  let d=$('traceDock');if(!d){d=document.createElement('div');d.id='traceDock';document.body.appendChild(d);}
-
-  if(!session||!dockOpen||currentView==='tree'){d.classList.add('hidden');return;}
-
-  const t=session.trace;
-
-  d.classList.remove('hidden');
-
-  d.innerHTML=`<div class="dk-h"><span class="eb-dot"></span><b>TRAZABILIDAD #${t.id} · EN CURSO</b><span class="sp"></span><button class="btn sm" onclick="toggleDock()">×</button></div>${metroRows(t,true)}<div class="tn-foot">${session.exit?'▸ Sale a la calle: agrega puntos en la barra superior':session.final?'▸ Puerto final: pulsa FINALIZAR TRAZABILIDAD':session.cursor?'▸ Continúa desde '+escapeMatrixText(epLabel(session.cursor)):'▸ Elige un punto libre (azul punteado)'}</div>`;
-
+  const d=$('traceDock');
+  if(d){d.classList.add('hidden');d.style.display='none';}
 }
 
 function beginSession(ep,signal){
-
   hideLineMenu();
-
-  const t={id:++traceSeq,origin:ep,domain:portInfo(ep).domain||signal||null,copper:portInfo(ep).media==='cobre',connIds:[],ext:{},status:'open',created:new Date(),updated:new Date()};
-
+  const t={id:++traceSeq,origin:ep,domain:portInfo(ep).domain||signal||'ACCESO',copper:portInfo(ep).media==='cobre',connIds:[],ext:{},status:'open',created:new Date(),updated:new Date()};
   traces.push(t);
-
-  session={trace:t,origin:ep,cursor:ep,steps:[],signal:signal||null,newOrigin:true,exit:null,final:false,extSnap:'{}'};
-
-  toast(`Trazabilidad #${t.id} iniciada en ${epLabel(ep)} · TX ${fmt(getTx(ep))} dBm. Elige los puertos verdes en orden.`);
-
+  session={trace:t,origin:ep,cursor:ep,steps:[],signal:signal||'ACCESO',newOrigin:!originsIn(ep).length,exit:null,final:false,extSnap:'{}'};
+  toast(`Conectando ${epLabel(ep)} → Selecciona el puerto destino (verde) o pulsa ESC para cancelar.`);
   updateUI();
-
 }
 
 function startContinue(originEp,cursor){
-
   hideLineMenu();
-
   const set=chainOf(originEp),ids=connections.filter(c=>set.has(c.from.key)||set.has(c.to.key)).map(c=>c.id).sort((x,y)=>x-y);
-
   let t=traces.find(x=>x.connIds.some(id=>ids.includes(id)));
-
   if(!t){const oc=originConnOf(originEp),o=oc?oc.from:originEp;
-
     t={id:++traceSeq,origin:o,domain:chainDomain(originEp),copper:portInfo(o).media==='cobre',connIds:ids,ext:{},status:'closed',created:new Date(),updated:new Date()};traces.push(t);}
-
   t.status='open';
-
   session={trace:t,origin:originEp,cursor:cursor||null,steps:[],signal:null,newOrigin:false,exit:null,final:false,extSnap:JSON.stringify(t.ext)};
-
   const ends=openEnds();if(!session.cursor&&ends.length===1)session.cursor=ends[0];
-
-  toast(`Retomaste la trazabilidad #${t.id}. Sigue agregando puntos y pulsa FINALIZAR al terminar.`);updateUI();
-
+  updateUI();
 }
 
 function rightClickEndpoint(ep){
-
   const pi=portInfo(ep),c=connOf(ep);
-
   if(session){
-
+    if(session.cursor&&ep.key===session.cursor.key){
+      cancelSession(true);
+      toast('Selección cancelada.');
+      updateUI();
+      return;
+    }
     if(openEnds().some(e=>e.key===ep.key)){session.cursor=ep;session.exit=null;session.final=false;updateUI();return;}
-
-    toast('Ya hay una trazabilidad en curso. Pulsa FINALIZAR o CANCELAR antes de iniciar otra.','err');return;}
-
-  const oc=originConnOf(ep);
-
+    toast('Ya hay una conexión en curso. Selecciona un puerto libre o pulsa ESC para cancelar.','err');return;}
   if(c){
-
-    if(oc){
-
-      if(pi.kind==='HILO'&&!isOriginEp(ep)){startContinue(oc.from,null);session.exit=ep;session.cursor=null;toast('Sale del gabinete por este hilo: agrega los puntos del camino en la barra superior.');updateUI();return;}
-
-      const sv=session;session={origin:oc.from,steps:[]};const ends=openEnds();session=sv;
-
-      if(!ends.length){toast('Esta trazabilidad no tiene puntos libres. Clic derecho sobre un hilo conectado para agregar puntos en la calle.','err');return;}
-
-      return startContinue(oc.from,null);}
-
-    toast('Ese puerto ya está conectado. Haz clic en su línea y elige "Marcar origen".','err');return;}
-
-  if(oc){
-
-    if(pi.kind==='ODF'||pi.kind==='SPLITTER')return startContinue(oc.from,ep);
-
-    toast('Ese puerto es un extremo final de la cadena; no se continúa desde él.','err');return;}
-
-  const ck=canBeOrigin(ep,pi.needsSignal?'ENLACE':null);
-
-  if(!ck.ok){toast(pi.origin?ck.msg:'Toda trazabilidad empieza en un origen: PON, SFP, RJ45 o hilo. Selecciona uno de ellos primero.','err');return;}
-
-  if(pi.needsSignal)return askSignal(ep,(sg,tx)=>{originTx[ep.key]=tx;beginSession(ep,sg);});
-
-  beginSession(ep,null);
-
+    toast('Ese puerto ya está conectado. Usa el modo cortar (✂) o selecciónalo para ver sus opciones.','err');return;}
+  beginSession(ep, pi.needsSignal ? 'ACCESO' : null);
 }
 
 function sessionClick(ep,ev){
-
-  const ends=openEnds();
-
-  if(session.cursor&&ep.key===session.cursor.key)return;
-
-  if(ends.some(e=>e.key===ep.key)){session.cursor=ep;session.exit=null;session.final=false;return updateUI();}
-
+  if(session.cursor&&ep.key===session.cursor.key){
+    cancelSession(true);
+    toast('Selección cancelada.');
+    updateUI();
+    return;
+  }
   const c=connOf(ep);if(c)return showLineMenu(c.id,ev.clientX,ev.clientY);
-
   sessionStep(ep);
-
 }
 
 function sessionStep(target){
-
   const s=session;
-
-  if(!s.cursor){toast(s.exit?'Estás en la salida del gabinete: agrega puntos de la calle en la barra, o FINALIZAR.':s.final?'Ya llegaste a un puerto final: pulsa FINALIZAR TRAZABILIDAD (o DESHACER).':'Elige primero desde qué punto libre continuar (azul punteado).','err');return;}
-
-  const first=s.newOrigin&&!s.steps.length;
-
-  const r=tryConnect(s.cursor,target,first,{keepDir:true,silent:true,signal:s.signal});
-
+  if(!s||!s.cursor){
+    if(typeof cancelSession==='function')cancelSession(true);
+    return;
+  }
+  let first = s.newOrigin && !s.steps.length;
+  if(first && originsIn(target).length > 0 && originsIn(s.cursor).length === 0){
+    first = false;
+    s.newOrigin = false;
+    const realOrig = originsIn(target)[0];
+    if(realOrig) s.trace.origin = realOrig;
+  }
+  let fromEp = s.cursor, toEp = target, isOrig = first;
+  if (portInfo(target).kind === 'PON' && portInfo(s.cursor).kind !== 'PON') {
+    fromEp = target;
+    toEp = s.cursor;
+    isOrig = true;
+  }
+  const r = tryConnect(fromEp, toEp, isOrig, {keepDir: true, silent: true, signal: s.signal});
   if(!r.ok){toast(r.msg,'err');return;}
-
   s.steps.push(r.conn.id);s.trace.connIds.push(r.conn.id);s.trace.updated=new Date();
-
-  if(first&&!s.trace.origin)s.trace.origin=s.origin;
-
-  const pi=portInfo(target);s.exit=null;s.final=false;
-
-  if(target.type==='ODF'&&!connOf(oppFace(target)))s.cursor=oppFace(target);
-
-  else if(pi.kind==='HILO'){s.cursor=null;s.exit=target;toast(`${epLabel(target)}: el trazado sale del gabinete. Agrega los puntos del camino (fusión, manga, caja…) o FINALIZAR.`);}
-
-  else if(pi.active){s.cursor=null;s.final=true;toast(`Llegaste a ${epLabel(target)}, un puerto final. Pulsa FINALIZAR TRAZABILIDAD (o DESHACER).`);}
-
-  else{const b=openEnds().filter(e=>!isSplitOut(e));s.cursor=b.length===1?b[0]:null;toast(r.msg);}
-
+  finishSession(true);
   updateUI();
-
+  if(typeof triggerAutoSave === 'function') triggerAutoSave();
+  toast(`✓ Conectado: ${epLabel(r.conn.from)} → ${epLabel(r.conn.to)} (Guardado automático)`);
 }
 
 function addExt(){
@@ -4175,28 +4283,18 @@ function undoStep(){
 
 }
 
-function finishSession(){
-
+function finishSession(silent=false){
   if(!session)return;const t=session.trace;
-
-  if(!t.connIds.length){traces.splice(traces.indexOf(t),1);session=null;toast('Trazabilidad vacía descartada.');return updateUI();}
-
+  if(!t.connIds.length){traces.splice(traces.indexOf(t),1);session=null;if(!silent)toast('Trazabilidad vacía descartada.');return updateUI();}
   t.status='closed';t.updated=new Date();session=null;
-
-  toast(`Trazabilidad #${t.id} finalizada.`);updateUI();
-
+  if(!silent)toast(`Trazabilidad #${t.id} finalizada.`);updateUI();
 }
 
-function cancelSession(){
-
+function cancelSession(silent=false){
   if(!session)return;const s=session,t=s.trace,ids=new Set(s.steps),n=s.steps.length;
-
   connections=connections.filter(c=>!ids.has(c.id));t.connIds=t.connIds.filter(id=>!ids.has(id));
-
   if(s.newOrigin){const i=traces.indexOf(t);if(i>=0)traces.splice(i,1);}else{t.ext=JSON.parse(s.extSnap);t.status='closed';}
-
-  session=null;toast(n?`Trazabilidad cancelada: ${n} tramo(s) descartado(s).`:'Trazabilidad cancelada.');updateUI();
-
+  session=null;if(!silent)toast(n?`Conexión cancelada: ${n} tramo(s) descartado(s).`:'Conexión cancelada.');updateUI();
 }
 
 function clearHistory(){traceLog.length=0;for(let i=traces.length-1;i>=0;i--)if(traces[i].status==='closed'&&!(session&&session.trace===traces[i]))traces.splice(i,1);renderTreeView();}
@@ -4254,77 +4352,37 @@ function askSignal(ep,cb){
 /* ---- barra de edición ---- */
 
 function renderEditBar(){
-
   const b=$('editBar');
-
-  if(!session){b.classList.add('hidden');return;}
-
-  b.classList.remove('hidden');
-
-  const dom=sessionDomain(),dl=dom?DOMAIN[dom].label:'—',tp=session.cursor?powerAtOpenEnd(session.cursor):null,t=session.trace;
-
-  const nodes=traceNodes(t);
-
-  const strip=nodes.map(n=>`<span class="eb-n st-${n.state} ${n.kind}"><b>${escapeMatrixText(n.label)}</b>${n.power==null?'':`<i>${n.copper?'ETH':fmt(n.power)+' dBm'}</i>`}</span>`).join('<span class="eb-ar">→</span>');
-
-  let third=`<small>Verde = destino válido · azul punteado = punto libre de la cadena · gris = no permitido (pasa el mouse para ver el motivo)</small>`;
-
-  if(session.exit){
-
-    third=`<div class="eb-ext"><b>SALE DEL GABINETE POR ${escapeMatrixText(epLabel(session.exit))} → agrega los puntos del camino:</b>
-
-      <select id="extType">${Object.entries(EXT_TYPES).map(([k,v])=>`<option value="${k}">${v.label}</option>`).join('')}</select>
-
-      <input id="extName" placeholder="Nombre (ej. M-12)" style="width:130px">
-
-      <input id="extKm" type="number" min="0" step="0.01" placeholder="km desde el punto anterior" style="width:170px">
-
-      <button class="btn sm dark" onclick="addExt()">+ AGREGAR PUNTO</button><small>Pérdida = fusión/splitter + ${ATT_KM} dB/km</small></div>`;
-
-  }else if(session.final){
-
-    third=`<div class="eb-final">Llegaste a un puerto final. Pulsa <b>FINALIZAR TRAZABILIDAD</b> para cerrarla (o DESHACER TRAMO para corregir).</div>`;
-
+  if(b){
+    b.classList.add('hidden');
+    b.style.display='none';
   }
-
-  b.innerHTML=`<div class="eb-row"><span class="eb-dot"></span><b>TRAZABILIDAD #${t.id} · EN CURSO</b><span class="eb-chip">${escapeMatrixText(dl)}</span>
-
-    <span>Continúa desde: <b>${session.cursor?escapeMatrixText(epLabel(session.cursor)):(session.exit?'la calle':session.final?'— fin —':'elige un punto azul')}</b></span>
-
-    ${tp!=null?`<span>Potencia ahí: <b>${fmt(tp)} dBm</b></span>`:''}<span>Puntos: <b>${nodes.length}</b></span>
-
-    <span class="sp"></span>${currentView!=='tree'?`<button class="btn sm" onclick="toggleDock()">${dockOpen?'OCULTAR TRAZA':'VER TRAZA'}</button>`:''}<button class="btn sm" onclick="undoStep()">DESHACER</button><button class="btn sm dark${session.final?' pulse':''}" onclick="finishSession()">FINALIZAR TRAZABILIDAD</button><button class="btn sm red" onclick="cancelSession()">CANCELAR</button></div>
-
-    <div class="eb-row">${third}</div>`;
-
 }
 
 function applySessionMarks(){
 
   document.body.classList.toggle('editing',!!session);
 
-  document.querySelectorAll('.tgt-ok,.tgt-no,.tgt-tail,.tgt-cur').forEach(el=>{el.classList.remove('tgt-ok','tgt-no','tgt-tail','tgt-cur');if(el.dataset.t0!==undefined){el.title=el.dataset.t0;}});
+  document.querySelectorAll('.tgt-ok,.tgt-no,.tgt-tail,.tgt-cur,.tgt-hover-target').forEach(el=>{
+    el.classList.remove('tgt-ok','tgt-no','tgt-tail','tgt-cur','tgt-hover-target');
+    if(el.dataset.t0!==undefined){el.title=el.dataset.t0;}
+  });
 
   if(!session)return;
 
-  const ends=new Set(openEnds().map(e=>e.key)),first=session.newOrigin&&!session.steps.length;
+  const ends=new Set(openEnds().map(e=>e.key));
 
   document.querySelectorAll('[data-ep]').forEach(el=>{
 
     const ep=EP.get(el.dataset.ep);if(!ep)return;
 
+    // Solo el puerto de origen seleccionado resalta activamente (anillo azul)
     if(session.cursor&&ep.key===session.cursor.key){el.classList.add('tgt-cur');return;}
 
+    // Extremos libres de la traza actual
     if(ends.has(ep.key)){el.classList.add('tgt-tail');return;}
 
     if(el.dataset.t0===undefined)el.dataset.t0=el.title||'';
-
-    if(!session.cursor){el.classList.add('tgt-no');return;}
-
-    const r=validateStep(session.cursor,ep,{asOrigin:first,signal:session.signal});
-
-    if(r.ok)el.classList.add('tgt-ok');else{el.classList.add('tgt-no');el.title=r.msg;}
-
   });
 
 }
@@ -4376,7 +4434,9 @@ function onCatalogoTipoChange(){
 
   const t=$('eqTipo').value, catKey=t==='SWITCH'?'switches':t.toLowerCase();
 
-  const list=(window.catalogTypes&&window.catalogTypes[catKey])||[];
+  const pid = window.currentProjectId || 1;
+  const cacheKey = catKey + '_' + pid;
+  const list=(window.catalogTypes&&(window.catalogTypes[cacheKey]||window.catalogTypes[catKey]))||[];
 
   const el=list.find(x=>String(x.id)===String(sel.value));
 
@@ -4406,11 +4466,13 @@ function onCatalogoTipoChange(){
 
 async function cargarCatalogoParaTipo(catKey){
 
-  if(window.catalogTypes&&window.catalogTypes[catKey]&&window.catalogTypes[catKey].length)return window.catalogTypes[catKey];
+  const pid = window.currentProjectId || 1;
+  const cacheKey = catKey + '_' + pid;
+  if(window.catalogTypes&&window.catalogTypes[cacheKey]&&window.catalogTypes[cacheKey].length)return window.catalogTypes[cacheKey];
 
   try{
 
-    const res=await fetch('/api/tipos/'+catKey+'?proyecto_id=1');
+    const res=await fetch('/api/tipos/'+catKey+'?proyecto_id=' + pid);
 
     if(res.ok){
 
@@ -4418,7 +4480,7 @@ async function cargarCatalogoParaTipo(catKey){
 
       window.catalogTypes=window.catalogTypes||{};
 
-      window.catalogTypes[catKey]=data;
+      window.catalogTypes[cacheKey]=data;
 
       return data;
 
@@ -4426,7 +4488,7 @@ async function cargarCatalogoParaTipo(catKey){
 
   }catch(_){}
 
-  return (window.catalogTypes&&window.catalogTypes[catKey])||[];
+  return (window.catalogTypes&&window.catalogTypes[cacheKey])||[];
 
 }
 
@@ -4456,31 +4518,44 @@ function syncAddModal(){
 
     if(list&&list.length){
 
-      sel.innerHTML='<option value="">-- Seleccionar plantilla de ' + t + ' (' + list.length + ') --</option>'
-
-        + list.map(item=>{
-
-          const p=item.propiedades||{};
-
-          let det='';
-
-          if(t==='OLT'){
-
-            det=` (${p.puertos_pon||8} PON, ${p.puertos_sfp||2} SFP · ${p.tamano||1}U)`;
-
-          } else if(t==='SWITCH'||t==='ODF'){
-
-            det=` (${p.puertos||24}P · ${p.tamano||1}U)`;
-
-          } else if(t==='SPLITTER'){
-
-            det=` (${p.relacion_division||p.division||'1x8'})`;
-
-          }
-
-          return `<option value="${item.id}">${escapeMatrixText(item.nombre_id||p.codigo||`Tipo #${item.id}`)}${det}</option>`;
-
+      if(t==='SPLITTER'){
+        const salidas = item => {
+          const p = item.propiedades || {};
+          if (p.salidas) return Number(p.salidas);
+          const rel = String(p.relacion_division || p.division || item.nombre_id || '');
+          const m = rel.match(/(\d+)\s*[xX:]\s*(\d+)/);
+          return m ? Number(m[2]) : 999;
+        };
+        const isAC = item => {
+          const p = item.propiedades || {};
+          const n = String(item.nombre_id || '').toUpperCase();
+          if (n.endsWith('AF')) return false;
+          if (n.endsWith('AC')) return true;
+          return String(p.clase || '').toUpperCase() === 'AC' || p.cliente === true;
+        };
+        const afList = list.filter(x => !isAC(x)).sort((a,b) => salidas(a) - salidas(b) || String(a.nombre_id).localeCompare(String(b.nombre_id)));
+        const acList = list.filter(isAC).sort((a,b) => salidas(a) - salidas(b) || String(a.nombre_id).localeCompare(String(b.nombre_id)));
+        const optHtml = grupo => grupo.map(item => {
+          const p = item.propiedades || {};
+          const det = ` (${p.relacion_division || p.division || '1x8'})`;
+          return `<option value="${item.id}">${escapeMatrixText(item.nombre_id || p.codigo || `Tipo #${item.id}`)}${det}</option>`;
         }).join('');
+        sel.innerHTML = '<option value="">-- Seleccionar plantilla de SPLITTER (' + list.length + ') --</option>'
+          + (afList.length ? `<optgroup label="SPLITTER AF · PRIMARIO">${optHtml(afList)}</optgroup>` : '')
+          + (acList.length ? `<optgroup label="SPLITTER AC · CLIENTES">${optHtml(acList)}</optgroup>` : '');
+      } else {
+        sel.innerHTML='<option value="">-- Seleccionar plantilla de ' + t + ' (' + list.length + ') --</option>'
+          + list.map(item=>{
+            const p=item.propiedades||{};
+            let det='';
+            if(t==='OLT'){
+              det=` (${p.puertos_pon||8} PON, ${p.puertos_sfp||2} SFP · ${p.tamano||1}U)`;
+            } else if(t==='SWITCH'||t==='ODF'){
+              det=` (${p.puertos||24}P · ${p.tamano||1}U)`;
+            }
+            return `<option value="${item.id}">${escapeMatrixText(item.nombre_id||p.codigo||`Tipo #${item.id}`)}${det}</option>`;
+          }).join('');
+      }
 
       $('eqCatalogoGroup').style.display='block';
 
@@ -5241,13 +5316,21 @@ function moveCable(id){
 }
 
 function deleteCable(id){
-
   const k=cableById(id);if(!k)return;
+  const n=cableUsedCount(k);
+  const confirmMsg = n > 0
+    ? `¿Eliminar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos)?<br><span style="color:#d97706;font-size:11px;">Se desconectará(n) automáticamente su(s) ${n} hilo(s) conectado(s).</span>`
+    : `¿Eliminar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos)?`;
 
-  const n=cableUsedCount(k);if(n){toast(`${k.nombre} tiene ${n} hilo(s) conectado(s). Desconéctalos primero.`,'err');return;}
-
-  askConfirm('Eliminar cable',`¿Eliminar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos)?`,'ELIMINAR',()=>{cables=cables.filter(x=>x.id!==id);updateUI();toast('Cable eliminado.');});
-
+  askConfirm('Eliminar cable', confirmMsg, 'ELIMINAR', () => {
+    const toRemove = connections.filter(c => (c.from.type === 'CABLE' && String(c.from.eqId) === String(k.id)) || (c.to.type === 'CABLE' && String(c.to.eqId) === String(k.id)));
+    toRemove.forEach(c => removeConnection(c.id));
+    cables = cables.filter(x => x.id !== id);
+    delete dyn.layout[String(k.id)];
+    updateUI();
+    if (typeof triggerAutoSave === 'function') triggerAutoSave();
+    toast('Cable eliminado.');
+  });
 }
 
 /* ---- equipos: mover / eliminar ---- */
@@ -5505,19 +5588,24 @@ function moveEquipment(id){
 }
 
 function deleteEquipment(id){
-
   if(session){toast('Finaliza la trazabilidad en curso antes de eliminar equipos.','err');return;}
-
   const eq=equipmentData.find(e=>String(e.id)===String(id));if(!eq)return;
-
   const n=connections.filter(c=>String(c.from.eqId)===String(eq.id)||String(c.to.eqId)===String(eq.id)).length;
+  const confirmMsg = n > 0
+    ? `¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b>?<br><span style="color:#d97706;font-size:11px;">Se desconectará(n) automáticamente su(s) ${n} conexión(es) activa(s).</span>`
+    : `¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b> de ${escapeMatrixText(cabNameOf(eq.cabId))}?`;
 
-  if(n){toast(`${eq.nombre} tiene ${n} conexión(es). Desconéctalas primero (clic sobre la línea).`,'err');return;}
-
-  askConfirm('Eliminar equipo',`¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b> de ${escapeMatrixText(cabNameOf(eq.cabId))}?`,'ELIMINAR',()=>{
-
-    equipmentData=equipmentData.filter(e=>e.id!==eq.id);delete dyn.layout[String(eq.id)];matrixOpenPanels.delete(String(eq.id));updateUI();toast('Equipo eliminado.');});
-
+  askConfirm('Eliminar equipo', confirmMsg, 'ELIMINAR', () => {
+    const toRemove = connections.filter(c => String(c.from.eqId) === String(eq.id) || String(c.to.eqId) === String(eq.id));
+    toRemove.forEach(c => removeConnection(c.id));
+    equipmentData=equipmentData.filter(e=>String(e.id)!==String(eq.id));
+    delete dyn.layout[String(eq.id)];
+    matrixOpenPanels.delete(String(eq.id));
+    updateUI();
+    if(typeof triggerAutoSave === 'function') triggerAutoSave();
+    if(typeof post === 'function') post('equipment-delete', { dispositivo_id: Number(eq.id), conexiones: listaDeConexiones() });
+    toast(`Equipo "${eq.nombre}" eliminado.`);
+  });
 }
 
 window.addEventListener('resize',redraw);
@@ -6273,6 +6361,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
   function applyMapOltData(data) {
+    window._rawMapOltData = data;
 
     if (data.catalogTypes) {
 
@@ -6895,88 +6984,50 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
   function sendAllConnections(requestId) {
-
-    post('sync-connections', { conexiones: listaDeConexiones(), lienzo: lienzoActual() }, requestId);
-
+    const reqId = requestId || ('auto-' + Date.now());
+    post('sync-connections', { conexiones: listaDeConexiones(), lienzo: lienzoActual() }, reqId);
   }
-
-
 
   let saveDebounceTimer = null;
-
   function triggerAutoSave() {
-
     clearTimeout(saveDebounceTimer);
-
     saveDebounceTimer = setTimeout(() => {
-
       sendAllConnections();
-
-    }, 400);
-
+    }, 350);
   }
-
-
-
-  /* El botón solo pinta el resultado REAL que confirma el padre: antes decía
-
-     «GUARDADO» pasados 500 ms aunque el backend hubiera guardado 0. */
 
   let guardadoPendiente = null;
 
-
-
   function terminarGuardado(resultado, manual) {
-
     const pendiente = guardadoPendiente;
-
     const ok = !!(resultado && resultado.ok);
-
     if (manual) {
-
       guardadoPendiente = null;
-
       if (pendiente && pendiente.timer) clearTimeout(pendiente.timer);
-
     }
-
     const btn = document.getElementById('btnGuardarMapOlt');
-
-    if (btn && (manual || !pendiente)) {
-
+    if (btn) {
       btn.disabled = false;
-
       btn.innerHTML = ok ? '<span>✓</span> GUARDADO' : '<span>✗</span> NO GUARDADO';
-
       btn.style.background = ok ? '#059669' : '#dc2626';
-
       setTimeout(() => {
-
         btn.innerHTML = '<span>💾</span> GUARDAR';
-
         btn.style.background = '#16a34a';
-
       }, 2600);
-
     }
-
-    if (typeof window.toast === 'function' && (manual || !ok)) {
-
+    if (typeof window.toast === 'function' && manual) {
       if (ok) {
-
         window.toast(`✓ ${Number(resultado.guardadas) || 0} conexión(es) guardadas en Map OLT.`);
-
       } else {
-
         window.toast((resultado && resultado.error) || 'No se pudo guardar en Map OLT.', 'err');
-
       }
-
     }
-
   }
 
-
+  window.handleSaveResult = function (requestId, resultado) {
+    const manual = !!(guardadoPendiente && requestId && requestId === guardadoPendiente.requestId);
+    terminarGuardado(resultado, manual);
+  };
 
   function pedirGuardado(btn) {
 
@@ -7152,33 +7203,35 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
       || String(c.to.eqId) === String(eq.id)).length;
 
-    if (n) {
+    const confirmMsg = n > 0
 
-      toast(`${eq.nombre} tiene ${n} conexión(es). Desconéctalas primero (clic sobre la línea).`, 'err');
+      ? `¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b>?<br><small style="color:#d97706;font-size:11px;">Se desconectará(n) automáticamente su(s) ${n} conexión(es) activa(s).</small>`
 
-      return;
+      : `¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b> de ${escapeMatrixText(cabNameOf(eq.cabId))}?`;
 
-    }
+    askConfirm('Eliminar equipo', confirmMsg, 'ELIMINAR', () => {
 
-    askConfirm('Eliminar equipo',
+      // Desconectar automáticamente las conexiones asociadas al equipo
 
-      `¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b> de ${escapeMatrixText(cabNameOf(eq.cabId))}?`,
+      const toRemove = connections.filter(c => String(c.from.eqId) === String(eq.id) || String(c.to.eqId) === String(eq.id));
 
-      'ELIMINAR', () => {
+      toRemove.forEach(c => removeConnection(c.id));
 
-        // Fuera de la vista al instante y, a la vez, borrado real en el backend.
+      equipmentData = equipmentData.filter((e) => String(e.id) !== String(eq.id));
 
-        equipmentData = equipmentData.filter((e) => e.id !== eq.id);
+      delete dyn.layout[String(eq.id)];
 
-        delete dyn.layout[String(eq.id)];
+      matrixOpenPanels.delete(String(eq.id));
 
-        matrixOpenPanels.delete(String(eq.id));
+      updateUI();
 
-        updateUI();
+      if (typeof triggerAutoSave === 'function') triggerAutoSave();
 
-        post('equipment-delete', { dispositivo_id: Number(eq.id), conexiones: listaDeConexiones() });
+      post('equipment-delete', { dispositivo_id: Number(eq.id), conexiones: listaDeConexiones() });
 
-      });
+      toast(`Equipo "${eq.nombre}" eliminado.`);
+
+    });
 
   };
 
@@ -7192,29 +7245,31 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
     const n = cableUsedCount(k);
 
-    if (n) {
+    const confirmMsg = n > 0
 
-      toast(`${k.nombre} tiene ${n} hilo(s) conectado(s). Desconéctalos primero.`, 'err');
+      ? `¿Quitar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos) de este armario?<br><small style="color:#d97706;font-size:11px;">Se desconectará(n) automáticamente su(s) ${n} hilo(s) conectado(s).</small>`
 
-      return;
+      : `¿Quitar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos) de este armario? El cable sigue existiendo en el mapa; solo se suelta de este nodo.`;
 
-    }
+    askConfirm('Quitar cable del armario', confirmMsg, 'QUITAR', () => {
 
-    askConfirm('Quitar cable del armario',
+      // Desconectar automáticamente las conexiones asociadas a los hilos del cable
 
-      `¿Quitar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos) de este armario? `
+      const toRemove = connections.filter(c => String(c.from.eqId) === String(k.id) || String(c.to.eqId) === String(k.id));
 
-      + 'El cable sigue existiendo en el mapa; solo se suelta de este nodo.',
+      toRemove.forEach(c => removeConnection(c.id));
 
-      'QUITAR', () => {
+      cables = cables.filter((x) => x.id !== id);
 
-        cables = cables.filter((x) => x.id !== id);
+      if (currentCableId === id) currentCableId = cables[0] ? cables[0].id : null;
 
-        if (currentCableId === id) currentCableId = cables[0] ? cables[0].id : null;
+      updateUI();
 
-        updateUI();
+      if (typeof triggerAutoSave === 'function') triggerAutoSave();
 
-        post('cable-delete', { cable_id: Number(k.id), conexiones: listaDeConexiones() });
+      post('cable-delete', { cable_id: Number(k.id), conexiones: listaDeConexiones() });
+
+      toast(`Cable "${k.nombre}" quitado del armario.`);
 
       });
 
@@ -7222,42 +7277,87 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
 
-  window.openCableModal = function () {
+  window.openCableModal = async function () {
+    const idsEnDiagrama = new Set(cables.map(c => Number(c.id)));
+    let candidatos = [];
 
-    const options = cables.filter((cable) => cable.mapolt).map((cable) => (
+    // 1. Revisar cables_divisibles del nodo
+    if (window._rawMapOltData && Array.isArray(window._rawMapOltData.cables_divisibles)) {
+      candidatos = window._rawMapOltData.cables_divisibles
+        .filter(c => !idsEnDiagrama.has(Number(c.cable_id || c.id)))
+        .map(c => ({
+          id: Number(c.cable_id || c.id),
+          nombre: c.nombre || `Cable #${c.cable_id || c.id}`,
+          hilos: (c.fibras && c.fibras.length) || c.hilos || 2,
+          accion: c.accion,
+          extremo: c.extremo
+        }));
+    }
 
-      `<option value="${cable.id}">${escapeMatrixText(cable.nombre)} · ${cable.hilos} hilos</option>`
+    // 2. Si no hay en cables_divisibles, consultar cables reales del proyecto
+    if (!candidatos.length) {
+      try {
+        const pid = window.currentProjectId || 1;
+        const res = await fetch(`/api/elementos?categoria=cables&proyecto_id=${pid}`);
+        if (res.ok) {
+          const list = await res.json();
+          if (Array.isArray(list)) {
+            candidatos = list
+              .filter(c => !idsEnDiagrama.has(Number(c.id)))
+              .map(c => ({
+                id: Number(c.id),
+                nombre: c.nombre || (c.propiedades_instancia && c.propiedades_instancia.nombre) || `Cable #${c.id}`,
+                hilos: (c.tipo && c.tipo.propiedades && c.tipo.propiedades.hilos) || 2
+              }));
+          }
+        }
+      } catch (e) {
+        console.warn('[openCableModal] Error consultando cables del proyecto:', e);
+      }
+    }
 
-    )).join('');
+    const unadded = candidatos.filter(c => !idsEnDiagrama.has(Number(c.id)));
+    let options = '';
+    if (!unadded.length) {
+      options = '<option disabled selected>(Todos los cables ya están en el diagrama)</option>';
+    } else {
+      options = unadded.map(c => `<option value="${c.id}">${escapeMatrixText(c.nombre)} · ${c.hilos} hilos</option>`).join('');
+    }
 
     openDynModal(`<div class="modal" style="width:450px"><h2><span>Cable real de Map OLT</span><span style="cursor:pointer" onclick="closeDynModal()">✕</span></h2>
-
       <div class="bd"><div><label>Seleccione un cable ya existente</label>
-
-      <select id="mapoltCableSelect">${options || '<option disabled>(este armario no tiene cables relacionados)</option>'}</select></div>
-
-      <div style="font-size:10px;color:#555">Los cables se cargan desde Map OLT. El HTML v25 no crea cables ficticios.</div></div>
-
-      <div class="ft"><button class="btn" id="kNo">CANCELAR</button><button class="btn dark" id="kOk">USAR CABLE</button></div></div>`);
+      <select id="mapoltCableSelect">${options}</select></div>
+      <div style="font-size:10px;color:#555">${unadded.length ? 'Selecciona un cable para incorporarlo al diagrama.' : 'No hay cables pendientes: todos los cables existentes ya forman parte del diagrama.'}</div></div>
+      <div class="ft"><button class="btn" id="kNo">CANCELAR</button><button class="btn dark" id="kOk" ${unadded.length ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'}>USAR CABLE</button></div></div>`);
 
     $('kNo').onclick = closeDynModal;
-
-    $('kOk').onclick = () => {
-
-      const selected = cableById($('mapoltCableSelect').value);
-
-      if (!selected) return;
-
-      currentCableId = selected.id;
-
+    $('kOk').onclick = async () => {
+      const selectVal = $('mapoltCableSelect')?.value;
+      if (!selectVal || !unadded.length) return;
+      const cid = Number(selectVal);
+      const chosen = unadded.find(c => Number(c.id) === cid);
+      if (!chosen) return;
       closeDynModal();
-
-      updateUI();
-
-      toast(`Cable real "${selected.nombre}" seleccionado.`);
-
+      toast(`Vinculando cable "${chosen.nombre}" al armario...`);
+      try {
+        const armarioId = Number(currentArmarioId || (window._rawMapOltData && window._rawMapOltData.armario_id) || 130);
+        await fetch(`/api/elementos/${cid}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ extremo_B_id: armarioId })
+        });
+        if (window.parent && typeof window.parent.cargarDatosNodo === 'function') {
+          const nuevosDatos = await window.parent.cargarDatosNodo(armarioId);
+          applyMapOltData(nuevosDatos);
+        } else if (typeof window.cargarDatosNodo === 'function') {
+          const nuevosDatos = await window.cargarDatosNodo(armarioId);
+          applyMapOltData(nuevosDatos);
+        }
+        toast(`✓ Cable "${chosen.nombre}" agregado al diagrama.`);
+      } catch (err) {
+        toast(`Error agregando cable: ${err.message}`, 'err');
+      }
     };
-
   };
 
 
@@ -9256,3 +9356,128 @@ function makeModalsDraggable(){
 }
 document.addEventListener('DOMContentLoaded', makeModalsDraggable);
 setTimeout(makeModalsDraggable, 500);
+
+
+/* ---------- SISTEMA DE DESHACER Y REHACER (UNDO / REDO) ---------- */
+const dynUndoStack = [];
+const dynRedoStack = [];
+
+function captureDynSnapshot() {
+  return {
+    connections: JSON.parse(JSON.stringify(connections)),
+    traces: JSON.parse(JSON.stringify(traces)),
+    connSeq,
+    traceSeq,
+    originTx: JSON.parse(JSON.stringify(typeof originTx !== 'undefined' ? originTx : {})),
+    waypoints: JSON.parse(JSON.stringify(dyn && dyn.waypoints ? dyn.waypoints : {}))
+  };
+}
+
+function pushUndoState() {
+  dynUndoStack.push(captureDynSnapshot());
+  if (dynUndoStack.length > 50) dynUndoStack.shift();
+  dynRedoStack.length = 0;
+  updateUndoRedoBtns();
+}
+window.pushUndoState = pushUndoState;
+
+function dynUndo() {
+  if (!dynUndoStack.length) {
+    toast('No hay acciones para deshacer.', 'err');
+    return;
+  }
+  const current = captureDynSnapshot();
+  dynRedoStack.push(current);
+  const prev = dynUndoStack.pop();
+  applyDynSnapshot(prev);
+  toast('↶ Acción deshecha.');
+}
+window.dynUndo = dynUndo;
+
+function dynRedo() {
+  if (!dynRedoStack.length) {
+    toast('No hay acciones para rehacer.', 'err');
+    return;
+  }
+  const current = captureDynSnapshot();
+  dynUndoStack.push(current);
+  const next = dynRedoStack.pop();
+  applyDynSnapshot(next);
+  toast('↷ Acción rehecha.');
+}
+window.dynRedo = dynRedo;
+
+function applyDynSnapshot(snap) {
+  connections = JSON.parse(JSON.stringify(snap.connections));
+  traces = JSON.parse(JSON.stringify(snap.traces));
+  if (snap.connSeq) connSeq = snap.connSeq;
+  if (snap.traceSeq) traceSeq = snap.traceSeq;
+  if (snap.originTx && typeof originTx !== 'undefined') originTx = JSON.parse(JSON.stringify(snap.originTx));
+  if (snap.waypoints && dyn) dyn.waypoints = JSON.parse(JSON.stringify(snap.waypoints));
+  updateUI();
+  updateUndoRedoBtns();
+  if (typeof triggerAutoSave === 'function') triggerAutoSave();
+}
+
+function updateUndoRedoBtns() {
+  const btnU = $('btnDynUndo');
+  const btnR = $('btnDynRedo');
+  if (btnU) {
+    btnU.disabled = dynUndoStack.length === 0;
+    btnU.style.opacity = dynUndoStack.length === 0 ? '0.45' : '1';
+    btnU.style.cursor = dynUndoStack.length === 0 ? 'not-allowed' : 'pointer';
+  }
+  if (btnR) {
+    btnR.disabled = dynRedoStack.length === 0;
+    btnR.style.opacity = dynRedoStack.length === 0 ? '0.45' : '1';
+    btnR.style.cursor = dynRedoStack.length === 0 ? 'not-allowed' : 'pointer';
+  }
+}
+window.updateUndoRedoBtns = updateUndoRedoBtns;
+
+// Listener de atajos de teclado globales: Ctrl+Z, Ctrl+Y, Escape
+document.addEventListener('keydown', (e) => {
+  // ESC: Cerrar cualquier modal abierto, salir de modo cortar o cancelar sesión de trazabilidad
+  if (e.key === 'Escape') {
+    let handled = false;
+    if ($('dynModal') && !$('dynModal').classList.contains('hidden')) { closeDynModal(); handled = true; }
+    if ($('equipmentModal') && !$('equipmentModal').classList.contains('hidden')) { closeModal(); handled = true; }
+    if ($('popPropArmarioOverlay') && !$('popPropArmarioOverlay').classList.contains('hidden')) {
+      if (window.FTTHArmarioPropsModal && typeof window.FTTHArmarioPropsModal.cerrar === 'function') window.FTTHArmarioPropsModal.cerrar();
+      else $('popPropArmarioOverlay').classList.add('hidden');
+      handled = true;
+    }
+    if ($('fsi-history-modal-root')) { document.getElementById('fsi-history-modal-root')?.remove(); handled = true; }
+    if ($('pop-port-edit-modal-wrap')) { document.getElementById('pop-port-edit-modal-wrap')?.remove(); handled = true; }
+    if (document.getElementById('ozDynNodeMenu')) { hideOzDynNodeMenu(); handled = true; }
+    if (document.getElementById('lineMenu') && !document.getElementById('lineMenu').classList.contains('hidden')) { hideLineMenu(); handled = true; }
+    if (document.getElementById('cableConnMenu')) { hideCableConnMenu(); handled = true; }
+    if (typeof dyn !== 'undefined' && dyn && dyn.cutMode) {
+      toggleDynCutMode();
+      handled = true;
+    }
+    if (typeof session !== 'undefined' && session) {
+      cancelSession();
+      handled = true;
+    }
+    if (handled) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
+  }
+
+  // Atajos de deshacer / rehacer
+  if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+
+  if (e.ctrlKey || e.metaKey) {
+    if (e.key === 'z' || e.key === 'Z') {
+      e.preventDefault();
+      if (e.shiftKey) dynRedo();
+      else dynUndo();
+    } else if (e.key === 'y' || e.key === 'Y') {
+      e.preventDefault();
+      dynRedo();
+    }
+  }
+});

@@ -5,7 +5,82 @@
  * en la aplicación principal.
  */
 
-export const V25_BODY_DOM = '<svg class="cables-svg" id="cablesOverlay"><defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="blur"/><feComposite in="SourceGraphic" in2="blur" operator="over"/></filter></defs></svg>\n\n<div class="top">\n  <div class="brand" style="padding:0 16px;display:flex;flex-direction:row;align-items:center;border-right:1px solid #E5E5EA;"><div id="popBrandInfo" style="display:flex;flex-direction:column;justify-content:center;"><b>POP · CO_1</b><small style="color:#666;font-size:9.5px;margin-top:1px;">Central Office Principal · BASTIDOR_A1</small></div><button type="button" class="btn-pop-edit-props" id="btnEditArmarioProps" title="Editar propiedades del POP / Armario" onclick="abrirPropsArmario(event)" style="background:#0284c7;border:1px solid #0284c7;color:#ffffff;border-radius:6px;width:30px;height:30px;min-width:30px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 4px rgba(2,132,199,0.3);transition:all 0.15s;margin-left:10px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button></div>\n  <div class="tab" id="tRack" style="display:none" onclick="switchView(\'dyn\')">RACK 19"</div>\n  <div class="tab on" id="tDyn" onclick="switchView(\'dyn\')">PANEL DINÁMICO</div>\n  <div class="tab" id="tTree" onclick="switchView(\'tree\')">MATRIZ</div>\n  <div class="spacer"></div>\n  <button class="btn sm" id="pop-v25-host-close" style="margin-right:8px;background:#fff;color:#000;border-color:#000;font-weight:700">CERRAR</button>\n  <button class="btn sm" id="animToggle" onclick="toggleComm()" title="Envía pulsos de luz de ida y vuelta (origen ⇄ destino) por todas las rutas con señal, cada 1.5 s, hasta que lo apagues.">VER COMUNICACIÓN</button>\n  <button class="btn sm tb torch-btn-l" id="topTorchL" onclick="setTorch(\'L\')" title="Pasar luz hacia la izquierda (Armario / Origen)" style="margin-left:6px;margin-right:2px;font-weight:700"><svg viewBox="0 0 26 24" width="16" height="14" fill="none" stroke="currentColor" stroke-width="1.7" style="transform:scaleX(-1);vertical-align:middle;margin-right:2px"><rect x="2" y="9" width="9" height="6" fill="currentColor"/><path d="M11 8 L15 6 V18 L11 16Z" fill="currentColor"/><path d="M18 8 L23 5 M19 12 H25 M18 16 L23 19"/></svg>⇐ LUZ IZQ</button>\n  <button class="btn sm tb torch-btn-r" id="topTorchR" onclick="setTorch(\'R\')" title="Pasar luz hacia la derecha (Clientes / Destino)" style="margin-left:2px;margin-right:8px;font-weight:700"><svg viewBox="0 0 26 24" width="16" height="14" fill="none" stroke="currentColor" stroke-width="1.7" style="vertical-align:middle;margin-right:2px"><rect x="2" y="9" width="9" height="6" fill="currentColor"/><path d="M11 8 L15 6 V18 L11 16Z" fill="currentColor"/><path d="M18 8 L23 5 M19 12 H25 M18 16 L23 19"/></svg>⇒ LUZ DER</button>\n  <label class="eqc" style="display:none">COLOR EQUIPOS <input type="color" id="equipColor" value="#dae2e1" oninput="EQUIP_COLOR=this.value;updateUI()"></label>\n  <button class="btn sm" style="margin-right:4px;font-weight:700" onclick="openAddSplitterQuick()" title="Agregar Splitter al armario">+ SPLITTER</button>\n  <button class="btn dark" onclick="openModal()">+ EQUIPO</button>\n</div>\n\n<div id="editBar" class="hidden"></div>\n<div class="body">\n  <aside class="side hidden" id="leftPanel" style="display:none">\n    <div class="sh" id="cablesHead">Cables</div>\n    <div class="list" id="cablesList" onscroll="redraw()"></div>\n    <div class="help"></div>\n  </aside>\n\n  <section id="stage" onscroll="redraw()">\n    <div id="viewRack" class="rackwrap hidden" style="display:none">\n      <div id="cabBar"></div>\n      <div class="rack" id="rackArea">\n        <div class="rack-h" id="rackHead"></div>\n        <div id="rackUnitsList"></div>\n      </div>\n    </div>\n\n    <div id="dynWrap">\n      <div class="dbar">\n        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">\n          <button class="btn sm" onclick="centrarDynArmario(true)" title="Centrar los elementos del diagrama en el lienzo">⌖ CENTRAR</button>\n          <button class="btn sm" onclick="dynAutoLayout()" title="Ordenar automáticamente todos los elementos">AUTO-ORDENAR</button>\n          <button class="btn sm" id="btnDynCutMode" onclick="toggleDynCutMode()" title="Modo Cortar: haz clic en una línea para desconectarla o en un elemento para eliminarlo">✂ CORTAR</button>\n          <button class="btn sm" onclick="openAddSplitterQuick()" title="Agregar Splitter al diagrama">+ SPLITTER</button>\n          <button class="btn sm" onclick="openModal()" title="Agregar OLT, ODF, Switch o Splitter">+ EQUIPO</button>\n          <button class="btn sm" onclick="openCableModal()" title="Seleccionar o vincular Cable">+ CABLE</button>\n          <span id="dynCabs" class="dcabs" style="display:none"></span>\n        </div>\n        <div class="r"><button class="btn sm tb" id="torchL" onclick="setTorch(\'L\')" title="Linterna izquierda: pasa la luz hacia la IZQUIERDA"><svg viewBox="0 0 26 24" width="22" height="18" fill="none" stroke="currentColor" stroke-width="1.7" style="transform:scaleX(-1)"><rect x="2" y="9" width="9" height="6" fill="currentColor"/><path d="M11 8 L15 6 V18 L11 16Z" fill="currentColor"/><path d="M18 8 L23 5 M19 12 H25 M18 16 L23 19"/></svg></button><button class="btn sm tb" id="torchR" onclick="setTorch(\'R\')" title="Linterna derecha: pasa la luz hacia la DERECHA"><svg viewBox="0 0 26 24" width="22" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="9" width="9" height="6" fill="currentColor"/><path d="M11 8 L15 6 V18 L11 16Z" fill="currentColor"/><path d="M18 8 L23 5 M19 12 H25 M18 16 L23 19"/></svg></button><span style="width:10px"></span><button class="btn sm" onclick="dynZoom(-0.1)">−</button><span class="zl" id="zoomLbl">100%</span><button class="btn sm" onclick="dynZoom(0.1)">+</button></div>\n      </div>\n      <div id="dynScroll"><div id="dynSizer"><div id="dynWorld"><svg id="dynSvg" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none"><defs><filter id="glow2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="blur"/><feComposite in="SourceGraphic" in2="blur" operator="over"/></filter></defs></svg></div></div></div>\n    </div>\n\n    <div id="viewTree" class="mx hidden"><div class="card"><div class="sh">Matriz de conexiones</div><div id="treeViewList"></div></div></div>\n  </section>\n</div>\n\n<div id="lineMenu" class="hidden"><div class="k">CONEXIÓN</div><div id="lineMenuTxt"></div><div id="lineMenuExtra"></div>\n  <div class="bts"><button class="btn red" id="lineMenuDel">✂ CORTAR / DESCONECTAR</button><button class="btn" onclick="hideLineMenu()">CERRAR</button></div></div>\n<div id="toast" class="hidden"></div>\n\n<div class="ov hidden" id="equipmentModal"><div class="modal">\n  <h2><span>Añadir equipo</span><span style="cursor:pointer" onclick="closeModal()">✕</span></h2>\n  <form id="equipmentForm" onsubmit="handleSaveEquipment(event)">\n    <div class="bd">\n      <div><label>Gabinete</label><select id="eqCab"></select></div>\n      <div><label>Tipo de equipo</label><select id="eqTipo"><option value="OLT">OLT</option><option value="ODF">ODF</option><option value="SWITCH">Switch</option><option value="SPLITTER">Splitter</option></select></div>\n      <div id="eqCatalogoGroup" style="display:none;margin-top:2px;">\n        <label>Modelo / Plantilla (Tipos de Objetos)</label>\n        <select id="eqCatalogoTipo" onchange="onCatalogoTipoChange()"></select>\n      </div>\n      <div id="eqSplit" style="display:none;gap:10px;flex-direction:column"><div><label>Clase de splitter</label><select id="eqClase"><option value="AF">AF · Primario (feeder): recibe de PON o calle</option><option value="AC">AC · Cliente: cuelga de un AF</option></select></div><div><label>Modelo (balanceado)</label><select id="eqRatio"></select></div></div>\n      <div><label>Nombre</label><input id="eqNombre" required placeholder="Ej. OLT 2"></div>\n      <div><label>Etiqueta (opcional)</label><input id="eqEtiqueta" placeholder="Ej. Nodo Norte"></div>\n      <div><label>Estado</label><select id="eqEstado"></select></div>\n      <div><label>Tamaño (U)</label><select id="eqTamano"><option value="1">1U</option><option value="2">2U</option></select></div>\n    </div>\n    <div class="ft"><button type="button" class="btn" onclick="closeModal()">CANCELAR</button><button type="submit" class="btn dark">GUARDAR</button></div>\n  </form>\n</div></div>\n\n';
+export const V25_BODY_DOM = `<svg class="cables-svg" id="cablesOverlay"><defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="blur"/><feComposite in="SourceGraphic" in2="blur" operator="over"/></filter></defs></svg>
+
+<div class="top">
+  <div class="brand" style="padding:0 16px;display:flex;flex-direction:row;align-items:center;border-right:1px solid #E5E5EA;"><div id="popBrandInfo" style="display:flex;flex-direction:column;justify-content:center;"><b>POP · CO_1</b><small style="color:#666;font-size:9.5px;margin-top:1px;">Central Office Principal · BASTIDOR_A1</small></div><button type="button" class="btn-pop-edit-props" id="btnEditArmarioProps" title="Editar propiedades del POP / Armario" onclick="abrirPropsArmario(event)" style="background:#0284c7;border:1px solid #0284c7;color:#ffffff;border-radius:6px;width:30px;height:30px;min-width:30px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 4px rgba(2,132,199,0.3);transition:all 0.15s;margin-left:10px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button></div>
+  <div class="tab" id="tRack" style="display:none" onclick="switchView('dyn')">RACK 19"</div>
+  <div class="tab on" id="tDyn" onclick="switchView('dyn')">PANEL DINÁMICO</div>
+  <div class="tab" id="tTree" onclick="switchView('tree')">MATRIZ</div>
+  <div class="spacer"></div>
+  <button class="btn sm" id="animToggle" onclick="toggleComm()" title="Envía pulsos de luz de ida y vuelta (origen ⇄ destino) por todas las rutas con señal, cada 1.5 s, hasta que lo apagues.">VER COMUNICACIÓN</button>
+  <label class="eqc" style="display:none">COLOR EQUIPOS <input type="color" id="equipColor" value="#dae2e1" oninput="EQUIP_COLOR=this.value;updateUI()"></label>
+  <button class="btn sm" id="pop-v25-host-close" style="margin-right:8px;background:#fff;color:#000;border-color:#000;font-weight:700">CERRAR</button>
+  <button class="btn dark" onclick="openModal()">+ EQUIPO</button>
+</div>
+
+<div id="editBar" class="hidden" style="display:none !important"></div>
+<div class="body">
+  <aside class="side hidden" id="leftPanel" style="display:none">
+    <div class="sh" id="cablesHead">Cables</div>
+    <div class="list" id="cablesList" onscroll="redraw()"></div>
+    <div class="help"></div>
+  </aside>
+
+  <section id="stage" onscroll="redraw()">
+    <div id="viewRack" class="rackwrap hidden" style="display:none">
+      <div id="cabBar"></div>
+      <div class="rack" id="rackArea">
+        <div class="rack-h" id="rackHead"></div>
+        <div id="rackUnitsList"></div>
+      </div>
+    </div>
+
+    <div id="dynWrap">
+      <div class="dbar">
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button class="btn sm" onclick="dynAutoLayout()" title="Ordenar automáticamente todos los elementos">AUTO-ORDENAR</button>
+          <button class="btn sm" id="btnDynUndo" onclick="dynUndo()" title="Deshacer cambio (Ctrl+Z)" style="opacity:0.45;cursor:not-allowed;" disabled>↶ DESHACER</button>
+          <button class="btn sm" id="btnDynRedo" onclick="dynRedo()" title="Rehacer cambio (Ctrl+Y)" style="opacity:0.45;cursor:not-allowed;" disabled>↷ REHACER</button>
+          <button class="btn sm" id="btnDynCutMode" onclick="toggleDynCutMode()" title="Modo Cortar: haz clic en una línea para desconectarla o en un elemento para eliminarlo">✂ CORTAR</button>
+          <button class="btn sm" onclick="openModal()" title="Agregar OLT, ODF, Switch o Splitter">+ EQUIPO</button>
+          <button class="btn sm" onclick="openCableModal()" title="Seleccionar o vincular Cable">+ CABLE</button>
+          <span id="dynCabs" class="dcabs" style="display:none"></span>
+        </div>
+        <div class="r"><button class="btn sm tb" id="torchL" onclick="setTorch('L')" title="Linterna izquierda: pasa la luz hacia la IZQUIERDA"><svg viewBox="0 0 26 24" width="22" height="18" fill="none" stroke="currentColor" stroke-width="1.7" style="transform:scaleX(-1)"><rect x="2" y="9" width="9" height="6" fill="currentColor"/><path d="M11 8 L15 6 V18 L11 16Z" fill="currentColor"/><path d="M18 8 L23 5 M19 12 H25 M18 16 L23 19"/></svg></button><button class="btn sm tb" id="torchR" onclick="setTorch('R')" title="Linterna derecha: pasa la luz hacia la DERECHA"><svg viewBox="0 0 26 24" width="22" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="9" width="9" height="6" fill="currentColor"/><path d="M11 8 L15 6 V18 L11 16Z" fill="currentColor"/><path d="M18 8 L23 5 M19 12 H25 M18 16 L23 19"/></svg></button><span style="width:10px"></span><button class="btn sm" onclick="dynZoom(-0.1)">−</button><span class="zl" id="zoomLbl">100%</span><button class="btn sm" onclick="dynZoom(0.1)">+</button></div>
+      </div>
+      <div id="dynScroll"><div id="dynSizer"><div id="dynWorld"><svg id="dynSvg" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none"><defs><filter id="glow2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="blur"/><feComposite in="SourceGraphic" in2="blur" operator="over"/></filter></defs></svg></div></div></div>
+    </div>
+
+    <div id="viewTree" class="mx hidden"><div class="card"><div class="sh">Matriz de conexiones</div><div id="treeViewList"></div></div></div>
+  </section>
+
+</div>
+
+<div id="lineMenu" class="hidden"><div class="k">CONEXIÓN</div><div id="lineMenuTxt"></div><div id="lineMenuExtra"></div>
+  <div class="bts"><button class="btn red" id="lineMenuDel">✂ CORTAR / DESCONECTAR</button><button class="btn" onclick="hideLineMenu()">CERRAR</button></div></div>
+<div id="toast" class="hidden"></div>
+
+<div class="ov hidden" id="equipmentModal"><div class="modal">
+  <h2><span>Añadir equipo</span><span style="cursor:pointer" onclick="closeModal()">✕</span></h2>
+  <form id="equipmentForm" onsubmit="handleSaveEquipment(event)">
+    <div class="bd">
+      <div><label>Gabinete</label><select id="eqCab"></select></div>
+      <div><label>Tipo de equipo</label><select id="eqTipo"><option value="OLT">OLT</option><option value="ODF">ODF</option><option value="SWITCH">Switch</option><option value="SPLITTER">Splitter</option></select></div>
+      <div id="eqCatalogoGroup" style="display:none;margin-top:2px;">
+        <label>Modelo / Plantilla (Tipos de Objetos)</label>
+        <select id="eqCatalogoTipo" onchange="onCatalogoTipoChange()"></select>
+      </div>
+      <div id="eqSplit" style="display:none;gap:10px;flex-direction:column"><div><label>Clase de splitter</label><select id="eqClase"><option value="AF">AF · Primario (feeder): recibe de PON o calle</option><option value="AC">AC · Cliente: cuelga de un AF</option></select></div><div><label>Modelo (balanceado)</label><select id="eqRatio"></select></div></div>
+      <div><label>Nombre</label><input id="eqNombre" required placeholder="Ej. OLT 2"></div>
+      <div><label>Etiqueta (opcional)</label><input id="eqEtiqueta" placeholder="Ej. Nodo Norte"></div>
+      <div><label>Estado</label><select id="eqEstado"></select></div>
+      <div><label>Tamaño (U)</label><select id="eqTamano"><option value="1">1U</option><option value="2">2U</option></select></div>
+    </div>
+    <div class="ft"><button type="button" class="btn" onclick="closeModal()">CANCELAR</button><button type="submit" class="btn dark">GUARDAR</button></div>
+  </form>
+</div></div>
+`;
 
 export function asegurarCssV25() {
   let link = document.querySelector('link[data-pop-v25-css]');
@@ -125,8 +200,9 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
   currentArmarioId = armarioId;
   window.currentArmarioId = armarioId;
 
-  // Crear el DOM una sola vez para no destruir los listeners de #dynScroll / #dynWorld
-  // y permitir reapertura instantánea (0ms) al salir y volver a entrar
+  const oldBackdrop = document.getElementById('popModalV25Backdrop');
+  if (oldBackdrop) oldBackdrop.remove();
+
   if (!modalNativo) {
     modalNativo = document.createElement('div');
     modalNativo.className = 'pop-modal-v25-native';
@@ -136,10 +212,12 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
   }
 
   modalNativo.classList.remove('hidden');
+  inicializarVentanaArmario(modalNativo);
 
   const btnEditDirect = modalNativo.querySelector('#btnEditArmarioProps');
   if (btnEditDirect) {
-    btnEditDirect.onclick = () => {
+    btnEditDirect.onclick = (e) => {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
       const target = (window.parent && window.parent.FTTHArmarioPropsModal) || window.FTTHArmarioPropsModal;
       if (target) target.abrir(currentArmarioId || 1);
     };
@@ -169,7 +247,9 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
         if (typeof window.handleSaveResult === 'function') {
           window.handleSaveResult(requestId, { ok: true, guardadas: res.guardadas || 0 });
         }
-        if (typeof window.toast === 'function') window.toast('Conexiones guardadas exitosamente en el servidor');
+        if (requestId && !String(requestId).startsWith('auto-') && typeof window.toast === 'function') {
+          window.toast('Conexiones guardadas exitosamente en el servidor');
+        }
       } else if (type === 'save-lienzo') {
         await guardarLienzoServidor(currentArmarioId, payload.lienzo);
       } else if (type === 'torch-lock') {
@@ -229,10 +309,23 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
         const p = payload || {};
         const id = Number(p.dispositivo_id);
         if (id) {
-          const resp = await fetch('/api/contenedores/' + currentArmarioId + '/dispositivos/' + id, { method: 'DELETE' });
-          if (resp.ok && Array.isArray(p.conexiones)) {
-            await sincronizarConexionesServidor(currentArmarioId, { conexiones: p.conexiones }).catch(() => {});
+          // 1. Sincronizar conexiones restantes primero en el servidor
+          if (Array.isArray(p.conexiones)) {
+            await sincronizarConexionesServidor(currentArmarioId, { conexiones: p.conexiones }).catch((e) => {
+              console.warn('[v25-nativo] Error sincronizando conexiones previas al borrado:', e);
+            });
           }
+          // 2. Eliminar el dispositivo en backend con forzar=true
+          const resp = await fetch('/api/contenedores/' + currentArmarioId + '/dispositivos/' + id + '?forzar=true', { method: 'DELETE' });
+          if (!resp.ok) {
+            const errJson = await resp.json().catch(() => ({}));
+            console.error('[v25-nativo] Error al eliminar equipo:', errJson);
+            if (typeof window.toast === 'function') {
+              window.toast(errJson.detail || errJson.mensaje_es || 'No se pudo eliminar el equipo en el servidor.', 'err');
+            }
+          }
+          // 3. Invalidar cache del armario y recargar datos limpios
+          armarioDataCache.delete(String(currentArmarioId));
           const datos = await cargarDatosNodo(currentArmarioId);
           const applyFn = window.applyMapOltData || (window.MapOltV25 && window.MapOltV25.applyMapOltData);
           if (typeof applyFn === 'function') {
@@ -245,15 +338,16 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
         const p = payload || {};
         const cid = Number(p.cable_id);
         if (cid) {
+          if (Array.isArray(p.conexiones)) {
+            await sincronizarConexionesServidor(currentArmarioId, { conexiones: p.conexiones }).catch(() => {});
+          }
           const cuerpo = { extremo_A_id: null, extremo_B_id: null, propiedades_instancia: { lado_A: null, lado_B: null } };
           await fetch('/api/elementos/' + cid, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(cuerpo),
           }).catch(() => {});
-          if (Array.isArray(p.conexiones)) {
-            await sincronizarConexionesServidor(currentArmarioId, { conexiones: p.conexiones }).catch(() => {});
-          }
+          armarioDataCache.delete(String(currentArmarioId));
           const datos = await cargarDatosNodo(currentArmarioId);
           const applyFn = window.applyMapOltData || (window.MapOltV25 && window.MapOltV25.applyMapOltData);
           if (typeof applyFn === 'function') {
@@ -317,6 +411,8 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
 
 export function cerrarArmarioNativo() {
   if (modalNativo) modalNativo.classList.add('hidden');
+  const backdrop = document.getElementById('popModalV25Backdrop');
+  if (backdrop) backdrop.classList.add('hidden');
   if (window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.getEstado === 'function') {
     const st = window.FTTHLuzGlobal.getEstado();
     if (st && st.activa && typeof window.FTTHLuzGlobal.mostrarVentanaTorch === 'function') {
@@ -337,3 +433,181 @@ window.abrirPropsArmario = function(ev) {
 };
 window.abrirArmarioNativo = abrirArmarioNativo;
 window.cerrarArmarioNativo = cerrarArmarioNativo;
+
+
+function inicializarVentanaArmario(el) {
+  if (el.__ventanaInit) return;
+  el.__ventanaInit = true;
+
+  // 1. Maximizar / Reducir sin animación
+  const btnMax = el.querySelector('#pop-v25-btn-maximize');
+  if (btnMax) {
+    btnMax.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const isMax = el.classList.toggle('is-maximized');
+      btnMax.innerHTML = isMax
+        ? '<i class="fa-solid fa-down-left-and-up-right-to-center"></i>'
+        : '<i class="fa-solid fa-up-right-and-down-left-from-center"></i>';
+      btnMax.title = isMax ? 'Reducir ventana' : 'Maximizar ventana';
+      if (typeof window.redraw === 'function') window.redraw();
+      if (typeof window.applyZoom === 'function') window.applyZoom();
+    };
+  }
+
+  // Modal en pantalla completa como antes (sin dragging de ventana)
+
+  // 3. Panel lateral derecho (Right Dock)
+  const dock = el.querySelector('#v25RightDock');
+  const tabs = el.querySelectorAll('#v25DockTabs .v25-dock-tab');
+  const pages = {
+    info: el.querySelector('#v25DockPageInfo'),
+    history: el.querySelector('#v25DockPageHistory'),
+    images: el.querySelector('#v25DockPageImages'),
+    pending: el.querySelector('#v25DockPagePending'),
+  };
+
+  tabs.forEach(tab => {
+    tab.onclick = () => {
+      const key = tab.dataset.dockTab;
+      tabs.forEach(t => t.classList.toggle('is-active', t === tab));
+      Object.entries(pages).forEach(([k, page]) => {
+        if (page) page.classList.toggle('is-active', k === key);
+      });
+    };
+  });
+
+  // Dock Resizer
+  const resizer = el.querySelector('#v25DockResizer');
+  if (resizer && dock) {
+    let isResizing = false, startRX = 0, startRW = 0;
+    resizer.addEventListener('mousedown', (e) => {
+      isResizing = true;
+      startRX = e.clientX;
+      startRW = dock.offsetWidth;
+      document.body.style.cursor = 'ew-resize';
+      const onMouseMove = (ev) => {
+        if (!isResizing) return;
+        const delta = startRX - ev.clientX;
+        const newW = Math.max(240, Math.min(600, startRW + delta));
+        dock.style.width = newW + 'px';
+        if (typeof window.applyZoom === 'function') window.applyZoom();
+      };
+      const onMouseUp = () => {
+        isResizing = false;
+        document.body.style.cursor = '';
+        document.removeEventListener('mousemove', onMouseMove);
+        document.removeEventListener('mouseup', onMouseUp);
+      };
+      document.addEventListener('mousemove', onMouseMove);
+      document.addEventListener('mouseup', onMouseUp);
+    });
+  }
+
+  // File upload preview in Images tab
+  const fileInput = el.querySelector('#v25DockFileInput');
+  const preview = el.querySelector('#v25DockImagesPreview');
+  if (fileInput && preview) {
+    fileInput.onchange = (e) => {
+      const files = Array.from(e.target.files || []);
+      files.forEach(f => {
+        const reader = new FileReader();
+        reader.onload = (re) => {
+          const img = document.createElement('img');
+          img.src = re.target.result;
+          img.style.cssText = 'width:64px;height:64px;object-fit:cover;border-radius:4px;border:1px solid #cbd5e1;';
+          preview.appendChild(img);
+        };
+        reader.readAsDataURL(f);
+      });
+      if (typeof window.toast === 'function') window.toast(`📷 ${files.length} imagen(es) agregada(s)`);
+    };
+  }
+}
+
+window.v25ToggleRightDock = function(force) {
+  const dock = document.getElementById('v25RightDock');
+  if (!dock) return;
+  const isCol = typeof force === 'boolean' ? !force : !dock.classList.contains('is-collapsed');
+  dock.classList.toggle('is-collapsed', isCol);
+  if (typeof window.applyZoom === 'function') setTimeout(window.applyZoom, 50);
+};
+
+window.v25SelectElement = function(item) {
+  const dock = document.getElementById('v25RightDock');
+  if (dock && dock.classList.contains('is-collapsed')) {
+    dock.classList.remove('is-collapsed');
+  }
+  const tabInfo = document.querySelector('#v25DockTabs [data-dock-tab="info"]');
+  if (tabInfo) tabInfo.click();
+
+  const titleEl = document.getElementById('v25DockInfoTitle');
+  const descEl = document.getElementById('v25DockInfoDesc');
+  const detEl = document.getElementById('v25DockInfoDetails');
+  if (!titleEl || !detEl) return;
+
+  if (!item) {
+    titleEl.textContent = 'Propiedades de Splitter / Elemento';
+    descEl.textContent = 'Haz clic en un splitter, cable u otro equipo del diagrama para ver y gestionar sus propiedades aquí.';
+    detEl.style.display = 'none';
+    detEl.innerHTML = '';
+    return;
+  }
+
+  detEl.style.display = 'flex';
+  detEl.innerHTML = '';
+
+  const isSplitter = item.tipo === 'SPLITTER';
+  const isCable = item.hilos != null || item.capacidad != null;
+  const isEquipo = !isCable && item.tipo;
+
+  titleEl.textContent = item.nombre || (isSplitter ? 'Splitter' : isCable ? 'Cable' : 'Equipo');
+  descEl.textContent = isSplitter
+    ? `Splitter ${item.clase || 'AF'} · División 1:${item.ratio || (typeof splitN === 'function' ? splitN(item.id) : 8)}`
+    : isCable
+    ? `Cable de ${item.hilos || 0} hilos`
+    : `${item.tipo || 'Equipo'} (${item.tamano || 1}U)`;
+
+  const addRow = (label, val) => {
+    const row = document.createElement('div');
+    row.className = 'v25-dock-prop-row';
+    row.innerHTML = `<span class="v25-dock-prop-label">${label}</span><span class="v25-dock-prop-val">${val}</span>`;
+    detEl.appendChild(row);
+  };
+
+  if (isSplitter) {
+    const outN = item.ratio || (typeof splitN === 'function' ? splitN(item.id) : 8);
+    const loss = item.loss != null ? item.loss : (typeof splitLoss === 'function' ? splitLoss(item.id) : 10.7);
+    addRow('Tipo', 'SPLITTER');
+    addRow('Clase', item.clase || 'AF');
+    addRow('División', `1:${outN}`);
+    addRow('Atenuación', `-${Number(loss).toFixed(1)} dB`);
+    addRow('Conexión Clientes', item.clase === 'AC' ? 'Permitida (AC)' : 'No permitida (AF Primario)');
+    addRow('Estado', item.estado || 'Operativo');
+    addRow('Gabinete', item.cabId && typeof cabName === 'function' ? cabName(item.cabId) : 'Rack');
+  } else if (isCable) {
+    addRow('Tipo', 'CABLE ÓPTICO');
+    addRow('Hilos totales', item.hilos || 0);
+    addRow('Hilos usados', typeof cableUsedCount === 'function' ? cableUsedCount(item) : '-');
+    addRow('Gabinete / Pos', item.cabId && typeof cabName === 'function' ? cabName(item.cabId) : 'Entrada');
+  } else if (isEquipo) {
+    addRow('Tipo', item.tipo);
+    addRow('Tamaño', `${item.tamano || 1}U`);
+    addRow('Estado', item.estado || 'Operativo');
+    addRow('Gabinete', item.cabId && typeof cabName === 'function' ? cabName(item.cabId) : 'Rack');
+  }
+
+  const btnEdit = document.createElement('button');
+  btnEdit.type = 'button';
+  btnEdit.className = 'btn dark sm';
+  btnEdit.style.cssText = 'margin-top:10px;width:100%;padding:6px;';
+  btnEdit.textContent = 'Editar propiedades del elemento';
+  btnEdit.onclick = () => {
+    if (isCable) {
+      if (typeof openCablePropsModal === 'function') openCablePropsModal(item.id);
+    } else {
+      if (typeof openEditModal === 'function') openEditModal(item.id);
+    }
+  };
+  detEl.appendChild(btnEdit);
+};

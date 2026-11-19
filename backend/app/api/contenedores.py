@@ -334,15 +334,16 @@ def mover_dispositivo(contenedor_id: int, dispositivo_id: int, datos: Movimiento
 
 
 @router.delete("/{contenedor_id}/dispositivos/{dispositivo_id}",
-               summary="Eliminar un equipo (rechaza si tiene conexiones)")
+               summary="Eliminar un equipo (rechaza si tiene conexiones a menos que forzar=True)")
 def eliminar_dispositivo(contenedor_id: int, dispositivo_id: int,
                          operation_id: Optional[str] = None,
                          base_revision: Optional[int] = None,
+                         forzar: bool = Query(False),
                          db: Session = Depends(get_db)) -> Dict[str, Any]:
     comando = _Comando(operation_id=operation_id, base_revision=base_revision)
     resultado, repetida = _ejecutar(
         db, comando, contenedor_id, "eliminar_dispositivo",
-        lambda: servicios.eliminar_dispositivo(db, contenedor_id, dispositivo_id))
+        lambda: servicios.eliminar_dispositivo(db, contenedor_id, dispositivo_id, forzar=forzar))
     return {**resultado, "idempotente": repetida}
 
 

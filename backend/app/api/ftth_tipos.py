@@ -193,13 +193,15 @@ def _normalizar_propiedades(categoria: str, propiedades: Dict[str, Any]) -> Dict
         _validar_propiedades(cat, props)
         clase_raw = str(props.get("clase") or "").strip().upper()
         if clase_raw in ("AF", "AC"):
-            es_ac = clase_raw == "AC"
+            props["clase"] = clase_raw
         elif "cliente" in props:
-            es_ac = bool(props.get("cliente"))
+            props["clase"] = "AC" if bool(props.get("cliente")) else "AF"
         else:
-            es_ac = False
-        props["clase"] = "AC" if es_ac else "AF"
-        props["cliente"] = bool(es_ac)
+            props["clase"] = "AF"
+        if "cliente" in props:
+            props["cliente"] = bool(props.get("cliente"))
+        else:
+            props["cliente"] = True
         return props
 
     if cat == "odf":
