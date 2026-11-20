@@ -333,6 +333,224 @@
         display: block;
       }
 
+      .tech-dock {
+        position: absolute;
+        top: 16px;
+        left: 16px;
+        z-index: 30;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .tech-panel {
+        display: flex;
+        align-items: stretch;
+        background: #ffffff;
+        border: 1px solid #000000;
+        box-shadow: 5px 5px 0 #000000;
+      }
+
+      /* Regla 1: sin bordes redondeados, ni en el panel ni en sus hijos */
+      .tech-panel,
+      .tech-panel * { border-radius: 0; }
+
+      /* Regla 3: gap 0; las celdas se separan con linea vertical gris */
+      .tech-panel .cell {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        width: 40px;
+        padding: 6px 3px;
+        border-right: 1px solid #E5E5EA;
+        background: #ffffff;
+        cursor: pointer;
+        user-select: none;
+        transition: background-color 0.1s ease;
+      }
+
+      /* Barra recogida: se queda SOLO el boton (+) */
+      .tech-panel.min .cell:not(.toggle),
+      .tech-panel.min .section-gap { display: none; }
+
+      .tech-panel .cell.toggle { width: 26px; padding-top: 5px; padding-bottom: 5px; }
+
+      .tech-panel .cell:last-child { border-right: none; }
+      .tech-panel .cell:hover { background: #F5F5F5; }
+      .tech-panel .cell img { width: 12px; height: 12px; display: block; filter: brightness(0); }
+      .tech-panel .cell i { font-size: 12px; color: #000000; }
+      .tech-panel .cell.toggle i { font-size: 11px; }
+      .tech-panel .cell.modo i { font-size: 14px; }
+      .tech-panel .cell span {
+        font-size: 9px;
+        font-weight: 600;
+        color: #000000;
+        letter-spacing: 0;
+        white-space: nowrap;
+      }
+
+      /* Regla 2: activo = negro solido; icono (SVG oscuro) a blanco */
+      .tech-panel .cell.active { background: #000000; }
+      .tech-panel .cell.active span { color: #ffffff; }
+      .tech-panel .cell.active img { filter: brightness(0) invert(1); }
+      .tech-panel .cell.active i { color: #ffffff; }
+
+      .tech-panel .group { display: flex; }
+
+      /* Separador de seccion: linea recta (sin blur ni curva) */
+      .tech-panel .section-gap {
+        width: 5px;
+        background: #FAFAFA;
+        border-left: 1px solid #E5E5EA;
+        border-right: 1px solid #E5E5EA;
+      }
+
+      /* GUARDAR: mismo sistema, apagado hasta que haya algo pendiente */
+      .tech-panel .cell.guardar { width: 56px; }
+      .tech-panel .cell.guardar.disabled { cursor: not-allowed; }
+      .tech-panel .cell.guardar.disabled i,
+      .tech-panel .cell.guardar.disabled span { color: #B0B0B0; }
+      .tech-panel .cell.guardar.ready { background: #000000; }
+      .tech-panel .cell.guardar.ready i,
+      .tech-panel .cell.guardar.ready span { color: #ffffff; }
+      .tech-panel .cell.guardar.ready:hover { background: #1a1a1a; }
+
+      /* Contador de pendientes: en GUARDAR y, con la barra recogida, en el (+) */
+      .tech-panel .badge-count {
+        position: absolute;
+        top: -5px;
+        right: -5px;
+        width: 14px;
+        height: 14px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #000000;
+        color: #ffffff;
+        font-size: 8px;
+        font-weight: 700;
+        border: 1px solid #ffffff;
+      }
+
+      .tech-panel .cell.toggle .badge-count { display: none; }
+      .tech-panel.min .cell.toggle .badge-count.mostrar { display: flex; }
+
+      /* Tooltip del boton (+): solo visible al pasar el cursor por encima */
+      .tech-hint {
+        position: absolute;
+        top: calc(100% + 8px);
+        left: 0;
+        white-space: nowrap;
+        padding: 5px 8px;
+        background: #ffffff;
+        border: 1px solid #000000;
+        box-shadow: 3px 3px 0 #000000;
+        font-size: 10px;
+        font-weight: 600;
+        color: #000000;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 0.15s ease;
+        z-index: 31;
+      }
+
+      /* Solo mostrar cuando el panel est?? recogido (min) y el cursor est?? en el toggle */
+      .tech-panel.min #techToggle:hover ~ * .tech-hint,
+      .tech-dock:has(.tech-panel.min #techToggle:hover) .tech-hint {
+        opacity: 1;
+      }
+
+      .objects-submenu {
+        display: none;
+        padding: 4px 0 6px 12px;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .objects-submenu.open {
+        display: flex;
+      }
+
+      #sidebar-navy.collapsed .objects-submenu {
+        display: none !important;
+      }
+
+      .sub-obj-btn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: transparent;
+        border: none;
+        color: #64748b;
+        font-size: 11.5px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        text-align: left;
+      }
+
+      .sub-obj-btn:hover {
+        background: #f8fafc;
+        color: #1d68bd;
+      }
+
+      .sub-obj-btn.active {
+        background: #e2e8f0 !important;
+        color: #0f172a !important;
+        font-weight: 600;
+      }
+
+      .sub-obj-btn svg {
+        flex-shrink: 0;
+      }
+
+      /* Submen??? desplegable de Tipos de Objetos */
+      .sub-tipo-btn {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 8px;
+        border-radius: 6px;
+        background: transparent;
+        border: none;
+        color: #64748b;
+        font-size: 11.5px;
+        cursor: pointer;
+        transition: all 0.15s ease;
+        text-align: left;
+      }
+
+      .sub-tipo-btn:hover {
+        background: #f8fafc;
+        color: #1d68bd;
+      }
+
+      .sub-tipo-btn.active {
+        background: #e2e8f0 !important;
+        color: #0f172a !important;
+        font-weight: 600;
+      }
+
+      .sub-tipo-btn .sub-obj-ico {
+        width: 16px;
+        height: 16px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
+
+      .sub-tipo-btn .sub-obj-ico img {
+        width: 16px;
+        height: 16px;
+        object-fit: contain;
+        display: block;
+      }
+
       /* --- Mapa Central ---------------------------------------- */
       #map-container {
         flex: 1;
