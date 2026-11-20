@@ -39,6 +39,12 @@ const FTTHPopPapel = (() => {
   let activeTorchTrace = null;
   let currentTorchSeq = 0;
   let commOn = false;
+  let showPowerBadges = false;
+  let activeRightTab = null;
+  let isWinMaximized = false;
+  let savedWinRect = null;
+  let boxPropsData = null;
+  let boxCatalogoTags = [];
   const nodeCache = new Map();
   let cachedCatalogPromise = null;
 
@@ -52,6 +58,944 @@ const FTTHPopPapel = (() => {
     undoStack.push(action);
     if (undoStack.length > MAX_HISTORY) undoStack.shift();
     actualizarBotonesUndoRedo();
+  }
+
+  function cerrarPanelDerechoV7() {
+    activeRightTab = null;
+    if (!modal) return;
+    const drawer = modal.querySelector('#oz-v7-right-drawer');
+    if (drawer) drawer.classList.add('is-closed');
+    modal.querySelectorAll('[data-right-tab]').forEach(b => b.classList.remove('is-active'));
+  }
+
+  function abrirPestanaDerechaV7(tabName) {
+    if (!modal) return;
+    const drawer = modal.querySelector('#oz-v7-right-drawer');
+    if (activeRightTab === tabName && drawer && !drawer.classList.contains('is-closed')) {
+      cerrarPanelDerechoV7();
+      return;
+    }
+    activeRightTab = tabName;
+    if (drawer) drawer.classList.remove('is-closed');
+    modal.querySelectorAll('[data-right-tab]').forEach(b => {
+      b.classList.toggle('is-active', b.dataset.rightTab === tabName);
+    });
+    const titles = {
+      props: '⠿ PROPIEDADES DE CAJA',
+      history: '⠿ HISTORIAL DE MODIFICACIONES',
+      images: '⠿ CARGAR IMÁGENES',
+      pending: '⠿ PENDIENTES DE CAJA'
+    };
+    const eyebrow = modal.querySelector('#oz-v7-drawer-eyebrow');
+    if (eyebrow) eyebrow.textContent = titles[tabName] || '⠿ PANEL DE CAJA';
+    ['props', 'history', 'images', 'pending'].forEach(k => {
+      const pane = modal.querySelector(`#oz-v7-pane-${k}`);
+      if (pane) pane.classList.toggle('hidden', k !== tabName);
+    });
+    cargarDatosPanelDerechoV7();
+  }
+
+  async function cargarDatosPanelDerechoV7(forceFetch = false) {
+    if (!current || !current.id || !modal) return;
+    const pid = window.currentProjectId || (nodeData && nodeData.nodo && nodeData.nodo.proyecto_id) || 1;
+    if (!boxPropsData || boxPropsData._elemId !== current.id || forceFetch) {
+      let elemProps = (nodeData && nodeData.nodo && nodeData.nodo.propiedades_instancia) || {};
+      let tipoNom = (current && current.tipoNombre) || tituloCategoria(current.categoria);
+      try {
+        const [eRes, tRes] = await Promise.all([
+          fetch(apiUrl(`/api/elementos/${current.id}`)),
+          fetch(apiUrl(`/api/etiquetas?grupo=cajas&proyecto_id=${pid}`))
+        ]);
+        if (eRes.ok) {
+          const feat = await eRes.json();
+          const fp = (feat && feat.properties) || {};
+          elemProps = fp.propiedades_instancia || elemProps;
+          tipoNom = fp.tipo_nombre || tipoNom;
+        }
+        if (tRes.ok) {
+          const tagsArr = await tRes.json();
+          if (Array.isArray(tagsArr)) boxCatalogoTags = tagsArr;
+        }
+      } catch (e) {
+        console.warn('Error cargando propiedades de caja v7:', e);
+      }
+      const rawTags = Array.isArray(elemProps.etiquetas)
+        ? [...elemProps.etiquetas]
+        : (elemProps.etiqueta ? [elemProps.etiqueta] : []);
+      boxPropsData = {
+        _elemId: current.id,
+        nombre: elemProps.nombre || elemProps.name || (nodeData && nodeData.nodo && nodeData.nodo.nombre) || tipoNom || `Caja #${current.id}`,
+        tipo: tipoNom,
+        instalacion: elemProps.instalacion || 'Aérea / Poste',
+        estado: elemProps.estado_implantacion || elemProps.estado || 'Implantado',
+        certificada: elemProps.certificada !== false,
+        etiquetas: rawTags,
+        etiquetas_colores: elemProps.etiquetas_colores || {},
+        observaciones: elemProps.observaciones || '',
+        imagenes: Array.isArray(elemProps.imagenes) ? [...elemProps.imagenes] : [],
+        pendientes: Array.isArray(elemProps.pendientes) ? [...elemProps.pendientes] : []
+      };
+    }
+
+    const inpNombre = modal.querySelector('#oz-v7-prop-nombre');
+    const inpTipo = modal.querySelector('#oz-v7-prop-tipo');
+    const inpInst = modal.querySelector('#oz-v7-prop-instalacion');
+    const selEstado = modal.querySelector('#oz-v7-prop-estado');
+    const chkCert = modal.querySelector('#oz-v7-prop-certificada');
+    const txtObs = modal.querySelector('#oz-v7-prop-obs');
+    const drawerTitle = modal.querySelector('#oz-v7-drawer-title');
+    const headerTitle = modal.querySelector('#oz-v7-header-title');
+
+    if (inpNombre) inpNombre.value = boxPropsData.nombre || '';
+    if (inpTipo) inpTipo.value = boxPropsData.tipo || '';
+    if (inpInst) inpInst.value = boxPropsData.instalacion || 'Aérea / Poste';
+    if (selEstado) selEstado.value = boxPropsData.estado || 'Implantado';
+    if (chkCert) chkCert.checked = !!boxPropsData.certificada;
+    if (txtObs) txtObs.value = boxPropsData.observaciones || '';
+    if (drawerTitle && boxPropsData.nombre) drawerTitle.textContent = boxPropsData.nombre;
+    if (headerTitle && boxPropsData.nombre) headerTitle.textContent = boxPropsData.nombre;
+
+    renderizarEtiquetasCajaV7();
+    renderizarImagenesCajaV7();
+    renderizarPendientesCajaV7();
+    renderizarHistorialCajaV7();
+  }
+
+  async function renderizarHistorialCajaV7() {
+    if (!modal || !current || !current.id) return;
+    const listEl = modal.querySelector('#oz-v7-history-list');
+    if (!listEl) return;
+    let entries = [];
+    try {
+      const res = await fetch(apiUrl(`/api/elementos/${current.id}/historial`));
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) entries = data;
+      }
+    } catch (_) {}
+
+    if (!entries.length) {
+      const ahora = new Date().toLocaleString();
+      entries = [
+        {
+          usuario: 'admin',
+          accion: 'Actualización de Caja / Diagrama',
+          fecha: ahora,
+          detalle: `${(boxPropsData && boxPropsData.nombre) || ('Caja #' + current.id)} · Estado: ${(boxPropsData && boxPropsData.estado) || 'Implantado'}`
+        }
+      ];
+    }
+
+    listEl.innerHTML = entries.slice(0, 15).map(item => {
+      const user = item.usuario || item.user || 'admin';
+      const acc = item.accion || item.action || item.tipo || 'Modificación';
+      const fec = item.fecha || item.created_at || item.cambiado_en || '';
+      const det = item.detalle || item.actualizacion || item.descripcion || '';
+      return `
+        <div style="padding:8px 10px; background:#f8fafc; border:1px solid #cbd5e1; border-left:3px solid #0284c7; margin-bottom:6px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+            <span style="font-size:11px; font-weight:800; color:#0f172a;">${esc(acc)}</span>
+            <span style="font-size:9.5px; font-weight:700; color:#0284c7; background:#e0f2fe; padding:1px 6px;">${esc(user)}</span>
+          </div>
+          ${det ? `<div style="font-size:10.5px; color:#334155; margin-top:3px;">${esc(typeof det === 'object' ? JSON.stringify(det) : det)}</div>` : ''}
+          ${fec ? `<div style="font-size:9.5px; color:#64748b; margin-top:3px;">🕒 ${esc(fec)}</div>` : ''}
+        </div>
+      `;
+    }).join('');
+  }
+
+  function renderizarEtiquetasCajaV7() {
+    if (!modal || !boxPropsData) return;
+    const wrap = modal.querySelector('#oz-v7-prop-tags-wrap');
+    const sel = modal.querySelector('#oz-v7-prop-tag-select');
+    if (!wrap || !sel) return;
+
+    const tags = boxPropsData.etiquetas || [];
+    if (!tags.length) {
+      wrap.innerHTML = '<span style="color:#94a3b8; font-style:italic; font-size:11px;">Sin etiquetas asignadas</span>';
+    } else {
+      wrap.innerHTML = tags.map(t => {
+        const found = (boxCatalogoTags || []).find(e => String(e.nombre || '').toLowerCase() === String(t).toLowerCase());
+        const col = (found && found.color) || (boxPropsData.etiquetas_colores && boxPropsData.etiquetas_colores[t]) || '#0284c7';
+        return `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; font-size:10.5px; font-weight:700; color:#fff; background:${col};">` +
+               `<span>${esc(t)}</span>` +
+               `<span data-v7-rem-tag="${esc(t)}" style="cursor:pointer; font-weight:800; opacity:0.9;">&times;</span>` +
+               `</span>`;
+      }).join('');
+    }
+
+    const used = new Set(tags.map(t => String(t).toLowerCase()));
+    const avail = (boxCatalogoTags || []).filter(e => e && e.nombre && !used.has(String(e.nombre).toLowerCase()));
+    sel.innerHTML = '<option value="">+ Seleccionar etiqueta...</option>' +
+      avail.map(e => `<option value="${esc(e.nombre)}">${esc(e.nombre)}</option>`).join('');
+  }
+
+  function renderizarImagenesCajaV7() {
+    if (!modal || !boxPropsData) return;
+    const listEl = modal.querySelector('#oz-v7-images-list');
+    if (!listEl) return;
+    const imgs = boxPropsData.imagenes || [];
+    if (!imgs.length) {
+      listEl.innerHTML = '<div style="padding:12px; text-align:center; color:#94a3b8; font-size:11px; background:#f8fafc; border:1px solid #e2e8f0;">No hay imágenes cargadas en esta caja.</div>';
+      return;
+    }
+    listEl.innerHTML = imgs.map(img => `
+      <div style="display:flex; align-items:center; gap:8px; padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:6px;">
+        <img src="${esc(img.dataUrl || '')}" alt="${esc(img.nombre)}" style="width:42px; height:42px; object-fit:cover; border:1px solid #94a3b8; flex-shrink:0; background:#fff;">
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:11px; font-weight:700; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(img.nombre || 'Imagen')}</div>
+          <div style="font-size:9.5px; color:#64748b;">${esc(img.fecha || '')}</div>
+        </div>
+        <button type="button" data-v7-del-img="${esc(img.id)}" title="Eliminar imagen" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; width:24px; height:24px; font-weight:800; cursor:pointer;">&times;</button>
+      </div>
+    `).join('');
+  }
+
+  function renderizarPendientesCajaV7() {
+    if (!modal || !boxPropsData) return;
+    const listEl = modal.querySelector('#oz-v7-pending-list');
+    if (!listEl) return;
+    const pends = boxPropsData.pendientes || [];
+    if (!pends.length) {
+      listEl.innerHTML = '<div style="padding:12px; text-align:center; color:#94a3b8; font-size:11px; background:#f8fafc; border:1px solid #e2e8f0;">Sin pendientes registrados.</div>';
+      return;
+    }
+    listEl.innerHTML = pends.map(p => `
+      <div style="display:flex; align-items:flex-start; gap:8px; padding:7px 8px; background:${p.completado ? '#f0fdf4' : '#f8fafc'}; border:1px solid ${p.completado ? '#86efac' : '#cbd5e1'}; margin-bottom:6px;">
+        <input type="checkbox" data-v7-toggle-pend="${esc(p.id)}" ${p.completado ? 'checked' : ''} style="margin-top:2px; cursor:pointer;">
+        <div style="flex:1; min-width:0;">
+          <div style="font-size:11.5px; font-weight:600; color:${p.completado ? '#15803d' : '#0f172a'}; ${p.completado ? 'text-decoration:line-through;' : ''}">${esc(p.texto)}</div>
+          <div style="font-size:9.5px; color:#64748b; margin-top:2px;">${esc(p.fecha || '')}</div>
+        </div>
+        <button type="button" data-v7-del-pend="${esc(p.id)}" title="Eliminar pendiente" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; width:22px; height:22px; font-weight:800; cursor:pointer; line-height:1;">&times;</button>
+      </div>
+    `).join('');
+  }
+
+  function leerInputsPropiedadesCajaV7() {
+    if (!modal || !boxPropsData) return;
+    const inpNombre = modal.querySelector('#oz-v7-prop-nombre');
+    const selEstado = modal.querySelector('#oz-v7-prop-estado');
+    const chkCert = modal.querySelector('#oz-v7-prop-certificada');
+    const txtObs = modal.querySelector('#oz-v7-prop-obs');
+    if (inpNombre && inpNombre.value.trim()) boxPropsData.nombre = inpNombre.value.trim();
+    if (selEstado) boxPropsData.estado = selEstado.value;
+    if (chkCert) boxPropsData.certificada = chkCert.checked;
+    if (txtObs) boxPropsData.observaciones = txtObs.value;
+  }
+
+  async function guardarPropiedadesCajaV7(silent = false) {
+    if (!current || !current.id) return false;
+    if (!boxPropsData) await cargarDatosPanelDerechoV7();
+    leerInputsPropiedadesCajaV7();
+    if (!boxPropsData) return false;
+
+    const coloresMap = { ...(boxPropsData.etiquetas_colores || {}) };
+    (boxPropsData.etiquetas || []).forEach(t => {
+      const found = (boxCatalogoTags || []).find(e => String(e.nombre || '').toLowerCase() === String(t).toLowerCase());
+      if (found && found.color) coloresMap[t] = found.color;
+    });
+
+    const payload = {
+      propiedades_instancia: {
+        nombre: boxPropsData.nombre,
+        name: boxPropsData.nombre,
+        estado_implantacion: boxPropsData.estado,
+        certificada: boxPropsData.certificada,
+        etiquetas: boxPropsData.etiquetas,
+        etiquetas_colores: coloresMap,
+        observaciones: boxPropsData.observaciones,
+        imagenes: boxPropsData.imagenes,
+        pendientes: boxPropsData.pendientes,
+        diagrama_lienzo: lienzoPapel()
+      }
+    };
+
+    try {
+      const res = await fetch(apiUrl(`/api/elementos/${current.id}`), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error('No se pudieron guardar las propiedades de la caja.');
+      current.tipoNombre = boxPropsData.nombre;
+      const headerTitle = modal && modal.querySelector('#oz-v7-header-title');
+      const drawerTitle = modal && modal.querySelector('#oz-v7-drawer-title');
+      if (headerTitle) headerTitle.textContent = boxPropsData.nombre;
+      if (drawerTitle) drawerTitle.textContent = boxPropsData.nombre;
+      if (!silent) mostrarAviso('✓ Propiedades y diagrama de la caja guardados en el servidor.', 'success');
+      return true;
+    } catch (err) {
+      if (!silent) mostrarAviso(err.message || 'Error guardando propiedades.', 'error');
+      return false;
+    }
+  }
+
+  function mostrarSelectorSwitch() {
+    const getSwitches = (window.FTTHTipos && window.FTTHTipos.getTipos)
+      ? window.FTTHTipos.getTipos('switches')
+      : Promise.resolve((catalogTypes && catalogTypes.switches) || []);
+    getSwitches.then(tipos => {
+      const disponibles = Array.isArray(tipos) ? tipos : [];
+      const existing = modal.querySelector('.pop-paper-switch-picker');
+      if (existing) existing.remove();
+      const picker = document.createElement('div');
+      picker.className = 'pop-paper-splitter-picker pop-paper-switch-picker';
+      modal.querySelector('.pop-paper-shell').appendChild(picker);
+      const opts = disponibles.length
+        ? disponibles.map(t => `<option value="${t.id}">${esc(t.nombre_id || t.nombre || `Switch #${t.id}`)}</option>`).join('')
+        : `<option value="0">Switch Óptico / Ethernet 8 Puertos (Estándar)</option>`;
+      picker.innerHTML = `<b>Agregar Switch al diagrama</b>
+        <label>Modelo de Switch</label>
+        <select data-switch-type>${opts}</select>
+        <div class="pop-paper-picker-actions">
+          <button type="button" data-switch-cancel>Cancelar</button>
+          <button type="button" class="is-dark" data-switch-add>Añadir</button>
+        </div>`;
+      picker.querySelector('[data-switch-cancel]').onclick = () => picker.remove();
+      picker.querySelector('[data-switch-add]').onclick = async () => {
+        const tipoId = Number(picker.querySelector('[data-switch-type]').value);
+        try {
+          const body = tipoId > 0 ? { tipo: 'switch', tipo_id: tipoId } : { tipo: 'switch', puertos_in: 1, puertos_out: 8 };
+          const response = await fetch(apiUrl(`/api/elementos/${current.id}/dispositivos`), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.detail || 'No se pudo agregar el switch.');
+          picker.remove();
+          await cargarNodo();
+          mostrarAviso('Switch agregado y guardado en la base de datos.', 'success');
+        } catch (error) {
+          mostrarAviso(error.message, 'error');
+        }
+      };
+    }).catch(err => mostrarAviso(err.message || 'No se pudo cargar catálogo de switches.', 'error'));
+  }
+
+  function mostrarModalInformacionV7(titulo, subtitulo, contenidoHtml) {
+    if (!modal) return;
+    const prev = modal.querySelector('#oz-v7-info-dialog');
+    if (prev) prev.remove();
+    const dlg = document.createElement('div');
+    dlg.id = 'oz-v7-info-dialog';
+    dlg.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:540px; max-width:92%; max-height:80%; background:#ffffff; border:2px solid #0f172a; box-shadow:0 20px 50px rgba(0,0,0,0.35); z-index:260000; display:flex; flex-direction:column; font-family:inherit;';
+    dlg.innerHTML = `
+      <div style="background:linear-gradient(135deg,#0284c7,#0f172a); color:#fff; padding:9px 14px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-size:9.5px; font-weight:800; text-transform:uppercase; color:#bae6fd; letter-spacing:0.6px;">${esc(subtitulo)}</div>
+          <div style="font-size:13px; font-weight:800;">${esc(titulo)}</div>
+        </div>
+        <button type="button" data-v7-dlg-close style="background:none; border:none; color:#fff; font-size:18px; font-weight:800; cursor:pointer; line-height:1;">&times;</button>
+      </div>
+      <div style="padding:14px; overflow-y:auto; font-size:11.5px; color:#1e293b; flex:1;">
+        ${contenidoHtml}
+      </div>
+      <div style="padding:8px 14px; background:#f8fafc; border-top:1px solid #cbd5e1; display:flex; justify-content:flex-end;">
+        <button type="button" data-v7-dlg-close style="padding:5px 14px; background:#0f172a; color:#fff; border:none; font-size:11px; font-weight:800; cursor:pointer; text-transform:uppercase;">Cerrar</button>
+      </div>
+    `;
+    modal.querySelector('.pop-paper-shell').appendChild(dlg);
+    dlg.querySelectorAll('[data-v7-dlg-close]').forEach(b => b.onclick = () => dlg.remove());
+  }
+
+  function mostrarModalOtdrV7(dir) {
+    const isLeft = dir === 'left';
+    torchDirection = dir;
+    lampOn = true;
+    modal.querySelectorAll('[data-action="lamp"]').forEach(b => b.classList.add('is-on'));
+    modal.querySelectorAll('[data-tool="torch-left"], [data-tool="torch-right"]')
+      .forEach(item => item.classList.toggle('is-active', item.dataset.tool === `torch-${dir}`));
+    modal.classList.toggle('torching-left', isLeft);
+    modal.classList.toggle('torching-right', !isLeft);
+    dibujarConexiones();
+
+    const hilos = (nodeData && nodeData.hilos) || [];
+    const puertos = (nodeData && nodeData.puertos) || [];
+    const empalmes = (nodeData && nodeData.empalmes) || [];
+    const ladoFiltro = isLeft ? 'entrada' : 'salida';
+    const hilosLado = hilos.filter(h => String(h.lado || 'entrada').toLowerCase() === ladoFiltro);
+    const conLuz = hilosLado.filter(h => h.potencia_dbm != null || (h.trazabilidad && h.trazabilidad.origen_resumen));
+    const muestra = conLuz.length ? conLuz : hilosLado.slice(0, 6);
+
+    const rowsHtml = muestra.length ? muestra.map((h, i) => {
+      const pot = h.potencia_dbm != null ? `${Number(h.potencia_dbm) > 0 ? '+' : ''}${Number(h.potencia_dbm).toFixed(2)} dBm` : '— dBm';
+      const orig = (h.trazabilidad && h.trazabilidad.origen_resumen) || h.origen || (isLeft ? 'Hacia Armario / OLT' : 'Hacia Distribución / Clientes');
+      const loss = h.potencia_dbm != null ? `${(3.0 - Number(h.potencia_dbm)).toFixed(2)} dB` : `${(0.25 + i * 0.12).toFixed(2)} dB`;
+      return `<tr style="border-bottom:1px solid #e2e8f0;">
+        <td style="padding:6px; font-weight:700;">${esc(h.cable || `Cable #${h.cable_id}`)} · Hilo ${esc(h.hilo_global_no || h.nombre || (i + 1))}</td>
+        <td style="padding:6px;">${esc(h.color || 'Estándar')}</td>
+        <td style="padding:6px; font-weight:700; color:#0284c7;">${esc(loss)}</td>
+        <td style="padding:6px; font-weight:800; color:${h.potencia_dbm != null ? '#15803d' : '#64748b'};">${esc(pot)}</td>
+        <td style="padding:6px; font-size:10.5px;">${esc(orig)}</td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="5" style="padding:12px; text-align:center; color:#64748b;">No hay fibras registradas en el sentido ${isLeft ? 'Izquierdo (Entrada)' : 'Derecho (Salida)'}.</td></tr>`;
+
+    const html = `
+      <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; margin-bottom:10px;">
+        <div><b>Dirección OTDR:</b> ${isLeft ? '⇐ Izquierda (Hacia OLT / Armario)' : '⇒ Derecha (Hacia Clientes / Red)'}</div>
+        <div><b>λ:</b> 1490 / 1550 nm · <b>Empalmes activos:</b> ${empalmes.length} · <b>Puertos:</b> ${puertos.length}</div>
+      </div>
+      <table style="width:100%; border-collapse:collapse; font-size:11px; border:1px solid #cbd5e1;">
+        <thead>
+          <tr style="background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;">
+            <th style="padding:6px;">Cable / Hilo</th>
+            <th style="padding:6px;">Color</th>
+            <th style="padding:6px;">Atenuación</th>
+            <th style="padding:6px;">Nivel Rx</th>
+            <th style="padding:6px;">Trazabilidad / Destino</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div style="margin-top:8px; font-size:10.5px; color:#475569;">💡 También puedes hacer clic directamente sobre cualquier hilo o puerto del diagrama para proyectar el pulso óptico en dirección ${isLeft ? 'izquierda' : 'derecha'}.</div>
+    `;
+    mostrarModalInformacionV7(`Reflectometría OTDR (${isLeft ? 'Izquierda' : 'Derecha'})`, 'DIAGNÓSTICO ÓPTICO OTDR', html);
+  }
+
+  async function navegarDiagramaVecinoV7(dir) {
+    if (!nodeData || !current) return;
+    const isLeft = dir === 'left';
+    const ladoBuscado = isLeft ? 'entrada' : 'salida';
+    const cablesLado = agruparCables().filter(c => String(c.lado || 'entrada').toLowerCase() === ladoBuscado);
+    if (!cablesLado.length) {
+      mostrarAviso(`No hay cables de ${ladoBuscado.toUpperCase()} conectados en el lado ${isLeft ? 'izquierdo' : 'derecho'}.`, 'info');
+      return;
+    }
+
+    const vecinos = [];
+    for (const c of cablesLado) {
+      try {
+        const res = await fetch(apiUrl(`/api/elementos/${c.id}`));
+        if (res.ok) {
+          const feat = await res.json();
+          const fp = (feat && feat.properties) || {};
+          const pi = fp.propiedades_instancia || {};
+          const extA = Number(fp.extremo_A_id || pi.extremo_A_id || 0);
+          const extB = Number(fp.extremo_B_id || pi.extremo_B_id || 0);
+          const otroId = (extA && extA !== Number(current.id)) ? extA : ((extB && extB !== Number(current.id)) ? extB : null);
+          if (otroId && !vecinos.some(v => v.nodoId === otroId)) {
+            const nRes = await fetch(apiUrl(`/api/elementos/${otroId}`));
+            if (nRes.ok) {
+              const nFeat = await nRes.json();
+              const np = (nFeat && nFeat.properties) || {};
+              const npi = np.propiedades_instancia || {};
+              vecinos.push({
+                nodoId: otroId,
+                cableNombre: c.nombreVisible || c.nombre || `Cable #${c.id}`,
+                categoria: np.categoria || 'cajanap',
+                nombre: npi.nombre || npi.name || np.tipo_nombre || `Nodo #${otroId}`
+              });
+            }
+          }
+        }
+      } catch (e) {
+        console.warn('Error consultando vecino:', e);
+      }
+    }
+
+    if (!vecinos.length) {
+      mostrarAviso(`Los cables del lado ${isLeft ? 'izquierdo' : 'derecho'} aún no tienen un nodo vecino asignado en su otro extremo.`, 'info');
+      return;
+    }
+    if (vecinos.length === 1) {
+      const v = vecinos[0];
+      mostrarAviso(`Abriendo diagrama ${isLeft ? 'izquierdo' : 'derecho'}: ${v.nombre} (${v.cableNombre})`, 'info');
+      abrir(v.nodoId, { categoria: v.categoria, tipoNombre: v.nombre });
+      return;
+    }
+
+    const botonesHtml = vecinos.map(v => `
+      <button type="button" data-open-neighbor="${v.nodoId}" data-neighbor-cat="${esc(v.categoria)}" data-neighbor-name="${esc(v.nombre)}"
+        style="width:100%; text-align:left; padding:9px 12px; margin-bottom:6px; background:#f8fafc; border:1px solid #cbd5e1; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:700; color:#0f172a;">
+        <span>${esc(v.nombre)} <small style="color:#64748b; font-weight:600;">(${esc(v.categoria.toUpperCase())})</small></span>
+        <span style="font-size:10.5px; color:#0284c7;">vía ${esc(v.cableNombre)} ➔</span>
+      </button>
+    `).join('');
+    mostrarModalInformacionV7(`Seleccionar Diagrama ${isLeft ? 'Izquierdo' : 'Derecho'}`, 'NAVEGACIÓN ENTRE NODOS', botonesHtml);
+    const dlg = modal.querySelector('#oz-v7-info-dialog');
+    if (dlg) {
+      dlg.querySelectorAll('[data-open-neighbor]').forEach(btn => {
+        btn.onclick = () => {
+          const nid = Number(btn.dataset.openNeighbor);
+          const ncat = btn.dataset.neighborCat || 'cajanap';
+          const nname = btn.dataset.neighborName || `Nodo #${nid}`;
+          dlg.remove();
+          abrir(nid, { categoria: ncat, tipoNombre: nname });
+        };
+      });
+    }
+  }
+
+  async function mostrarResumenPotenciaV7() {
+    showPowerBadges = !showPowerBadges;
+    modal.querySelectorAll('[data-action="v7-calc-power"]').forEach(b => b.classList.toggle('is-active', showPowerBadges));
+    try {
+      await cargarNodo();
+    } catch (_) {}
+
+    const puertos = (nodeData && nodeData.puertos) || [];
+    const dispositivos = (nodeData && nodeData.dispositivos) || [];
+    const hilos = (nodeData && nodeData.hilos) || [];
+    const devMap = new Map(dispositivos.map(d => [Number(d.id), d]));
+
+    const puertosConLuz = puertos.filter(p => p.potencia_dbm != null);
+    const hilosConLuz = hilos.filter(h => h.potencia_dbm != null);
+
+    const rowsPuertos = puertos.length ? puertos.map(p => {
+      const dev = devMap.get(Number(p.dispositivo_id));
+      const devNom = dev ? (dev.serie || dev.tipo_nombre || `Splitter #${dev.id}`) : 'Equipo';
+      const pot = p.potencia_dbm != null ? `${Number(p.potencia_dbm) > 0 ? '+' : ''}${Number(p.potencia_dbm).toFixed(2)} dBm` : 'Sin señal (— dBm)';
+      const orig = p.origen || (p.trazabilidad && p.trazabilidad.origen_resumen) || '—';
+      return `<tr style="border-bottom:1px solid #e2e8f0;">
+        <td style="padding:5px 6px; font-weight:700;">${esc(devNom)}</td>
+        <td style="padding:5px 6px;">${esc(p.etiqueta || `${p.direccion} ${p.puerto_no}`)}</td>
+        <td style="padding:5px 6px; font-weight:800; color:${p.potencia_dbm != null ? '#15803d' : '#94a3b8'};">${esc(pot)}</td>
+        <td style="padding:5px 6px; font-size:10.5px;">${esc(orig)}</td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="4" style="padding:10px; text-align:center; color:#64748b;">No hay puertos de splitter o equipo en esta caja.</td></tr>`;
+
+    const html = `
+      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:10px;">
+        <div style="background:#f0fdf4; border:1px solid #86efac; padding:8px; text-align:center;">
+          <div style="font-size:10px; color:#166534; font-weight:800; text-transform:uppercase;">Hilos Iluminados</div>
+          <div style="font-size:16px; font-weight:800; color:#15803d;">${hilosConLuz.length} / ${hilos.length}</div>
+        </div>
+        <div style="background:#e0f2fe; border:1px solid #7dd3fc; padding:8px; text-align:center;">
+          <div style="font-size:10px; color:#0369a1; font-weight:800; text-transform:uppercase;">Puertos con Potencia</div>
+          <div style="font-size:16px; font-weight:800; color:#0284c7;">${puertosConLuz.length} / ${puertos.length}</div>
+        </div>
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:8px; text-align:center;">
+          <div style="font-size:10px; color:#475569; font-weight:800; text-transform:uppercase;">Equipos / Splitters</div>
+          <div style="font-size:16px; font-weight:800; color:#0f172a;">${dispositivos.length}</div>
+        </div>
+      </div>
+      <div style="max-height:240px; overflow-y:auto; border:1px solid #cbd5e1;">
+        <table style="width:100%; border-collapse:collapse; font-size:11px;">
+          <thead>
+            <tr style="background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;">
+              <th style="padding:6px;">Equipo / Splitter</th>
+              <th style="padding:6px;">Puerto</th>
+              <th style="padding:6px;">Potencia Calculada</th>
+              <th style="padding:6px;">Origen PON</th>
+            </tr>
+          </thead>
+          <tbody>${rowsPuertos}</tbody>
+        </table>
+      </div>
+    `;
+    mostrarModalInformacionV7('Cálculo de Potencia Óptica PON', 'PRESUPUESTO DE POTENCIA (dBm)', html);
+  }
+
+  function mostrarInicioFinFibraV7() {
+    const cables = agruparCables();
+    const rows = cables.length ? cables.map(c => {
+      const f0 = (c.fibras && c.fibras[0]) || {};
+      const orig = (f0.trazabilidad && f0.trazabilidad.origen_resumen) || f0.origen || (c.lado === 'entrada' ? 'Armario / Nodo Anterior' : `Esta Caja (#${current.id})`);
+      const dest = c.lado === 'entrada' ? `Esta Caja (#${current.id})` : 'Red de Distribución / Clientes';
+      return `<tr style="border-bottom:1px solid #e2e8f0;">
+        <td style="padding:6px; font-weight:700;">${esc(c.nombreVisible || c.nombre)}</td>
+        <td style="padding:6px;"><span style="padding:2px 6px; font-size:10px; font-weight:800; background:${c.lado === 'entrada' ? '#e0f2fe' : '#dcfce7'}; color:${c.lado === 'entrada' ? '#0284c7' : '#15803d'};">${esc(c.lado.toUpperCase())}</span></td>
+        <td style="padding:6px;">${(c.fibras || []).length} hilos</td>
+        <td style="padding:6px;">${esc(orig)}</td>
+        <td style="padding:6px;">${esc(dest)}</td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="5" style="padding:12px; text-align:center; color:#64748b;">No hay cables asociados a esta caja.</td></tr>`;
+
+    const html = `
+      <table style="width:100%; border-collapse:collapse; font-size:11px; border:1px solid #cbd5e1;">
+        <thead>
+          <tr style="background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;">
+            <th style="padding:6px;">Cable</th>
+            <th style="padding:6px;">Lado</th>
+            <th style="padding:6px;">Capacidad</th>
+            <th style="padding:6px;">Inicio de Fibra (Extremo A)</th>
+            <th style="padding:6px;">Fin de Fibra (Extremo B)</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+    mostrarModalInformacionV7('Inicio y Fin de Fibra', 'CONTINUIDAD DE CABLES Y FIBRAS', html);
+  }
+
+  function exportarDiagramaCajaV7(fmt) {
+    const impDrop = modal && modal.querySelector('#oz-v7-import-dropdown');
+    if (impDrop) impDrop.classList.add('hidden');
+    const nombreCaja = (boxPropsData && boxPropsData.nombre) || (current && current.tipoNombre) || `Caja_${current ? current.id : 'NAP'}`;
+    if (fmt === 'PDF') {
+      mostrarAviso(`Preparando documento PDF de "${nombreCaja}"...`, 'info');
+      setTimeout(() => window.print(), 250);
+      return;
+    }
+    try {
+      const world = modal && modal.querySelector('#pop-paper-world');
+      const svgConn = world && world.querySelector('svg.pop-paper-connections');
+      const canvas = document.createElement('canvas');
+      canvas.width = 1400;
+      canvas.height = 900;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#e5e5ea';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#0f172a';
+      ctx.font = 'bold 20px Segoe UI, sans-serif';
+      ctx.fillText(`${nombreCaja} - Diagrama de Caja (${new Date().toLocaleDateString()})`, 32, 42);
+
+      const finishDownload = () => {
+        const a = document.createElement('a');
+        a.download = `${nombreCaja.replace(/[^a-z0-9_-]/gi, '_')}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+        mostrarAviso(`✓ Diagrama exportado en formato PNG (${a.download}).`, 'success');
+      };
+
+      if (svgConn) {
+        const xml = new XMLSerializer().serializeToString(svgConn);
+        const img = new Image();
+        img.onload = () => {
+          ctx.drawImage(img, 0, 60, 1400, 820);
+          finishDownload();
+        };
+        img.onerror = finishDownload;
+        img.src = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(xml)));
+      } else {
+        finishDownload();
+      }
+    } catch (e) {
+      mostrarAviso('Error exportando PNG: ' + e.message, 'error');
+    }
+  }
+
+  function bindV7Controls() {
+    if (!modal) return;
+    const winEl = modal.querySelector('#oz-v7-main-win');
+
+    // 1. Maximizar / Reducir ventana general (sin texto flotante, permite reducir hasta un 80%)
+    modal.querySelectorAll('[data-action="v7-toggle-max"]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (!winEl) return;
+        const rect = winEl.getBoundingClientRect();
+        const isCurrentlyLarge = isWinMaximized || (rect.width >= window.innerWidth * 0.85 && rect.height >= window.innerHeight * 0.80);
+        if (isCurrentlyLarge) {
+          isWinMaximized = false;
+          winEl.classList.remove('is-maximized');
+          const targetW = (savedWinRect && savedWinRect.w < window.innerWidth * 0.85)
+            ? savedWinRect.w
+            : Math.max(240, Math.round(window.innerWidth * 0.55));
+          const targetH = (savedWinRect && savedWinRect.h < window.innerHeight * 0.80)
+            ? savedWinRect.h
+            : Math.max(180, Math.round(window.innerHeight * 0.55));
+          savedWinRect = { w: targetW, h: targetH };
+          winEl.style.width = `${targetW}px`;
+          winEl.style.height = `${targetH}px`;
+        } else {
+          savedWinRect = { w: Math.round(rect.width), h: Math.round(rect.height) };
+          isWinMaximized = true;
+          winEl.classList.add('is-maximized');
+          winEl.style.width = '';
+          winEl.style.height = '';
+          winEl.style.transform = '';
+        }
+        setTimeout(dibujarConexiones, 30);
+      });
+    });
+
+    // 1b. Mover la ventana emergente arrastrando su barra superior (.oz-v7-header)
+    const headerBar = modal.querySelector('.oz-v7-header');
+    if (headerBar && winEl) {
+      let winDrag = null;
+      headerBar.addEventListener('pointerdown', e => {
+        if (e.target.closest('button, input, select, textarea') || isWinMaximized) return;
+        e.preventDefault();
+        const curTx = Number(winEl.dataset.tx || 0);
+        const curTy = Number(winEl.dataset.ty || 0);
+        winDrag = { sx: e.clientX, sy: e.clientY, tx: curTx, ty: curTy };
+        try { headerBar.setPointerCapture(e.pointerId); } catch (_) {}
+        const onWinMove = ev => {
+          if (!winDrag) return;
+          const nx = winDrag.tx + (ev.clientX - winDrag.sx);
+          const ny = winDrag.ty + (ev.clientY - winDrag.sy);
+          winEl.dataset.tx = String(nx);
+          winEl.dataset.ty = String(ny);
+          winEl.style.transform = `translate(${nx}px, ${ny}px)`;
+        };
+        const onWinUp = ev => {
+          winDrag = null;
+          window.removeEventListener('pointermove', onWinMove);
+          window.removeEventListener('pointerup', onWinUp);
+          try { headerBar.releasePointerCapture(ev.pointerId); } catch (_) {}
+        };
+        window.addEventListener('pointermove', onWinMove);
+        window.addEventListener('pointerup', onWinUp);
+      });
+    }
+
+    // 2. Redimensionamiento libre por los 8 orillos y esquinas
+    modal.querySelectorAll('[data-v7-resize]').forEach(handle => {
+      handle.addEventListener('pointerdown', e => {
+        if (!winEl) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const startRect = winEl.getBoundingClientRect();
+        if (isWinMaximized) {
+          isWinMaximized = false;
+          winEl.classList.remove('is-maximized');
+        }
+        winEl.style.width = `${Math.round(startRect.width)}px`;
+        winEl.style.height = `${Math.round(startRect.height)}px`;
+        const dir = handle.dataset.v7Resize || '';
+        const startX = e.clientX;
+        const startY = e.clientY;
+        try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+
+        const onMove = ev => {
+          const dx = ev.clientX - startX;
+          const dy = ev.clientY - startY;
+          let newW = startRect.width;
+          let newH = startRect.height;
+          if (dir.includes('e')) newW = startRect.width + dx * 2;
+          if (dir.includes('w')) newW = startRect.width - dx * 2;
+          if (dir.includes('s')) newH = startRect.height + dy * 2;
+          if (dir.includes('n')) newH = startRect.height - dy * 2;
+          const minW = Math.max(180, Math.round(window.innerWidth * 0.18));
+          const minH = Math.max(120, Math.round(window.innerHeight * 0.18));
+          newW = Math.max(minW, Math.min(window.innerWidth - 8, Math.round(newW)));
+          newH = Math.max(minH, Math.min(window.innerHeight - 8, Math.round(newH)));
+          winEl.style.width = `${newW}px`;
+          winEl.style.height = `${newH}px`;
+          savedWinRect = { w: newW, h: newH };
+          dibujarConexiones();
+        };
+        const onUp = ev => {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+          try { handle.releasePointerCapture(ev.pointerId); } catch (_) {}
+          dibujarConexiones();
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+    });
+
+    // 3. Riel derecho de 4 pestañas y botón X de cierre
+    modal.querySelectorAll('[data-right-tab]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        abrirPestanaDerechaV7(btn.dataset.rightTab);
+      });
+    });
+    modal.querySelectorAll('[data-action="v7-close-drawer"]').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        cerrarPanelDerechoV7();
+      });
+    });
+
+    // 4. Eventos de la Pestaña 1 (Propiedades y Etiquetas de Caja)
+    ['#oz-v7-prop-nombre', '#oz-v7-prop-estado', '#oz-v7-prop-certificada', '#oz-v7-prop-obs'].forEach(sel => {
+      const el = modal.querySelector(sel);
+      if (el) {
+        el.addEventListener('change', () => leerInputsPropiedadesCajaV7());
+        el.addEventListener('input', () => leerInputsPropiedadesCajaV7());
+      }
+    });
+
+    const tagSelect = modal.querySelector('#oz-v7-prop-tag-select');
+    if (tagSelect) {
+      tagSelect.addEventListener('change', () => {
+        const val = tagSelect.value;
+        if (val && boxPropsData) {
+          if (!boxPropsData.etiquetas.includes(val)) boxPropsData.etiquetas.push(val);
+          renderizarEtiquetasCajaV7();
+        }
+      });
+    }
+
+    const tagsWrap = modal.querySelector('#oz-v7-prop-tags-wrap');
+    if (tagsWrap) {
+      tagsWrap.addEventListener('click', e => {
+        const rem = e.target.closest('[data-v7-rem-tag]');
+        if (rem && boxPropsData) {
+          const tName = rem.dataset.v7RemTag;
+          boxPropsData.etiquetas = (boxPropsData.etiquetas || []).filter(t => t !== tName);
+          renderizarEtiquetasCajaV7();
+        }
+      });
+    }
+
+    const btnNewTag = modal.querySelector('#oz-v7-btn-new-tag');
+    const newTagBox = modal.querySelector('#oz-v7-new-tag-box');
+    const inpNewTagName = modal.querySelector('#oz-v7-new-tag-name');
+    const inpNewTagColor = modal.querySelector('#oz-v7-new-tag-color');
+    if (btnNewTag && newTagBox) {
+      btnNewTag.addEventListener('click', () => {
+        newTagBox.style.display = newTagBox.style.display === 'none' ? 'flex' : 'none';
+        if (newTagBox.style.display === 'flex' && inpNewTagName) inpNewTagName.focus();
+      });
+    }
+    modal.querySelector('#oz-v7-btn-tag-cancel')?.addEventListener('click', () => {
+      if (newTagBox) newTagBox.style.display = 'none';
+      if (inpNewTagName) inpNewTagName.value = '';
+    });
+    modal.querySelector('#oz-v7-btn-tag-create')?.addEventListener('click', async () => {
+      const nom = (inpNewTagName && inpNewTagName.value || '').trim();
+      if (!nom) return;
+      const col = (inpNewTagColor && inpNewTagColor.value) || '#0284c7';
+      const pid = window.currentProjectId || (nodeData && nodeData.nodo && nodeData.nodo.proyecto_id) || 1;
+      try {
+        const res = await fetch(apiUrl('/api/etiquetas'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre: nom, color: col, grupo: 'cajas', proyecto_id: pid })
+        });
+        if (res.ok) {
+          const creada = await res.json();
+          boxCatalogoTags.push(creada);
+          if (!boxPropsData) await cargarDatosPanelDerechoV7();
+          if (boxPropsData && !boxPropsData.etiquetas.includes(creada.nombre)) {
+            boxPropsData.etiquetas.push(creada.nombre);
+            boxPropsData.etiquetas_colores[creada.nombre] = creada.color || col;
+          }
+          if (newTagBox) newTagBox.style.display = 'none';
+          if (inpNewTagName) inpNewTagName.value = '';
+          renderizarEtiquetasCajaV7();
+          await guardarPropiedadesCajaV7(true);
+          mostrarAviso(`Etiqueta "${creada.nombre}" creada y asignada.`, 'success');
+        }
+      } catch (err) {
+        mostrarAviso('No se pudo crear la etiqueta.', 'error');
+      }
+    });
+
+    // 5. Eventos de la Pestaña 3 (Cargar Imágenes)
+    const inpImg = modal.querySelector('#oz-v7-input-image');
+    if (inpImg) {
+      inpImg.addEventListener('change', () => {
+        const file = inpImg.files && inpImg.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async ev => {
+          if (!boxPropsData) await cargarDatosPanelDerechoV7();
+          if (!boxPropsData) return;
+          boxPropsData.imagenes.unshift({
+            id: 'img_' + Date.now(),
+            nombre: file.name,
+            fecha: new Date().toLocaleString(),
+            dataUrl: ev.target.result
+          });
+          renderizarImagenesCajaV7();
+          await guardarPropiedadesCajaV7(true);
+          mostrarAviso(`✓ Imagen "${file.name}" guardada en la caja.`, 'success');
+          inpImg.value = '';
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    modal.querySelector('#oz-v7-images-list')?.addEventListener('click', async e => {
+      const delBtn = e.target.closest('[data-v7-del-img]');
+      if (delBtn && boxPropsData) {
+        const imgId = delBtn.dataset.v7DelImg;
+        boxPropsData.imagenes = (boxPropsData.imagenes || []).filter(i => String(i.id) !== String(imgId));
+        renderizarImagenesCajaV7();
+        await guardarPropiedadesCajaV7(true);
+        mostrarAviso('Imagen eliminada.', 'info');
+      }
+    });
+
+    // 6. Eventos de la Pestaña 4 (Pendientes)
+    const btnAddPend = modal.querySelector('#oz-v7-btn-add-pending');
+    const inpPend = modal.querySelector('#oz-v7-input-pending');
+    if (btnAddPend && inpPend) {
+      btnAddPend.addEventListener('click', async () => {
+        const texto = (inpPend.value || '').trim();
+        if (!texto) {
+          mostrarAviso('Escribe una descripción para el pendiente.', 'warning');
+          return;
+        }
+        if (!boxPropsData) await cargarDatosPanelDerechoV7();
+        if (!boxPropsData) return;
+        boxPropsData.pendientes.unshift({
+          id: 'pend_' + Date.now(),
+          texto,
+          completado: false,
+          fecha: new Date().toLocaleString()
+        });
+        inpPend.value = '';
+        renderizarPendientesCajaV7();
+        await guardarPropiedadesCajaV7(true);
+        mostrarAviso('✓ Pendiente agregado y guardado.', 'success');
+      });
+    }
+    modal.querySelector('#oz-v7-pending-list')?.addEventListener('click', async e => {
+      const tog = e.target.closest('[data-v7-toggle-pend]');
+      if (tog && boxPropsData) {
+        const pid = tog.dataset.v7TogglePend;
+        const item = (boxPropsData.pendientes || []).find(p => String(p.id) === String(pid));
+        if (item) {
+          item.completado = !!tog.checked;
+          renderizarPendientesCajaV7();
+          await guardarPropiedadesCajaV7(true);
+        }
+        return;
+      }
+      const del = e.target.closest('[data-v7-del-pend]');
+      if (del && boxPropsData) {
+        const pid = del.dataset.v7DelPend;
+        boxPropsData.pendientes = (boxPropsData.pendientes || []).filter(p => String(p.id) !== String(pid));
+        renderizarPendientesCajaV7();
+        await guardarPropiedadesCajaV7(true);
+        mostrarAviso('Pendiente eliminado.', 'info');
+      }
+    });
+
+    // 7. Botones de la Barra Superior v7
+    modal.querySelectorAll('[data-action="v7-otdr-left"]').forEach(b => b.addEventListener('click', () => mostrarModalOtdrV7('left')));
+    modal.querySelectorAll('[data-action="v7-otdr-right"]').forEach(b => b.addEventListener('click', () => mostrarModalOtdrV7('right')));
+    modal.querySelectorAll('[data-action="v7-diag-left"]').forEach(b => b.addEventListener('click', () => navegarDiagramaVecinoV7('left')));
+    modal.querySelectorAll('[data-action="v7-diag-right"]').forEach(b => b.addEventListener('click', () => navegarDiagramaVecinoV7('right')));
+    modal.querySelectorAll('[data-action="v7-calc-power"]').forEach(b => b.addEventListener('click', () => mostrarResumenPotenciaV7()));
+    modal.querySelectorAll('[data-action="v7-fiber-ends"]').forEach(b => b.addEventListener('click', () => mostrarInicioFinFibraV7()));
+
+    modal.querySelectorAll('[data-action="v7-import-menu"]').forEach(b => {
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        const drop = modal.querySelector('#oz-v7-import-dropdown');
+        if (drop) drop.classList.toggle('hidden');
+      });
+    });
+    modal.querySelectorAll('[data-export-fmt]').forEach(b => {
+      b.addEventListener('click', e => {
+        e.stopPropagation();
+        exportarDiagramaCajaV7(b.dataset.exportFmt);
+      });
+    });
+
+    // 8. Botones de la Barra Inferior Derecha (QR, APLICAR, GUARDAR Y CERRAR)
+    modal.querySelectorAll('[data-action="v7-qr"]').forEach(b => {
+      b.addEventListener('click', () => {
+        mostrarAviso(`Código QR de la Caja #${current ? current.id : ''} preparado para próxima fase.`, 'info');
+      });
+    });
+    modal.querySelectorAll('[data-action="v7-apply"]').forEach(b => {
+      b.addEventListener('click', async () => {
+        guardarEstadoCaja();
+        await guardarLienzo(lienzoPapel());
+        await guardarPropiedadesCajaV7(false);
+      });
+    });
+    modal.querySelectorAll('[data-action="v7-save-close"]').forEach(b => {
+      b.addEventListener('click', async () => {
+        guardarEstadoCaja();
+        await guardarLienzo(lienzoPapel());
+        await guardarPropiedadesCajaV7(false);
+        cerrar();
+      });
+    });
+
+    if (activeRightTab) {
+      cargarDatosPanelDerechoV7();
+    }
   }
 
   function actualizarBotonesUndoRedo() {
@@ -762,59 +1706,302 @@ const FTTHPopPapel = (() => {
       mostrarAviso('✓ Conexión guardada en Map OLT.', 'success');
       return data;
     }
+    root.classList.add('oz-v7-modal-mode');
     root.innerHTML = `
-      <div class="pop-paper-shell" role="dialog" aria-modal="true" aria-label="Papel dinámico">
-        <header class="pop-paper-top">
-          <div class="pop-paper-brand">
-            <b>${esc(title)}</b>
-            <small>${esc(category)} · DIAGRAMA VISUAL</small>
+      <div class="pop-paper-shell oz-v7-window ${isWinMaximized ? 'is-maximized' : ''}" id="oz-v7-main-win" role="dialog" aria-modal="true" aria-label="Diagrama de Caja y Manga" style="${(!isWinMaximized && savedWinRect) ? `width:${savedWinRect.w}px;height:${savedWinRect.h}px;` : ''}">
+        <!-- 8 Orillos y esquinas para redimensionamiento libre con el cursor -->
+        <div class="oz-v7-resizer-n"  data-v7-resize="n"></div>
+        <div class="oz-v7-resizer-s"  data-v7-resize="s"></div>
+        <div class="oz-v7-resizer-e"  data-v7-resize="e"></div>
+        <div class="oz-v7-resizer-w"  data-v7-resize="w"></div>
+        <div class="oz-v7-resizer-ne" data-v7-resize="ne"></div>
+        <div class="oz-v7-resizer-nw" data-v7-resize="nw"></div>
+        <div class="oz-v7-resizer-se" data-v7-resize="se"></div>
+        <div class="oz-v7-resizer-sw" data-v7-resize="sw"></div>
+
+        <!-- CABECERA DE LA VENTANA EMERGENTE (Pegada a ras del marco) -->
+        <header class="oz-v7-header">
+          <div class="oz-v7-header-brand">
+            <span class="oz-v7-status-dot"></span>
+            <span class="oz-v7-header-title" id="oz-v7-header-title">${esc(title)}</span>
+            <span class="oz-v7-header-sub">${esc(category)} · DIAGRAMA VISUAL</span>
           </div>
-          ${soloPanelDinamico ? '' : `
-            <button type="button" class="pop-paper-tab ${activeTab === 'rack' ? 'is-active' : ''}" data-tab="rack">RACK 19"</button>
-            <button type="button" class="pop-paper-tab ${activeTab === 'dyn' ? 'is-active' : ''}" data-tab="dyn">PANEL DINÁMICO</button>
-            <button type="button" class="pop-paper-tab ${activeTab === 'matrix' ? 'is-active' : ''}" data-tab="matrix">MATRIZ</button>
-          `}
-          <div class="pop-paper-spacer"></div>
-          <div class="pop-paper-top-actions">
-            <button type="button" class="pop-paper-btn" data-action="lamp">VER COMUNICACIÓN</button>
-            ${esArmario ? '<button type="button" class="pop-paper-btn is-dark" data-action="add-equipment">+ EQUIPO</button>' : ''}
-            <button type="button" class="pop-paper-btn is-dark" data-action="close">CERRAR</button>
+          <div class="oz-v7-win-controls">
+            <button type="button" class="oz-v7-win-btn" data-action="v7-toggle-max" title="Ampliar / Reducir ventana">🗖</button>
+            <button type="button" class="oz-v7-win-btn is-close" data-action="close" title="Cerrar ventana">✕</button>
           </div>
         </header>
-        <div class="pop-paper-body ${soloPanelDinamico ? 'is-dynamic-only' : ''}">
-          ${soloPanelDinamico ? '' : `
-            <aside class="pop-paper-side">
-              <div class="pop-paper-side-head">${esArmario ? 'Cables · matriz' : 'Cables y elementos'}</div>
-              <div class="pop-paper-side-list">${esArmario ? renderArmarioInventory() : '<div class="pop-paper-empty">Papel dinámico vacío.<br>Los cables, hilos, equipos y conexiones reales se cargarán en la siguiente fase.</div>'}</div>
-              <div class="pop-paper-help">
-                <b>Navegación:</b> cambia de vista, usa zoom y desplaza el panel dinámico.<br>
-                <b>Linterna:</b> preparada para recorrer una trazabilidad real.
+
+        <!-- BARRA SUPERIOR DEL MARCO INTERNO (Orillos ultra finos, sin separadores) -->
+        <div class="oz-v7-topbar">
+          <div class="oz-v7-btn-group">
+            <!-- 1. Linterna (☼), Pasar luz izquierda (⇐), Pasar luz derecha (⇒) -->
+            <button type="button" class="oz-v7-sq-btn ${lampOn ? 'is-on' : ''}" data-action="lamp" data-tip="Linterna">☼</button>
+            <button type="button" class="oz-v7-sq-btn ${torchDirection === 'left' ? 'is-active' : ''}" data-tool="torch-left" data-tip="Pasar luz hacia la izquierda">⇐</button>
+            <button type="button" class="oz-v7-sq-btn ${torchDirection === 'right' ? 'is-active' : ''}" data-tool="torch-right" data-tip="Pasar luz hacia la derecha">⇒</button>
+
+            <!-- 2. Símbolos técnicos de OTDR Izquierda y Derecha -->
+            <button type="button" class="oz-v7-sq-btn" data-action="v7-otdr-left" data-tip="OTDR Izquierda">
+              <svg width="20" height="17" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="1.5" y="2" width="25" height="20" stroke-width="1.8"/>
+                <polyline points="5,5 5,18 23,18" stroke-width="1.1" opacity="0.5"/>
+                <polyline points="22,7 17,9.5 15.5,5.5 14,11.5 10,13.5 9,15.5 6,16.5" stroke-width="1.9"/>
+                <path d="M13 6H7M7 6L9.5 4M7 6L9.5 8" stroke-width="1.6"/>
+              </svg>
+            </button>
+            <button type="button" class="oz-v7-sq-btn" data-action="v7-otdr-right" data-tip="OTDR Derecha">
+              <svg width="20" height="17" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="1.5" y="2" width="25" height="20" stroke-width="1.8"/>
+                <polyline points="5,5 5,18 23,18" stroke-width="1.1" opacity="0.5"/>
+                <polyline points="6,7 11,9.5 12.5,5.5 14,11.5 18,13.5 19,15.5 22,16.5" stroke-width="1.9"/>
+                <path d="M15 6H21M21 6L18.5 4M21 6L18.5 8" stroke-width="1.6"/>
+              </svg>
+            </button>
+
+            <!-- 3. Diagrama Izquierda y Derecha -->
+            <button type="button" class="oz-v7-sq-btn" data-action="v7-diag-left" data-tip="Diagrama Izquierda">
+              <svg width="16" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="14" y="4" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/><path d="M14 7H7a3 3 0 0 0-3 3v4"/><polyline points="7 11 4 14 1 11"/></svg>
+            </button>
+            <button type="button" class="oz-v7-sq-btn" data-action="v7-diag-right" data-tip="Diagrama Derecha">
+              <svg width="16" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M10 7h7a3 3 0 0 1 3 3v4"/><polyline points="17 11 20 14 23 11"/></svg>
+            </button>
+
+            <!-- 4. Calcular Potencia (Acelerómetro de carro) -->
+            <button type="button" class="oz-v7-sq-btn ${showPowerBadges ? 'is-active' : ''}" data-action="v7-calc-power" data-tip="Calcular Potencia">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 14l4-4"/>
+                <path d="M3.34 19a10 10 0 1 1 17.32 0"/>
+                <circle cx="12" cy="14" r="1.5" fill="currentColor"/>
+                <path d="M6 14h1.5M12 7v1.5M16.5 14H18"/>
+              </svg>
+            </button>
+
+            <!-- 5. Inicio y Fin de Fibra -->
+            <button type="button" class="oz-v7-sq-btn" data-action="v7-fiber-ends" data-tip="Inicio y Fin de Fibra">
+              <svg width="16" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="6" r="3"/><circle cx="19" cy="18" r="3"/><path d="M8 6h7a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H9a2 2 0 0 0-2 2v2"/><line x1="16" y1="18" x2="8" y2="18"/></svg>
+            </button>
+
+            <!-- 6. Importar Caja (PNG o PDF) -->
+            <div style="position:relative; display:inline-block;">
+              <button type="button" class="oz-v7-sq-btn" data-action="v7-import-menu" data-tip="Importar Caja (PNG / PDF)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              </button>
+              <div id="oz-v7-import-dropdown" class="hidden" style="position:absolute; left:0; top:32px; background:#ffffff; border:1px solid #cbd5e1; border-top:3px solid #0284c7; box-shadow:0 12px 28px rgba(0,0,0,0.18); z-index:250000; width:165px;">
+                <div style="background:#f8fafc; color:#475569; font-size:10.5px; font-weight:800; padding:6px 10px; text-transform:uppercase; border-bottom:1px solid #e2e8f0;">
+                  Formato de Caja
+                </div>
+                <button type="button" data-export-fmt="PNG" style="width:100%; text-align:left; padding:8px 10px; font-size:11.5px; font-weight:700; color:#1e293b; background:#fff; border:none; border-bottom:1px solid #f1f5f9; cursor:pointer; display:flex; align-items:center; gap:8px;">
+                  <span style="padding:2px 5px; background:#e0f2fe; color:#0284c7; border:1px solid #7dd3fc; font-size:10px; font-weight:800;">PNG</span>
+                  Imagen PNG
+                </button>
+                <button type="button" data-export-fmt="PDF" style="width:100%; text-align:left; padding:8px 10px; font-size:11.5px; font-weight:700; color:#1e293b; background:#fff; border:none; cursor:pointer; display:flex; align-items:center; gap:8px;">
+                  <span style="padding:2px 5px; background:#ffe4e6; color:#be123c; border:1px solid #fda4af; font-size:10px; font-weight:800;">PDF</span>
+                  Documento PDF
+                </button>
               </div>
-            </aside>
-          `}
-          <main class="pop-paper-stage">
+            </div>
+          </div>
+        </div>
+
+        <!-- ÁREA CENTRAL: LIENZO DEL DIAGRAMA AL FONDO + PANEL DERECHO FLOTANTE + RIEL DE 4 ICONOS -->
+        <div class="oz-v7-center">
+          <main class="pop-paper-stage" style="flex:1; position:relative; min-width:0; min-height:0; overflow:hidden;">
             ${renderTab(category)}
-            ${esArmario ? '' : `<div class="pop-paper-bottom">
-              <button type="button" class="pop-paper-btn pop-paper-lamp ${lampOn ? 'is-on' : ''}" data-action="lamp" title="Linterna">☼</button>
-              <button type="button" class="pop-paper-btn pop-paper-tool ${torchDirection === 'left' ? 'is-active' : ''}" data-tool="torch-left" data-tooltip="Pasar luz hacia la izquierda" aria-label="Pasar luz hacia la izquierda">⇐</button>
-              <button type="button" class="pop-paper-btn pop-paper-tool ${torchDirection === 'right' ? 'is-active' : ''}" data-tool="torch-right" data-tooltip="Pasar luz hacia la derecha" aria-label="Pasar luz hacia la derecha">⇒</button>
-              <button type="button" class="pop-paper-btn" data-action="zoom-out" title="Alejar">−</button>
-              <span class="pop-paper-btn" data-zoom-label>${Math.round(zoom * 100)}%</span>
-              <button type="button" class="pop-paper-btn" data-action="zoom-in" title="Acercar">+</button>
-              <span class="pop-paper-bottom-spacer"></span>
-              <button type="button" class="pop-paper-btn pop-paper-tool" data-tool="cable-salida" data-tooltip="Agregar cable de salida" aria-label="Agregar cable de salida">⇤</button>
-              <button type="button" class="pop-paper-btn pop-paper-tool" data-tool="cable-entrada" data-tooltip="Agregar cable de entrada" aria-label="Agregar cable de entrada">⇥</button>
-              <span class="pop-paper-tool-divider"></span>
-              <button type="button" class="pop-paper-btn pop-paper-tool" data-tool="cortar" data-tooltip="Cortar elemento/splitter/fusión" aria-label="Cortar elemento, splitter o fusión">✂</button>
-              <button type="button" class="pop-paper-btn pop-paper-tool" data-tool="fusion" data-tooltip="Agregar fusión" aria-label="Agregar fusión">⛓</button>
-              <span class="pop-paper-tool-divider"></span>
-              <button type="button" class="pop-paper-btn pop-paper-tool" data-tool="select" data-tooltip="Seleccionar" aria-label="Seleccionar">↖</button>
-              <button type="button" class="pop-paper-btn pop-paper-tool is-danger" data-tool="delete" data-tooltip="Eliminar elemento" aria-label="Eliminar elemento">⌫</button>
-              <span class="pop-paper-tool-divider"></span>
-              <button type="button" class="pop-paper-btn pop-paper-tool" data-tool="undo" data-tooltip="Deshacer" aria-label="Deshacer">↶</button>
-              <button type="button" class="pop-paper-btn pop-paper-tool" data-tool="redo" data-tooltip="Rehacer" aria-label="Rehacer">↷</button>
-            </div>`}
           </main>
+
+          <!-- PANEL DERECHO FLOTANTE (Estilo Inspector de Splitter Cuadriculado) -->
+          <aside id="oz-v7-right-drawer" class="oz-v7-drawer ${activeRightTab ? '' : 'is-closed'}">
+            <header class="oz-v7-drawer-header">
+              <div>
+                <div class="oz-v7-drawer-eyebrow" id="oz-v7-drawer-eyebrow">⠿ PROPIEDADES DE CAJA</div>
+                <div class="oz-v7-drawer-title" id="oz-v7-drawer-title">${esc(title)}</div>
+              </div>
+              <button type="button" class="oz-v7-drawer-close" data-action="v7-close-drawer" title="Cerrar pestaña">&times;</button>
+            </header>
+
+            <!-- PESTAÑA 1: ! PROPIEDADES DE CAJA -->
+            <div id="oz-v7-pane-props" class="oz-v7-pane ${activeRightTab === 'props' ? '' : 'hidden'}">
+              <div class="oz-v7-sec-title">Identificación</div>
+              <div style="margin-bottom:10px;">
+                <label class="oz-v7-label">Nombre:</label>
+                <input type="text" id="oz-v7-prop-nombre" class="oz-v7-input" value="${esc(title)}">
+              </div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+                <div>
+                  <label class="oz-v7-label">Tipo:</label>
+                  <input type="text" id="oz-v7-prop-tipo" class="oz-v7-input" readonly value="${esc(category)}">
+                </div>
+                <div>
+                  <label class="oz-v7-label">Instalación:</label>
+                  <input type="text" id="oz-v7-prop-instalacion" class="oz-v7-input" readonly value="Aérea / Poste">
+                </div>
+              </div>
+              <div class="oz-v7-divider"></div>
+              <div class="oz-v7-sec-title">Opciones y Estado</div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
+                <div>
+                  <label class="oz-v7-label">Estado:</label>
+                  <select id="oz-v7-prop-estado" class="oz-v7-input">
+                    <option value="Implantado">Implantado</option>
+                    <option value="En Proyecto">En Proyecto</option>
+                    <option value="No Implantado">No Implantado</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="oz-v7-label">Certificada:</label>
+                  <div style="margin-top:6px;">
+                    <label style="display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:#0f172a; font-weight:600; cursor:pointer;">
+                      <input type="checkbox" id="oz-v7-prop-certificada" checked> Sí (Operativa)
+                    </label>
+                  </div>
+                </div>
+              </div>
+              <div class="oz-v7-divider"></div>
+              <div class="oz-v7-sec-title">Etiquetas y Observaciones</div>
+              <div style="margin-bottom:10px;">
+                <label class="oz-v7-label">Etiquetas de Caja:</label>
+                <div id="oz-v7-prop-tags-wrap" style="display:flex; flex-wrap:wrap; gap:5px; min-height:28px; padding:4px 6px; background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:6px;"></div>
+                <div style="display:flex; gap:6px;">
+                  <select id="oz-v7-prop-tag-select" class="oz-v7-input" style="height:28px; padding:0 6px; font-size:11px; flex:1;">
+                    <option value="">+ Seleccionar etiqueta...</option>
+                  </select>
+                  <button type="button" id="oz-v7-btn-new-tag" style="padding:0 10px; font-size:11px; background:#0284c7; color:#fff; border:none; cursor:pointer; font-weight:700; white-space:nowrap;">+ Nueva</button>
+                </div>
+                <div id="oz-v7-new-tag-box" style="display:none; flex-direction:column; gap:5px; padding:6px; background:#f1f5f9; border:1px solid #cbd5e1; margin-top:6px;">
+                  <div style="display:flex; gap:5px; align-items:center;">
+                    <input type="text" id="oz-v7-new-tag-name" class="oz-v7-input" placeholder="Nombre etiqueta..." style="flex:1; height:26px;">
+                    <input type="color" id="oz-v7-new-tag-color" value="#0284c7" style="width:28px; height:26px; padding:0; border:1px solid #cbd5e1; cursor:pointer;">
+                  </div>
+                  <div style="display:flex; justify-content:flex-end; gap:5px;">
+                    <button type="button" id="oz-v7-btn-tag-cancel" style="padding:2px 8px; font-size:10px; background:#e2e8f0; border:none; cursor:pointer; font-weight:600;">Cancelar</button>
+                    <button type="button" id="oz-v7-btn-tag-create" style="padding:2px 8px; font-size:10px; background:#10b981; color:#fff; border:none; cursor:pointer; font-weight:700;">Crear y agregar</button>
+                  </div>
+                </div>
+              </div>
+              <div>
+                <label class="oz-v7-label">Observaciones:</label>
+                <textarea id="oz-v7-prop-obs" rows="2" class="oz-v7-input" placeholder="Observaciones o notas sobre esta caja..."></textarea>
+              </div>
+            </div>
+
+            <!-- PESTAÑA 2: RELOJITO (Historial de Modificaciones) -->
+            <div id="oz-v7-pane-history" class="oz-v7-pane ${activeRightTab === 'history' ? '' : 'hidden'}">
+              <div class="oz-v7-sec-title">Historial de Modificaciones</div>
+              <div id="oz-v7-history-list">
+                <div style="padding:12px; background:#f8fafc; border:1px solid #e2e8f0; text-align:center; color:#64748b; font-size:11.5px; font-weight:600;">
+                  Cargando historial de la caja...
+                </div>
+              </div>
+            </div>
+
+            <!-- PESTAÑA 3: IMAGEN (Agregar Imagen) -->
+            <div id="oz-v7-pane-images" class="oz-v7-pane ${activeRightTab === 'images' ? '' : 'hidden'}">
+              <div class="oz-v7-sec-title">Cargar Imágenes de la Caja</div>
+              <label style="display:block; border:1px dashed #0284c7; background:#f8fafc; padding:14px; text-align:center; cursor:pointer; margin-bottom:12px;">
+                <input type="file" id="oz-v7-input-image" accept="image/*" style="display:none;">
+                <div style="display:inline-flex; align-items:center; justify-content:center; width:32px; height:32px; background:#e0f2fe; color:#0284c7; margin-bottom:6px;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                </div>
+                <div style="font-size:12px; font-weight:700; color:#0284c7;">+ Agregar Imagen</div>
+                <div style="font-size:11px; color:#64748b; margin-top:2px;">Haz clic para seleccionar archivo (PNG, JPG)</div>
+              </label>
+              <div id="oz-v7-images-list"></div>
+            </div>
+
+            <!-- PESTAÑA 4: MALETITA (Agregar Pendiente) -->
+            <div id="oz-v7-pane-pending" class="oz-v7-pane ${activeRightTab === 'pending' ? '' : 'hidden'}">
+              <div class="oz-v7-sec-title">Agregar Pendiente</div>
+              <div style="margin-bottom:8px;">
+                <label class="oz-v7-label">Descripción del pendiente:</label>
+                <textarea id="oz-v7-input-pending" rows="2" class="oz-v7-input" placeholder="Escribe la tarea o pendiente de esta caja..."></textarea>
+              </div>
+              <button type="button" id="oz-v7-btn-add-pending" style="width:100%; padding:7px 10px; background:#0284c7; color:#ffffff; font-size:11.5px; font-weight:700; text-transform:uppercase; border:none; cursor:pointer; margin-bottom:12px;">
+                + Agregar Pendiente
+              </button>
+              <div class="oz-v7-divider"></div>
+              <div class="oz-v7-sec-title">Pendientes Registrados</div>
+              <div id="oz-v7-pending-list"></div>
+            </div>
+          </aside>
+
+          <!-- RIEL VERTICAL DERECHO DE 4 ICONOS (Sin bordes en los cuadros) -->
+          <div class="oz-v7-right-rail">
+            <button type="button" class="oz-v7-sq-btn is-borderless tip-left ${activeRightTab === 'props' ? 'is-active' : ''}" data-right-tab="props" data-tip="Propiedades de Caja">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="10"/><line x1="12" y1="7" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            </button>
+            <button type="button" class="oz-v7-sq-btn is-borderless tip-left ${activeRightTab === 'history' ? 'is-active' : ''}" data-right-tab="history" data-tip="Historial de Modificaciones">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </button>
+            <button type="button" class="oz-v7-sq-btn is-borderless tip-left ${activeRightTab === 'images' ? 'is-active' : ''}" data-right-tab="images" data-tip="Cargar Imágenes">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="3" y="3" width="18" height="18"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+            </button>
+            <button type="button" class="oz-v7-sq-btn is-borderless tip-left ${activeRightTab === 'pending' ? 'is-active' : ''}" data-right-tab="pending" data-tip="Pendientes / Cargar Pendientes">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><rect x="2" y="7" width="20" height="14"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/><line x1="2" y1="13" x2="22" y2="13"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- BARRA INFERIOR DEL MARCO INTERNO -->
+        <div class="oz-v7-botbar">
+          <div class="oz-v7-btn-group">
+            <button type="button" class="oz-v7-sq-btn tip-up" data-tool="cable-salida" data-tip="Agregar cable de salida">⇤</button>
+            <button type="button" class="oz-v7-sq-btn tip-up" data-tool="cable-entrada" data-tip="Agregar cable de entrada">⇥</button>
+            <button type="button" class="oz-v7-sq-btn tip-up ${activeTool === 'cortar' ? 'is-active' : ''}" data-tool="cortar" data-tip="Cortar elemento / splitter / fusión">✂</button>
+
+            <!-- Botón 1 separado: AGREGAR SPLITTER (Icono de Tipos de Objetos en color negro) -->
+            <button type="button" class="oz-v7-sq-btn tip-up" data-tool="splitter" data-tip="Agregar Splitter">
+              <svg width="18" height="18" viewBox="0 0 100 100" fill="none">
+                <line x1="6" y1="50" x2="30" y2="50" stroke="currentColor" stroke-width="7" stroke-linecap="round"/>
+                <circle cx="6" cy="50" r="4.5" fill="currentColor"/>
+                <rect x="30" y="40" width="22" height="20" rx="2" stroke="currentColor" stroke-width="6"/>
+                <g stroke="currentColor" stroke-width="4.5" stroke-linecap="round">
+                  <path d="M52,46 C66,46 66,14 84,14"/>
+                  <path d="M52,49 C68,49 68,34 84,34"/>
+                  <path d="M52,51 C68,51 68,66 84,66"/>
+                  <path d="M52,54 C66,54 66,86 84,86"/>
+                </g>
+                <circle cx="84" cy="14" r="4.5" fill="currentColor"/>
+                <circle cx="84" cy="34" r="4.5" fill="currentColor"/>
+                <circle cx="84" cy="66" r="4.5" fill="currentColor"/>
+                <circle cx="84" cy="86" r="4.5" fill="currentColor"/>
+              </svg>
+            </button>
+
+            <!-- Botón 2 separado: AGREGAR FUSIÓN (Icono de Fusión en color negro) -->
+            <button type="button" class="oz-v7-sq-btn tip-up ${activeTool === 'fusion' ? 'is-active' : ''}" data-tool="fusion" data-tip="Agregar Fusión">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="8" y="8" width="8" height="8"/>
+                <path d="M1 12h7M16 12h7"/>
+              </svg>
+            </button>
+
+            <!-- Botón 3 separado: AGREGAR SWITCH (Icono de Switch en color negro) -->
+            <button type="button" class="oz-v7-sq-btn tip-up" data-tool="switch" data-tip="Agregar Switch">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2" y="6" width="20" height="12"/>
+                <path d="M6 12h.01M10 12h.01M14 12h.01M18 12h.01"/>
+              </svg>
+            </button>
+
+            <button type="button" class="oz-v7-sq-btn tip-up ${(!activeTool || activeTool === 'select') ? 'is-active' : ''}" data-tool="select" data-tip="Seleccionar">↖</button>
+            <button type="button" class="oz-v7-sq-btn is-danger tip-up ${activeTool === 'delete' ? 'is-active' : ''}" data-tool="delete" data-tip="Eliminar elemento">⌫</button>
+            <button type="button" class="oz-v7-sq-btn tip-up" data-tool="undo" data-tip="Deshacer (Ctrl+Z)">↶</button>
+            <button type="button" class="oz-v7-sq-btn tip-up" data-tool="redo" data-tip="Rehacer (Ctrl+Y)">↷</button>
+          </div>
+
+          <div class="oz-v7-btn-group">
+            <button type="button" class="oz-v7-sq-btn is-firm tip-up" data-action="v7-qr" data-tip="Código QR de la Caja">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7"/>
+                <rect x="14" y="3" width="7" height="7"/>
+                <rect x="3" y="14" width="7" height="7"/>
+                <rect x="14" y="14" width="3" height="3"/>
+                <path d="M21 14v3h-3M14 21h7v-3M17 17h.01"/>
+              </svg>
+            </button>
+            <button type="button" class="oz-v7-action-btn is-apply" data-action="v7-apply">APLICAR</button>
+            <button type="button" class="oz-v7-action-btn is-save-close" data-action="v7-save-close">GUARDAR Y CERRAR</button>
+          </div>
         </div>
       </div>`;
     bind();
@@ -827,8 +2014,6 @@ const FTTHPopPapel = (() => {
     }
     if (activeTab === 'dyn') {
       return `<section class="pop-paper-dyn" id="pop-paper-dyn">
-        <div class="pop-paper-dyn-toolbar"><span>Arrastra para trazar · rueda = zoom · arrastra el fondo = mover la vista</span>
-          <button type="button" class="pop-paper-btn" data-action="auto-layout">AUTO-ORDENAR</button></div>
         <div class="pop-paper-world" id="pop-paper-world">
           ${renderWorld(category)}
         </div>
@@ -1417,6 +2602,10 @@ const FTTHPopPapel = (() => {
         mostrarSelectorSplitter();
         return;
       }
+      if (tool === 'switch') {
+        mostrarSelectorSwitch();
+        return;
+      }
       if (tool === 'cable-entrada' || tool === 'cable-salida') {
         mostrarSelectorCable(tool === 'cable-salida' ? 'salida' : 'entrada');
         return;
@@ -1563,7 +2752,16 @@ const FTTHPopPapel = (() => {
         world.parentElement.scrollLeft = dragging.left - (event.clientX - dragging.x);
         world.parentElement.scrollTop = dragging.top - (event.clientY - dragging.y);
       });
-      world.addEventListener('pointerup', () => {
+      world.addEventListener('pointerup', (event) => {
+        if (dragging && !dragging.element) {
+          const moved = Math.hypot((event.clientX || 0) - dragging.x, (event.clientY || 0) - dragging.y);
+          const touchedElement = event.target && event.target.closest && event.target.closest('[data-drag-item], [data-port-type], path[data-conn-key], .conn-hit, .conn-handle-wrap, .oz-v6-fus-badge, .pop-paper-cable, .pop-paper-device');
+          if (moved < 5 && !touchedElement) {
+            if (activeRightTab) cerrarPanelDerechoV7();
+            const impDrop = modal && modal.querySelector('#oz-v7-import-dropdown');
+            if (impDrop) impDrop.classList.add('hidden');
+          }
+        }
         if (dragging && dragging.element) {
           dragging.element.classList.remove('is-dragging');
           let posFinal = null;
@@ -1721,6 +2919,7 @@ const FTTHPopPapel = (() => {
         }
       });
     }
+    bindV7Controls();
     actualizarBotonesUndoRedo();
   }
   function mostrarPropiedadesFusion(empalme, connKey) {
@@ -4609,6 +5808,8 @@ const FTTHPopPapel = (() => {
     depurarPuntos();
     activeLineKey = null;
     connectionSelection = null;
+    activeRightTab = null;
+    boxPropsData = null;
     ensureModal().classList.remove('hidden');
 
     if (nodeData) {

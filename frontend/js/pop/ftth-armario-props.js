@@ -62,7 +62,7 @@ const FTTHArmarioPropsModal = (() => {
     _overlayEl = document.createElement('div');
     _overlayEl.className = 'pop-prop-overlay';
     _overlayEl.id = 'popPropArmarioOverlay';
-    _overlayEl.style.cssText = 'position:fixed; inset:0; z-index:2000000 !important; background:rgba(15,23,42,0.48); backdrop-filter:blur(3px); display:flex; align-items:center; justify-content:center;';
+    _overlayEl.style.cssText = 'position:fixed; inset:0; z-index:2000000 !important; background:rgba(15,23,42,0.48); backdrop-filter: none; display:flex; align-items:center; justify-content:center;';
 
     _overlayEl.innerHTML = `
       <aside class="inspector pop-prop-window" id="popPropArmarioWindow" role="dialog" style="position:relative; width:572px; max-width:95vw; height:680px; max-height:88vh; display:flex; flex-direction:column; background:#ffffff; border-radius:10px; border:1px solid #cbd5e1; box-shadow:0 14px 40px rgba(0,0,0,0.22); overflow:hidden; pointer-events:auto; z-index:2000001; margin:0 auto;">

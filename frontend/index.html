@@ -9,14 +9,14 @@
     <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=v1791246558753">
-    <link rel="stylesheet" href="css/prop-modal.css?v=v1791246558753">
+    <link rel="stylesheet" href="css/style.css?v=202611192235">
+    <link rel="stylesheet" href="css/prop-modal.css?v=202611192235">
     <link rel="stylesheet" href="css/hilos.css?v=v1791246558753">
     <link rel="stylesheet" href="css/diagrama.css?v=v1791246558753">
-    <link rel="stylesheet" href="css/pop-papel-dinamico.css?v=1793931600">
+    <link rel="stylesheet" href="css/pop-papel-dinamico.css?v=202611192235">
     <link rel="stylesheet" href="css/lienzo-diagrama.css?v=v1791246558753">
-    <link rel="stylesheet" href="css/tipos-pro.css?v=v1791246558753">
-    <link rel="stylesheet" href="css/plantillas-visuales.css?v=v1791246558753">
+    <link rel="stylesheet" href="css/tipos-pro.css?v=202611192235">
+    <link rel="stylesheet" href="css/plantillas-visuales.css?v=202611192235">
     <link rel="stylesheet" href="css/personalizacion-pro.css">
     <link rel="stylesheet" href="css/armario-props.css">
     <link rel="stylesheet" href="css/capas-minimal.css?v=v1791246558753">
@@ -507,7 +507,7 @@
         left: 50%;
         transform: translateX(-50%);
         background: rgba(15, 23, 42, 0.9);
-        backdrop-filter: blur(6px);
+        backdrop-filter: none;
         color: #ffffff;
         padding: 8px 18px;
         border-radius: 20px;
@@ -579,7 +579,7 @@
         position: fixed;
         top: 0; left: 0; right: 0; bottom: 0;
         background: rgba(15, 23, 42, 0.65);
-        backdrop-filter: blur(4px);
+        backdrop-filter: none;
         z-index: 9999;
         display: flex;
         align-items: center;
@@ -829,8 +829,8 @@
         letter-spacing: 0.015em;
         z-index: 2147483000;
         background: rgba(15, 23, 42, 0.94);
-        backdrop-filter: blur(8px);
-        -webkit-backdrop-filter: blur(8px);
+        backdrop-filter: none;
+        backdrop-filter: none;
         color: #f8fafc;
         border: 1px solid rgba(255, 255, 255, 0.14);
         border-left: 3.5px solid #22c55e;
@@ -1609,11 +1609,12 @@
 <script src="js/ftth-flags.js?v=1793488537"></script>
 <script src="js/trazabilidad/ftth-luz-global.js?v=1793934000"></script>
 <script src="js/mapa/ftth-mapa.js?v=202611162240"></script>
-<script src="js/ftth-pop-papel.js?v=202611162245"></script>
+<script src="js/ftth-pop-papel.js?v=202611192235"></script>
 <script src="js/diagrama/ftth-hilos.js?v=v1791246558753"></script>
 <script src="js/catalogo/plantillas-visuales/splitter.js?v=v1791246558753"></script>
 <script src="js/catalogo/plantillas-visuales/fibra.js?v=v1791246558753"></script>
 <script src="js/diagrama/ftth-fibra-inspector.js?v=202611162240"></script>
+<script src="js/diagrama/ftth-splitter-inspector.js?v=202611191845"></script>
 <script src="js/diagrama/ftth-fusiones.js?v=1793488537"></script>
 <script src="js/diagrama/ftth-diagrama.js?v=v1791246558753"></script>
 <script src="js/ftth-carpetas.js"></script>
@@ -2111,6 +2112,101 @@ function toggleSubmenuTipos() {
     document.querySelectorAll('.prop-tab-button').forEach(btn => {
       btn.addEventListener('click', () => FTTHMapa.switchPropTab(btn.dataset.propTab));
     });
+
+    // Sin desenfoque de mapa y redimensionamiento hasta -80% (20% mínimo) para todas las ventanas emergentes
+    (function initGlobalPopupResize80() {
+      const styleEl = document.createElement('style');
+      styleEl.id = 'global-no-blur-resize80-style';
+      styleEl.textContent = `
+        *, *::before, *::after {
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+        }
+        #pop-papel-modal,
+        #element-properties-modal,
+        #armario-props-modal,
+        #tipos-modal,
+        #personalizacion-modal,
+        #etiquetas-modal,
+        #colores-modal,
+        #dashboard-modal,
+        #module-modal {
+          backdrop-filter: none !important;
+          -webkit-backdrop-filter: none !important;
+        }
+        #oz-v7-main-win,
+        #prop-modal-container,
+        #fsi-aside,
+        #ffi-aside,
+        #armario-props-card,
+        .tipos-modal-content,
+        .pers-modal-content {
+          min-width: 180px !important;
+          min-height: 120px !important;
+        }
+        .agy-uni-resizer { position: absolute; z-index: 99999; touch-action: none; }
+        .agy-uni-resizer-n  { top: -6px; left: 10px; right: 10px; height: 11px; cursor: ns-resize; }
+        .agy-uni-resizer-s  { bottom: -6px; left: 10px; right: 10px; height: 11px; cursor: ns-resize; }
+        .agy-uni-resizer-e  { top: 10px; bottom: 10px; right: -6px; width: 11px; cursor: ew-resize; }
+        .agy-uni-resizer-w  { top: 10px; bottom: 10px; left: -6px; width: 11px; cursor: ew-resize; }
+        .agy-uni-resizer-ne { top: -7px; right: -7px; width: 14px; height: 14px; cursor: nesw-resize; }
+        .agy-uni-resizer-nw { top: -7px; left: -7px; width: 14px; height: 14px; cursor: nwse-resize; }
+        .agy-uni-resizer-se { bottom: -7px; right: -7px; width: 14px; height: 14px; cursor: nwse-resize; }
+        .agy-uni-resizer-sw { bottom: -7px; left: -7px; width: 14px; height: 14px; cursor: nesw-resize; }
+      `;
+      document.head.appendChild(styleEl);
+
+      function attachResizersToPopup(winEl) {
+        if (!winEl || winEl.__agyResize80Attached || winEl.id === 'oz-v7-main-win') return;
+        winEl.__agyResize80Attached = true;
+        const pos = getComputedStyle(winEl).position;
+        if (pos === 'static') winEl.style.position = 'relative';
+        ['n','s','e','w','ne','nw','se','sw'].forEach(dir => {
+          const h = document.createElement('div');
+          h.className = `agy-uni-resizer agy-uni-resizer-${dir}`;
+          h.dataset.uniResize = dir;
+          winEl.appendChild(h);
+          h.addEventListener('pointerdown', e => {
+            e.preventDefault();
+            e.stopPropagation();
+            const startRect = winEl.getBoundingClientRect();
+            const startX = e.clientX;
+            const startY = e.clientY;
+            const minW = Math.max(180, Math.round(window.innerWidth * 0.18));
+            const minH = Math.max(120, Math.round(window.innerHeight * 0.18));
+            try { h.setPointerCapture(e.pointerId); } catch (_) {}
+            const onMove = ev => {
+              const dx = ev.clientX - startX;
+              const dy = ev.clientY - startY;
+              let newW = startRect.width;
+              let newH = startRect.height;
+              if (dir.includes('e')) newW = startRect.width + dx;
+              if (dir.includes('w')) newW = startRect.width - dx;
+              if (dir.includes('s')) newH = startRect.height + dy;
+              if (dir.includes('n')) newH = startRect.height - dy;
+              newW = Math.max(minW, Math.min(window.innerWidth - 10, Math.round(newW)));
+              newH = Math.max(minH, Math.min(window.innerHeight - 10, Math.round(newH)));
+              winEl.style.width = `${newW}px`;
+              winEl.style.height = `${newH}px`;
+              winEl.style.maxWidth = '100vw';
+              winEl.style.maxHeight = '100vh';
+            };
+            const onUp = ev => {
+              window.removeEventListener('pointermove', onMove);
+              window.removeEventListener('pointerup', onUp);
+              try { h.releasePointerCapture(ev.pointerId); } catch (_) {}
+            };
+            window.addEventListener('pointermove', onMove);
+            window.addEventListener('pointerup', onUp);
+          });
+        });
+      }
+
+      const selectors = '#prop-modal-container, #fsi-aside, #ffi-aside, #armario-props-card, .tipos-modal-content, .pers-modal-content';
+      const scanPopups = () => document.querySelectorAll(selectors).forEach(attachResizersToPopup);
+      scanPopups();
+      new MutationObserver(scanPopups).observe(document.body, { childList: true, subtree: true });
+    })();
   });
 </script>
 </body>

@@ -4675,7 +4675,19 @@ function powerPorts(eq){
 
 function openEditModal(id){
 
-  const eq=eqById(id);if(!eq)return;const esc=escapeMatrixText;
+  const eq=eqById(id);if(!eq)return;
+
+  // Si el elemento es un SPLITTER, abrir el inspector oficial idéntico al de Caja NAP
+  if(eq.tipo==='SPLITTER'){
+    const inspector = window.FTTHSplitterInspector || (window.parent && window.parent.FTTHSplitterInspector);
+    if(inspector && typeof inspector.abrir === 'function'){
+      const aid = (typeof currentArmarioId !== 'undefined' && currentArmarioId) ? currentArmarioId : (window.currentArmarioId || getStorageArmarioId());
+      inspector.abrir(eq.id, { elemId: aid, onUpdated: () => { if(typeof renderDyn==='function') renderDyn(); } });
+      return;
+    }
+  }
+
+  const esc=escapeMatrixText;
 
   const ports=powerPorts(eq);
 
@@ -4886,323 +4898,209 @@ function openEditModal(id){
   }
 
   // Inicializar Tags y Badges para este equipo
-
   let currentModalTags = Array.isArray(eq.etiquetas) ? [...eq.etiquetas] : (eq.etiqueta ? [eq.etiqueta] : (eq.propiedades && Array.isArray(eq.propiedades.etiquetas) ? [...eq.propiedades.etiquetas] : (eq.propiedades && eq.propiedades.etiqueta ? [eq.propiedades.etiqueta] : [])));
-
   const eqGrupoTags = eq.tipo === 'OLT' ? 'olts' : eq.tipo === 'ODF' ? 'odfs' : eq.tipo === 'SWITCH' ? 'switches' : 'splitters';
-
   let availableTagsList = [];
 
-
+  const getEffectiveProjectId = () => {
+    return window.currentProjectId || (window.parent && window.parent.currentProjectId) || (typeof currentArmarioId !== 'undefined' && currentArmarioId ? 5 : 1);
+  };
 
   function renderModalTagBadges(){
-
     const cont = $('edTagBadges');
-
     if(!cont) return;
-
     if(!currentModalTags.length){
-
       cont.innerHTML = '<span style="font-size:11px;color:#94a3b8;font-style:italic;">(Sin etiquetas)</span>';
-
       return;
-
     }
-
     cont.innerHTML = currentModalTags.map((tagStr, idx) => {
-
       const match = availableTagsList.find(t => t.nombre.toLowerCase() === tagStr.toLowerCase());
-
       const col = match ? match.color : '#0284c7';
-
-      return `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:12px;background:${col}22;color:${col};border:1px solid ${col}55;font-size:10.5px;font-weight:600;">
-
-        <span>${escapeMatrixText(tagStr)}</span>
-
-        <span style="cursor:pointer;font-weight:bold;margin-left:2px;" onclick="window._removeModalTag(${idx})">✕</span>
-
-      </span>`;
-
+      return `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:12px;background:${col}22;color:${col};border:1px solid ${col}55;font-size:10.5px;font-weight:600;">` +
+        `<span>${escapeMatrixText(tagStr)}</span>` +
+        `<span style="cursor:pointer;font-weight:bold;margin-left:2px;" onclick="window._removeModalTag(${idx})">×</span>` +
+      `</span>`;
     }).join('');
-
   }
 
   window._removeModalTag = function(idx){
-
     currentModalTags.splice(idx, 1);
-
     renderModalTagBadges();
-
   };
 
-
-
-  fetch(`/api/etiquetas?grupo=${eqGrupoTags}`).then(r => r.json()).then(data => {
-
+  const pid = getEffectiveProjectId();
+  fetch(`/api/etiquetas?grupo=${eqGrupoTags}&proyecto_id=${pid}`).then(r => r.json()).then(data => {
     availableTagsList = Array.isArray(data) ? data : [];
-
     const sel = $('edTagSelect');
-
     if(sel){
-
       sel.innerHTML = '<option value="">-- Seleccionar etiqueta existente --</option>' +
-
         availableTagsList.map(t => `<option value="${escapeMatrixText(t.nombre)}" data-color="${t.color}">${escapeMatrixText(t.nombre)}</option>`).join('');
-
     }
-
     renderModalTagBadges();
-
   }).catch(() => { renderModalTagBadges(); });
 
-
-
   const btnToggleNew = $('edTagToggleNew');
-
   const boxNew = $('edTagNewBox');
-
   if(btnToggleNew && boxNew){
-
-    btnToggleNew.onclick = () => {
-
+    btnToggleNew.onclick = (e) => {
+      if(e) { e.preventDefault(); e.stopPropagation(); }
       boxNew.style.display = boxNew.style.display === 'none' ? 'block' : 'none';
-
+      if(boxNew.style.display === 'block'){
+        const inp = $('edTagNewName');
+        if(inp) inp.focus();
+      }
     };
-
   }
-
-
 
   const btnAdd = $('edTagAddBtn');
-
   if(btnAdd){
-
-    btnAdd.onclick = () => {
-
+    btnAdd.onclick = (e) => {
+      if(e) { e.preventDefault(); e.stopPropagation(); }
       const sel = $('edTagSelect');
-
       if(!sel) return;
-
       const val = sel.value.trim();
-
       if(val && !currentModalTags.some(t => t.toLowerCase() === val.toLowerCase())){
-
         currentModalTags.push(val);
-
         renderModalTagBadges();
-
       }
-
     };
-
   }
-
-
 
   const btnCreate = $('edTagCreateBtn');
-
   if(btnCreate){
-
-    btnCreate.onclick = async () => {
-
+    btnCreate.onclick = async (e) => {
+      if(e) { e.preventDefault(); e.stopPropagation(); }
       const nameInp = $('edTagNewName');
-
       const colorInp = $('edTagNewColor');
-
       if(!nameInp) return;
-
       const val = nameInp.value.trim();
-
       if(!val) return;
-
       const color = colorInp ? colorInp.value : '#0ea5e9';
-
       try{
-
         const r = await fetch('/api/etiquetas', {
-
           method: 'POST',
-
           headers: {'Content-Type': 'application/json'},
-
-          body: JSON.stringify({ nombre: val, color: color, grupo: eqGrupoTags })
-
+          body: JSON.stringify({ nombre: val, color: color, grupo: eqGrupoTags, proyecto_id: getEffectiveProjectId() })
         });
-
         const created = await r.json().catch(()=>({}));
-
         availableTagsList.push({ nombre: val, color: color });
 
+        // Registrar en mapas de color global para que se pinte de inmediato en el lienzo
+        if(window._mapaColoresEtiquetas) window._mapaColoresEtiquetas.set(val.toLowerCase(), color);
+        if(window.parent && window.parent._mapaColoresEtiquetas) window.parent._mapaColoresEtiquetas.set(val.toLowerCase(), color);
+
         const sel = $('edTagSelect');
-
         if(sel){
-
           sel.insertAdjacentHTML('beforeend', `<option value="${escapeMatrixText(val)}" data-color="${color}" selected>${escapeMatrixText(val)}</option>`);
-
         }
-
         if(!currentModalTags.some(t => t.toLowerCase() === val.toLowerCase())){
-
           currentModalTags.push(val);
-
         }
-
         nameInp.value = '';
-
         if(boxNew) boxNew.style.display = 'none';
-
         renderModalTagBadges();
-
       }catch(err){ console.warn('Error al crear etiqueta:', err); }
-
     };
-
   }
 
-
-
-  $('edNo').onclick=closeDynModal;
-
-  $('edOk').onclick=async ()=>{
-
-    const nombre=$('edNombre').value.trim();if(!nombre){toast('El nombre no puede estar vacío.','err');return;}
-
+  $('edNo').onclick = closeDynModal;
+  $('edOk').onclick = async () => {
+    const nombre = $('edNombre').value.trim();
+    if(!nombre){ toast('El nombre no puede estar vacío.', 'err'); return; }
     if(sp){
-
-      const ratio=parseInt($('edRatio').value),clase=$('edClase').value,loss=parseFloat($('edLoss').value);
-
-      if(isNaN(loss)||loss<0||loss>40){toast('La atenuación debe estar entre 0 y 40 dB.','err');return;}
-
-      const maxOut=Math.max(0,...connections.flatMap(c=>[c.from,c.to]).filter(e=>e.type==='SPLITTER'&&String(e.eqId)===String(eq.id)&&/^OUT/.test(e.port)).map(e=>+String(e.port).replace(/\D/g,'')));
-
-      if(ratio<maxOut){toast(`No puedes bajar a 1:${ratio}: la salida OUT ${maxOut} está conectada.`,'err');return;}
-
-      const inC=connOf(mkEp(eq.id,'SPLITTER','IN'));
-
-      if(clase==='AC'&&inC){const o=inC.from.key===`${eq.id}|SPLITTER|-|IN`?inC.to:inC.from;if(portInfo(o).kind==='PON'){toast('Un splitter con una PON conectada directo debe ser AF; desconecta la PON para cambiarlo a AC.','err');return;}}
-
-      eq.ratio=ratio;eq.clase=clase;eq.loss=Math.abs(loss-SPLIT_LOSS[ratio])<1e-9?null:loss;eq.nota=$('edNota').value.trim();
-
+      const ratio = parseInt($('edRatio').value), clase = $('edClase').value, loss = parseFloat($('edLoss').value);
+      if(isNaN(loss) || loss < 0 || loss > 40){ toast('La atenuación debe estar entre 0 y 40 dB.', 'err'); return; }
+      const maxOut = Math.max(0, ...connections.flatMap(c => [c.from, c.to]).filter(e => e.type === 'SPLITTER' && String(e.eqId) === String(eq.id) && /^OUT/.test(e.port)).map(e => +String(e.port).replace(/\D/g, '')));
+      if(ratio < maxOut){ toast(`No puedes bajar a 1:${ratio}: la salida OUT ${maxOut} está conectada.`, 'err'); return; }
+      const inC = connOf(mkEp(eq.id, 'SPLITTER', 'IN'));
+      if(clase === 'AC' && inC){
+        const o = inC.from.key === `${eq.id}|SPLITTER|-|IN` ? inC.to : inC.from;
+        if(portInfo(o).kind === 'PON'){ toast('Un splitter con una PON conectada directo debe ser AF; desconecta la PON para cambiarlo a AC.', 'err'); return; }
+      }
+      eq.ratio = ratio; eq.clase = clase; eq.loss = Math.abs(loss - SPLIT_LOSS[ratio]) < 1e-9 ? null : loss; eq.nota = $('edNota').value.trim();
     }
+    document.querySelectorAll('#dynModal input[data-k]').forEach(i => {
+      const v = parseFloat(i.value);
+      if(!isNaN(v) && v >= -40 && v <= 10) originTx[i.dataset.k] = v;
+    });
 
-    document.querySelectorAll('#dynModal input[data-k]').forEach(i=>{const v=parseFloat(i.value);if(!isNaN(v)&&v>=-40&&v<=10)originTx[i.dataset.k]=v;});
-
-    eq.nombre=nombre;eq.etiqueta=(currentModalTags&&currentModalTags.length)?currentModalTags[0]:'';eq.etiquetas=currentModalTags||[];eq.estado=$('edEstado').value;
-
-
+    eq.nombre = nombre;
+    eq.etiqueta = (currentModalTags && currentModalTags.length) ? currentModalTags[0] : '';
+    eq.etiquetas = [...currentModalTags];
+    eq.estado = $('edEstado').value;
 
     let nuevoTipoId = null;
-
     if(isOlt && $('edOltTipo') && $('edOltTipo').value){
-
       const elegido = Number($('edOltTipo').value);
-
       if(elegido && elegido !== Number(eq.tipo_id || eq.mapoltTipoId)){
-
-        // El servidor decide primero: si rechaza (puertos conectados incompatibles) no se cambia nada.
-
-        const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
-
-        if(popId && window.parent && window.parent.fetch){
-
+        const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : (window.currentArmarioId || 130);
+        if(popId){
           try{
-
-            const r = await window.parent.fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
-
+            const r = await fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
               method: 'PATCH',
-
               headers: { 'Content-Type': 'application/json' },
-
               body: JSON.stringify({ tipo_id: elegido })
-
             });
-
             if(!r.ok){
-
-              const d = await r.json().catch(()=>({}));
-
-              toast(d.mensaje_es || d.detail || 'No se pudo cambiar el tipo de OLT.','err');
-
+              const d = await r.json().catch(() => ({}));
+              toast(d.mensaje_es || d.detail || 'No se pudo cambiar el tipo de OLT.', 'err');
               return;
-
             }
-
-          }catch(err){ toast('No se pudo cambiar el tipo de OLT: '+err.message,'err'); return; }
-
+          }catch(err){ toast('No se pudo cambiar el tipo de OLT: ' + err.message, 'err'); return; }
         }
-
         nuevoTipoId = elegido;
-
         eq.tipo_id = elegido;
-
         eq.mapoltTipoId = elegido;
-
-        const list=(window.catalogTypes&&window.catalogTypes['olt'])||[];
-
-        const tObj=list.find(x=>Number(x.id)===elegido);
-
+        const list = (window.catalogTypes && window.catalogTypes['olt']) || [];
+        const tObj = list.find(x => Number(x.id) === elegido);
         if(tObj){
-
-          const p=tObj.propiedades||{};
-
-          eq.tamano=Number(p.tamano||1);
-
-          eq.formato=p.formato||(eq.tamano>1?'modular':'compacto');
-
-          eq.slots_detalle=p.slots_detalle||null;
-
-          eq.slots=Number(p.slots)||(Array.isArray(p.slots_detalle)?p.slots_detalle.length:1);
-
-          eq.pon=Number(p.puertos_pon)||(eq.slots_detalle?eq.slots_detalle.reduce((a,b)=>a+(Number(b.puertos)||0),0):8);
-
-          eq.sfp=p.puertos_sfp!==undefined?Number(p.puertos_sfp):2;
-
-          eq.rj45=p.puertos_rj45_datos!==undefined?Number(p.puertos_rj45_datos):0;
-
-          eq.mgmt=p.puerto_mgmt!==undefined?Boolean(p.puerto_mgmt):true;
-
-          eq.console=p.puerto_console!==undefined?Boolean(p.puerto_console):true;
-
+          const p = tObj.propiedades || {};
+          eq.tamano = Number(p.tamano || 1);
+          eq.formato = p.formato || (eq.tamano > 1 ? 'modular' : 'compacto');
+          eq.slots_detalle = p.slots_detalle || null;
+          eq.slots = Number(p.slots) || (Array.isArray(p.slots_detalle) ? p.slots_detalle.length : 1);
+          eq.pon = Number(p.puertos_pon) || (eq.slots_detalle ? eq.slots_detalle.reduce((a, b) => a + (Number(b.puertos) || 0), 0) : 8);
+          eq.sfp = p.puertos_sfp !== undefined ? Number(p.puertos_sfp) : 2;
+          eq.rj45 = p.puertos_rj45_datos !== undefined ? Number(p.puertos_rj45_datos) : 0;
+          eq.mgmt = p.puerto_mgmt !== undefined ? Boolean(p.puerto_mgmt) : true;
+          eq.console = p.puerto_console !== undefined ? Boolean(p.puerto_console) : true;
         }
-
       }
-
     }
 
+    // Persistir nombre, etiquetas, estado en el backend (compatible con ventana modal o iframe)
+    const popId = (typeof currentArmarioId !== 'undefined' && currentArmarioId) ? currentArmarioId : (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : (window.currentArmarioId || 130));
+    if(popId && eq.id){
+      try{
+        const fetchFn = (window.parent && window.parent.fetch) ? window.parent.fetch : fetch;
+        await fetchFn(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            nombre: eq.nombre,
+            etiqueta: eq.etiqueta,
+            etiquetas: eq.etiquetas,
+            estado: eq.estado
+          })
+        });
 
-
-    // Persistir nombre/etiqueta/estado si estamos en MapOLT
-
-    if(window.parent && window.parent.fetch){
-
-      const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
-
-      if(popId && eq.id){
-
-        try{
-
-          await window.parent.fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
-
-            method: 'PATCH',
-
-            headers: { 'Content-Type': 'application/json' },
-
-            body: JSON.stringify({ nombre: eq.nombre, etiqueta: eq.etiqueta, etiquetas: eq.etiquetas, estado: eq.estado })
-
-          });
-
-        }catch(err){ console.warn('Error al persistir cambios del equipo:', err); }
-
-      }
-
+        // Invalidar cachés para que refresque inmediatamente
+        if (window.armarioDataCache && typeof window.armarioDataCache.delete === 'function') {
+          window.armarioDataCache.delete(String(popId));
+        }
+        if (window.parent && window.parent.armarioDataCache && typeof window.parent.armarioDataCache.delete === 'function') {
+          window.parent.armarioDataCache.delete(String(popId));
+        }
+        if (window.nodeCache && typeof window.nodeCache.delete === 'function') {
+          window.nodeCache.delete(Number(popId));
+        }
+      }catch(err){ console.warn('Error al persistir cambios del equipo:', err); }
     }
 
-
-
-    closeDynModal();updateUI();toast(`${nombre} actualizado.`);
-
+    closeDynModal();
+    updateUI();
+    toast(`${nombre} actualizado.`);
   };
-
 }
 
 const openPowerModal=openEditModal;
