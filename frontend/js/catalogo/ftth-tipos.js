@@ -88,6 +88,27 @@ const FTTHTipos = (() => {
     ]
   };
 
+  // --- PRESETS DE CABLES DE FIBRA (Estándares de mercado para Cables de Fibra y Drops) ---
+  const PRESETS_CABLE = [
+    { id: 'custom', nombre: 'Personalizado / Manual', estructura: 'con_buffer' },
+    // Drops de acceso (sin buffer)
+    { id: 'drop_1h', nombre: 'Drop 1 Hilo (Flat / Fig. 8 - Acceso)', estructura: 'drop', total_hilos: 1, codigo: 'DROP 1H FLAT', marca: 'Genérico', modelo: 'GJXH-1B', atenuacion: '0.35', nivel: 'acceso', colorImp: '#0284c7', grosorImp: '3.0', desc: 'Cable drop monomodo 1 hilo G.657A2 para acometida de clientes.' },
+    { id: 'drop_2h', nombre: 'Drop 2 Hilos (Flat / Fig. 8 - Acceso)', estructura: 'drop', total_hilos: 2, codigo: 'DROP 2H FLAT', marca: 'Genérico', modelo: 'GJXH-2B', atenuacion: '0.35', nivel: 'acceso', colorImp: '#0284c7', grosorImp: '3.2', desc: 'Cable drop monomodo 2 hilos para acometida residencial o comercial.' },
+    { id: 'drop_4h', nombre: 'Drop 4 Hilos (Flat / Redondo)', estructura: 'drop', total_hilos: 4, codigo: 'DROP 4H', marca: 'Genérico', modelo: 'GJXFH-4B', atenuacion: '0.35', nivel: 'acceso', colorImp: '#0ea5e9', grosorImp: '3.5', desc: 'Cable drop 4 hilos para edificios o clientes especiales.' },
+    { id: 'drop_6h', nombre: 'Drop 6 Hilos (Compacto)', estructura: 'drop', total_hilos: 6, codigo: 'DROP 6H', marca: 'Genérico', modelo: 'GJYXFCH-6B', atenuacion: '0.35', nivel: 'acceso', colorImp: '#0ea5e9', grosorImp: '3.8', desc: 'Cable drop 6 hilos compacto.' },
+    { id: 'drop_8h', nombre: 'Drop 8 Hilos (Compacto)', estructura: 'drop', total_hilos: 8, codigo: 'DROP 8H', marca: 'Genérico', modelo: 'GJYXFCH-8B', atenuacion: '0.35', nivel: 'acceso', colorImp: '#0284c7', grosorImp: '4.0', desc: 'Cable drop 8 hilos para distribución compacta.' },
+    // Cables con buffer (ASU / ADSS / GYTY)
+    { id: 'asu_6h', nombre: 'ASU 06 Hilos (1 Buffer × 6)', estructura: 'con_buffer', looses: 1, fibras: 6, perfil: 'eia598a', codigo: 'ASU 6H 1B', marca: 'Genérico', modelo: 'ASU-6FO', atenuacion: '0.35', nivel: 'derivaciones', colorImp: '#10b981', grosorImp: '4.5', desc: 'Cable dieléctrico autosoportado ASU 6 hilos monomodo G.652D.' },
+    { id: 'asu_12h', nombre: 'ASU 12 Hilos (1 Buffer × 12)', estructura: 'con_buffer', looses: 1, fibras: 12, perfil: 'eia598a', codigo: 'ASU 12H 1B', marca: 'Genérico', modelo: 'ASU-12FO', atenuacion: '0.35', nivel: 'derivaciones', colorImp: '#10b981', grosorImp: '5.0', desc: 'Cable ASU 12 fibras monomodo G.652D 1 loose.' },
+    { id: 'adss_24h', nombre: 'ADSS 24 Hilos (2 Buffers × 12)', estructura: 'con_buffer', looses: 2, fibras: 24, perfil: 'eia598a', codigo: 'ADSS 24H 2B', marca: 'Genérico', modelo: 'ADSS-24FO', atenuacion: '0.35', nivel: 'derivaciones', colorImp: '#059669', grosorImp: '5.5', desc: 'Cable autosoportado ADSS 24 hilos (2 looses de 12 fibras).' },
+    { id: 'adss_48h', nombre: 'ADSS 48 Hilos (4 Buffers × 12)', estructura: 'con_buffer', looses: 4, fibras: 48, perfil: 'eia598a', codigo: 'ADSS 48H 4B', marca: 'Genérico', modelo: 'ADSS-48FO', atenuacion: '0.35', nivel: 'troncal', colorImp: '#1d4ed8', grosorImp: '6.0', desc: 'Cable troncal ADSS 48 hilos (4 looses de 12 fibras).' },
+    { id: 'adss_72h', nombre: 'ADSS 72 Hilos (6 Buffers × 12)', estructura: 'con_buffer', looses: 6, fibras: 72, perfil: 'eia598a', codigo: 'ADSS 72H 6B', marca: 'Genérico', modelo: 'ADSS-72FO', atenuacion: '0.35', nivel: 'troncal', colorImp: '#1e40af', grosorImp: '6.5', desc: 'Cable troncal ADSS 72 fibras (6 looses de 12 fibras).' },
+    { id: 'adss_96h', nombre: 'ADSS 96 Hilos (8 Buffers × 12)', estructura: 'con_buffer', looses: 8, fibras: 96, perfil: 'eia598a', codigo: 'ADSS 96H 8B', marca: 'Genérico', modelo: 'ADSS-96FO', atenuacion: '0.35', nivel: 'troncal', colorImp: '#1e3a8a', grosorImp: '7.0', desc: 'Cable troncal ADSS 96 fibras (8 looses de 12 fibras).' },
+    { id: 'adss_144h', nombre: 'ADSS 144 Hilos (12 Buffers × 12)', estructura: 'con_buffer', looses: 12, fibras: 144, perfil: 'eia598a', codigo: 'ADSS 144H 12B', marca: 'Genérico', modelo: 'ADSS-144FO', atenuacion: '0.35', nivel: 'troncal', colorImp: '#0f172a', grosorImp: '7.5', desc: 'Cable troncal ADSS 144 fibras (12 looses de 12 fibras).' },
+    { id: 'adss_288h', nombre: 'ADSS 288 Hilos (24 Buffers × 12)', estructura: 'con_buffer', looses: 24, fibras: 288, perfil: 'eia598a', codigo: 'ADSS 288H 24B', marca: 'Genérico', modelo: 'ADSS-288FO', atenuacion: '0.35', nivel: 'troncal', colorImp: '#000000', grosorImp: '8.0', desc: 'Gran troncal ADSS 288 fibras (24 looses de 12 fibras).' }
+  ];
+  OP.presetsCable = PRESETS_CABLE.map(p => ({ v: p.id, t: p.nombre }));
+
   const PRESETS_OLT = [
     {
       id: 'custom',
@@ -760,6 +781,7 @@ const FTTHTipos = (() => {
     {
       clave: 'cables', titulo: 'Cables de Fibra', color: '#0284c7', campoClave: 'codigo', campoDesc: 'desc', singular: 'cable de fibra',
       campos: [
+        { id: 'preset_cable', label: 'Plantilla predeterminada (Preset)', type: 'select', options: OP.presetsCable, def: 'custom', onchange: 'FTTHTipos.cargarPresetCable(this.value)', w: 'full' },
         { id: 'codigo', label: 'Código', type: 'text', ph: 'ADSS 144H 12 Buffers', w: 'full' },
         { id: 'marca', label: 'Marca', type: 'text', ph: 'Marca del tipo de cable', w: 'half' },
         { id: 'modelo', label: 'Modelo', type: 'text', ph: 'Modelo de tipo de cable', w: 'half' },
@@ -1317,6 +1339,40 @@ const FTTHTipos = (() => {
   }
 
   /** Muestra/oculta los campos que le tocan a la estructura elegida. */
+  function cargarPresetCable(presetId) {
+    const preset = PRESETS_CABLE.find(p => p.id === presetId);
+    if (!preset) return;
+    const cont = document.getElementById('dynamic-form');
+    if (!cont) return;
+
+    const setVal = (id, val) => {
+      const el = cont.querySelector('#f_' + id);
+      if (el && val !== undefined) el.value = String(val);
+    };
+
+    if (preset.id === 'custom') return;
+
+    setVal('estructura', preset.estructura);
+    setVal('codigo', preset.codigo || '');
+    setVal('marca', preset.marca || '');
+    setVal('modelo', preset.modelo || '');
+    setVal('nivel', preset.nivel || 'derivaciones');
+    setVal('atenuacion', preset.atenuacion || '0.35');
+    setVal('desc', preset.desc || '');
+    setVal('colorImp', preset.colorImp || '#000000');
+    setVal('grosorImp', preset.grosorImp || '5.61');
+
+    if (preset.estructura === 'drop') {
+      setVal('total_hilos', preset.total_hilos || 2);
+    } else {
+      setVal('looses', preset.looses || 1);
+      setVal('fibras', preset.fibras || 12);
+      setVal('perfil', preset.perfil || 'eia598a');
+    }
+
+    aplicarEstructuraCable();
+  }
+
   function aplicarEstructuraCable() {
     const reglas = _reglasCable();
     const cont = document.getElementById('dynamic-form');
@@ -2135,6 +2191,8 @@ const FTTHTipos = (() => {
     sincronizarPuertosOltDesdeSlots,
     cargarPresetOlt,
     cargarPresetOdf,
+    cargarPresetCable,
+    PRESETS_CABLE,
     actualizarTotalOdf,
     cambiarFormatoOlt,
     PRESETS_OLT,
