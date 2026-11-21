@@ -1616,6 +1616,7 @@
   align-items: center;
   justify-content: center;
   padding: 8px;
+  pointer-events: none !important;
 }
 
 #pop-papel-modal.oz-v7-modal-mode.hidden {
@@ -1623,6 +1624,7 @@
 }
 
 #pop-papel-modal .oz-v7-window {
+  pointer-events: auto !important;
   position: relative;
   width: 92vw;
   height: 88vh;
