@@ -57,6 +57,8 @@ const FTTHPersonalizacion = (() => {
   }
 
   async function open(submodulo = 'colores') {
+    // Solo un modulo en pantalla a la vez: cierra Tipos de Objetos si esta abierto
+    try { if (window.FTTHTipos && FTTHTipos.closeModal) FTTHTipos.closeModal(); } catch (e) {}
     ajustarVentana();
     const modal = document.getElementById('ftth-personalizacion-modal');
     if (!modal) return;

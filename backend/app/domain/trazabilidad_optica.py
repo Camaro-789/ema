@@ -15,11 +15,74 @@ from app.models.ftth_logica import (
     FtthCableFibra, FtthCableTubo, FtthConexionMeta
 )
 
+import math
+
 # Pérdidas ópticas estándar (dB) según normas ITU-T G.671 / TIA-598
 PERDIDA_CONECTOR = 0.30
 PERDIDA_EMPALME_FUSION = 0.10
 PERDIDA_PASO_ODF = 0.10
-PERDIDA_FIBRA_NOMINAL = 0.05  # Reserva de atenuación por tramo típico urbano
+PERDIDA_FIBRA_NOMINAL = 0.05  # Reserva de atenuación por tramo típico urbano (fallback si no hay tipo/longitud)
+
+
+def _calcular_perdida_cable_real(fibra_id: Optional[int], db: Optional[Session]) -> float:
+    """
+    Calcula la atenuación óptica real de un tramo de cable según su tipo,
+    su atenuación por km (dB/km) y su longitud física total (geodésica + reservas A y B).
+    Si no hay datos de coordenadas o tipo, aplica con seguridad PERDIDA_FIBRA_NOMINAL (0.05 dB).
+    """
+    if not fibra_id or db is None:
+        return PERDIDA_FIBRA_NOMINAL
+
+    try:
+        fib_obj = db.get(FtthCableFibra, fibra_id)
+        if not fib_obj or not fib_obj.elemento_id:
+            return PERDIDA_FIBRA_NOMINAL
+
+        cable_elem = db.get(FtthElemento, fib_obj.elemento_id)
+        if not cable_elem:
+            return PERDIDA_FIBRA_NOMINAL
+
+        # 1. Obtener atenuación por km del tipo de cable (o fallback 0.35 - 0.40 dB/km)
+        tipo = db.get(FtthTipo, cable_elem.tipo_id) if cable_elem.tipo_id else None
+        props_tipo = tipo.propiedades if (tipo and isinstance(tipo.propiedades, dict)) else {}
+        props_elem = cable_elem.propiedades_instancia if isinstance(cable_elem.propiedades_instancia, dict) else {}
+
+        atenuacion_km = props_tipo.get("atenuacion") or props_elem.get("atenuacion")
+        try:
+            atenuacion_km = float(atenuacion_km) if atenuacion_km is not None else 0.40
+        except (ValueError, TypeError):
+            atenuacion_km = 0.40
+
+        # 2. Calcular longitud física del tramo
+        longitud_m = 0.0
+        coords = cable_elem.coords_json
+        if isinstance(coords, list) and len(coords) >= 2:
+            # Sumar distancias geodésicas de todos los puntos
+            for i in range(len(coords) - 1):
+                p1, p2 = coords[i], coords[i+1]
+                lat1, lon1 = (p1[0], p1[1]) if isinstance(p1, (list, tuple)) else (p1.get("lat"), p1.get("lng") or p1.get("lon"))
+                lat2, lon2 = (p2[0], p2[1]) if isinstance(p2, (list, tuple)) else (p2.get("lat"), p2.get("lng") or p2.get("lon"))
+                if lat1 is not None and lon1 is not None and lat2 is not None and lon2 is not None:
+                    # Fórmula Haversine
+                    phi1, phi2 = math.radians(float(lat1)), math.radians(float(lat2))
+                    dphi = math.radians(float(lat2) - float(lat1))
+                    dlam = math.radians(float(lon2) - float(lon1))
+                    a = math.sin(dphi / 2)**2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlam / 2)**2
+                    dist = 2 * 6371000 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+                    longitud_m += dist
+
+        # 3. Sumar reservas A y B
+        res_a = float(cable_elem.reserva_A_m or props_tipo.get("reserva_A_m") or 0.0)
+        res_b = float(cable_elem.reserva_B_m or props_tipo.get("reserva_B_m") or 0.0)
+        longitud_total_m = longitud_m + res_a + res_b
+
+        if longitud_total_m > 1.0:
+            perdida = (longitud_total_m / 1000.0) * atenuacion_km
+            return round(max(0.01, perdida), 2)
+        else:
+            return PERDIDA_FIBRA_NOMINAL
+    except Exception:
+        return PERDIDA_FIBRA_NOMINAL
 
 TX_POR_DEFECTO = {
     "OLT": 3.00,
@@ -191,7 +254,8 @@ def trazar_hilo(db: Session, fibra_id: int, nodo_actual_id: int, visitados: Opti
                             olt_nom = olt_props.get("nombre") or f"{elem_olt.categoria.capitalize()} #{elem_olt.id}" if elem_olt else "Armario"
 
                             tx = TX_POR_DEFECTO.get((dev_olt.tipo or "").upper(), 3.00)
-                            perdida = PERDIDA_CONECTOR + PERDIDA_PASO_ODF + PERDIDA_CONECTOR + PERDIDA_FIBRA_NOMINAL
+                            p_cable = _calcular_perdida_cable_real(fibra_id, db)
+                            perdida = PERDIDA_CONECTOR + PERDIDA_PASO_ODF + PERDIDA_CONECTOR + p_cable
                             potencia = round(tx - perdida, 2)
 
                             pon_no = puerto_olt.puerto_no
@@ -229,7 +293,8 @@ def trazar_hilo(db: Session, fibra_id: int, nodo_actual_id: int, visitados: Opti
             # Si es directamente un puerto de OLT o transmisor:
             if tipo_dev in ("OLT", "SWITCH"):
                 tx = TX_POR_DEFECTO.get(tipo_dev, 3.00)
-                perdida = PERDIDA_CONECTOR + PERDIDA_FIBRA_NOMINAL
+                p_cable = _calcular_perdida_cable_real(fibra_id, db)
+                perdida = PERDIDA_CONECTOR + p_cable
                 potencia = round(tx - perdida, 2)
                 fib_obj = db.get(FtthCableFibra, fibra_id)
                 c_id = fib_obj.elemento_id if fib_obj else None
@@ -263,7 +328,8 @@ def trazar_hilo(db: Session, fibra_id: int, nodo_actual_id: int, visitados: Opti
         if otra_fibra_id and otra_fibra_id > 0:
             traza_previa = trazar_hilo(db, otra_fibra_id, emp.nodo_id, visitados)
             if traza_previa:
-                perdida = round(traza_previa["perdida_db"] + PERDIDA_EMPALME_FUSION + PERDIDA_FIBRA_NOMINAL, 2)
+                p_cable = _calcular_perdida_cable_real(fibra_id, db)
+                perdida = round(traza_previa["perdida_db"] + PERDIDA_EMPALME_FUSION + p_cable, 2)
                 potencia = round(traza_previa["tx_dbm"] - perdida, 2)
                 traza_previa["perdida_db"] = perdida
                 traza_previa["potencia_dbm"] = potencia

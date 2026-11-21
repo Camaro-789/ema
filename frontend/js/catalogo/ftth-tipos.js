@@ -1257,10 +1257,12 @@ const FTTHTipos = (() => {
     }
 
     if (f.type === 'color') {
-      const estiloLabel = f.small ? 'margin-bottom:0; font-size:11px;' : 'margin-bottom:0;';
+      const colorVal = escapeHtml(val || '#0284c7');
+      const estiloLabel = f.small ? 'margin-bottom:0; font-size:10px; font-weight:700; text-transform:uppercase;' : 'margin-bottom:0; font-size:10px; font-weight:800; text-transform:uppercase;';
       return '<div class="form-group" style="margin-bottom:0; display:flex; align-items:center; gap:8px;">'
         + `<label style="${estiloLabel}">${f.label}</label>`
-        + `<input type="color" class="color-picker-input" id="${id}" value="${escapeHtml(val || '#000000')}"></div>`;
+        + `<input type="color" class="color-picker-input" id="${id}" value="${colorVal}" style="width:32px; height:26px; padding:0; border:1px solid #1e293b; border-radius:0; cursor:pointer;" onchange="FTTHTipos.sincronizarColorCable('${id}', this.value)">`
+        + '</div>';
     }
 
     let control;
@@ -1993,7 +1995,11 @@ const FTTHTipos = (() => {
 
     // Color elegido en el formulario (si el usuario lo cambió)
     const inputColor = document.getElementById('f_color_mapa');
-    const colorElegido = inputColor && inputColor.value ? inputColor.value : null;
+    let colorElegido = inputColor && inputColor.value ? inputColor.value : null;
+    if (currentCategory === 'cables') {
+      const inpImp = document.getElementById('f_colorImp');
+      if (inpImp && inpImp.value) colorElegido = inpImp.value;
+    }
 
     const payload = {
       proyecto_id: Number(window.currentProjectId),
@@ -2069,8 +2075,12 @@ const FTTHTipos = (() => {
     const modal = document.getElementById('ftth-tipos-modal');
     if (!modal) return;
 
+    try { if (window.FTTHPersonalizacion && FTTHPersonalizacion.close) FTTHPersonalizacion.close(); } catch (e) {}
     ajustarVentana(modal);
+    modal.classList.add('tipos-fullpanel');
     modal.classList.remove('hidden');
+    const shell = document.getElementById('tipos-shell-window');
+    if (shell) ['top','left','width','height','transform'].forEach(k => { shell.style[k] = ''; });
     renderCategorias();
 
     let clave = CATS[0].clave;
@@ -2078,18 +2088,37 @@ const FTTHTipos = (() => {
     else if (currentCategory && CATS_MAP[currentCategory]) clave = currentCategory;
 
     seleccionar(clave);
+    _marcarRail(true);
   }
 
   // Abre el panel directamente en un tipo (lo usa el submenú del sidebar)
   function abrirTipo(clave) {
     if (!CATS_MAP[clave]) return;
     openModal(clave);
+    const btn = document.getElementById('btn-menu-tipos');
+    if (btn) {
+      btn.classList.add('flyout-off');
+      btn.addEventListener('mouseleave', () => btn.classList.remove('flyout-off'), { once: true });
+    }
   }
 
   function closeModal() {
     const modal = document.getElementById('ftth-tipos-modal');
     if (modal) modal.classList.add('hidden');
     hideForm();
+    _marcarRail(false);
+  }
+
+  function toggleModal() {
+    const modal = document.getElementById('ftth-tipos-modal');
+    if (modal && !modal.classList.contains('hidden')) { closeModal(); return; }
+    openModal();
+  }
+
+  function _marcarRail(activo) {
+    const btn = document.getElementById('btn-menu-tipos');
+    if (btn) btn.classList.toggle('oz-rail-active', !!activo);
+    document.querySelectorAll('#btn-menu-tipos .sub-tipo-btn').forEach(b => b.classList.toggle('activo', !!activo && b.dataset.clave === currentCategory));
   }
 
   // Compatibilidad con las llamadas antiguas (openSubpanel / closeSubpanel)
@@ -2098,6 +2127,7 @@ const FTTHTipos = (() => {
     const modal = document.getElementById('ftth-tipos-modal');
     if (modal && modal.classList.contains('hidden')) { openModal(clave); return; }
     seleccionar(clave);
+    _marcarRail(true);
   }
 
   function closeSubpanel() {
@@ -2178,8 +2208,20 @@ const FTTHTipos = (() => {
   }
 
   // ── API pública (la que usa el resto de la app) ──────────────────────────
+
+  function sincronizarColorCable(fieldId, colorVal) {
+    if (currentCategory === 'cables' && fieldId === 'f_colorImp') {
+      const fObj = document.getElementById('f_color_mapa');
+      if (fObj) {
+        fObj.value = colorVal;
+        if (fObj.nextElementSibling) fObj.nextElementSibling.textContent = colorVal;
+      }
+    }
+  }
+
   return {
     init,
+    sincronizarColorCable,
     openModal,
     closeModal,
     openSubpanel,
@@ -2210,6 +2252,7 @@ const FTTHTipos = (() => {
     // extras del nuevo diseño
     seleccionar,
     abrirTipo,
+    toggleModal,
     showCreateForm,
     hideForm,
     duplicarTipo,

@@ -210,6 +210,27 @@
       }
 
       /* SUBMENÚ DESPLEGABLE FLYOUT (BLANCO, TOTALMENTE UNIDO Y CONTINUO) */
+      /* Tipos de Objetos: el flyout viejo se reemplaza por la ventana integrada */
+      #btn-menu-tipos.oz-rail-active { color: #0085c8; background: rgba(0,133,200,0.10); }
+      /* Flyout de Tipos con el diseno nuevo (cabecera navy, cuadrado, iconos) */
+      #btn-menu-tipos .oz-flyout-panel { width: 210px; border-radius: 0; border-right: 1px solid #17253b; background: rgba(255,255,255,0.97); }
+      #btn-menu-tipos .oz-flyout-header { background: #17253b; color: #ffffff; border-radius: 0; border-bottom: none; text-transform: uppercase; font-size: 11px; letter-spacing: .5px; font-weight: 700; padding: 12px 14px; margin: 0; }
+      #btn-menu-tipos .oz-flyout-link { border-radius: 0; border-left: 3px solid transparent; color: #0f172a; font-weight: 600; }
+      #btn-menu-tipos .oz-flyout-link:hover { background: #eef6fc; border-left-color: #0085c8; color: #0085c8; }
+      #btn-menu-tipos .oz-flyout-link.activo { background: #e6f3fb; border-left-color: #0085c8; color: #0085c8; }
+      #btn-menu-tipos.flyout-off .oz-flyout-panel { display: none !important; }
+      /* La ventana ya no repite la lista de categorias (esta en el flyout) */
+      #ftth-tipos-modal .tipos-sidebar-cats { display: none !important; }
+      /* Tipos de Objetos ocupa la pantalla como Personalizacion (al lado del rail, bajo el topbar) */
+      #ftth-tipos-modal.tipos-fullpanel .tipos-shell {
+        position: fixed !important; top: var(--tipos-top, 52px) !important; left: var(--tipos-left, 210px) !important;
+        right: 0 !important; bottom: 0 !important; width: auto !important; height: auto !important;
+        transform: none !important; max-width: none !important; max-height: none !important;
+        border-radius: 0 !important; background: rgba(255,255,255,0.94) !important; backdrop-filter: blur(8px);
+      }
+      #ftth-tipos-modal.tipos-fullpanel .tipos-shell > .tipos-win-resizer,
+      #ftth-tipos-modal.tipos-fullpanel #btn-maximize-shell { display: none !important; }
+      #ftth-tipos-modal.tipos-fullpanel #tipos-shell-header { cursor: default !important; }
       .oz-flyout-panel {
         position: absolute;
         left: 38px;
@@ -975,6 +996,32 @@
 
       /* -- Hint flotante de colocaci�n -- */
       #ftth-placement-hint { background: rgba(20, 20, 20, 0.9); }
+    
+      /* Bordes 100% cuadrados para Etiquetas y Personalizaci?n */
+      #ftth-personalizacion-modal * { border-radius: 0 !important; }
+      #ftth-personalizacion-modal .pers-pill-btn,
+      #ftth-personalizacion-modal .btn-create-pers,
+      #ftth-personalizacion-modal .pers-search-box input,
+      #ftth-personalizacion-modal .ozmap-table,
+      #ftth-personalizacion-modal .pers-drawer { border-radius: 0 !important; }
+
+      /* Formulario de creaci?n de tipos (Estilo OLT Cuadrado Centrado) */
+      #ftth-tipos-modal #tipos-form-section.tipos-free-window {
+        position: fixed !important;
+        top: 50% !important;
+        left: 50% !important;
+        transform: translate(-50%, -50%) !important;
+        margin: 0 !important;
+        transition: none !important;
+        border-radius: 0 !important;
+      }
+      #ftth-tipos-modal #tipos-form-section * {
+        border-radius: 0 !important;
+      }
+      #ftth-tipos-modal .fieldset-box {
+        border-radius: 0 !important;
+      }
+
     </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 </head>
@@ -1262,17 +1309,37 @@
          "Tipos de Objetos" de la barra lateral izquierda.
          La ventana se adapta al layout (--tipos-left / --tipos-top).
          ----------------------------------------------------------- -->
-    <div id="ftth-tipos-modal" class="tipos-overlay hidden">
-        <div class="tipos-shell">
-                        <!-- Panel derecho: tabla + formulario -->
-            <div class="tipos-main">
-            <div class="tipos-modal-header">
-                <div>
-                    <h2>Plantillas de Red</h2>
-                    <p id="tipos-subtitle">Tipos de objetos registrados por categor�a</p>
+        <div id="ftth-tipos-modal" class="tipos-overlay hidden">
+        <div class="tipos-shell" id="tipos-shell-window">
+            <!-- Handles de redimensionamiento de ventana por bordes -->
+            <div class="tipos-win-resizer resizer-r" data-dir="r"></div>
+            <div class="tipos-win-resizer resizer-b" data-dir="b"></div>
+            <div class="tipos-win-resizer resizer-l" data-dir="l"></div>
+            <div class="tipos-win-resizer resizer-t" data-dir="t"></div>
+            <div class="tipos-win-resizer resizer-rb" data-dir="rb"></div>
+            <div class="tipos-win-resizer resizer-lb" data-dir="lb"></div>
+            <div class="tipos-win-resizer resizer-rt" data-dir="rt"></div>
+            <div class="tipos-win-resizer resizer-lt" data-dir="lt"></div>
+
+            <!-- Cabecera Oscura Estilo OLT con Drag y Maximize -->
+            <div class="tipos-modal-header" id="tipos-shell-header">
+                <div class="tipos-header-left-title">
+                    <svg viewBox="0 0 24 24" class="tipos-header-svg"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
+                    <div>
+                        <h2>Plantillas de Red</h2>
+                        <span id="tipos-subtitle">Tipos de objetos registrados por categoría</span>
+                    </div>
                 </div>
-                <button type="button" class="close-btn" title="Cerrar panel" onclick="FTTHTipos.closeModal()">&times;</button>
+                <div class="tipos-modal-header-actions">
+                    <button type="button" class="tipos-win-btn" id="btn-maximize-shell" title="Maximizar / Restaurar" onclick="FTTHTipos.toggleShellMaximize()">&#9633;</button>
+                    <button type="button" class="tipos-win-btn tipos-win-btn-close" title="Cerrar panel" onclick="FTTHTipos.closeModal()">&times;</button>
+                </div>
             </div>
+
+            <!-- Cuerpo Split: Columna Izquierda de Categorías con Íconos + Columna Derecha con Tabla -->
+            <div class="tipos-shell-body">
+                <div class="tipos-sidebar-cats" id="tipos-categorias"></div>
+                <div class="tipos-main">
 
             <div class="tipos-modal-body">
 
@@ -1314,13 +1381,40 @@
                 </div>
 
                 <!-- Formulario de creaci�n / edici�n (oculto hasta pulsar crear o editar) -->
-                <div class="form-section" id="tipos-form-section">
-                    <div class="form-section-header">
-                        <span class="form-section-title" id="tipos-form-title">Crear Nuevo Tipo</span>
-                        <button type="button" class="btn-hide-form" onclick="FTTHTipos.hideForm()">Cancelar / Ocultar</button>
+                <!-- Ventana Flotante / Modal Libre de Creación y Edición de Tipos (Estilo OLT Cuadrado) -->
+                <div class="form-section tipos-free-window" id="tipos-form-section">
+                    <!-- Handles de redimensionamiento libre pasando el cursor por los bordes -->
+                    <div class="tipos-resizer tipos-resizer-r" data-dir="r"></div>
+                    <div class="tipos-resizer tipos-resizer-b" data-dir="b"></div>
+                    <div class="tipos-resizer tipos-resizer-l" data-dir="l"></div>
+                    <div class="tipos-resizer tipos-resizer-t" data-dir="t"></div>
+                    <div class="tipos-resizer tipos-resizer-rb" data-dir="rb"></div>
+                    <div class="tipos-resizer tipos-resizer-lb" data-dir="lb"></div>
+                    <div class="tipos-resizer tipos-resizer-rt" data-dir="rt"></div>
+                    <div class="tipos-resizer tipos-resizer-lt" data-dir="lt"></div>
+
+                    <div class="form-section-header" id="tipos-form-header">
+                        <div class="tipos-header-left">
+                            <svg class="tipos-header-icon" viewBox="0 0 24 24">
+                                <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+                            </svg>
+                            <span class="form-section-title" id="tipos-form-title">Crear Nuevo Tipo</span>
+                        </div>
+                        <div class="tipos-header-actions">
+                            <button type="button" class="tipos-win-btn" id="btn-maximize-tipos" title="Maximizar / Restaurar" onclick="FTTHTipos.toggleMaximize()">&#9633;</button>
+                            <button type="button" class="tipos-win-btn tipos-win-btn-close" title="Cancelar / Ocultar" onclick="FTTHTipos.hideForm()">&times;</button>
+                        </div>
                     </div>
-                    <div id="dynamic-form"></div>
+
+                    <div class="tipos-form-body" id="dynamic-form"></div>
+
+                    <!-- Footer unificado tipo OLT con botones Cancelar y Guardar -->
+                    <div class="tipos-form-footer">
+                        <button type="button" class="btn-tipo-cancel" onclick="FTTHTipos.hideForm()">CANCELAR / OCULTAR</button>
+                        <button type="button" class="btn-tipo-save" onclick="FTTHTipos.handleSave()">GUARDAR</button>
+                    </div>
                 </div>
+            </div>
             </div>
             </div>
         </div>
