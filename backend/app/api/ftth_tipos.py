@@ -291,6 +291,34 @@ def eliminar_tipo(tipo_id: int, db: Session = Depends(get_db)):
     db_tipo = db.query(models.FtthTipo).filter(models.FtthTipo.id == tipo_id).first()
     if not db_tipo:
         raise HTTPException(status_code=404, detail="Tipo no encontrado")
+
+    # Regla OZmap / Integridad Referencial:
+    # No se puede eliminar una plantilla si hay elementos implantados en el mapa usándola.
+    elementos_en_uso = db.query(models.FtthElemento).filter(
+        models.FtthElemento.tipo_id == tipo_id
+    ).count()
+
+    if elementos_en_uso > 0:
+        cat_nombre = {
+            "cables": "cable(s) de fibra",
+            "cajanap": "caja(s) NAP",
+            "manga": "manga(s)",
+            "poste": "poste(s)",
+            "armario": "armario(s)",
+            "splitter": "splitter(s)",
+            "olt": "OLT(s)",
+            "odf": "ODF(s)"
+        }.get(db_tipo.categoria, "elemento(s)")
+
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"No se puede eliminar la plantilla «{db_tipo.nombre_id}»: existen actualmente "
+                f"{elementos_en_uso} {cat_nombre} en el mapa utilizando este tipo. "
+                "Para eliminarlo, primero debes cambiar el tipo o eliminar esos elementos del mapa."
+            )
+        )
+
     db.delete(db_tipo)
     db.commit()
     return {"message": "Eliminado correctamente"}
