@@ -1342,9 +1342,8 @@ const FTTHPopPapel = (() => {
     modal.id = 'pop-papel-modal';
     modal.className = 'hidden';
     document.body.appendChild(modal);
-    modal.addEventListener('click', event => {
-      if (event.target === modal) cerrar();
-    });
+    // Cierre solo mediante botones especificos (X / Guardar y Cerrar) para evitar cierres accidentales al hacer clic en el lienzo o mapa
+    // modal.addEventListener('click', event => { if (event.target === modal) cerrar(); });
     document.addEventListener('keydown', event => {
       if (event.key === 'Escape' && modal && !modal.classList.contains('hidden')) cerrar();
     });

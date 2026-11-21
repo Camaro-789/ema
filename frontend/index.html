@@ -117,14 +117,14 @@
          BARRA LATERAL IZQUIERDA MINIMALISTA (ESTILO OZMAP V3 - BLANCO FUSIONADO)
          ================================================================ */
       #sidebar-navy {
-        width: 32px;
-        min-width: 32px;
+        width: 38px;
+        min-width: 38px;
         background: #ffffff;
         color: #64748b;
         display: flex;
         flex-direction: column;
         height: 100%;
-        z-index: 500;
+        z-index: 300000;
         position: relative;
         border-right: none;
       }
@@ -138,7 +138,7 @@
         right: 0;
         width: 1px;
         background: #e2e8f0;
-        z-index: 525;
+        z-index: 300010;
         pointer-events: none;
       }
 
@@ -151,7 +151,7 @@
         display: flex;
         flex-direction: column;
         align-items: center;
-        padding: 4px 0;
+        padding: 6px 0;
         flex: 1;
         overflow-y: auto;
         overflow-x: hidden;
@@ -164,23 +164,23 @@
 
       .oz-rail-item {
         position: static;
-        width: 28px;
-        height: 28px;
+        width: 32px;
+        height: 32px;
         margin-bottom: 2px;
         display: flex;
         align-items: center;
         justify-content: center;
         color: #64748b;
         cursor: pointer;
-        border-radius: 4px;
+        border-radius: 5px;
         transition: none;
       }
 
       .oz-rail-item svg,
       .oz-rail-item i {
-        font-size: 13px;
-        width: 14px;
-        height: 14px;
+        font-size: 14.5px;
+        width: 15px;
+        height: 15px;
         color: #64748b;
         display: flex;
         align-items: center;
@@ -202,27 +202,27 @@
       }
 
       .oz-rail-divider {
-        width: 18px;
+        width: 20px;
         height: 1px;
         background: #e2e8f0;
-        margin: 4px 0;
+        margin: 5px 0;
         flex-shrink: 0;
       }
 
       /* SUBMENÚ DESPLEGABLE FLYOUT (BLANCO, TOTALMENTE UNIDO Y CONTINUO) */
       .oz-flyout-panel {
         position: absolute;
-        left: 32px;
+        left: 38px;
         top: 0;
         bottom: 0;
-        width: 175px;
+        width: 190px;
         background: #ffffff;
         border-right: 1px solid #cbd5e1;
         border-left: none;
-        box-shadow: 4px 0 16px rgba(15, 23, 42, 0.08);
+        box-shadow: 4px 0 18px rgba(15, 23, 42, 0.1);
         display: none;
         flex-direction: column;
-        z-index: 528;
+        z-index: 300020;
         margin: 0;
         padding: 0;
         transition: none;
@@ -234,8 +234,8 @@
       }
 
       .oz-flyout-header {
-        padding: 8px 12px 6px 12px;
-        font-size: 11.5px;
+        padding: 9px 14px 7px 14px;
+        font-size: 12px;
         font-weight: 700;
         color: #0f172a;
         border-bottom: 2px solid #0f172a;
@@ -251,7 +251,7 @@
         flex: 1;
         overflow-y: auto;
         overflow-x: hidden;
-        padding: 4px 0;
+        padding: 5px 0;
       }
 
       .oz-flyout-list::-webkit-scrollbar {
@@ -265,10 +265,10 @@
       .oz-flyout-link {
         display: flex;
         align-items: center;
-        gap: 8px;
-        padding: 5px 12px;
+        gap: 9px;
+        padding: 6px 14px;
         color: #334155;
-        font-size: 11px;
+        font-size: 11.5px;
         font-weight: 500;
         text-decoration: none;
         cursor: pointer;
@@ -288,8 +288,8 @@
       }
 
       .oz-flyout-link .oz-icon {
-        width: 14px;
-        height: 14px;
+        width: 16px;
+        height: 16px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -297,13 +297,13 @@
       }
 
       .oz-flyout-link .oz-icon img {
-        width: 13px;
-        height: 13px;
+        width: 14px;
+        height: 14px;
         object-fit: contain;
       }
 
       .oz-flyout-link .oz-icon i {
-        font-size: 11px;
+        font-size: 12px;
       }
 
       .oz-flyout-link span.oz-label {
@@ -314,19 +314,19 @@
 
       .oz-simple-tooltip {
         position: absolute;
-        left: 32px;
+        left: 38px;
         top: 6px;
         background: #0f172a;
         color: #ffffff;
-        padding: 3px 8px;
-        font-size: 10.5px;
+        padding: 4px 9px;
+        font-size: 11px;
         font-weight: 500;
         border-radius: 4px;
         white-space: nowrap;
         box-shadow: 0 4px 10px rgba(0,0,0,0.15);
         display: none;
         pointer-events: none;
-        z-index: 540;
+        z-index: 300050;
       }
 
       .oz-rail-item.no-flyout:hover .oz-simple-tooltip {

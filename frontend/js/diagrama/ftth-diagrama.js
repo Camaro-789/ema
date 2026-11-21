@@ -1565,7 +1565,8 @@ const FTTHDiagrama = (() => {
     if (btnCerrar) btnCerrar.addEventListener('click', cerrar);
     const btnRecargar = document.getElementById('diag-btn-reload');
     if (btnRecargar) btnRecargar.addEventListener('click', () => cargar());
-    m.addEventListener('click', (e) => { if (e.target === m) cerrar(); });
+    // Cerrar solo con boton X o Escape (permanece abierto al hacer clic en mapa o lienzo)
+    // m.addEventListener('click', (e) => { if (e.target === m) cerrar(); });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && !m.classList.contains('hidden')) cerrar();
     });
