@@ -72,8 +72,11 @@ El smoke abre con datos reales de la BD sintética:
   - se reabre y se verifica que el splitter persiste.
 - [x] Bug corregido: `tipoIdActual is not defined` en `ftth-pop-papel.js`
   rompía el panel de propiedades y el guardado de caja/manga.
-- [ ] Probar también conexiones reales dentro de armario (OLT ↔ splitter) y
-  persistencia de posiciones del lienzo.
+- [x] Armario funcional:
+  - Conexión OLT ↔ splitter creada y visible en el DTO (3 → 4 conexiones).
+  - Posición del splitter guardada y verificada al recargar.
+- [ ] Probar la interacción de conexión desde la UI del armario (arrastrar o
+  pulsar puertos) además de la API.
 - [ ] Documentar qué motor está activo por categoría y eliminar el fallback
   iframe cuando la paridad esté probada.
 - [x] Un solo selector de proyectos: se eliminó `ftth-proyectos.js` y el
