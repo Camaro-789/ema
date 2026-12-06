@@ -4,6 +4,7 @@ import "./islands.css"
 import { AuthIsland } from "@/islands/AuthIsland"
 import { AuthUserIsland } from "@/islands/AuthUserIsland"
 import { DashboardIsland } from "@/islands/DashboardIsland"
+import { ClientesIsland } from "@/islands/ClientesIsland"
 import { OperacionesIsland, type OpsCategory } from "@/islands/OperacionesIsland"
 import { PersonalizacionIsland, type PersTab } from "@/islands/PersonalizacionIsland"
 import { TiposCatalogIsland } from "@/islands/TiposCatalogIsland"
@@ -51,6 +52,7 @@ function getActiveProjectMeta(): ProjectMeta {
 
 const IslandsHost: React.FC = () => {
   const [dashboardOpen, setDashboardOpen] = useState(false)
+  const [clientesOpen, setClientesOpen] = useState(false)
   const [opsOpen, setOpsOpen] = useState(false)
   const [opsTab, setOpsTab] = useState<OpsCategory>("pendientes")
   const [persOpen, setPersOpen] = useState(false)
@@ -115,6 +117,11 @@ const IslandsHost: React.FC = () => {
         setDashboardOpen(true)
       },
       closeDashboard: () => setDashboardOpen(false),
+      openClientes: () => {
+        syncProject()
+        setClientesOpen(true)
+      },
+      closeClientes: () => setClientesOpen(false),
       openModuleModal: (tab: OpsCategory = "pendientes") => {
         syncProject()
         setOpsTab(tab)
@@ -198,6 +205,8 @@ const IslandsHost: React.FC = () => {
     // 1. Dashboard y Operaciones
     win.openDashboardModal = apiBridge.openDashboard
     win.closeDashboardModal = apiBridge.closeDashboard
+    win.openClientesModal = apiBridge.openClientes
+    win.closeClientesModal = apiBridge.closeClientes
     win.openModuleModal = apiBridge.openModuleModal
     win.closeModuleModal = apiBridge.closeModuleModal
 
@@ -291,6 +300,12 @@ const IslandsHost: React.FC = () => {
       <DashboardIsland
         open={dashboardOpen}
         onOpenChange={setDashboardOpen}
+        projectId={projectMeta.id}
+        projectName={projectMeta.name}
+      />
+      <ClientesIsland
+        open={clientesOpen}
+        onClose={() => setClientesOpen(false)}
         projectId={projectMeta.id}
         projectName={projectMeta.name}
       />

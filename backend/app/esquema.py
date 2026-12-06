@@ -235,6 +235,95 @@ def _paso_5_reversa(engine) -> None:
     quitar_tabla(engine, "usuarios")
 
 
+def _paso_6(engine) -> None:
+    """Clientes, contratos y ONT/ONU (Fase 2)."""
+    ddl_clientes = _ddl_tabla(
+        engine, "ftth_clientes",
+        "tenant_id INTEGER NOT NULL DEFAULT 1,"
+        " proyecto_id INTEGER NOT NULL,"
+        " codigo VARCHAR(30) NULL,"
+        " nombre VARCHAR(160) NOT NULL,"
+        " documento VARCHAR(60) NULL,"
+        " telefono VARCHAR(60) NULL,"
+        " email VARCHAR(255) NULL,"
+        " direccion VARCHAR(300) NULL,"
+        " lat DOUBLE PRECISION NULL,"
+        " lon DOUBLE PRECISION NULL,"
+        " estado VARCHAR(30) NOT NULL DEFAULT 'activo',"
+        " notas TEXT NULL,"
+        " creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+        " actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+        " CONSTRAINT uq_ftth_clientes_proyecto_codigo UNIQUE (proyecto_id, codigo),"
+        " FOREIGN KEY(proyecto_id) REFERENCES map_projects(id) ON DELETE CASCADE",
+    )
+    crear_tabla(engine, "ftth_clientes", ddl_clientes)
+    crear_indice(engine, "ftth_clientes", "ix_ftth_clientes_proyecto",
+                 "CREATE INDEX ix_ftth_clientes_proyecto ON ftth_clientes(proyecto_id)")
+    crear_indice(engine, "ftth_clientes", "ix_ftth_clientes_nombre",
+                 "CREATE INDEX ix_ftth_clientes_nombre ON ftth_clientes(nombre)")
+    crear_indice(engine, "ftth_clientes", "ix_ftth_clientes_documento",
+                 "CREATE INDEX ix_ftth_clientes_documento ON ftth_clientes(documento)")
+    crear_indice(engine, "ftth_clientes", "ix_ftth_clientes_estado",
+                 "CREATE INDEX ix_ftth_clientes_estado ON ftth_clientes(estado)")
+
+    ddl_contratos = _ddl_tabla(
+        engine, "ftth_contratos",
+        "tenant_id INTEGER NOT NULL DEFAULT 1,"
+        " cliente_id INTEGER NOT NULL,"
+        " plan VARCHAR(120) NULL,"
+        " estado VARCHAR(30) NOT NULL DEFAULT 'activo',"
+        " fecha_alta DATE NULL,"
+        " fecha_baja DATE NULL,"
+        " precio DOUBLE PRECISION NULL,"
+        " moneda VARCHAR(10) NOT NULL DEFAULT 'USD',"
+        " notas TEXT NULL,"
+        " creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+        " actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+        " FOREIGN KEY(cliente_id) REFERENCES ftth_clientes(id) ON DELETE CASCADE",
+    )
+    crear_tabla(engine, "ftth_contratos", ddl_contratos)
+    crear_indice(engine, "ftth_contratos", "ix_ftth_contratos_cliente",
+                 "CREATE INDEX ix_ftth_contratos_cliente ON ftth_contratos(cliente_id)")
+    crear_indice(engine, "ftth_contratos", "ix_ftth_contratos_estado",
+                 "CREATE INDEX ix_ftth_contratos_estado ON ftth_contratos(estado)")
+
+    ddl_onts = _ddl_tabla(
+        engine, "ftth_onts",
+        "tenant_id INTEGER NOT NULL DEFAULT 1,"
+        " cliente_id INTEGER NOT NULL,"
+        " serie VARCHAR(120) NULL,"
+        " modelo VARCHAR(120) NULL,"
+        " mac VARCHAR(60) NULL,"
+        " estado VARCHAR(30) NOT NULL DEFAULT 'instalada',"
+        " potencia_dbm DOUBLE PRECISION NULL,"
+        " elemento_id INTEGER NULL,"
+        " puerto_id INTEGER NULL,"
+        " notas TEXT NULL,"
+        " creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+        " actualizado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+        " CONSTRAINT uq_ftth_onts_serie UNIQUE (serie),"
+        " CONSTRAINT uq_ftth_onts_mac UNIQUE (mac),"
+        " FOREIGN KEY(cliente_id) REFERENCES ftth_clientes(id) ON DELETE CASCADE,"
+        " FOREIGN KEY(elemento_id) REFERENCES ftth_elementos(id) ON DELETE SET NULL,"
+        " FOREIGN KEY(puerto_id) REFERENCES ftth_puertos(id) ON DELETE SET NULL",
+    )
+    crear_tabla(engine, "ftth_onts", ddl_onts)
+    crear_indice(engine, "ftth_onts", "ix_ftth_onts_cliente",
+                 "CREATE INDEX ix_ftth_onts_cliente ON ftth_onts(cliente_id)")
+    crear_indice(engine, "ftth_onts", "ix_ftth_onts_estado",
+                 "CREATE INDEX ix_ftth_onts_estado ON ftth_onts(estado)")
+    crear_indice(engine, "ftth_onts", "ix_ftth_onts_elemento",
+                 "CREATE INDEX ix_ftth_onts_elemento ON ftth_onts(elemento_id)")
+    crear_indice(engine, "ftth_onts", "ix_ftth_onts_puerto",
+                 "CREATE INDEX ix_ftth_onts_puerto ON ftth_onts(puerto_id)")
+
+
+def _paso_6_reversa(engine) -> None:
+    quitar_tabla(engine, "ftth_onts")
+    quitar_tabla(engine, "ftth_contratos")
+    quitar_tabla(engine, "ftth_clientes")
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Nombres públicos que usan las revisiones de Alembic
 # (una sola fuente de DDL: las revisiones solo llaman a estas funciones)
@@ -250,4 +339,6 @@ paso_conexion_meta = _paso_4
 paso_conexion_meta_reversa = _paso_4_reversa
 paso_auth_auditoria = _paso_5
 paso_auth_auditoria_reversa = _paso_5_reversa
+paso_crm_clientes = _paso_6
+paso_crm_clientes_reversa = _paso_6_reversa
 

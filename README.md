@@ -75,4 +75,8 @@ modificar `backend/tachira_maps.db` desde scripts de prueba.
 
 ## Estado
 
-La Fase 0 (base segura) está documentada en `docs/fase0/PLAN_FASES.md`.
+- **Fase 0**: base segura, dependencias, CORS, Docker y verificación.
+- **Fase 1**: login, roles, auditoría real e historial.
+- **Fase 2**: clientes, contratos, ONT/ONU y CRM básico.
+
+Planes y checklists en `docs/fase0/`, `docs/fase1/` y `docs/fase2/`.

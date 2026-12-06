@@ -39,3 +39,4 @@ data/
 # Salidas de verificación (se regeneran con verificar_todo.ps1)
 docs/fase0/*.txt
 docs/fase1_*.txt
+docs/fase2_*.txt

@@ -22,6 +22,7 @@ import app.models.spatial  # noqa: F401,E402
 import app.models.ftth_models  # noqa: F401,E402
 import app.models.ftth_logica  # noqa: F401,E402
 import app.models.auth  # noqa: F401,E402
+import app.models.crm  # noqa: F401,E402
 
 config = context.config
 if config.config_file_name is not None:
