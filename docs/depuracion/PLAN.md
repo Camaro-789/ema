@@ -83,8 +83,25 @@ El smoke abre con datos reales de la BD sintética:
 - [x] Armario funcional:
   - Conexión OLT ↔ splitter creada y visible en el DTO (3 → 4 conexiones).
   - Posición del splitter guardada y verificada al recargar.
+- [x] Flujo de cable validado sobre una copia de la BD real:
+  - caja + armario + cable con extremos A/B y poste intermedio,
+  - el cable aparece en `hilos_que_terminan` del nodo,
+  - el diagrama lógico muestra el cable y sus 12 hilos,
+  - el motor de caja muestra la tarjeta “CABLE PRUEBA DIAGRAMA”.
 - [ ] Probar la interacción de conexión desde la UI del armario (arrastrar o
   pulsar puertos) además de la API.
+
+### Diagnóstico de cables vacíos en diagramas
+
+El diagrama solo lista cables que ya existen en el proyecto y que:
+
+1. tienen un extremo anclado al nodo, o
+2. pasan por el poste del nodo.
+
+“Agregar cable” **no crea** un cable: ancla un cable que ya existe en el mapa.
+Si el proyecto no tiene cables (por ejemplo, después de borrar todos los
+elementos de `sasa`), el selector debe decir “crea primero un cable en el mapa”.
+Esto ya se muestra así.
 - [ ] Documentar qué motor está activo por categoría y eliminar el fallback
   iframe cuando la paridad esté probada.
 - [x] Un solo selector de proyectos: se eliminó `ftth-proyectos.js` y el
