@@ -53,6 +53,7 @@ function getActiveProjectMeta(): ProjectMeta {
 const IslandsHost: React.FC = () => {
   const [dashboardOpen, setDashboardOpen] = useState(false)
   const [clientesOpen, setClientesOpen] = useState(false)
+  const [clienteInicialId, setClienteInicialId] = useState<number | null>(null)
   const [opsOpen, setOpsOpen] = useState(false)
   const [opsTab, setOpsTab] = useState<OpsCategory>("pendientes")
   const [persOpen, setPersOpen] = useState(false)
@@ -104,11 +105,19 @@ const IslandsHost: React.FC = () => {
         rows: e?.detail?.rows || [],
       })
     }
+    const handleAbrirCliente = (e: any) => {
+      const id = Number(e?.detail?.id)
+      if (!Number.isFinite(id) || id <= 0) return
+      syncProject()
+      setClienteInicialId(id)
+      setClientesOpen(true)
+    }
 
     window.addEventListener("ftth:luz-actualizada", handleLuzActualizada as EventListener)
     window.addEventListener("ftth:luz-apagada", handleLuzApagada as EventListener)
     window.addEventListener("ftth:comunicacion-toggle", handleCommToggle as EventListener)
     window.addEventListener("ftth:comunicacion-actualizada", handleCommActualizada as EventListener)
+    window.addEventListener("ftth:abrir-cliente", handleAbrirCliente as EventListener)
 
     const apiBridge = {
       version: "1.4.0",
@@ -291,6 +300,7 @@ const IslandsHost: React.FC = () => {
       window.removeEventListener("ftth:luz-apagada", handleLuzApagada as EventListener)
       window.removeEventListener("ftth:comunicacion-toggle", handleCommToggle as EventListener)
       window.removeEventListener("ftth:comunicacion-actualizada", handleCommActualizada as EventListener)
+      window.removeEventListener("ftth:abrir-cliente", handleAbrirCliente as EventListener)
     }
   }, [])
 
@@ -305,9 +315,13 @@ const IslandsHost: React.FC = () => {
       />
       <ClientesIsland
         open={clientesOpen}
-        onClose={() => setClientesOpen(false)}
+        onClose={() => {
+          setClientesOpen(false)
+          setClienteInicialId(null)
+        }}
         projectId={projectMeta.id}
         projectName={projectMeta.name}
+        initialClientId={clienteInicialId}
       />
       <OperacionesIsland
         open={opsOpen}

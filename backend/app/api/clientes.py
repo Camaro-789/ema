@@ -1,7 +1,8 @@
 """API de clientes, contratos y ONT/ONU (Fase 2)."""
 from __future__ import annotations
 
-from datetime import date, datetime
+import math
+from datetime import date, datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -13,13 +14,16 @@ from sqlalchemy.orm import Session
 from app.auth import ip_de, registrar_auditoria, require_roles, usuario_actual
 from app.database import get_db
 from app.models.auth import Auditoria
-from app.models.crm import Cliente, Contrato, Ont
+from app.models.crm import Cliente, ClientePuerto, Contrato, Ont
+from app.models.ftth_logica import FtthPuerto
+from app.models.ftth_models import FtthElemento
 
 router = APIRouter(prefix="/api/clientes", tags=["clientes"])
 
 ESTADOS_CLIENTE = {"prospecto", "activo", "suspendido", "retirado"}
 ESTADOS_CONTRATO = {"activo", "suspendido", "cancelado"}
 ESTADOS_ONT = {"instalada", "en_stock", "retirada", "falla"}
+ESTADOS_ASIGNACION = {"activa", "reservada", "liberada"}
 
 puede_escribir = require_roles("admin", "ingeniero", "supervisor", "tecnico")
 
@@ -103,6 +107,19 @@ class OntUpdate(BaseModel):
     potencia_dbm: Optional[float] = None
     elemento_id: Optional[int] = None
     puerto_id: Optional[int] = None
+    notas: Optional[str] = None
+
+
+class AsignacionCreate(BaseModel):
+    elemento_id: int
+    puerto_id: int
+    estado: str = Field(default="activa", max_length=20)
+    notas: Optional[str] = None
+    ont_id: Optional[int] = None
+
+
+class AsignacionUpdate(BaseModel):
+    estado: Optional[str] = Field(default=None, max_length=20)
     notas: Optional[str] = None
 
 
@@ -202,6 +219,99 @@ def _serializar_ont(o: Ont) -> dict:
     }
 
 
+def _nombre_cto(el: Optional[FtthElemento]) -> Optional[str]:
+    if el is None:
+        return None
+    inst = el.propiedades_instancia or {}
+    nombre = inst.get("nombre") or inst.get("name")
+    if nombre:
+        return str(nombre)
+    numero = inst.get("numero")
+    return f"{(el.categoria or 'cto').capitalize()} #{numero or el.id}"
+
+
+def _serializar_asignacion(a: ClientePuerto) -> dict:
+    p = a.puerto
+    e = a.elemento
+    return {
+        "id": a.id,
+        "cliente_id": a.cliente_id,
+        "elemento_id": a.elemento_id,
+        "puerto_id": a.puerto_id,
+        "estado": a.estado,
+        "fecha_asignacion": a.fecha_asignacion.isoformat() if a.fecha_asignacion else None,
+        "fecha_liberacion": a.fecha_liberacion.isoformat() if a.fecha_liberacion else None,
+        "notas": a.notas,
+        "elemento": {
+            "id": e.id if e else None,
+            "nombre": _nombre_cto(e),
+            "categoria": e.categoria if e else None,
+            "numero": (e.propiedades_instancia or {}).get("numero") if e else None,
+        },
+        "puerto": {
+            "id": p.id if p else None,
+            "etiqueta": f"{p.direccion}-{p.puerto_no}" if p else None,
+            "direccion": p.direccion if p else None,
+            "puerto_no": p.puerto_no if p else None,
+            "tipo_conector": p.tipo_conector if p else None,
+            "estado": p.estado if p else None,
+        },
+    }
+
+
+def _serializar_puerto(p: FtthPuerto, asignacion: Optional[ClientePuerto] = None) -> dict:
+    return {
+        "id": p.id,
+        "dispositivo_id": p.dispositivo_id,
+        "direccion": p.direccion,
+        "puerto_no": p.puerto_no,
+        "etiqueta": f"{p.direccion}-{p.puerto_no}",
+        "tipo_conector": p.tipo_conector,
+        "estado": p.estado,
+        "disponible": p.estado == "libre",
+        "asignacion": _serializar_asignacion(asignacion) if asignacion else None,
+    }
+
+
+def _distancia_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    radio = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return radio * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+def _buscar_asignacion(db: Session, cliente_id: int, asignacion_id: int) -> ClientePuerto:
+    asignacion = db.query(ClientePuerto).filter(
+        ClientePuerto.id == asignacion_id,
+        ClientePuerto.cliente_id == cliente_id,
+    ).first()
+    if not asignacion:
+        raise HTTPException(status_code=404, detail="Asignación no encontrada.")
+    return asignacion
+
+
+def _asignacion_activa_de_puerto(
+    db: Session, puerto_id: int, excluir_id: Optional[int] = None
+) -> Optional[ClientePuerto]:
+    consulta = db.query(ClientePuerto).filter(
+        ClientePuerto.puerto_id == puerto_id,
+        ClientePuerto.estado.in_(("activa", "reservada")),
+    )
+    if excluir_id is not None:
+        consulta = consulta.filter(ClientePuerto.id != excluir_id)
+    return consulta.first()
+
+
+def _estado_puerto(estado_asignacion: str) -> str:
+    if estado_asignacion == "activa":
+        return "ocupado"
+    if estado_asignacion == "reservada":
+        return "reservado"
+    return "libre"
+
+
 def _serializar_cliente(c: Cliente, incluir_relaciones: bool = False) -> dict:
     data = {
         "id": c.id,
@@ -258,6 +368,145 @@ def listar_clientes(
         .all()
     )
     return [_serializar_cliente(c) for c in filas]
+
+
+@router.get("/ctos", summary="CTO/contenedores con puertos de cliente")
+def listar_ctos(
+    proyecto_id: int,
+    solo_con_libres: bool = False,
+    limite: int = Query(default=200, ge=1, le=1000),
+    _usuario=Depends(usuario_actual),
+    db: Session = Depends(get_db),
+):
+    categorias = ("cajanap", "armario", "manga", "splitter")
+    elementos = (
+        db.query(FtthElemento)
+        .filter(
+            FtthElemento.proyecto_id == proyecto_id,
+            FtthElemento.categoria.in_(categorias),
+        )
+        .order_by(FtthElemento.id.asc())
+        .limit(limite)
+        .all()
+    )
+    salida = []
+    for el in elementos:
+        puertos = (
+            db.query(FtthPuerto)
+            .filter(
+                FtthPuerto.elemento_id == el.id,
+                FtthPuerto.direccion.in_(("OUT", "BIDI")),
+            )
+            .all()
+        )
+        libres = sum(1 for p in puertos if p.estado == "libre")
+        if solo_con_libres and libres == 0:
+            continue
+        salida.append({
+            "id": el.id,
+            "nombre": _nombre_cto(el),
+            "categoria": el.categoria,
+            "numero": (el.propiedades_instancia or {}).get("numero"),
+            "lat": el.lat,
+            "lon": el.lon,
+            "total": len(puertos),
+            "libres": libres,
+        })
+    salida.sort(key=lambda x: (x["nombre"] or "", x["id"]))
+    return salida
+
+
+@router.get("/ctos/{elemento_id}/puertos", summary="Puertos de un CTO")
+def listar_puertos_cto(
+    elemento_id: int,
+    estado: Optional[str] = None,
+    _usuario=Depends(usuario_actual),
+    db: Session = Depends(get_db),
+):
+    elemento = db.query(FtthElemento).filter(FtthElemento.id == elemento_id).first()
+    if not elemento:
+        raise HTTPException(status_code=404, detail="CTO/contenedor no encontrado.")
+
+    consulta = db.query(FtthPuerto).filter(
+        FtthPuerto.elemento_id == elemento_id,
+        FtthPuerto.direccion.in_(("OUT", "BIDI")),
+    )
+    if estado:
+        consulta = consulta.filter(FtthPuerto.estado == estado.strip().lower())
+    puertos = consulta.order_by(
+        FtthPuerto.dispositivo_id, FtthPuerto.direccion, FtthPuerto.puerto_no
+    ).all()
+
+    ids = [p.id for p in puertos]
+    activas = []
+    if ids:
+        activas = db.query(ClientePuerto).filter(
+            ClientePuerto.puerto_id.in_(ids),
+            ClientePuerto.estado.in_(("activa", "reservada")),
+        ).all()
+    por_puerto = {a.puerto_id: a for a in activas}
+
+    return {
+        "elemento": {
+            "id": elemento.id,
+            "nombre": _nombre_cto(elemento),
+            "categoria": elemento.categoria,
+            "lat": elemento.lat,
+            "lon": elemento.lon,
+        },
+        "puertos": [_serializar_puerto(p, por_puerto.get(p.id)) for p in puertos],
+    }
+
+
+@router.get("/viabilidad", summary="CTOs más cercanas con puertos libres")
+def viabilidad(
+    proyecto_id: int,
+    lat: float = Query(..., ge=-90, le=90),
+    lon: float = Query(..., ge=-180, le=180),
+    radio_m: float = Query(default=5000, ge=0, le=100000),
+    limite: int = Query(default=5, ge=1, le=50),
+    _usuario=Depends(usuario_actual),
+    db: Session = Depends(get_db),
+):
+    categorias = ("cajanap", "armario", "manga", "splitter")
+    elementos = (
+        db.query(FtthElemento)
+        .filter(
+            FtthElemento.proyecto_id == proyecto_id,
+            FtthElemento.categoria.in_(categorias),
+            FtthElemento.lat.isnot(None),
+            FtthElemento.lon.isnot(None),
+        )
+        .all()
+    )
+    resultados = []
+    for el in elementos:
+        distancia = _distancia_m(lat, lon, float(el.lat), float(el.lon))
+        if distancia > radio_m:
+            continue
+        puertos = (
+            db.query(FtthPuerto)
+            .filter(
+                FtthPuerto.elemento_id == el.id,
+                FtthPuerto.direccion.in_(("OUT", "BIDI")),
+            )
+            .all()
+        )
+        libres = sum(1 for p in puertos if p.estado == "libre")
+        if libres == 0:
+            continue
+        resultados.append({
+            "id": el.id,
+            "nombre": _nombre_cto(el),
+            "categoria": el.categoria,
+            "lat": el.lat,
+            "lon": el.lon,
+            "distancia_m": round(distancia, 1),
+            "total": len(puertos),
+            "libres": libres,
+        })
+    resultados.sort(key=lambda x: (x["distancia_m"], x["nombre"] or ""))
+    return resultados[:limite]
 
 
 @router.get("/{cliente_id}", summary="Ficha completa de un cliente")
@@ -354,6 +603,14 @@ def eliminar_cliente(
     db: Session = Depends(get_db),
 ):
     cliente = _buscar_cliente(db, cliente_id)
+    # Antes de borrar en cascada, liberar los puertos que el cliente ocupaba.
+    activas = db.query(ClientePuerto).filter(
+        ClientePuerto.cliente_id == cliente_id,
+        ClientePuerto.estado.in_(("activa", "reservada")),
+    ).all()
+    for asignacion in activas:
+        if asignacion.puerto:
+            asignacion.puerto.estado = "libre"
     db.delete(cliente)
     _commit(db, "No se pudo eliminar el cliente.")
     return {"status": "eliminado"}
@@ -382,6 +639,190 @@ def historial_cliente(
         "ruta": f.ruta,
         "estado": f.estado,
     } for f in filas]
+
+
+# ── Puertos CTO / splitter ───────────────────────────────────────────────────
+
+@router.get("/{cliente_id}/puertos", summary="Asignaciones de puerto del cliente")
+def listar_puertos_cliente(
+    cliente_id: int,
+    estado: Optional[str] = None,
+    _usuario=Depends(usuario_actual),
+    db: Session = Depends(get_db),
+):
+    _buscar_cliente(db, cliente_id)
+    consulta = db.query(ClientePuerto).filter(ClientePuerto.cliente_id == cliente_id)
+    if estado:
+        consulta = consulta.filter(ClientePuerto.estado == _estado(estado, ESTADOS_ASIGNACION))
+    filas = consulta.order_by(
+        ClientePuerto.fecha_asignacion.desc(), ClientePuerto.id.desc()
+    ).all()
+    return [_serializar_asignacion(a) for a in filas]
+
+
+@router.post("/{cliente_id}/puertos", summary="Asignar o reservar un puerto CTO")
+def asignar_puerto(
+    cliente_id: int,
+    payload: AsignacionCreate,
+    request: Request,
+    usuario=Depends(puede_escribir),
+    db: Session = Depends(get_db),
+):
+    _buscar_cliente(db, cliente_id)
+    elemento = db.query(FtthElemento).filter(FtthElemento.id == payload.elemento_id).first()
+    if not elemento:
+        raise HTTPException(status_code=404, detail="CTO/contenedor no encontrado.")
+    puerto = db.query(FtthPuerto).filter(
+        FtthPuerto.id == payload.puerto_id,
+        FtthPuerto.elemento_id == payload.elemento_id,
+    ).first()
+    if not puerto:
+        raise HTTPException(status_code=404, detail="El puerto no pertenece a ese CTO.")
+    if (puerto.direccion or "").upper() not in ("OUT", "BIDI"):
+        raise HTTPException(status_code=400, detail="Solo se asignan puertos de salida (OUT/BIDI).")
+    if puerto.estado != "libre" or _asignacion_activa_de_puerto(db, puerto.id):
+        raise HTTPException(status_code=409, detail="Ese puerto ya está ocupado o reservado.")
+
+    estado = _estado(payload.estado, {"activa", "reservada"}, "estado de asignación")
+    asignacion = ClientePuerto(
+        tenant_id=int(getattr(usuario, "tenant_id", 1) or 1),
+        cliente_id=cliente_id,
+        elemento_id=elemento.id,
+        puerto_id=puerto.id,
+        estado=estado,
+        notas=_texto(payload.notas),
+    )
+    db.add(asignacion)
+    puerto.estado = _estado_puerto(estado)
+
+    if payload.ont_id:
+        ont = _buscar_ont(db, cliente_id, payload.ont_id)
+        ont.elemento_id = elemento.id
+        ont.puerto_id = puerto.id
+
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="Ese puerto ya tiene una asignación activa o reservada.",
+        ) from exc
+    db.refresh(asignacion)
+
+    if getattr(usuario, "id", 0):
+        registrar_auditoria(
+            db,
+            accion="asignar_puerto",
+            usuario=usuario,
+            entidad="clientes",
+            entidad_id=cliente_id,
+            metodo="POST",
+            ruta=f"/api/clientes/{cliente_id}/puertos",
+            estado=201,
+            ip=ip_de(request),
+            detalle={
+                "elemento_id": elemento.id,
+                "puerto_id": puerto.id,
+                "estado": estado,
+            },
+        )
+        db.commit()
+
+    return _serializar_asignacion(asignacion)
+
+
+@router.patch("/{cliente_id}/puertos/{asignacion_id}", summary="Actualizar asignación")
+def actualizar_asignacion(
+    cliente_id: int,
+    asignacion_id: int,
+    payload: AsignacionUpdate,
+    request: Request,
+    usuario=Depends(puede_escribir),
+    db: Session = Depends(get_db),
+):
+    asignacion = _buscar_asignacion(db, cliente_id, asignacion_id)
+    if payload.estado is not None:
+        nuevo = _estado(payload.estado, ESTADOS_ASIGNACION, "estado de asignación")
+        if nuevo in ("activa", "reservada") and asignacion.puerto_id:
+            otra = _asignacion_activa_de_puerto(
+                db, int(asignacion.puerto_id), excluir_id=asignacion.id
+            )
+            if otra:
+                raise HTTPException(
+                    status_code=409, detail="Ese puerto ya está asignado a otro cliente."
+                )
+        asignacion.estado = nuevo
+        if nuevo == "liberada":
+            asignacion.fecha_liberacion = datetime.now(timezone.utc)
+        else:
+            asignacion.fecha_liberacion = None
+        if asignacion.puerto:
+            asignacion.puerto.estado = _estado_puerto(nuevo)
+    if payload.notas is not None:
+        asignacion.notas = _texto(payload.notas)
+
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=409, detail="Ese puerto ya tiene una asignación activa o reservada."
+        ) from exc
+    db.refresh(asignacion)
+
+    if getattr(usuario, "id", 0):
+        registrar_auditoria(
+            db,
+            accion="actualizar_puerto",
+            usuario=usuario,
+            entidad="clientes",
+            entidad_id=cliente_id,
+            metodo="PATCH",
+            ruta=f"/api/clientes/{cliente_id}/puertos/{asignacion_id}",
+            estado=200,
+            ip=ip_de(request),
+            detalle={"estado": asignacion.estado, "puerto_id": asignacion.puerto_id},
+        )
+        db.commit()
+
+    return _serializar_asignacion(asignacion)
+
+
+@router.post("/{cliente_id}/puertos/{asignacion_id}/liberar", summary="Liberar puerto")
+def liberar_puerto(
+    cliente_id: int,
+    asignacion_id: int,
+    request: Request,
+    usuario=Depends(puede_escribir),
+    db: Session = Depends(get_db),
+):
+    asignacion = _buscar_asignacion(db, cliente_id, asignacion_id)
+    if asignacion.estado == "liberada":
+        raise HTTPException(status_code=400, detail="La asignación ya está liberada.")
+    asignacion.estado = "liberada"
+    asignacion.fecha_liberacion = datetime.now(timezone.utc)
+    if asignacion.puerto:
+        asignacion.puerto.estado = "libre"
+    db.commit()
+    db.refresh(asignacion)
+
+    if getattr(usuario, "id", 0):
+        registrar_auditoria(
+            db,
+            accion="liberar_puerto",
+            usuario=usuario,
+            entidad="clientes",
+            entidad_id=cliente_id,
+            metodo="POST",
+            ruta=f"/api/clientes/{cliente_id}/puertos/{asignacion_id}/liberar",
+            estado=200,
+            ip=ip_de(request),
+            detalle={"puerto_id": asignacion.puerto_id, "elemento_id": asignacion.elemento_id},
+        )
+        db.commit()
+
+    return _serializar_asignacion(asignacion)
 
 
 # ── Contratos ────────────────────────────────────────────────────────────────

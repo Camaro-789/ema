@@ -324,6 +324,45 @@ def _paso_6_reversa(engine) -> None:
     quitar_tabla(engine, "ftth_clientes")
 
 
+def _paso_7(engine) -> None:
+    """Asignación/reserva de puertos CTO/splitter (Fase 3)."""
+    ddl = _ddl_tabla(
+        engine, "ftth_cliente_puertos",
+        "tenant_id INTEGER NOT NULL DEFAULT 1,"
+        " cliente_id INTEGER NOT NULL,"
+        " elemento_id INTEGER NULL,"
+        " puerto_id INTEGER NULL,"
+        " estado VARCHAR(20) NOT NULL DEFAULT 'activa',"
+        " fecha_asignacion TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+        " fecha_liberacion TIMESTAMP NULL,"
+        " notas TEXT NULL,"
+        " FOREIGN KEY(cliente_id) REFERENCES ftth_clientes(id) ON DELETE CASCADE,"
+        " FOREIGN KEY(elemento_id) REFERENCES ftth_elementos(id) ON DELETE SET NULL,"
+        " FOREIGN KEY(puerto_id) REFERENCES ftth_puertos(id) ON DELETE SET NULL",
+    )
+    crear_tabla(engine, "ftth_cliente_puertos", ddl)
+    crear_indice(engine, "ftth_cliente_puertos", "ix_ftth_cliente_puertos_cliente",
+                 "CREATE INDEX ix_ftth_cliente_puertos_cliente "
+                 "ON ftth_cliente_puertos(cliente_id)")
+    crear_indice(engine, "ftth_cliente_puertos", "ix_ftth_cliente_puertos_elemento",
+                 "CREATE INDEX ix_ftth_cliente_puertos_elemento "
+                 "ON ftth_cliente_puertos(elemento_id)")
+    crear_indice(engine, "ftth_cliente_puertos", "ix_ftth_cliente_puertos_puerto",
+                 "CREATE INDEX ix_ftth_cliente_puertos_puerto "
+                 "ON ftth_cliente_puertos(puerto_id)")
+    crear_indice(engine, "ftth_cliente_puertos", "ix_ftth_cliente_puertos_estado",
+                 "CREATE INDEX ix_ftth_cliente_puertos_estado "
+                 "ON ftth_cliente_puertos(estado)")
+    crear_indice(engine, "ftth_cliente_puertos", "uq_ftth_cliente_puerto_activo",
+                 "CREATE UNIQUE INDEX uq_ftth_cliente_puerto_activo "
+                 "ON ftth_cliente_puertos(puerto_id) "
+                 "WHERE estado IN ('activa', 'reservada')")
+
+
+def _paso_7_reversa(engine) -> None:
+    quitar_tabla(engine, "ftth_cliente_puertos")
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Nombres públicos que usan las revisiones de Alembic
 # (una sola fuente de DDL: las revisiones solo llaman a estas funciones)
@@ -341,4 +380,6 @@ paso_auth_auditoria = _paso_5
 paso_auth_auditoria_reversa = _paso_5_reversa
 paso_crm_clientes = _paso_6
 paso_crm_clientes_reversa = _paso_6_reversa
+paso_cliente_puertos = _paso_7
+paso_cliente_puertos_reversa = _paso_7_reversa
 

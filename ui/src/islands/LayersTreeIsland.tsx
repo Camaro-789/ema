@@ -209,6 +209,7 @@ export const LayersTreeIsland: React.FC<LayersTreeIslandProps> = ({ open, projec
             { key: "cajas", label: "Cajas NAP" },
             { key: "mangas", label: "Mangas" },
             { key: "cables", label: "Cables" },
+            { key: "clientes", label: "Clientes" },
           ].map((item) => (
             <label
               key={item.key}

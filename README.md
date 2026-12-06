@@ -78,5 +78,6 @@ modificar `backend/tachira_maps.db` desde scripts de prueba.
 - **Fase 0**: base segura, dependencias, CORS, Docker y verificación.
 - **Fase 1**: login, roles, auditoría real e historial.
 - **Fase 2**: clientes, contratos, ONT/ONU y CRM básico.
+- **Fase 3**: asignación de puertos CTO, viabilidad y capa de clientes en el mapa.
 
-Planes y checklists en `docs/fase0/`, `docs/fase1/` y `docs/fase2/`.
+Planes y checklists en `docs/fase0/`, `docs/fase1/`, `docs/fase2/` y `docs/fase3/`.

@@ -73,6 +73,46 @@ export interface OntItem {
   notas?: string | null
 }
 
+interface CtoItem {
+  id: number
+  nombre?: string | null
+  categoria?: string | null
+  numero?: number | null
+  lat?: number | null
+  lon?: number | null
+  total: number
+  libres: number
+}
+
+interface PuertoCtoItem {
+  id: number
+  dispositivo_id?: number | null
+  direccion: string
+  puerto_no: number
+  etiqueta: string
+  tipo_conector?: string | null
+  estado: string
+  disponible: boolean
+  asignacion?: AsignacionItem | null
+}
+
+interface AsignacionItem {
+  id: number
+  cliente_id: number
+  elemento_id?: number | null
+  puerto_id?: number | null
+  estado: string
+  fecha_asignacion?: string | null
+  fecha_liberacion?: string | null
+  notas?: string | null
+  elemento?: { id?: number | null; nombre?: string | null; categoria?: string | null }
+  puerto?: { id?: number | null; etiqueta?: string | null; direccion?: string | null; puerto_no?: number | null }
+}
+
+interface ViabilidadItem extends CtoItem {
+  distancia_m: number
+}
+
 interface HistorialItem {
   id: number
   usuario: string
@@ -140,6 +180,9 @@ const ACCION_HISTORIAL: Record<string, string> = {
   crear_clientes: "Contrato u ONT creado",
   actualizar_clientes: "Cliente actualizado",
   eliminar_clientes: "Cliente eliminado",
+  asignar_puerto: "Puerto asignado",
+  actualizar_puerto: "Puerto actualizado",
+  liberar_puerto: "Puerto liberado",
   crear_usuario: "Usuario creado",
   actualizar_usuario: "Usuario actualizado",
 }
@@ -186,6 +229,20 @@ function estadoOntBadge(estado: string) {
   return <Badge className={`rounded-none text-[10px] font-bold border ${map[estado] || map.retirada}`}>{label}</Badge>
 }
 
+function estadoAsignacionBadge(estado: string) {
+  const map: Record<string, string> = {
+    activa: "bg-emerald-50 text-emerald-700 border-emerald-200",
+    reservada: "bg-amber-50 text-amber-700 border-amber-200",
+    liberada: "bg-slate-100 text-slate-600 border-slate-200",
+  }
+  const label = estado === "activa" ? "Activa" : estado === "reservada" ? "Reservada" : "Liberada"
+  return <Badge className={`rounded-none text-[10px] font-bold border ${map[estado] || map.liberada}`}>{label}</Badge>
+}
+
+function distanciaLegible(m: number) {
+  return m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`
+}
+
 async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, {
     ...init,
@@ -204,6 +261,7 @@ export interface ClientesIslandProps {
   onClose: () => void
   projectId: number | null
   projectName: string
+  initialClientId?: number | null
 }
 
 export const ClientesIsland: React.FC<ClientesIslandProps> = ({
@@ -211,6 +269,7 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
   onClose,
   projectId,
   projectName,
+  initialClientId,
 }) => {
   const [clientes, setClientes] = useState<ClienteItem[]>([])
   const [cliente, setCliente] = useState<ClienteItem | null>(null)
@@ -226,6 +285,24 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
   const [ontForm, setOntForm] = useState({ ...FORM_ONT })
   const [historial, setHistorial] = useState<HistorialItem[]>([])
   const [borrar, setBorrar] = useState<{ tipo: "cliente" | "contrato" | "ont"; id: number; nombre: string } | null>(null)
+  const [ctos, setCtos] = useState<CtoItem[]>([])
+  const [ctoSeleccionada, setCtoSeleccionada] = useState("")
+  const [puertosCto, setPuertosCto] = useState<PuertoCtoItem[]>([])
+  const [asignaciones, setAsignaciones] = useState<AsignacionItem[]>([])
+  const [viabilidad, setViabilidad] = useState<ViabilidadItem[]>([])
+  const [formAsignacion, setFormAsignacion] = useState({
+    elemento_id: "",
+    puerto_id: "",
+    estado: "activa",
+    notas: "",
+  })
+
+  const refrescarMapa = () => {
+    const win = window as any
+    if (win.FTTHMapa && typeof win.FTTHMapa.cargarTodosElementos === "function") {
+      win.FTTHMapa.cargarTodosElementos()
+    }
+  }
 
   const cargarClientes = useCallback(async () => {
     if (!projectId) return
@@ -294,6 +371,13 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
     }
   }
 
+  useEffect(() => {
+    if (!open || !initialClientId) return
+    seleccionar({ id: initialClientId } as ClienteItem)
+    // `seleccionar` se recrea con el render; el disparo depende del id pedido.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, initialClientId])
+
   const nuevo = () => {
     setCliente(null)
     setModoNuevo(true)
@@ -330,6 +414,7 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
           })
       setModoNuevo(false)
       await cargarClientes()
+      refrescarMapa()
       await seleccionar(guardado, false)
       setFeedback({ type: "ok", msg: "Cliente guardado." })
     } catch (err) {
@@ -351,6 +436,120 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
   useEffect(() => {
     if (open && cliente && tab === "historial") cargarHistorial(cliente.id)
   }, [open, cliente, tab, cargarHistorial])
+
+  const cargarCtos = useCallback(async () => {
+    if (!projectId) return
+    try {
+      const data = await jsonFetch<CtoItem[]>(`/api/clientes/ctos?proyecto_id=${projectId}&solo_con_libres=true`)
+      setCtos(Array.isArray(data) ? data : [])
+    } catch {
+      setCtos([])
+    }
+  }, [projectId])
+
+  const cargarPuertosCto = useCallback(async (elementoId: number) => {
+    try {
+      const data = await jsonFetch<{ puertos: PuertoCtoItem[] }>(
+        `/api/clientes/ctos/${elementoId}/puertos`
+      )
+      setPuertosCto(Array.isArray(data.puertos) ? data.puertos : [])
+    } catch {
+      setPuertosCto([])
+    }
+  }, [])
+
+  const cargarAsignaciones = useCallback(async (clienteId: number) => {
+    try {
+      const data = await jsonFetch<AsignacionItem[]>(`/api/clientes/${clienteId}/puertos`)
+      setAsignaciones(Array.isArray(data) ? data : [])
+    } catch {
+      setAsignaciones([])
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!open || tab !== "cto" || !cliente) return
+    cargarAsignaciones(cliente.id)
+    cargarCtos()
+  }, [open, tab, cliente, cargarAsignaciones, cargarCtos])
+
+  useEffect(() => {
+    if (!ctoSeleccionada) {
+      setPuertosCto([])
+      return
+    }
+    const id = Number(ctoSeleccionada)
+    if (Number.isFinite(id)) cargarPuertosCto(id)
+  }, [ctoSeleccionada, cargarPuertosCto])
+
+  const asignarPuerto = async () => {
+    if (!cliente || !formAsignacion.elemento_id || !formAsignacion.puerto_id) return
+    setSaving(true)
+    setFeedback(null)
+    try {
+      await jsonFetch(`/api/clientes/${cliente.id}/puertos`, {
+        method: "POST",
+        body: JSON.stringify({
+          elemento_id: Number(formAsignacion.elemento_id),
+          puerto_id: Number(formAsignacion.puerto_id),
+          estado: formAsignacion.estado,
+          notas: formAsignacion.notas.trim() || null,
+        }),
+      })
+      setFormAsignacion({ elemento_id: formAsignacion.elemento_id, puerto_id: "", estado: "activa", notas: "" })
+      await cargarAsignaciones(cliente.id)
+      await cargarPuertosCto(Number(formAsignacion.elemento_id))
+      await cargarCtos()
+      setFeedback({ type: "ok", msg: "Puerto asignado." })
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const cambiarAsignacion = async (a: AsignacionItem, estado: "activa" | "liberada") => {
+    if (!cliente) return
+    setSaving(true)
+    setFeedback(null)
+    try {
+      const url = estado === "liberada"
+        ? `/api/clientes/${cliente.id}/puertos/${a.id}/liberar`
+        : `/api/clientes/${cliente.id}/puertos/${a.id}`
+      await jsonFetch(url, {
+        method: estado === "liberada" ? "POST" : "PATCH",
+        body: estado === "liberada" ? undefined : JSON.stringify({ estado }),
+      })
+      await cargarAsignaciones(cliente.id)
+      if (ctoSeleccionada) await cargarPuertosCto(Number(ctoSeleccionada))
+      await cargarCtos()
+      setFeedback({ type: "ok", msg: estado === "liberada" ? "Puerto liberado." : "Reserva activada." })
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const buscarViabilidad = async () => {
+    if (!cliente || !projectId || cliente.lat == null || cliente.lon == null) {
+      setFeedback({ type: "err", msg: "El cliente necesita latitud y longitud para calcular viabilidad." })
+      return
+    }
+    setSaving(true)
+    setFeedback(null)
+    try {
+      const data = await jsonFetch<ViabilidadItem[]>(
+        `/api/clientes/viabilidad?proyecto_id=${projectId}&lat=${cliente.lat}&lon=${cliente.lon}&radio_m=5000`
+      )
+      setViabilidad(Array.isArray(data) ? data : [])
+      if (!data.length) setFeedback({ type: "err", msg: "No se encontraron CTOs con puertos libres en 5 km." })
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    } finally {
+      setSaving(false)
+    }
+  }
 
   const guardarContrato = async () => {
     if (!cliente) return
@@ -432,6 +631,7 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
         setModoNuevo(false)
         setForm({ ...FORM_CLIENTE })
         await cargarClientes()
+        refrescarMapa()
         setFeedback({ type: "ok", msg: "Cliente eliminado." })
       } else if (borrar.tipo === "contrato" && cliente) {
         await jsonFetch(`/api/clientes/${cliente.id}/contratos/${borrar.id}`, { method: "DELETE" })
@@ -615,6 +815,9 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
                     </TabsTrigger>
                     <TabsTrigger value="onts" className="rounded-none text-xs" disabled={modoNuevo}>
                       ONT ({onts.length})
+                    </TabsTrigger>
+                    <TabsTrigger value="cto" className="rounded-none text-xs" disabled={modoNuevo}>
+                      CTO / Puerto
                     </TabsTrigger>
                     <TabsTrigger value="historial" className="rounded-none text-xs" disabled={modoNuevo}>
                       Historial
@@ -852,6 +1055,196 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
                               </div>
                             </div>
                           ))
+                        )}
+                      </div>
+                    </TabsContent>
+
+                    <TabsContent value="cto" className="m-0 space-y-3">
+                      <div className="border border-[#e2e8f0]">
+                        <div className="px-3 py-2 bg-[#f1f5f9] border-b border-[#e2e8f0] flex items-center justify-between">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#475569] flex items-center gap-1.5">
+                            <Wifi className="w-3.5 h-3.5 text-[#0085c8]" />
+                            Puertos asignados
+                          </span>
+                          <span className="text-[10px] text-[#64748b]">
+                            {asignaciones.filter((a) => a.estado !== "liberada").length} activo(s)
+                          </span>
+                        </div>
+                        {asignaciones.length === 0 ? (
+                          <div className="p-6 text-center text-xs text-[#64748b]">
+                            Este cliente no tiene puertos asignados.
+                          </div>
+                        ) : (
+                          asignaciones.map((a) => (
+                            <div key={a.id} className="flex items-center justify-between gap-3 px-3 py-2 border-b border-[#e2e8f0] last:border-b-0">
+                              <div className="min-w-0">
+                                <div className="text-xs font-bold text-[#0f172a]">
+                                  {a.elemento?.nombre || `CTO #${a.elemento_id || "-"}`}
+                                  <span className="font-mono text-[#0085c8]"> · {a.puerto?.etiqueta || `#${a.puerto_id || "-"}`}</span>
+                                </div>
+                                <div className="text-[10px] text-[#64748b] font-mono">
+                                  {a.fecha_asignacion ? fechaLegible(a.fecha_asignacion) : ""}
+                                  {a.fecha_liberacion ? ` · liberado ${fechaLegible(a.fecha_liberacion)}` : ""}
+                                  {a.notas ? ` · ${a.notas}` : ""}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                {estadoAsignacionBadge(a.estado)}
+                                {a.estado === "reservada" && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => cambiarAsignacion(a, "activa")}
+                                    disabled={saving}
+                                    className="rounded-none h-7 text-[10px] px-2"
+                                  >
+                                    Activar
+                                  </Button>
+                                )}
+                                {a.estado !== "liberada" && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => cambiarAsignacion(a, "liberada")}
+                                    disabled={saving}
+                                    className="rounded-none h-7 text-[10px] px-2 border-red-200 text-red-600 hover:bg-red-50"
+                                  >
+                                    Liberar
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          ))
+                        )}
+                      </div>
+
+                      <div className="border border-[#e2e8f0] bg-[#f8fafc] p-3">
+                        <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[#0085c8] mb-2">
+                          <MapPin className="w-3.5 h-3.5" />
+                          Asignar / reservar puerto
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#64748b] mb-1">CTO / contenedor</label>
+                            <Select
+                              value={formAsignacion.elemento_id}
+                              onValueChange={(v) => {
+                                setFormAsignacion({ ...formAsignacion, elemento_id: v, puerto_id: "" })
+                                setCtoSeleccionada(v)
+                              }}
+                            >
+                              <SelectTrigger className="h-8 text-xs rounded-none">
+                                <SelectValue placeholder="Selecciona CTO..." />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {ctos.map((c) => (
+                                  <SelectItem key={c.id} value={String(c.id)}>
+                                    {c.nombre || `CTO #${c.id}`} · {c.libres}/{c.total} libres
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#64748b] mb-1">Puerto</label>
+                            <Select
+                              value={formAsignacion.puerto_id}
+                              onValueChange={(v) => setFormAsignacion({ ...formAsignacion, puerto_id: v })}
+                              disabled={!formAsignacion.elemento_id}
+                            >
+                              <SelectTrigger className="h-8 text-xs rounded-none">
+                                <SelectValue placeholder={formAsignacion.elemento_id ? "Selecciona puerto..." : "Primero elige CTO"} />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {puertosCto.map((p) => (
+                                  <SelectItem key={p.id} value={String(p.id)} disabled={!p.disponible}>
+                                    {p.etiqueta} · {p.estado}{p.disponible ? "" : " (no disponible)"}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#64748b] mb-1">Estado</label>
+                            <Select
+                              value={formAsignacion.estado}
+                              onValueChange={(v) => setFormAsignacion({ ...formAsignacion, estado: v })}
+                            >
+                              <SelectTrigger className="h-8 text-xs rounded-none">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="activa">Activa (ocupa el puerto)</SelectItem>
+                                <SelectItem value="reservada">Reservada</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div>
+                            <label className="block text-[10px] font-bold uppercase tracking-wider text-[#64748b] mb-1">Notas</label>
+                            <Input
+                              value={formAsignacion.notas}
+                              onChange={(e) => setFormAsignacion({ ...formAsignacion, notas: e.target.value })}
+                              placeholder="Opcional"
+                              className="h-8 text-xs rounded-none border-[#cbd5e1]"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex justify-end mt-2">
+                          <Button
+                            onClick={asignarPuerto}
+                            disabled={saving || !formAsignacion.elemento_id || !formAsignacion.puerto_id}
+                            className="rounded-none h-8 px-4 text-xs bg-[#0085c8] hover:bg-[#006fa8] text-white font-semibold"
+                          >
+                            {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+                            Asignar puerto
+                          </Button>
+                        </div>
+                      </div>
+
+                      <div className="border border-[#e2e8f0] p-3">
+                        <div className="flex items-center justify-between gap-2 mb-2">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-[#475569] flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-[#0085c8]" />
+                            Viabilidad por ubicación
+                          </span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={buscarViabilidad}
+                            disabled={saving || cliente?.lat == null || cliente?.lon == null}
+                            className="rounded-none h-7 text-[10px] px-2"
+                          >
+                            Buscar cobertura
+                          </Button>
+                        </div>
+                        {viabilidad.length === 0 ? (
+                          <div className="text-[10px] text-[#64748b]">
+                            Usa las coordenadas del cliente para ver las CTOs con puertos libres más cercanas.
+                          </div>
+                        ) : (
+                          <div className="space-y-1">
+                            {viabilidad.map((v) => (
+                              <div key={v.id} className="flex items-center justify-between gap-2 px-2 py-1.5 border border-[#e2e8f0] bg-white">
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold text-[#0f172a] truncate">{v.nombre || `CTO #${v.id}`}</div>
+                                  <div className="text-[10px] text-[#64748b] font-mono">
+                                    {distanciaLegible(v.distancia_m)} · {v.libres}/{v.total} puertos libres
+                                  </div>
+                                </div>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => {
+                                    setCtoSeleccionada(String(v.id))
+                                    setFormAsignacion({ ...formAsignacion, elemento_id: String(v.id), puerto_id: "" })
+                                  }}
+                                  className="rounded-none h-7 text-[10px] px-2"
+                                >
+                                  Usar
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
                         )}
                       </div>
                     </TabsContent>

@@ -9,7 +9,9 @@ from app.auth import hash_password
 from app.database import SessionLocal
 from app.main import app
 from app.models.auth import Auditoria, Usuario
-from app.models.crm import Cliente, Contrato, Ont
+from app.models.crm import Cliente, ClientePuerto, Contrato, Ont
+from app.models.ftth_logica import FtthPuerto
+from app.models.ftth_models import FtthElemento
 
 
 def peticion(metodo: str, ruta: str, **kwargs):
@@ -198,4 +200,111 @@ def test_rol_lectura_no_puede_crear_cliente(monkeypatch):
         with SessionLocal() as db:
             db.query(Usuario).filter(Usuario.id == usuario_id).delete()
             db.query(Auditoria).filter(Auditoria.usuario_id == usuario_id).delete()
+            db.commit()
+
+
+def _puerto_libre_de_cto():
+    with SessionLocal() as db:
+        fila = (
+            db.query(FtthPuerto, FtthElemento)
+            .join(FtthElemento, FtthPuerto.elemento_id == FtthElemento.id)
+            .filter(
+                FtthElemento.categoria.in_(("cajanap", "armario", "manga", "splitter")),
+                FtthElemento.lat.isnot(None),
+                FtthElemento.lon.isnot(None),
+                FtthPuerto.direccion.in_(("OUT", "BIDI")),
+                FtthPuerto.estado == "libre",
+            )
+            .first()
+        )
+        assert fila is not None, "la base sintética debería tener un puerto OUT libre"
+        puerto, elemento = fila
+        return int(elemento.id), int(puerto.id), elemento.lat, elemento.lon
+
+
+def test_asignar_reservar_liberar_puerto():
+    elemento_id, puerto_id, lat, lon = _puerto_libre_de_cto()
+    sufijo = uuid.uuid4().hex[:8]
+    cliente_id = None
+    try:
+        res = peticion("POST", "/api/clientes", json={
+            "proyecto_id": 1,
+            "nombre": f"Cliente Puerto {sufijo}",
+            "lat": lat or 7.766,
+            "lon": lon or -72.225,
+        })
+        assert res.status_code == 200, res.text
+        cliente_id = res.json()["id"]
+
+        # Asignación activa
+        res = peticion("POST", f"/api/clientes/{cliente_id}/puertos", json={
+            "elemento_id": elemento_id,
+            "puerto_id": puerto_id,
+            "estado": "activa",
+        })
+        assert res.status_code == 200, res.text
+        asignacion = res.json()
+        assert asignacion["estado"] == "activa"
+        assert asignacion["puerto"]["id"] == puerto_id
+
+        with SessionLocal() as db:
+            assert db.query(FtthPuerto).filter(FtthPuerto.id == puerto_id).first().estado == "ocupado"
+
+        # No se puede duplicar
+        res = peticion("POST", f"/api/clientes/{cliente_id}/puertos", json={
+            "elemento_id": elemento_id,
+            "puerto_id": puerto_id,
+            "estado": "activa",
+        })
+        assert res.status_code == 409
+
+        # Listar
+        res = peticion("GET", f"/api/clientes/{cliente_id}/puertos")
+        assert res.status_code == 200
+        assert len(res.json()) == 1
+
+        # Liberar
+        res = peticion("POST", f"/api/clientes/{cliente_id}/puertos/{asignacion['id']}/liberar")
+        assert res.status_code == 200
+        assert res.json()["estado"] == "liberada"
+        with SessionLocal() as db:
+            assert db.query(FtthPuerto).filter(FtthPuerto.id == puerto_id).first().estado == "libre"
+
+        # Reservar
+        res = peticion("POST", f"/api/clientes/{cliente_id}/puertos", json={
+            "elemento_id": elemento_id,
+            "puerto_id": puerto_id,
+            "estado": "reservada",
+        })
+        assert res.status_code == 200, res.text
+        reserva = res.json()
+        assert reserva["estado"] == "reservada"
+        with SessionLocal() as db:
+            assert db.query(FtthPuerto).filter(FtthPuerto.id == puerto_id).first().estado == "reservado"
+
+        # Convertir reserva en activa
+        res = peticion("PATCH", f"/api/clientes/{cliente_id}/puertos/{reserva['id']}", json={
+            "estado": "activa",
+        })
+        assert res.status_code == 200, res.text
+        assert res.json()["estado"] == "activa"
+        with SessionLocal() as db:
+            assert db.query(FtthPuerto).filter(FtthPuerto.id == puerto_id).first().estado == "ocupado"
+
+        # Viabilidad: debe encontrar el CTO del puerto
+        res = peticion("GET", f"/api/clientes/viabilidad?proyecto_id=1&lat={lat or 7.766}&lon={lon or -72.225}&radio_m=100000")
+        assert res.status_code == 200
+        assert any(item["id"] == elemento_id for item in res.json())
+
+        # Liberar al final
+        res = peticion("POST", f"/api/clientes/{cliente_id}/puertos/{reserva['id']}/liberar")
+        assert res.status_code == 200
+    finally:
+        if cliente_id:
+            peticion("DELETE", f"/api/clientes/{cliente_id}")
+        with SessionLocal() as db:
+            puerto = db.query(FtthPuerto).filter(FtthPuerto.id == puerto_id).first()
+            if puerto:
+                puerto.estado = "libre"
+            db.query(ClientePuerto).filter(ClientePuerto.puerto_id == puerto_id).delete()
             db.commit()

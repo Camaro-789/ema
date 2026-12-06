@@ -339,8 +339,92 @@ const FTTHMapa = (() => {
       if (window.FTTHCarpetas && typeof window.FTTHCarpetas.updateMapFilter === 'function') {
         window.FTTHCarpetas.updateMapFilter();
       }
+      // La capa de clientes es independiente: si falla, el mapa sigue igual.
+      cargarClientesMapa().catch(e => console.warn('[mapa] clientes:', e && e.message));
     } catch (err) {
       console.error('Error cargando elementos FTTH:', err);
+    }
+  }
+
+  // ── Capa de clientes (Fase 3) ─────────────────────────────────────────────
+  // Pinta los clientes con coordenadas como puntos coloreados por estado.
+  // El popup permite abrir la ficha del cliente en la isla React.
+  async function cargarClientesMapa() {
+    const map = getMap();
+    if (!map || !window.currentProjectId) return;
+    try {
+      const res = await fetch(
+        apiUrl(`/api/clientes?proyecto_id=${window.currentProjectId}&_t=${Date.now()}`),
+        { cache: 'no-store' }
+      );
+      if (!res.ok) return;
+      const clientes = await res.json();
+      const features = (Array.isArray(clientes) ? clientes : [])
+        .filter(c => c && c.lat != null && c.lon != null)
+        .map(c => ({
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: [Number(c.lon), Number(c.lat)] },
+          properties: {
+            id: c.id,
+            nombre: c.nombre || '',
+            codigo: c.codigo || '',
+            estado: c.estado || 'activo',
+            direccion: c.direccion || '',
+            telefono: c.telefono || '',
+          },
+        }));
+      const coleccion = { type: 'FeatureCollection', features };
+      const src = map.getSource('ftth-clientes');
+      if (src && typeof src.setData === 'function') {
+        src.setData(coleccion);
+      } else if (!map.getSource('ftth-clientes')) {
+        map.addSource('ftth-clientes', { type: 'geojson', data: coleccion });
+      }
+      if (!map.getLayer('ftth-clientes-layer')) {
+        map.addLayer({
+          id: 'ftth-clientes-layer',
+          type: 'circle',
+          source: 'ftth-clientes',
+          paint: {
+            'circle-radius': 6,
+            'circle-color': [
+              'match', ['get', 'estado'],
+              'activo', '#10b981',
+              'prospecto', '#f59e0b',
+              'suspendido', '#ef4444',
+              '#64748b',
+            ],
+            'circle-stroke-color': '#ffffff',
+            'circle-stroke-width': 1.5,
+          },
+        });
+        map.on('click', 'ftth-clientes-layer', (e) => {
+          const f = e.features && e.features[0];
+          if (!f) return;
+          const p = f.properties || {};
+          const html = `
+            <div style="font-family:Inter,sans-serif;min-width:190px;">
+              <div style="font-weight:700;color:#0f172a;font-size:12px;">${escapeHtml(p.nombre || 'Cliente')}</div>
+              <div style="font-family:monospace;color:#0085c8;font-size:10px;margin-top:1px;">${escapeHtml(p.codigo || '')}</div>
+              <div style="color:#64748b;font-size:10.5px;margin-top:3px;">${escapeHtml(p.direccion || 'Sin dirección')}</div>
+              <div style="color:#64748b;font-size:10.5px;">${escapeHtml(p.telefono || '')}</div>
+              <button type="button"
+                onclick="window.dispatchEvent(new CustomEvent('ftth:abrir-cliente',{detail:{id:${Number(p.id)}}}))"
+                style="margin-top:6px;width:100%;height:26px;border:0;background:#0f172a;color:#fff;font-size:10px;font-weight:700;cursor:pointer;">
+                Abrir ficha
+              </button>
+            </div>`;
+          new maplibregl.Popup({ offset: 10, closeButton: true })
+            .setLngLat(e.lngLat)
+            .setHTML(html)
+            .addTo(map);
+        });
+        map.on('mouseenter', 'ftth-clientes-layer', () => { map.getCanvas().style.cursor = 'pointer'; });
+        map.on('mouseleave', 'ftth-clientes-layer', () => { map.getCanvas().style.cursor = ''; });
+      }
+    } catch (err) {
+      console.warn('[mapa] no se pudieron cargar los clientes:', err && err.message);
+      if (map && !map.isStyleLoaded()) map.once('styledata', () => cargarClientesMapa());
     }
   }
 

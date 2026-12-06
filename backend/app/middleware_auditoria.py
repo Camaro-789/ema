@@ -68,6 +68,8 @@ class AuditoriaMiddleware(BaseHTTPMiddleware):
             not config.AUDITORIA_ENABLED
             or metodo not in _METODOS
             or ruta.startswith("/api/auth/")
+            # Las operaciones de puertos tienen auditoría explícita con detalle.
+            or "/puertos" in ruta
         ):
             return await call_next(request)
 

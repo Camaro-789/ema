@@ -56,6 +56,9 @@ class Cliente(Base):
         "Contrato", back_populates="cliente", cascade="all, delete-orphan"
     )
     onts = relationship("Ont", back_populates="cliente", cascade="all, delete-orphan")
+    puertos = relationship(
+        "ClientePuerto", back_populates="cliente", cascade="all, delete-orphan"
+    )
 
 
 class Contrato(Base):
@@ -119,3 +122,42 @@ class Ont(Base):
     )
 
     cliente = relationship("Cliente", back_populates="onts")
+
+
+class ClientePuerto(Base):
+    """Asignación/reserva de un puerto de CTO/splitter a un cliente.
+
+    El puerto real vive en `ftth_puertos`. El índice único parcial de
+    `ftth_cliente_puertos` impide dos asignaciones activas sobre el mismo
+    puerto; al liberar se conserva la fila como historial.
+    """
+    __tablename__ = "ftth_cliente_puertos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, nullable=False, default=1, server_default="1", index=True)
+    cliente_id = Column(
+        Integer,
+        ForeignKey("ftth_clientes.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    elemento_id = Column(
+        Integer,
+        ForeignKey("ftth_elementos.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    puerto_id = Column(
+        Integer,
+        ForeignKey("ftth_puertos.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    estado = Column(String(20), nullable=False, default="activa", index=True)
+    fecha_asignacion = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
+    fecha_liberacion = Column(DateTime(timezone=True), nullable=True)
+    notas = Column(Text, nullable=True)
+
+    cliente = relationship("Cliente", back_populates="puertos")
+    elemento = relationship("FtthElemento", foreign_keys=[elemento_id])
+    puerto = relationship("FtthPuerto", foreign_keys=[puerto_id])
