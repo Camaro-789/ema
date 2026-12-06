@@ -46,10 +46,9 @@ let cerrandoTrace = false
 
 function getActiveProjectMeta(): ProjectMeta {
   const win = window as any
-  const sel = document.getElementById("project-selector") as HTMLSelectElement | null
-  const rawId = win.currentProjectId ?? (sel?.value ? Number(sel.value) : null)
+  const rawId = win.currentProjectId ?? localStorage.getItem("fibermap-project-id")
   const id = rawId && !Number.isNaN(Number(rawId)) ? Number(rawId) : null
-  const name = sel?.selectedOptions?.[0]?.textContent?.trim() || (id ? `Proyecto #${id}` : "")
+  const name = String(win.currentProjectName || "").trim() || (id ? `Proyecto #${id}` : "")
   return { id, name }
 }
 

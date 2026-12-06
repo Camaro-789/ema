@@ -1043,9 +1043,6 @@
         <div class="logo-section">
             <div class="project-select-box">
                 <div id="project-manager-mount"></div>
-                <select id="project-selector" style="display:none;">
-                    <option value="">Cargando proyectos...</option>
-                </select>
             </div>
         </div>
 
@@ -1724,7 +1721,6 @@
 <script src="js/ftth-iconos.js?v=202611230030"></script>
 <script src="js/ftth-colores.js?v=202611230030"></script>
 <script src="js/ftth-plantillas.js?v=202611230030"></script>
-<script src="js/ftth-proyectos.js?v=202611230030"></script>
 <script src="js/ftth-cable-reglas.js?v=202611230030"></script>
 <script src="js/catalogo/ftth-tipos.js?v=202611271900"></script>
 <script src="js/catalogo/ftth-personalizacion.js?v=202611230030"></script>
@@ -2105,7 +2101,6 @@ function toggleSubmenuTipos() {
 
   // Inicializaci�n
   document.addEventListener('DOMContentLoaded', () => {
-    FTTHProyectos.init();
     FTTHTipos.init();
     FTTHCarpetas.init();
     FTTHPersonalizacion.init();

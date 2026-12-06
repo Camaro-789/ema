@@ -69,8 +69,9 @@ El smoke abre con datos reales de la BD sintética:
   reales, no solo abrir.
 - [ ] Documentar qué motor está activo por categoría y eliminar el fallback
   iframe cuando la paridad esté probada.
-- [ ] Revisar `ftth-proyectos.js` legacy frente a `ProjectManagerIsland` y dejar
-  una sola fuente de selección de proyecto.
+- [x] Un solo selector de proyectos: se eliminó `ftth-proyectos.js` y el
+  `<select>` oculto. `ProjectManagerIsland` es la única fuente y expone
+  `window.currentProjectId` / `currentProjectName`.
 - [ ] Consolidar CSS legado por pantalla, no de golpe.
 
 ### P2 — Backend y deuda

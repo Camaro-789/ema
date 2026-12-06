@@ -64,13 +64,8 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
   const syncProjectGlobal = (proj: ProjectItem) => {
     const win = window as any
     win.currentProjectId = proj.id
+    win.currentProjectName = proj.name
     localStorage.setItem("fibermap-project-id", String(proj.id))
-
-    // Fallback <select id="project-selector"> update
-    const sel = document.getElementById("project-selector") as HTMLSelectElement | null
-    if (sel) {
-      sel.value = String(proj.id)
-    }
 
     document.dispatchEvent(new CustomEvent("project-changed", { detail: { id: proj.id } }))
     if (win.FTTHCarpetas && typeof win.FTTHCarpetas.loadCarpetas === "function") {
