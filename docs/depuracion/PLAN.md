@@ -39,16 +39,17 @@ El smoke abre con datos reales de la BD sintética:
 
 - [x] Stack overflow de linterna/traza.
 - [x] Error del selector legacy de proyectos.
-- [ ] Quitar botones sin handler:
+- [x] Quitar botones sin handler:
   - “Exportar PDF” del diagrama.
   - “Seleccionar”, “Deshacer”, “Rehacer” del diagrama.
-- [ ] Quitar o conectar paneles estáticos:
-  - “Historial” del diagrama (hoy dice “Diagrama creado”).
+- [x] Quitar paneles estáticos:
+  - “Historial” del diagrama (decía “Diagrama creado”).
   - “Pendientes” del diagrama (tareas fijas).
-- [ ] Quitar módulos de mentira:
+- [x] Quitar módulos de mentira:
   - “Grupos” y “Backups” (solo toast).
-  - “Plantillas” y “Perfiles” (placeholders) o conectarlos a Tipos/Usuarios.
-  - “Pendientes/Fallas/Tareas” (localStorage) si no se va a usar.
+  - “Pendientes/Fallas/Tareas” (localStorage) y su modal legacy.
+  - Enlaces a “Plantillas” y “Perfiles” desde el flyout (los tabs reales
+    siguen dentro de Personalización).
 - [ ] Revisar capas:
   - Cajas y mangas comparten `ftth-puntos-layer`; el checkbox de una oculta
     ambas.
@@ -69,8 +70,8 @@ El smoke abre con datos reales de la BD sintética:
 
 ### P2 — Backend y deuda
 
-- [ ] Retirar routers sin uso (`ai`, `layers`, `types`) y actualizar el guard
-  de rutas.
+- [x] Retirar routers sin uso (`ai`, `layers`, `types`) y actualizar el guard
+  de rutas (94 → 80 en esta rama).
 - [ ] Reducir `ftth_logica.py` por contextos.
 - [ ] Limpiar tablas legacy vacías.
 - [ ] Completar fotos reales o quitarlas definitivamente.

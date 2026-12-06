@@ -5,7 +5,6 @@ import { AuthIsland } from "@/islands/AuthIsland"
 import { AuthUserIsland } from "@/islands/AuthUserIsland"
 import { DashboardIsland } from "@/islands/DashboardIsland"
 import { ClientesIsland } from "@/islands/ClientesIsland"
-import { OperacionesIsland, type OpsCategory } from "@/islands/OperacionesIsland"
 import { PersonalizacionIsland, type PersTab } from "@/islands/PersonalizacionIsland"
 import { TiposCatalogIsland } from "@/islands/TiposCatalogIsland"
 import { ElementPropertiesIsland } from "@/islands/ElementPropertiesIsland"
@@ -59,8 +58,7 @@ const IslandsHost: React.FC = () => {
   const [dashboardOpen, setDashboardOpen] = useState(false)
   const [clientesOpen, setClientesOpen] = useState(false)
   const [clienteInicialId, setClienteInicialId] = useState<number | null>(null)
-  const [opsOpen, setOpsOpen] = useState(false)
-  const [opsTab, setOpsTab] = useState<OpsCategory>("pendientes")
+
   const [persOpen, setPersOpen] = useState(false)
   const [persTab, setPersTab] = useState<PersTab>("colores")
   const [tiposOpen, setTiposOpen] = useState(false)
@@ -136,12 +134,6 @@ const IslandsHost: React.FC = () => {
         setClientesOpen(true)
       },
       closeClientes: () => setClientesOpen(false),
-      openModuleModal: (tab: OpsCategory = "pendientes") => {
-        syncProject()
-        setOpsTab(tab)
-        setOpsOpen(true)
-      },
-      closeModuleModal: () => setOpsOpen(false),
       openPersonalizacion: (tab: PersTab = "colores") => {
         syncProject()
         setTiposOpen(false)
@@ -227,9 +219,6 @@ const IslandsHost: React.FC = () => {
     win.closeDashboardModal = apiBridge.closeDashboard
     win.openClientesModal = apiBridge.openClientes
     win.closeClientesModal = apiBridge.closeClientes
-    win.openModuleModal = apiBridge.openModuleModal
-    win.closeModuleModal = apiBridge.closeModuleModal
-
     // 2. Personalización (preservando métodos auxiliares)
     const prevPers = win.FTTHPersonalizacion || {}
     win.FTTHPersonalizacion = {
@@ -333,13 +322,6 @@ const IslandsHost: React.FC = () => {
         projectId={projectMeta.id}
         projectName={projectMeta.name}
         initialClientId={clienteInicialId}
-      />
-      <OperacionesIsland
-        open={opsOpen}
-        onOpenChange={setOpsOpen}
-        initialTab={opsTab}
-        projectId={projectMeta.id}
-        projectName={projectMeta.name}
       />
       <PersonalizacionIsland
         open={persOpen}

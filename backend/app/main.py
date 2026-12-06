@@ -57,7 +57,7 @@ import app.models.ftth_models as _ftth_models  # noqa: F401 — registra tablas 
 import app.models.ftth_logica as _ftth_logica  # noqa: F401 — registra la capa lógica (tubos/hilos/extremos)
 import app.models.auth as _auth_models  # noqa: F401 — registra usuarios/auditoría
 import app.models.crm as _crm_models  # noqa: F401 — registra clientes/contratos/ONT
-from app.api import maps, layers, formats, ai, types
+from app.api import maps, formats
 from app.api import ftth_tipos, ftth_elementos, ftth_carpetas
 from app.api import ftth_logica, ftth_etiquetas, ftth_colores
 from app.api import contenedores, ftth_validacion
@@ -105,10 +105,7 @@ app.include_router(auth_api.router)
 app.include_router(auditoria_api.router, dependencies=_PROTEGIDO)
 app.include_router(clientes_api.router, dependencies=_PROTEGIDO)
 app.include_router(maps.router, prefix="/api/v1/maps", tags=["maps"], dependencies=_PROTEGIDO)
-app.include_router(layers.router, prefix="/api/v1/layers", tags=["layers"], dependencies=_PROTEGIDO)
 app.include_router(formats.router, prefix="/api/v1/formats", tags=["formats"], dependencies=_PROTEGIDO)
-app.include_router(ai.router, prefix="/api/v1/ai", tags=["ai"], dependencies=_PROTEGIDO)
-app.include_router(types.router, prefix="/api/v1", tags=["types"], dependencies=_PROTEGIDO)
 # FTTH — tipos, elementos y carpetas
 app.include_router(ftth_tipos.router, dependencies=_PROTEGIDO)
 app.include_router(ftth_elementos.router, dependencies=_PROTEGIDO)

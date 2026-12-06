@@ -26,6 +26,3 @@ pandas==3.0.1
 #
 # --- Dependencias de desarrollo/pruebas ---
 # Ver `requirements-dev.txt` (pytest, playwright). No se instalan en produccion.
-#
-# --- Opcionales ---
-# Ver `requirements-optional.txt` (scikit-learn para el analisis AI de clustering).

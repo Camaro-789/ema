@@ -37,7 +37,7 @@ Estas reglas son **OBLIGATORIAS** en cada conversación, auditoría o modificaci
 
 Toda lógica de red óptica debe respetar [`.agents/skills/ftth-ozmap-design/SKILL.md`](.agents/skills/ftth-ozmap-design/SKILL.md):
 * **Autoridad en el Backend:** Las reglas de compatibilidad de puertos (`backend/app/domain/reglas.py`), normalización de cables (`con_buffer` / `drop`), límites de splitters (`1x2` a `1x64`, clase `AF` vs `AC`), y cálculo de presupuesto óptico / trazabilidad (`backend/app/domain/trazabilidad_optica.py`) tienen una única fuente de verdad en el servidor.
-* **Contrato OpenAPI Blindado:** Mantener intactas las **86 rutas OpenAPI** verificadas por `backend/tests/unit/test_frontend_llama_rutas_existentes.py`. Cualquier ruta auxiliar de archivos estáticos debe declararse con `include_in_schema=False`.
+* **Contrato OpenAPI Blindado:** Mantener intactas las **80 rutas OpenAPI** verificadas por `backend/tests/unit/test_frontend_llama_rutas_existentes.py`. Cualquier ruta auxiliar de archivos estáticos debe declararse con `include_in_schema=False`.
 
 ---
 
