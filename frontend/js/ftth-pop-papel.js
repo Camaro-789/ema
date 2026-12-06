@@ -4595,10 +4595,14 @@ const FTTHPopPapel = (() => {
     }
 
     const candidatos = Array.from(porId.values());
+    const totalCablesProyecto = Number((nodeData && nodeData.cables_proyecto_total) || 0);
+    const mensajeVacio = totalCablesProyecto === 0
+      ? '(El proyecto no tiene cables. Créalos primero en el mapa)'
+      : '(No hay cables disponibles para este nodo)';
     const selector = document.createElement('div');
     selector.className = 'pop-paper-splitter-picker pop-paper-cable-picker';
     selector.innerHTML = `<b>Agregar cable de ${lado.toUpperCase()}</b><label>Seleccione un cable real existente</label>
-      <select data-cable-id>${candidatos.map(item => `<option value="${item.cable_id}">${esc(item.nombre || `Cable #${item.cable_id}`)}</option>`).join('') || '<option disabled selected>(Todos los cables ya están en el diagrama)</option>'}</select>
+      <select data-cable-id>${candidatos.map(item => `<option value="${item.cable_id}">${esc(item.nombre || `Cable #${item.cable_id}`)}</option>`).join('') || `<option disabled selected>${mensajeVacio}</option>`}</select>
       <div class="pop-paper-picker-actions"><button type="button" data-cable-cancel>Cancelar</button><button type="button" class="is-dark" data-cable-add ${candidatos.length ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'}>Añadir</button></div>`;
     modal.querySelector('.pop-paper-shell').appendChild(selector);
     selector.querySelector('[data-cable-cancel]').onclick = () => selector.remove();

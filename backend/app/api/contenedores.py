@@ -282,6 +282,10 @@ def diagrama(
              "tipo_conector": p.tipo_conector, "estado": p.estado} for p in puertos
         ],
         "cables": cables_dto,
+        "cables_proyecto_total": db.query(fisicos.FtthElemento).filter(
+            fisicos.FtthElemento.proyecto_id == elemento.proyecto_id,
+            fisicos.FtthElemento.categoria == "cables",
+        ).count(),
         "conexiones": [
             {"id": c.id, "tipo": c.tipo, "bandeja_id": c.bandeja_id, "slot": c.slot,
              "fibra_a_id": c.fibra_a_id, "fibra_b_id": c.fibra_b_id,

@@ -61,7 +61,15 @@ El smoke abre con datos reales de la BD sintética:
   (`/api/export/red`, GeoJSON/KML/CSV).
 - [ ] “Importar” sigue siendo una capa temporal; se renombró a “Importar capa”
   para no prometer persistencia.
-- [ ] Autosave de objetos pendientes del mapa (hoy solo aviso al cerrar).
+- [x] Borrador persistente de objetos pendientes:
+  - Postes/cables pendientes se guardan en `localStorage` por proyecto.
+  - Al recargar se restauran y se pueden guardar.
+  - Si un guardado falla, el objeto y su borrador se conservan para reintentar.
+  - Se evita duplicar la restauración si `init()` corre dos veces.
+- [x] Si el proyecto no tiene cables, el selector de “Agregar cable” lo dice
+  explícitamente (“créalo primero en el mapa”) en vez de mostrar una lista vacía.
+- [x] Tests de integración que dependían de datos históricos de la BD real
+  ahora se omiten si el operador borró ese escenario (fibras 439/144).
 
 ### P1 — Motores y contratos
 

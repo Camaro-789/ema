@@ -1913,6 +1913,14 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
         # (dividir en este punto, o asignarle el extremo que le falta). El diagrama
         # solo pinta botones a partir de esto.
         "cables_divisibles": cables_divisibles or [],
+        # Cuántos cables tiene el proyecto en total. Sirve para distinguir
+        # "no hay cables en el proyecto" de "ninguno pasa por este poste".
+        "cables_proyecto_total": int(
+            db.query(func.count(fisicos.FtthElemento.id)).filter(
+                fisicos.FtthElemento.proyecto_id == elemento.proyecto_id,
+                fisicos.FtthElemento.categoria == "cables",
+            ).scalar() or 0
+        ) if db is not None else 0,
         "etiquetas_catalogo": etiquetas_catalogo if 'etiquetas_catalogo' in locals() else [],
         "resumen": {
             "bandejas": len(bandejas_db),

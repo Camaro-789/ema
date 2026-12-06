@@ -2002,12 +2002,34 @@ const FTTHMapa = (() => {
   // boton GUARDAR del panel, con TODO lo de la sesion. `alGuardar` es el
   // trabajo extra que solo se puede hacer cuando el objeto ya existe
   // (materializar hilos de un cable y anclar sus extremos).
-  function _encolarPendiente(tempId, body, etiqueta, alGuardar = null) {
-    _pendientesGuardar.push({ tempId, body, etiqueta, alGuardar });
+  function _encolarPendiente(tempId, body, etiqueta, alGuardar = null, meta = null, color = null) {
+    _pendientesGuardar.push({ tempId, body, etiqueta, alGuardar, meta, color });
     _avisarPendientes();
   }
 
+  // ── Borrador persistente de pendientes ────────────────────────────────────
+  // Los objetos se guardan en localStorage para no perderlos al cerrar/recargar.
+  function _clavePendientes() {
+    return `fibermap-pendientes-${window.currentProjectId || 'global'}`;
+  }
+
+  function _persistirPendientes() {
+    try {
+      const items = _pendientesGuardar.map(i => ({
+        tempId: i.tempId,
+        body: i.body,
+        etiqueta: i.etiqueta,
+        meta: i.meta,
+        color: i.color,
+      }));
+      localStorage.setItem(_clavePendientes(), JSON.stringify(items));
+    } catch (e) {
+      console.warn('[pendientes] no se pudo guardar el borrador:', e);
+    }
+  }
+
   function _avisarPendientes() {
+    _persistirPendientes();
     document.dispatchEvent(new CustomEvent('ftth-pendientes', {
       detail: { n: _pendientesGuardar.length },
     }));
@@ -2015,6 +2037,96 @@ const FTTHMapa = (() => {
 
   function pendientesCount() {
     return _pendientesGuardar.length;
+  }
+
+  // Recrea el pos-proceso de un cable pendiente (materializar hilos y anclar
+  // sus extremos) a partir de metadatos serializables, no de un closure.
+  function _crearAlGuardarCable(meta) {
+    return async (feature) => {
+      if (!meta) return;
+      const { nodoInicioId, nodoFinId } = meta;
+      try {
+        const mRes = await fetch(apiUrl(`/api/cables/${feature.properties.id}/materializar-hilos`), {
+          method: 'POST',
+        });
+        if (!mRes.ok) return;
+        if (!nodoInicioId && !nodoFinId) return;
+        const hRes = await fetch(apiUrl(`/api/cables/${feature.properties.id}/hilos`));
+        if (!hRes.ok) return;
+        const hData = await hRes.json();
+        const promises = [];
+        for (const t of (hData.tubos || [])) {
+          for (const h of (t.hilos || [])) {
+            if (nodoInicioId) {
+              promises.push(fetch(apiUrl(`/api/fibras/${h.id}/extremos/A`), {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nodo_id: nodoInicioId }),
+              }));
+            }
+            if (nodoFinId) {
+              promises.push(fetch(apiUrl(`/api/fibras/${h.id}/extremos/B`), {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nodo_id: nodoFinId }),
+              }));
+            }
+          }
+        }
+        await Promise.allSettled(promises);
+      } catch (e) {
+        console.warn('[pendientes] error materializando o anclando:', e);
+      }
+    };
+  }
+
+  let _pendientesRestaurados = false;
+  function _restaurarPendientes() {
+    // `init()` puede re-registrarse (load + style.load); restaurar dos veces
+    // duplicaría la cola y los objetos pendientes.
+    if (_pendientesRestaurados) return;
+    _pendientesRestaurados = true;
+    let items = [];
+    try {
+      const raw = localStorage.getItem(_clavePendientes());
+      if (raw) items = JSON.parse(raw) || [];
+    } catch (e) {
+      console.warn('[pendientes] borrador ilegible, se descarta:', e);
+      return;
+    }
+    const existentes = new Set(_pendientesGuardar.map(i => i.tempId));
+    for (const it of items) {
+      if (!it || !it.tempId || existentes.has(it.tempId)) continue;
+      const body = it.body || {};
+      const categoria = body.categoria || 'poste';
+      const esLineal = categoria === 'cables' || categoria === 'ducto';
+      const geometria = esLineal
+        ? { type: 'LineString', coordinates: body.coords_json || [] }
+        : { type: 'Point', coordinates: [Number(body.lon), Number(body.lat)] };
+      const feat = _featureProvisional(
+        categoria,
+        body.tipo_id,
+        it.etiqueta,
+        it.color || '#1d68bd',
+        geometria,
+      );
+      feat.properties.id = it.tempId;
+      feat.properties.pendiente = true;
+      feat.properties.propiedades_instancia = body.propiedades_instancia || {};
+      _addFeatureToMap(feat);
+      const alGuardar = it.meta && it.meta.cat === 'cables'
+        ? _crearAlGuardarCable(it.meta)
+        : null;
+      _pendientesGuardar.push({
+        tempId: it.tempId,
+        body,
+        etiqueta: it.etiqueta,
+        alGuardar,
+        meta: it.meta,
+        color: it.color,
+      });
+    }
+    _avisarPendientes();
   }
 
   // Red de seguridad: si el usuario coloco objetos y no pulso GUARDAR,
@@ -2725,7 +2837,7 @@ const FTTHMapa = (() => {
 
     // 2) QUEDA PENDIENTE: se pinta como provisional y el POST real lo hace el
     //    boton GUARDAR, con TODOS los objetos de esta sesion.
-    _encolarPendiente(tempId, body, tipoNombre);
+    _encolarPendiente(tempId, body, tipoNombre, null, null, color);
     const ancladoMsg = posteRefId ? ` (anclado al poste #${posteRefId})` : '';
     if (window.FTTHTipos) {
       FTTHTipos.showToast(`✓ ${tipoNombre} colocado${ancladoMsg} · pendiente de guardar`, 'success');
@@ -2790,54 +2902,16 @@ const FTTHMapa = (() => {
     const tempId = provisional.properties.id;
     _addFeatureToMap(provisional);
 
-    // QUEDA PENDIENTE: el trazo se pinta ya, pero el POST lo hace GUARDAR (igual
-    // que los objetos del modo UNO/VARIOS). Lo que hay que hacer DESPUES de que
-    // el cable exista en el servidor (materializar sus hilos y anclar extremos)
-    // se guarda como `alGuardar` y se ejecuta en ese momento.
-    const alGuardar = cat_override === 'cables'
-      ? async (feature) => {
-      try {
-          const mRes = await fetch(apiUrl(`/api/cables/${feature.properties.id}/materializar-hilos`), {
-            method: 'POST'
-          });
-          if (mRes.ok) {
-            console.log("Hilos materializados");
-            if (nodoInicioId || nodoFinId) {
-              const hRes = await fetch(apiUrl(`/api/cables/${feature.properties.id}/hilos`));
-              if (hRes.ok) {
-                const hData = await hRes.json();
-                const promises = [];
-                for (const t of hData.tubos) {
-                  for (const h of t.hilos) {
-                    if (nodoInicioId) {
-                      promises.push(fetch(apiUrl(`/api/fibras/${h.id}/extremos/A`), {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ nodo_id: nodoInicioId })
-                      }));
-                    }
-                    if (nodoFinId) {
-                      promises.push(fetch(apiUrl(`/api/fibras/${h.id}/extremos/B`), {
-                        method: 'PUT',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ nodo_id: nodoFinId })
-                      }));
-                    }
-                  }
-                }
-                await Promise.allSettled(promises);
-                console.log(`Extremos anclados: A=${nodoInicioId}, B=${nodoFinId}`);
-              }
-            }
-          }
-        } catch (e) {
-          console.warn("Error materializando o anclando", e);
-        }
-      }
-    : null;
+    // Metadatos serializables: el borrador se puede reconstruir tras recargar.
+    const meta = cat_override === 'cables'
+      ? { cat: cat_override, nodoInicioId, nodoFinId }
+      : null;
 
     _encolarPendiente(tempId, body,
-      `${cat_override === 'cables' ? 'Cable' : 'Ducto'} "${tipoNombre}"`, alGuardar);
+      `${cat_override === 'cables' ? 'Cable' : 'Ducto'} "${tipoNombre}"`,
+      cat_override === 'cables' ? _crearAlGuardarCable(meta) : null,
+      meta,
+      color);
     if (window.FTTHTipos) {
       FTTHTipos.showToast(`✓ ${cat_override === 'cables' ? 'Cable' : 'Ducto'} "${tipoNombre}" colocado · pendiente de guardar`, 'success');
     }
@@ -3601,6 +3675,9 @@ const FTTHMapa = (() => {
     document.removeEventListener('project-changed', cargarTodosElementos);
     document.addEventListener('project-changed', cargarTodosElementos);
 
+    // Restaurar el borrador local antes de cargar la red del servidor.
+    _restaurarPendientes();
+
     if (map && typeof map.isStyleLoaded === 'function' && map.isStyleLoaded()) {
       cargarTodosElementos();
     } else {
@@ -3639,10 +3716,8 @@ const FTTHMapa = (() => {
       if (window.FTTHTipos) FTTHTipos.showToast('No hay objetos pendientes de guardar', 'info');
       return 0;
     }
-    _pendientesGuardar = [];
-    _avisarPendientes();     // el panel apaga GUARDAR mientras se está guardando
-
     let guardados = 0;
+    const pendientesRestantes = [];
     const fallos = [];
     const idsReales = new Map();   // tempId -> id real (para remapear los cables)
 
@@ -3666,11 +3741,15 @@ const FTTHMapa = (() => {
         }
         guardados++;
       } catch (err) {
-        _quitarFeature(item.tempId);   // no se queda pintado algo que no existe
+        // Se conserva el borrador y el objeto provisional para reintentar.
+        pendientesRestantes.push(item);
         console.error('[guardar] falló', item.etiqueta, err);
         fallos.push(`${item.etiqueta}: ${err.message}`);
       }
     }
+
+    _pendientesGuardar = pendientesRestantes;
+    _avisarPendientes();
 
     try {
       if (window.FTTHCarpetas && FTTHCarpetas.loadCarpetas) FTTHCarpetas.loadCarpetas();

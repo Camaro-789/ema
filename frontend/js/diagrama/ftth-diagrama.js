@@ -753,10 +753,15 @@ const FTTHDiagrama = (() => {
         + `</div></div>`;
     };
 
+    const totalCablesProyecto = Number((_datos && _datos.cables_proyecto_total) || 0);
+    const mensajeVacio = totalCablesProyecto === 0
+      ? '<div style="font-size:12.5px;color:#86868b;">El proyecto no tiene ningún cable todavía. '
+        + 'Créalo primero en el mapa con la herramienta de cable y luego vuelve a este diagrama.</div>'
+      : '<div style="font-size:12.5px;color:#86868b;">Hay cables en el proyecto, pero ninguno pasa por el poste '
+        + 'de esta caja. Colócala sobre un poste por el que pase o termine un cable.</div>';
     const lista = cand.length
       ? cand.map(tarjeta).join('')
-      : '<div style="font-size:12.5px;color:#86868b;">No hay cables detectados en el poste de esta caja. '
-        + 'Colócala sobre un poste por el que pase o termine un cable.</div>';
+      : mensajeVacio;
 
     picker.innerHTML = `<h4 style="margin:0 0 12px;color:#1e293b;font-size:14px;">`
       + `Agregar cable de ${ladoTxt}</h4>${lista}`
