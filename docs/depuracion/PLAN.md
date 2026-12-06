@@ -65,8 +65,15 @@ El smoke abre con datos reales de la BD sintética:
 
 ### P1 — Motores y contratos
 
-- [ ] Verificar en navegador todos los flujos de armario/caja/manga con datos
-  reales, no solo abrir.
+- [x] Smoke funcional de motores:
+  - se crea un splitter real en caja y manga,
+  - se abre el motor,
+  - se guarda/cierra,
+  - se reabre y se verifica que el splitter persiste.
+- [x] Bug corregido: `tipoIdActual is not defined` en `ftth-pop-papel.js`
+  rompía el panel de propiedades y el guardado de caja/manga.
+- [ ] Probar también conexiones reales dentro de armario (OLT ↔ splitter) y
+  persistencia de posiciones del lienzo.
 - [ ] Documentar qué motor está activo por categoría y eliminar el fallback
   iframe cuando la paridad esté probada.
 - [x] Un solo selector de proyectos: se eliminó `ftth-proyectos.js` y el

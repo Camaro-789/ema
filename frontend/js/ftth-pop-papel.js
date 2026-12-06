@@ -101,12 +101,14 @@ const FTTHPopPapel = (() => {
     if (!boxPropsData || boxPropsData._elemId !== current.id || forceFetch) {
       let elemProps = (nodeData && nodeData.nodo && nodeData.nodo.propiedades_instancia) || {};
       let tipoNom = (current && current.tipoNombre) || tituloCategoria(current.categoria);
+      // `tipoIdActual` se usa para armar boxPropsData FUERA del try; si se
+      // declara dentro, el panel revienta con "tipoIdActual is not defined".
+      let tipoIdActual = (nodeData && nodeData.nodo && nodeData.nodo.tipo_id) || null;
       try {
         const [eRes, tRes] = await Promise.all([
           fetch(apiUrl(`/api/elementos/${current.id}`)),
           fetch(apiUrl(`/api/etiquetas?grupo=cajas&proyecto_id=${pid}`))
         ]);
-        let tipoIdActual = (nodeData && nodeData.nodo && nodeData.nodo.tipo_id) || null;
         if (eRes.ok) {
           const feat = await eRes.json();
           const fp = (feat && feat.properties) || {};
