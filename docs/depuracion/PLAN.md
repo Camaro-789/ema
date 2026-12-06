@@ -1,0 +1,82 @@
+# Fase de depuración y estabilización
+
+Objetivo: que lo que ya existe funcione bien, sin agregar módulos nuevos de
+OZmap. Primero se mide, luego se corrige y solo después se elimina código.
+
+## Regla de trabajo
+
+1. No borrar motores congelados sin un smoke test que demuestre paridad.
+2. Cada cambio debe pasar:
+   - `python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario"`
+   - `cd ui && npm.cmd run build`
+   - `python backend/tests/e2e/herramientas/smoke_motores.py ...`
+3. Las capturas se guardan en `docs/depuracion/smoke/`.
+
+## Línea base (smoke de motores)
+
+El smoke abre con datos reales de la BD sintética:
+
+- mapa
+- armario (motor nativo)
+- caja NAP
+- manga
+- cable (inspector React)
+- diagrama
+- clientes
+
+### Encontrado y corregido en el primer pase
+
+- **Stack overflow al cerrar la linterna/traza**: `closeTrace -> apagar ->
+  actualizarVentanaTorch -> closeTrace`. Se agregó guard de reentrada en
+  `ftth-luz-global.js` y en el puente de islas.
+- **Selector de proyectos**: `ftth-proyectos.js` asumía siempre un array; un
+  401 producía `projects.forEach is not a function`. Ahora valida `res.ok` y
+  `Array.isArray`.
+
+## Backlog de depuración
+
+### P0 — Funcionamiento y confianza
+
+- [x] Stack overflow de linterna/traza.
+- [x] Error del selector legacy de proyectos.
+- [ ] Quitar botones sin handler:
+  - “Exportar PDF” del diagrama.
+  - “Seleccionar”, “Deshacer”, “Rehacer” del diagrama.
+- [ ] Quitar o conectar paneles estáticos:
+  - “Historial” del diagrama (hoy dice “Diagrama creado”).
+  - “Pendientes” del diagrama (tareas fijas).
+- [ ] Quitar módulos de mentira:
+  - “Grupos” y “Backups” (solo toast).
+  - “Plantillas” y “Perfiles” (placeholders) o conectarlos a Tipos/Usuarios.
+  - “Pendientes/Fallas/Tareas” (localStorage) si no se va a usar.
+- [ ] Revisar capas:
+  - Cajas y mangas comparten `ftth-puntos-layer`; el checkbox de una oculta
+    ambas.
+  - El árbol de carpetas React perdió el drag & drop de asignación.
+- [ ] Exportar/Importar:
+  - “Exportar red” solo exporta capas importadas; “Importar” no persiste.
+- [ ] Autosave de objetos pendientes del mapa (hoy solo aviso al cerrar).
+
+### P1 — Motores y contratos
+
+- [ ] Verificar en navegador todos los flujos de armario/caja/manga con datos
+  reales, no solo abrir.
+- [ ] Documentar qué motor está activo por categoría y eliminar el fallback
+  iframe cuando la paridad esté probada.
+- [ ] Revisar `ftth-proyectos.js` legacy frente a `ProjectManagerIsland` y dejar
+  una sola fuente de selección de proyecto.
+- [ ] Consolidar CSS legado por pantalla, no de golpe.
+
+### P2 — Backend y deuda
+
+- [ ] Retirar routers sin uso (`ai`, `layers`, `types`) y actualizar el guard
+  de rutas.
+- [ ] Reducir `ftth_logica.py` por contextos.
+- [ ] Limpiar tablas legacy vacías.
+- [ ] Completar fotos reales o quitarlas definitivamente.
+
+## Estado
+
+- Rama: `depuracion`
+- Fase 5 (reportes) quedó guardada en `wip-fase5-reportes` para retomarla
+  cuando se decida.

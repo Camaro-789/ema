@@ -19,7 +19,9 @@ const FTTHProyectos = (() => {
     async function loadProjects() {
         try {
             const res = await fetch(apiUrl(`/api/v1/maps/projects?_t=${Date.now()}`), { cache: 'no-store' });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const data = await res.json();
+            if (!Array.isArray(data)) throw new Error('Respuesta inesperada al cargar proyectos');
             renderSelector(data);
         } catch (err) {
             console.error('Error cargando proyectos', err);
@@ -29,6 +31,7 @@ const FTTHProyectos = (() => {
     function renderSelector(projects) {
         const select = document.getElementById('project-selector');
         if (!select) return;
+        if (!Array.isArray(projects)) return;
         
         select.innerHTML = '';
         if (projects.length === 0) {

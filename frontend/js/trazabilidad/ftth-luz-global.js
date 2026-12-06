@@ -19,6 +19,7 @@ const FTTHLuzGlobal = (() => {
 
   let pulseTimer = null;
   let animProgress = 0;
+  let apagando = false;
 
   function initDragAndResize(win) {
     if (win.__dragInit) return;
@@ -260,31 +261,39 @@ const FTTHLuzGlobal = (() => {
   }
 
   function apagar() {
-    estado.activa = false;
-    estado.direccion = null;
-    estado.origen = '';
-    estado.potencia = null;
-    estado.items = [];
-    estado.cableIds = [];
-    estado.nodosIds = [];
-    estado.litFibers = [];
-    estado.litPorts = [];
-    estado.cableId = null;
-    estado.hiloNum = null;
-    estado.fibraId = null;
-    estado.hilosIluminados = [];
-    estado.fuente = null;
+    // `ocultarVentanaTorch` notifica a la isla React, que vuelve a llamar a
+    // `apagar`. El guard corta esa recursión (Maximum call stack size exceeded).
+    if (apagando) return;
+    apagando = true;
+    try {
+      estado.activa = false;
+      estado.direccion = null;
+      estado.origen = '';
+      estado.potencia = null;
+      estado.items = [];
+      estado.cableIds = [];
+      estado.nodosIds = [];
+      estado.litFibers = [];
+      estado.litPorts = [];
+      estado.cableId = null;
+      estado.hiloNum = null;
+      estado.fibraId = null;
+      estado.hilosIluminados = [];
+      estado.fuente = null;
 
-    // 1. Ocultar ventana emergente
-    ocultarVentanaTorch();
+      // 1. Ocultar ventana emergente
+      ocultarVentanaTorch();
 
-    // 2. Limpiar traza en mapa
-    if (window.FTTHMapa && typeof window.FTTHMapa.limpiarTraza === 'function') {
-      window.FTTHMapa.limpiarTraza();
+      // 2. Limpiar traza en mapa
+      if (window.FTTHMapa && typeof window.FTTHMapa.limpiarTraza === 'function') {
+        window.FTTHMapa.limpiarTraza();
+      }
+
+      // 3. Notificar a diagramas para apagar linterna y desbloquear
+      window.dispatchEvent(new CustomEvent('ftth:luz-apagada'));
+    } finally {
+      apagando = false;
     }
-
-    // 3. Notificar a diagramas para apagar linterna y desbloquear
-    window.dispatchEvent(new CustomEvent('ftth:luz-apagada'));
   }
 
   function toggleComunicacion() {

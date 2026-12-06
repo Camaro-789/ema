@@ -41,6 +41,11 @@ interface ProjectMeta {
   name: string
 }
 
+// El cierre de la traza se llama desde React y desde el motor v25 (torchClear).
+// Sin este guard, `closeTrace -> apagar -> actualizarVentanaTorch -> closeTrace`
+// desborda la pila del navegador.
+let cerrandoTrace = false
+
 function getActiveProjectMeta(): ProjectMeta {
   const win = window as any
   const sel = document.getElementById("project-selector") as HTMLSelectElement | null
@@ -166,13 +171,19 @@ const IslandsHost: React.FC = () => {
       },
       openTrace: (data: TraceData) => setTraceData(data),
       closeTrace: () => {
-        setTraceData(null)
-        const w = window as any
-        if (w.FTTHLuzGlobal && typeof w.FTTHLuzGlobal.apagar === "function") {
-          w.FTTHLuzGlobal.apagar()
-        }
-        if (typeof w.torchClear === "function") {
-          w.torchClear()
+        if (cerrandoTrace) return
+        cerrandoTrace = true
+        try {
+          setTraceData(null)
+          const w = window as any
+          if (w.FTTHLuzGlobal && typeof w.FTTHLuzGlobal.apagar === "function") {
+            w.FTTHLuzGlobal.apagar()
+          }
+          if (typeof w.torchClear === "function") {
+            w.torchClear()
+          }
+        } finally {
+          cerrandoTrace = false
         }
       },
       setCommData: (data: CommData) => setCommData(data),
