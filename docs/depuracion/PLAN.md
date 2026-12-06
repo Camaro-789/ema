@@ -50,10 +50,13 @@ El smoke abre con datos reales de la BD sintética:
   - “Pendientes/Fallas/Tareas” (localStorage) y su modal legacy.
   - Enlaces a “Plantillas” y “Perfiles” desde el flyout (los tabs reales
     siguen dentro de Personalización).
-- [ ] Revisar capas:
-  - Cajas y mangas comparten `ftth-puntos-layer`; el checkbox de una oculta
-    ambas.
-  - El árbol de carpetas React perdió el drag & drop de asignación.
+- [x] Un solo panel de capas:
+  - Se retiró la isla React duplicada (`LayersTreeIsland`), que había perdido
+    el drag & drop y compartía el toggle de cajas/mangas.
+  - Queda el panel legacy `#folders-panel`, que conserva arrastrar/soltar y
+    visibilidad por carpeta.
+  - Se eliminó el botón “Visibilidad de Capas” que abría por error el menú de
+    mapas base.
 - [x] “Exportar red” ahora exporta la red real desde la base
   (`/api/export/red`, GeoJSON/KML/CSV).
 - [ ] “Importar” sigue siendo una capa temporal; se renombró a “Importar capa”

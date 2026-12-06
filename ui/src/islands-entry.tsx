@@ -33,7 +33,6 @@ import {
 } from "@/islands/CableExtremosModalIsland"
 import { TypePickerIsland, type TypePickerPayload } from "@/islands/TypePickerIsland"
 import { ProjectManagerIsland } from "@/islands/ProjectManagerIsland"
-import { LayersTreeIsland } from "@/islands/LayersTreeIsland"
 
 interface ProjectMeta {
   id: number | null
@@ -83,7 +82,6 @@ const IslandsHost: React.FC = () => {
   const [cableExtremosPayload, setCableExtremosPayload] = useState<CableExtremosPayload | null>(null)
   const [reservaPromptPayload, setReservaPromptPayload] = useState<CableReservaPromptPayload | null>(null)
   const [typePickerPayload, setTypePickerPayload] = useState<TypePickerPayload | null>(null)
-  const [layersTreeOpen, setLayersTreeOpen] = useState(false)
   const [projectMeta, setProjectMeta] = useState<ProjectMeta>({ id: null, name: "" })
 
   useEffect(() => {
@@ -206,9 +204,6 @@ const IslandsHost: React.FC = () => {
       closeReservaPrompt: () => setReservaPromptPayload(null),
       openTypePicker: (payload: TypePickerPayload) => setTypePickerPayload(payload),
       closeTypePicker: () => setTypePickerPayload(null),
-      openLayersTree: () => setLayersTreeOpen(true),
-      closeLayersTree: () => setLayersTreeOpen(false),
-      toggleLayersTree: () => setLayersTreeOpen((prev) => !prev),
     }
 
     const win = window as any
@@ -281,18 +276,6 @@ const IslandsHost: React.FC = () => {
     }
     if (win.parent && win.parent !== win) {
       win.parent.FTTHArmarioPropsModal = win.FTTHArmarioPropsModal
-    }
-
-    // 7. Árbol de Carpetas y Capas (preservando contratos y delegando a la isla shadcn)
-    const prevCarpetas = win.FTTHCarpetas || {}
-    win.FTTHCarpetas = {
-      ...prevCarpetas,
-      togglePanel: () => apiBridge.toggleLayersTree(),
-      open: () => apiBridge.openLayersTree(),
-      close: () => apiBridge.closeLayersTree(),
-    }
-    if (win.parent && win.parent !== win) {
-      win.parent.FTTHCarpetas = win.FTTHCarpetas
     }
 
     return () => {
@@ -404,11 +387,6 @@ const IslandsHost: React.FC = () => {
       <TypePickerIsland
         payload={typePickerPayload}
         onClose={() => setTypePickerPayload(null)}
-      />
-      <LayersTreeIsland
-        open={layersTreeOpen}
-        projectId={projectMeta.id}
-        onClose={() => setLayersTreeOpen(false)}
       />
     </>
   )

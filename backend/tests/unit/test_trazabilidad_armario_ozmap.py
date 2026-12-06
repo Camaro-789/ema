@@ -515,31 +515,33 @@ def test_contrato_migracion_isla_cable_extremos_y_picker():
     assert "openTypePicker" in mapa_content
 
 
-def test_contrato_migracion_isla_project_manager_y_layers():
+def test_contrato_panel_capas_unico():
     """
-    Guardia de migración Strangler Fig:
-    Verifica que el selector de proyectos y el árbol de capas se migraron a islas shadcn
-    desacoplando el <select> nativo y el panel legacy de carpetas.
+    Guardia de depuración: debe existir UN solo panel de capas.
+
+    El árbol legacy (#folders-panel) conserva drag & drop y asignación de
+    carpetas; la isla React duplicada se retiró porque había perdido esa
+    funcionalidad y compartía capas de cajas/mangas.
     """
     raiz = pathlib.Path(__file__).resolve().parents[3]
     proj_file = raiz / "ui" / "src" / "islands" / "ProjectManagerIsland.tsx"
     layers_file = raiz / "ui" / "src" / "islands" / "LayersTreeIsland.tsx"
     assert proj_file.exists(), "Falta ui/src/islands/ProjectManagerIsland.tsx"
-    assert layers_file.exists(), "Falta ui/src/islands/LayersTreeIsland.tsx"
+    assert not layers_file.exists(), "LayersTreeIsland duplicado no debe volver"
 
     assert "rounded-none" in proj_file.read_text(encoding="utf-8")
-    assert "rounded-none" in layers_file.read_text(encoding="utf-8")
 
     index_file = raiz / "frontend" / "index.html"
     index_content = index_file.read_text(encoding="utf-8")
     assert "project-manager-mount" in index_content
-    assert "FTTHCarpetas.togglePanel" in index_content
+    assert 'id="folders-panel"' in index_content
+    assert "Carpetas y Capas" in index_content
 
     entry_file = raiz / "ui" / "src" / "islands-entry.tsx"
     entry_content = entry_file.read_text(encoding="utf-8")
     assert "ProjectManagerIsland" in entry_content
-    assert "LayersTreeIsland" in entry_content
-    assert "openLayersTree" in entry_content
+    assert "LayersTreeIsland" not in entry_content
+    assert "openLayersTree" not in entry_content
 
 
 def test_guardia_cartografia_postes_coincide_con_cables():
