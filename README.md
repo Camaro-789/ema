@@ -36,8 +36,22 @@ Variables principales:
 
 - `DATABASE_URL`: SQLite por defecto; PostgreSQL/PostGIS en producción.
 - `CORS_ORIGINS`: `*` en desarrollo; dominios concretos en producción.
+- `AUTH_ENABLED`: `1` exige login; `0` deja el modo desarrollo sin login.
+- `AUTH_SECRET`: secreto HMAC de los tokens. **Obligatorio en producción.**
+- `AUTH_TOKEN_TTL_MIN`: vigencia del token en minutos (720 por defecto).
+- `ADMIN_USERNAME` / `ADMIN_PASSWORD`: admin inicial si no hay usuarios.
 - `POP_V25_ENABLED`: acceso al diagrama POP heredado.
 - `POP_NATIVO_EN_ARMARIO`: usa el motor nativo de armario.
+
+### Primer acceso
+
+Con `AUTH_ENABLED=1` y sin usuarios, el arranque crea `admin`. Si no definiste
+`ADMIN_PASSWORD`, imprime una contraseña temporal en consola. Si la perdiste:
+
+```powershell
+cd backend
+python scripts/reset_admin_password.py --username admin
+```
 
 ## Pruebas
 

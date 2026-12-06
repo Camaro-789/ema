@@ -44,6 +44,17 @@ def lista(nombre: str, por_defecto: list[str]) -> list[str]:
 CORS_ORIGINS = lista("CORS_ORIGINS", ["*"])
 
 
+# --- Identidad (Fase 1) -------------------------------------------------------
+# AUTH_ENABLED=1 exige login para las rutas de negocio. En tests se desactiva.
+AUTH_ENABLED = bandera("AUTH_ENABLED", True)
+# Secreto HMAC para firmar los tokens. En produccion es OBLIGATORIO definirlo.
+AUTH_SECRET = (os.getenv("AUTH_SECRET") or "dev-secret-change-me").strip()
+# Vigencia del token en minutos (12 h por defecto).
+AUTH_TOKEN_TTL_MIN = int((os.getenv("AUTH_TOKEN_TTL_MIN") or "720").strip() or "720")
+# Auditoria de peticiones de escritura.
+AUDITORIA_ENABLED = bandera("AUDITORIA_ENABLED", True)
+
+
 POP_V25_ENABLED = bandera("POP_V25_ENABLED", True)
 
 # Fase 5.1: el armario abre el MÓDULO NATIVO. Apagado vuelve al puente congelado

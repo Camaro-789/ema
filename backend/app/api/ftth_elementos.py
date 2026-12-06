@@ -1,10 +1,13 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel
 from app.database import get_db
 import app.models.ftth_models as models
 import app.models.ftth_logica as logica
+from app.auth import ip_de, registrar_auditoria, usuario_actual
+from app.models.auth import Auditoria
 import json
 
 router = APIRouter(prefix="/api/elementos", tags=["ftth-elementos"])
@@ -31,7 +34,12 @@ class ElementoCreate(ElementoBase):
     pass
 
 @router.post("/", summary="Crear un elemento unificado")
-def crear_elemento(payload: ElementoCreate, db: Session = Depends(get_db)):
+def crear_elemento(
+    payload: ElementoCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+):
     # Validar el tipo ANTES de insertar: si la plantilla no existe (fue borrada),
     # antes se guardaba la fila huérfana y luego reventaba con AttributeError (500).
     db_tipo = db.query(models.FtthTipo).filter(models.FtthTipo.id == payload.tipo_id).first()
@@ -57,6 +65,24 @@ def crear_elemento(payload: ElementoCreate, db: Session = Depends(get_db)):
         propiedades_instancia=payload.propiedades_instancia,
         commit=True,
     )
+
+    # La creación no lleva id en la URL, así que el middleware no puede
+    # asociarla al elemento. Se registra aquí para que el historial la muestre.
+    if getattr(usuario, "id", 0):
+        registrar_auditoria(
+            db,
+            accion="crear_elemento",
+            usuario=usuario,
+            entidad="elementos",
+            entidad_id=nuevo.id,
+            metodo="POST",
+            ruta="/api/elementos/",
+            estado=201,
+            ip=ip_de(request),
+            detalle={"categoria": payload.categoria, "tipo_id": payload.tipo_id},
+        )
+        db.commit()
+
     return feature_from_elemento(nuevo, db_tipo)
 
 @router.get("/todos", summary="Obtener todos los elementos en GeoJSON")
@@ -93,6 +119,53 @@ def obtener_elemento(elem_id: int, db: Session = Depends(get_db)):
         raise HTTPException(404, "Elemento no encontrado")
     tipo = db.query(models.FtthTipo).filter(models.FtthTipo.id == el.tipo_id).first()
     return feature_from_elemento(el, tipo)
+
+
+@router.get("/{elem_id}/historial", summary="Historial de auditoría de un elemento")
+def historial_elemento(elem_id: int, db: Session = Depends(get_db)):
+    """Eventos reales de `auditoria` para este elemento.
+
+    Antes el frontend inventaba un historial cuando esta ruta no existía.
+    Ahora devuelve una lista vacía si no hay cambios registrados.
+    """
+    filtros = [
+        (Auditoria.entidad == "elementos") & (Auditoria.entidad_id == str(elem_id)),
+        Auditoria.ruta.like(f"%/elementos/{elem_id}%"),
+        Auditoria.ruta.like(f"%/contenedores/{elem_id}%"),
+    ]
+    filas = (
+        db.query(Auditoria)
+        .filter(or_(*filtros))
+        .order_by(Auditoria.creado_en.desc(), Auditoria.id.desc())
+        .limit(100)
+        .all()
+    )
+    salida = []
+    for fila in filas:
+        fecha = fila.creado_en.isoformat() if fila.creado_en else None
+        salida.append({
+            "id": fila.id,
+            "usuario": fila.usuario_nombre or "Sistema",
+            "accion": fila.accion,
+            "fecha": fecha,
+            "cambiado_en": fecha,
+            "actualizacion": fila.detalle,
+            "detalle": fila.detalle,
+            "metodo": fila.metodo,
+            "ruta": fila.ruta,
+            "estado": fila.estado,
+        })
+    return salida
+
+
+@router.get("/{elem_id}/fotos", summary="Fotos del elemento")
+def fotos_elemento(elem_id: int):
+    """Fase 1: todavía no se almacenan fotos.
+
+    Se devuelve una lista vacía para que la UI muestre el estado real
+    ("sin archivos") en vez de inventar contenido.
+    """
+    return []
 
 
 @router.put("/{elem_id}")

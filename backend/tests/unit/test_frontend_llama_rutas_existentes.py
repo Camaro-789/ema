@@ -9,11 +9,6 @@ from app.main import app
 
 FRONTEND_DIR = Path(__file__).resolve().parents[3] / "frontend"
 
-RUTAS_PENDIENTES_STUBS = {
-    "/api/elementos/{param}/historial",
-    "/api/elementos/{param}/fotos",
-}
-
 def normalizar_ruta_frontend(raw_path: str) -> str:
     # Quitar query string
     path = raw_path.split("?")[0].strip()
@@ -47,7 +42,7 @@ def ruta_coincide_con_openapi(norm_path: str, openapi_paths: set) -> bool:
 
 def test_rutas_frontend_coinciden_con_openapi():
     openapi_paths = set(app.openapi().get("paths", {}).keys())
-    assert len(openapi_paths) == 64, f"Se esperaban 64 rutas OpenAPI, se encontraron {len(openapi_paths)}"
+    assert len(openapi_paths) == 73, f"Se esperaban 73 rutas OpenAPI, se encontraron {len(openapi_paths)}"
 
     api_pattern = re.compile(r'[`\'"](/api(?:/|\b)[^`\'"<\s\)]*)[`\'"]')
     
@@ -65,11 +60,7 @@ def test_rutas_frontend_coinciden_con_openapi():
         for match in api_pattern.finditer(content):
             raw_url = match.group(1).strip()
             norm = normalizar_ruta_frontend(raw_url)
-            
-            # Si es una de las 2 rutas documentadas como pendientes de backend, se tolera
-            if norm in RUTAS_PENDIENTES_STUBS:
-                continue
-                
+
             if not ruta_coincide_con_openapi(norm, openapi_paths):
                 errores.append(f"{js_file.name} -> {raw_url} (normalizado: {norm})")
 

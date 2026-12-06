@@ -1,14 +1,16 @@
 """MapOlt C.A. - Main Application"""
 import os
 import sys
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
+from app.middleware_auditoria import AuditoriaMiddleware
 from app.config import (
+    AUTH_ENABLED,
     CORS_ORIGINS,
     POP_V25_ENABLED,
     POP_NATIVO_EN_ARMARIO,
@@ -47,14 +49,20 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.add_middleware(AuditoriaMiddleware)
+
 # Import routers
-from app.database import Base, engine
+from app.database import Base, engine, SessionLocal
 import app.models.ftth_models as _ftth_models  # noqa: F401 — registra tablas FTTH en Base.metadata
 import app.models.ftth_logica as _ftth_logica  # noqa: F401 — registra la capa lógica (tubos/hilos/extremos)
+import app.models.auth as _auth_models  # noqa: F401 — registra usuarios/auditoría
 from app.api import maps, layers, formats, ai, types
 from app.api import ftth_tipos, ftth_elementos, ftth_carpetas
 from app.api import ftth_logica, ftth_etiquetas, ftth_colores
 from app.api import contenedores, ftth_validacion
+from app.api import auth as auth_api
+from app.api import auditoria as auditoria_api
+from app.auth import advertencia_secreto, asegurar_admin, require_user
 from app.domain.errores import ErrorDominio
 
 Base.metadata.create_all(bind=engine)
@@ -75,22 +83,40 @@ def _migrar_al_arranque() -> None:
 _migrar_al_arranque()
 
 
-app.include_router(maps.router, prefix="/api/v1/maps", tags=["maps"])
-app.include_router(layers.router, prefix="/api/v1/layers", tags=["layers"])
-app.include_router(formats.router, prefix="/api/v1/formats", tags=["formats"])
-app.include_router(ai.router, prefix="/api/v1/ai", tags=["ai"])
-app.include_router(types.router, prefix="/api/v1", tags=["types"])
+def _asegurar_admin_al_arranque() -> None:
+    """Crea el admin inicial y avisa si el secreto es el de desarrollo."""
+    advertencia_secreto()
+    db = SessionLocal()
+    try:
+        asegurar_admin(db)
+    finally:
+        db.close()
+
+
+_asegurar_admin_al_arranque()
+
+
+# Rutas de negocio protegidas. Auth, health, flags y reglas quedan abiertas.
+_PROTEGIDO = [Depends(require_user)]
+
+app.include_router(auth_api.router)
+app.include_router(auditoria_api.router, dependencies=_PROTEGIDO)
+app.include_router(maps.router, prefix="/api/v1/maps", tags=["maps"], dependencies=_PROTEGIDO)
+app.include_router(layers.router, prefix="/api/v1/layers", tags=["layers"], dependencies=_PROTEGIDO)
+app.include_router(formats.router, prefix="/api/v1/formats", tags=["formats"], dependencies=_PROTEGIDO)
+app.include_router(ai.router, prefix="/api/v1/ai", tags=["ai"], dependencies=_PROTEGIDO)
+app.include_router(types.router, prefix="/api/v1", tags=["types"], dependencies=_PROTEGIDO)
 # FTTH — tipos, elementos y carpetas
-app.include_router(ftth_tipos.router)
-app.include_router(ftth_elementos.router)
-app.include_router(ftth_carpetas.router)
+app.include_router(ftth_tipos.router, dependencies=_PROTEGIDO)
+app.include_router(ftth_elementos.router, dependencies=_PROTEGIDO)
+app.include_router(ftth_carpetas.router, dependencies=_PROTEGIDO)
 # Capa lógica FTTH — contención de hilos (tablas nuevas, no afecta al mapa)
-app.include_router(ftth_logica.router)
-app.include_router(ftth_etiquetas.router)
-app.include_router(ftth_colores.router)
+app.include_router(ftth_logica.router, dependencies=_PROTEGIDO)
+app.include_router(ftth_etiquetas.router, dependencies=_PROTEGIDO)
+app.include_router(ftth_colores.router, dependencies=_PROTEGIDO)
 # Módulo nativo de contenedores (Fase 2.6/2.7) — armario/POP en esta entrega
-app.include_router(contenedores.router)
-app.include_router(ftth_validacion.router)
+app.include_router(contenedores.router, dependencies=_PROTEGIDO)
+app.include_router(ftth_validacion.router, dependencies=_PROTEGIDO)
 
 
 @app.exception_handler(ErrorDominio)
@@ -111,6 +137,7 @@ async def config_flags():
         "pop_v25_enabled": POP_V25_ENABLED,
         "pop_nativo_en_armario": POP_NATIVO_EN_ARMARIO,
         "version_contrato_diagrama": VERSION_CONTRATO_DIAGRAMA,
+        "auth_enabled": AUTH_ENABLED,
     }
 
 

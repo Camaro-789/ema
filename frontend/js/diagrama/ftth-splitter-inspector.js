@@ -640,16 +640,7 @@ const FTTHSplitterInspector = (() => {
             const res = await fetch(apiUrl(`/api/elementos/${_elemId}/historial`));
             if (res.ok) {
               const data = await res.json();
-              if (Array.isArray(data)) {
-                entries = data.filter(item => {
-                  const txt = JSON.stringify(item).toLowerCase();
-                  const nom = (_device.serie || tipoNombre || '').toLowerCase();
-                  return txt.includes(nom) || txt.includes('splitter') || txt.includes(String(_deviceId));
-                });
-                if (!entries.length && data.length) {
-                  entries = data.slice(0, 10);
-                }
-              }
+              if (Array.isArray(data)) entries = data;
             }
           } catch (e) {
             console.warn('Error consultando historial remoto:', e);
@@ -657,36 +648,16 @@ const FTTHSplitterInspector = (() => {
         }
 
         if (!entries.length) {
-          entries = [
-            {
-              usuario: 'Admin',
-              accion: 'Actualización de propiedades',
-              cambiado_en: actualizadoFmt !== 'No registrado' ? actualizadoFmt : (creadoFmt !== 'No registrado' ? creadoFmt : new Date().toLocaleString('es-ES')),
-              actualizacion: `serie: "${_device.serie || tipoNombre}", cliente: ${esCliente ? 'Sí' : 'No'}, implantado: ${implantado ? 'Sí' : 'No'}, salidas: ${numOut}`,
-              detalles: {
-                serie: _device.serie || tipoNombre,
-                tipo: tipoNombre,
-                balanceado: esBalanceado ? 'Sí' : 'No',
-                entradas: numIn,
-                salidas: numOut,
-                cliente: esCliente,
-                implantado: implantado,
-                etiquetas: _selectedSplitterTags.join(', ') || 'Ninguna',
-                observaciones: _device.observaciones || 'Ninguna'
-              }
-            },
-            {
-              usuario: 'Técnico de Red',
-              accion: 'Creación de Splitter',
-              cambiado_en: creadoFmt !== 'No registrado' ? creadoFmt : new Date().toLocaleString('es-ES'),
-              actualizacion: `Creación del elemento ${tipoNombre} en Nodo #${_elemId || '-'}`,
-              detalles: {
-                tipo: tipoNombre,
-                elemento_id: _elemId,
-                fecha_creacion: creadoFmt
-              }
-            }
-          ];
+          // Sin datos inventados: si la auditoría no tiene eventos, se dice.
+          if (counter) counter.textContent = '0 registros';
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="5" style="padding:24px; text-align:center; color:#64748b;">
+                <i class="fa-regular fa-clock" style="margin-right:6px;"></i>
+                Sin historial registrado para este elemento.
+              </td>
+            </tr>`;
+          return;
         }
 
         if (counter) counter.textContent = `${entries.length} registro${entries.length === 1 ? '' : 's'}`;

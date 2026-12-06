@@ -183,6 +183,58 @@ def _paso_4_reversa(engine) -> None:
     quitar_tabla(engine, "ftth_conexion_meta")
 
 
+def _paso_5(engine) -> None:
+    """Usuarios, roles y auditoría (Fase 1)."""
+    bool_default = "TRUE" if _es_postgres(engine) else "1"
+
+    ddl_usuarios = _ddl_tabla(
+        engine, "usuarios",
+        "tenant_id INTEGER NOT NULL DEFAULT 1,"
+        " username VARCHAR(80) NOT NULL,"
+        " email VARCHAR(255) NULL,"
+        " nombre VARCHAR(120) NULL,"
+        " password_hash VARCHAR(255) NOT NULL,"
+        " rol VARCHAR(30) NOT NULL DEFAULT 'lectura',"
+        f" activo BOOLEAN NOT NULL DEFAULT {bool_default},"
+        " creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,"
+        " ultimo_acceso TIMESTAMP NULL,"
+        " CONSTRAINT uq_usuarios_username UNIQUE (username)",
+    )
+    crear_tabla(engine, "usuarios", ddl_usuarios)
+    crear_indice(engine, "usuarios", "ix_usuarios_tenant",
+                 "CREATE INDEX ix_usuarios_tenant ON usuarios(tenant_id)")
+    crear_indice(engine, "usuarios", "ix_usuarios_rol",
+                 "CREATE INDEX ix_usuarios_rol ON usuarios(rol)")
+
+    ddl_auditoria = _ddl_tabla(
+        engine, "auditoria",
+        "tenant_id INTEGER NOT NULL DEFAULT 1,"
+        " usuario_id INTEGER NULL,"
+        " usuario_nombre VARCHAR(120) NULL,"
+        " accion VARCHAR(80) NOT NULL,"
+        " entidad VARCHAR(60) NULL,"
+        " entidad_id VARCHAR(60) NULL,"
+        " metodo VARCHAR(10) NULL,"
+        " ruta VARCHAR(300) NULL,"
+        " estado INTEGER NULL,"
+        " ip VARCHAR(60) NULL,"
+        " detalle TEXT NULL,"
+        " creado_en TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP",
+    )
+    crear_tabla(engine, "auditoria", ddl_auditoria)
+    crear_indice(engine, "auditoria", "ix_auditoria_entidad",
+                 "CREATE INDEX ix_auditoria_entidad ON auditoria(entidad, entidad_id)")
+    crear_indice(engine, "auditoria", "ix_auditoria_usuario",
+                 "CREATE INDEX ix_auditoria_usuario ON auditoria(usuario_id)")
+    crear_indice(engine, "auditoria", "ix_auditoria_creado",
+                 "CREATE INDEX ix_auditoria_creado ON auditoria(creado_en)")
+
+
+def _paso_5_reversa(engine) -> None:
+    quitar_tabla(engine, "auditoria")
+    quitar_tabla(engine, "usuarios")
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Nombres públicos que usan las revisiones de Alembic
 # (una sola fuente de DDL: las revisiones solo llaman a estas funciones)
@@ -196,4 +248,6 @@ paso_operaciones = _paso_3
 paso_operaciones_reversa = _paso_3_reversa
 paso_conexion_meta = _paso_4
 paso_conexion_meta_reversa = _paso_4_reversa
+paso_auth_auditoria = _paso_5
+paso_auth_auditoria_reversa = _paso_5_reversa
 

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react"
 import { createRoot } from "react-dom/client"
 import "./islands.css"
+import { AuthIsland } from "@/islands/AuthIsland"
+import { AuthUserIsland } from "@/islands/AuthUserIsland"
 import { DashboardIsland } from "@/islands/DashboardIsland"
 import { OperacionesIsland, type OpsCategory } from "@/islands/OperacionesIsland"
 import { PersonalizacionIsland, type PersTab } from "@/islands/PersonalizacionIsland"
@@ -285,6 +287,7 @@ const IslandsHost: React.FC = () => {
 
   return (
     <>
+      <AuthIsland />
       <DashboardIsland
         open={dashboardOpen}
         onOpenChange={setDashboardOpen}
@@ -421,6 +424,17 @@ function mountShadcnIslands() {
             if (sel) sel.value = String(proj.id)
           }}
         />
+      </React.StrictMode>
+    )
+  }
+
+  const authMount = document.getElementById("auth-user-mount")
+  if (authMount && !authMount.dataset.mounted) {
+    authMount.dataset.mounted = "true"
+    authMount.className = "shadcn-island"
+    createRoot(authMount).render(
+      <React.StrictMode>
+        <AuthUserIsland />
       </React.StrictMode>
     )
   }

@@ -211,3 +211,17 @@
   border-color: #0085c8 !important;
   box-shadow: 0 0 0 1px #0085c8 !important;
 }
+
+/* Botones de cabecera de las ventanas (WindowShell): asegurar contraste.
+   Algunas hojas legadas del mapa fuerzan botones blancos y los iconos
+   blancos de la cabecera navy quedaban invisibles. */
+.shadcn-island .window-shell-header button {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+  color: #ffffff !important;
+}
+.shadcn-island .window-shell-header button:hover {
+  background-color: rgba(255, 255, 255, 0.22) !important;
+}
+.shadcn-island .window-shell-header button[title="Cerrar ventana"]:hover {
+  background-color: #dc2626 !important;
+}

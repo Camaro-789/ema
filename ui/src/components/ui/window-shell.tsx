@@ -188,7 +188,7 @@ export const WindowShell: React.FC<WindowShellProps> = ({
         <header
           onPointerDown={onHeaderPointerDown}
           onDoubleClick={() => setMaximized((m) => !m)}
-          className="bg-[#09192d] text-white px-4 py-2.5 flex items-center justify-between gap-3 cursor-move select-none shrink-0 border-b border-[#1e293b]"
+          className="window-shell-header bg-[#09192d] text-white px-4 py-2.5 flex items-center justify-between gap-3 cursor-move select-none shrink-0 border-b border-[#1e293b]"
         >
           <div className="flex items-center gap-2.5 min-w-0">
             {icon || <GripHorizontal className="w-4 h-4 text-[#38bdf8] shrink-0" />}

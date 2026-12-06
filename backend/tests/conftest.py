@@ -28,3 +28,7 @@ if not os.path.exists(SINTETICA):
 
 shutil.copyfile(SINTETICA, COPIA)
 os.environ["DATABASE_URL"] = f"sqlite:///{COPIA}"
+# La suite histórica prueba endpoints sin login. La Fase 1 tiene su propia
+# prueba de autenticación, que activa AUTH_ENABLED con monkeypatch.
+os.environ["AUTH_ENABLED"] = "0"
+os.environ["AUDITORIA_ENABLED"] = "0"
