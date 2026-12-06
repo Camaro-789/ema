@@ -90,7 +90,11 @@ El smoke abre con datos reales de la BD sintética:
   de rutas (94 → 80 en esta rama).
 - [ ] Reducir `ftth_logica.py` por contextos.
 - [ ] Limpiar tablas legacy vacías.
-- [ ] Completar fotos reales o quitarlas definitivamente.
+- [x] Fotos vacías: se ocultó la pestaña Fotos del inspector de armario
+  (antes mostraba un uploader sin persistencia) y se eliminó CSS muerto de
+  timeline/pendientes en `diagrama.css`.
+- [ ] Fotos reales: si se deciden implementar, hacerlas con almacenamiento y
+  permisos de verdad; si no, retirar también el endpoint `/fotos`.
 
 ## Estado
 

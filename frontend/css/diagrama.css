@@ -545,7 +545,7 @@
 
 .drawer-body { font-size: 13px; color: #515154; line-height: 1.5; }
 
-.info-list, .timeline-list, .pending-list {
+.info-list {
   list-style: none;
   display: flex;
   flex-direction: column;
@@ -563,19 +563,6 @@
 
 .info-label { color: #86868b; }
 .info-val { font-weight: 500; color: #1d1d1f; }
-
-.timeline-item { position: relative; padding-left: 16px; border-left: 2px solid #e5e5ea; }
-.timeline-time { font-size: 11px; color: #86868b; }
-.timeline-text { color: #1d1d1f; font-weight: 500; }
-
-.pending-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px;
-  background: #f5f5f7;
-  border-radius: 8px;
-}
 
 .sidebar-btn::after {
   content: attr(data-tooltip);

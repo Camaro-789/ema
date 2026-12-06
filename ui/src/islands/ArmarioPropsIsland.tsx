@@ -9,8 +9,7 @@ import {
   Server,
   Sliders,
   History,
-  Image as ImageIcon,
-  Maximize2,
+    Maximize2,
   Minimize2,
   X,
   Copy,
@@ -18,8 +17,7 @@ import {
   Plus,
   Save,
   Clock,
-  Upload,
-} from "lucide-react"
+  } from "lucide-react"
 
 export interface ArmarioPropsIslandProps {
   armarioId: number | null
@@ -457,17 +455,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
           >
             <History className="w-3.5 h-3.5 text-sky-600" /> Historial ({historyItems.length})
           </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("photos")}
-            className={`flex-1 py-1.5 px-3 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors rounded-none ${
-              activeTab === "photos"
-                ? "bg-white text-slate-900 shadow-sm border border-slate-200"
-                : "bg-transparent text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            <ImageIcon className="w-3.5 h-3.5 text-sky-600" /> Fotos (0)
-          </button>
+
         </nav>
 
         {/* Body Stage */}
@@ -764,19 +752,6 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
             </div>
           )}
 
-          {activeTab === "photos" && (
-            <div className="bg-slate-50 border border-slate-200 p-3.5 flex flex-col gap-3 rounded-none flex-1">
-              <div>
-                <span className="text-xs font-bold text-slate-900 block">Fotografías del Armario</span>
-                <span className="text-[11px] text-slate-500">Adjuntos y fotos de campo del POP.</span>
-              </div>
-              <div className="border-2 border-dashed border-slate-300 bg-white p-8 flex flex-col items-center justify-center gap-2 cursor-pointer hover:bg-slate-50/50 transition-colors rounded-none">
-                <Upload className="w-8 h-8 text-slate-400" />
-                <span className="text-xs font-semibold text-slate-700">Haz clic para subir fotos</span>
-                <span className="text-[10px] text-slate-400">Formatos soportados: JPG, PNG</span>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Footer OZMap CAD */}
