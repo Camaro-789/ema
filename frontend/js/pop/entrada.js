@@ -2,7 +2,7 @@
  * entrada.js — Punto de entrada para el POP Nativo.
  * Redirige la apertura de armarios hacia el motor nativo v25 (v25-nativo.js).
  */
-import { abrirArmarioNativo, cerrarArmarioNativo } from './v25-nativo.js';
+import { abrirArmarioNativo, cerrarArmarioNativo } from './v25-nativo.js?v=202611272055';
 
 let contenedorId = null;
 

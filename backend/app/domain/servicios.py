@@ -203,13 +203,22 @@ def cables_del_proyecto(db: Session, contenedor_id: int) -> Dict[str, Any]:
     for cable in cables:
         tipo = tipos.get(cable.tipo_id)
         props = getattr(tipo, "propiedades", None) or {}
+        inst = cable.propiedades_instancia or {}
+        nombre_cable = (
+            inst.get("name")
+            or inst.get("nombre")
+            or props.get("codigo")
+            or props.get("nombre")
+            or getattr(tipo, "nombre_id", None)
+            or f"Cable #{cable.id}"
+        )
         aqui = ("A" if cable.extremo_A_id == elemento.id
                 else "B" if cable.extremo_B_id == elemento.id else None)
         lista.append({
             "id": cable.id,
-            "nombre": getattr(tipo, "nombre_id", None) or f"Cable #{cable.id}",
-            "estructura": props.get("estructura"),
-            "hilos": hilos.get(cable.id, 0),
+            "nombre": nombre_cable,
+            "estructura": props.get("estructura") or inst.get("estructura"),
+            "hilos": hilos.get(cable.id, 0) or int(props.get("fibras") or inst.get("fibras") or 0),
             "extremo_a_id": cable.extremo_A_id,
             "extremo_b_id": cable.extremo_B_id,
             "libre_a": cable.extremo_A_id is None,
@@ -274,6 +283,13 @@ def anclar_cable(db: Session, contenedor_id: int, datos: Dict[str, Any]) -> Dict
         )
 
     setattr(cable, f"extremo_{extremo}_id", elemento.id)
+    inst_cable = dict(cable.propiedades_instancia or {})
+    inst_cable[f"extremo_{extremo}_id"] = elemento.id
+    cable.propiedades_instancia = inst_cable
+    from sqlalchemy.orm.attributes import flag_modified
+    flag_modified(cable, "propiedades_instancia")
+    from app.api import ftth_logica as logica_router
+    logica_router.sincronizar_extremos_cable_a_hilos(db, cable)
     db.flush()
     return {
         "cable": {"id": cable.id, "extremo": extremo,

@@ -79,6 +79,16 @@ const FTTHLuzGlobal = (() => {
   }
 
   function mostrarVentanaTorch(datos) {
+    const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+      || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+
+    if (islands && typeof islands.openTrace === 'function') {
+      islands.openTrace(datos);
+      const oldWin = document.getElementById('torchWin');
+      if (oldWin) oldWin.classList.add('hidden');
+      return;
+    }
+
     const win = ensureTorchWin();
     const dirTexto = (datos.direccion === 'left' || datos.direccion === 'L') ? 'IZQUIERDA (HACIA ORIGEN)' : 'DERECHA (HACIA CLIENTES)';
     const dirFlecha = (datos.direccion === 'left' || datos.direccion === 'L') ? '◄' : '►';
@@ -200,6 +210,11 @@ const FTTHLuzGlobal = (() => {
   }
 
   function ocultarVentanaTorch() {
+    const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+      || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+    if (islands && typeof islands.closeTrace === 'function') {
+      islands.closeTrace();
+    }
     const win = document.getElementById('torchWin');
     if (win) win.classList.add('hidden');
   }

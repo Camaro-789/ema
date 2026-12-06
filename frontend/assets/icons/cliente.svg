@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100" fill="none">
+  <!-- Roof -->
+  <path d="M18 48 L50 20 L82 48" stroke="#09192d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- House Walls -->
+  <path d="M26 44 V80 H74 V44" stroke="#09192d" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Door / ONT Unit -->
+  <rect x="42" y="56" width="16" height="24" rx="2" stroke="#09192d" stroke-width="4" fill="#f8fafc"/>
+  <!-- Optical Link indicator (Emerald Green LED) -->
+  <circle cx="50" cy="38" r="5" fill="#10b981"/>
+</svg>

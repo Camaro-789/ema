@@ -47,13 +47,49 @@ export const V25_BODY_DOM = `<svg class="cables-svg" id="cablesOverlay"><defs><f
           <button class="btn sm" onclick="openCableModal()" title="Seleccionar o vincular Cable">+ CABLE</button>
           <span id="dynCabs" class="dcabs" style="display:none"></span>
         </div>
-        <div class="r"><button class="btn sm tb" id="torchL" onclick="setTorch('L')" title="Linterna izquierda: pasa la luz hacia la IZQUIERDA"><svg viewBox="0 0 26 24" width="22" height="18" fill="none" stroke="currentColor" stroke-width="1.7" style="transform:scaleX(-1)"><rect x="2" y="9" width="9" height="6" fill="currentColor"/><path d="M11 8 L15 6 V18 L11 16Z" fill="currentColor"/><path d="M18 8 L23 5 M19 12 H25 M18 16 L23 19"/></svg></button><button class="btn sm tb" id="torchR" onclick="setTorch('R')" title="Linterna derecha: pasa la luz hacia la DERECHA"><svg viewBox="0 0 26 24" width="22" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="9" width="9" height="6" fill="currentColor"/><path d="M11 8 L15 6 V18 L11 16Z" fill="currentColor"/><path d="M18 8 L23 5 M19 12 H25 M18 16 L23 19"/></svg></button><span style="width:10px"></span><button class="btn sm" onclick="dynZoom(-0.1)">−</button><span class="zl" id="zoomLbl">100%</span><button class="btn sm" onclick="dynZoom(0.1)">+</button></div>
+        <div class="r"><button class="btn sm tb" id="torchL" onclick="setTorch('L')" title="Linterna izquierda: pasa la luz hacia la IZQUIERDA"><svg viewBox="0 0 26 24" width="22" height="18" fill="none" stroke="currentColor" stroke-width="1.7" style="transform:scaleX(-1)"><rect x="2" y="9" width="9" height="6" fill="currentColor"/><path d="M11 8 L15 6 V18 L11 16Z" fill="currentColor"/><path d="M18 8 L23 5 M19 12 H25 M18 16 L23 19"/></svg></button><button class="btn sm tb" id="torchR" onclick="setTorch('R')" title="Linterna derecha: pasa la luz hacia la DERECHA"><svg viewBox="0 0 26 24" width="22" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="9" width="9" height="6" fill="currentColor"/><path d="M11 8 L15 6 V18 L11 16Z" fill="currentColor"/><path d="M18 8 L23 5 M19 12 H25 M18 16 L23 19"/></svg></button><button class="btn sm tb" id="popOtdrL" onclick="triggerOtdrArmario('L')" title="OTDR Izquierda: Localizar falla hacia la IZQUIERDA (origen/OLT)" style="border-radius:0;"><svg viewBox="0 0 28 24" width="20" height="17" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2" width="25" height="20" stroke-width="1.8"/><polyline points="5,5 5,18 23,18" stroke-width="1.1" opacity="0.5"/><path d="M13 6H7M7 6L9.5 4M7 6L9.5 8" stroke-width="1.6"/></svg></button><button class="btn sm tb" id="popOtdrR" onclick="triggerOtdrArmario('R')" title="OTDR Derecha: Localizar falla hacia la DERECHA (clientes/distribución)" style="border-radius:0;"><svg viewBox="0 0 28 24" width="20" height="17" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2" width="25" height="20" stroke-width="1.8"/><polyline points="5,5 5,18 23,18" stroke-width="1.1" opacity="0.5"/><path d="M7 6h6M13 6l-2.5-2M13 6l-2.5 2" stroke-width="1.6"/></svg></button><span style="width:10px"></span><button class="btn sm" onclick="dynZoom(-0.1)">−</button><span class="zl" id="zoomLbl">100%</span><button class="btn sm" onclick="dynZoom(0.1)">+</button></div>
       </div>
       <div id="dynScroll"><div id="dynSizer"><div id="dynWorld"><svg id="dynSvg" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none"><defs><filter id="glow2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="blur"/><feComposite in="SourceGraphic" in2="blur" operator="over"/></filter></defs></svg></div></div></div>
     </div>
 
     <div id="viewTree" class="mx hidden"><div class="card"><div class="sh">Matriz de conexiones</div><div id="treeViewList"></div></div></div>
   </section>
+
+  <aside class="v25-right-dock is-collapsed" id="v25RightDock">
+    <div class="v25-dock-resizer" id="v25DockResizer"></div>
+    <div class="v25-dock-header">
+      <div class="v25-dock-tabs" id="v25DockTabs">
+        <button type="button" class="v25-dock-tab is-active" data-dock-tab="info">INFORMACIÓN</button>
+        <button type="button" class="v25-dock-tab" data-dock-tab="history">HISTORIAL</button>
+        <button type="button" class="v25-dock-tab" data-dock-tab="images">FOTOS</button>
+      </div>
+      <button type="button" class="v25-dock-close-btn" onclick="v25ToggleRightDock(false)" title="Cerrar panel">✕</button>
+    </div>
+    <div class="v25-dock-content">
+      <div class="v25-dock-page is-active" id="v25DockPageInfo">
+        <div class="v25-dock-card">
+          <b id="v25DockInfoTitle" style="font-size:12px;color:#09192d;">Propiedades de Elemento</b>
+          <small id="v25DockInfoDesc" style="color:#64748b;">Selecciona un elemento en el diagrama para ver sus detalles</small>
+        </div>
+        <div class="v25-dock-card" id="v25DockInfoDetails" style="display:none; flex-direction:column; gap:6px;"></div>
+      </div>
+      <div class="v25-dock-page" id="v25DockPageHistory">
+        <div class="v25-dock-card">
+          <b style="font-size:12px;color:#09192d;">Historial de Modificaciones</b>
+          <small style="color:#64748b">Registro de cambios en este elemento.</small>
+          <div style="margin-top:8px;font-size:10.5px;color:#334155;">Elemento activo y sincronizado en el armario.</div>
+        </div>
+      </div>
+      <div class="v25-dock-page" id="v25DockPageImages">
+        <div class="v25-dock-card">
+          <b style="font-size:12px;color:#09192d;">Fotografías y Adjuntos</b>
+          <input type="file" id="v25DockFileInput" accept="image/*" multiple style="margin-top:8px;font-size:10.5px;">
+          <div id="v25DockImagesPreview" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
 
 </div>
 
@@ -90,8 +126,8 @@ export function asegurarCssV25() {
     link.dataset.popV25Css = '1';
     document.head.appendChild(link);
   }
-  const targetHref = 'css/pop-diagrama.css?v=202611162010';
-  if (!link.getAttribute('href') || !link.getAttribute('href').includes('202611162010')) {
+  const targetHref = 'css/pop-diagrama.css?v=202611291235';
+  if (!link.getAttribute('href') || !link.getAttribute('href').includes('202611291235')) {
     link.href = targetHref;
   }
 }
@@ -147,6 +183,7 @@ function firmaDatosNodo(d) {
     d: (d.dispositivos || []).map(x => [x.id, x.serie, x.tipo_id, x.puertos_out, x.etiqueta, x.etiquetas]),
     e: (d.empalmes || []).map(x => [x.id, x.fibra_a_id, x.fibra_b_id, x.puerto_id, x.puerto_origen_id, x.propiedades]),
     h: (d.hilos || []).length,
+    cd: (d.cables_divisibles || []).map(x => [x.cable_id, x.accion, x.extremo]),
   });
 }
 
@@ -212,6 +249,7 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
   }
 
   modalNativo.classList.remove('hidden');
+  document.body.classList.add('pop-armario-open');
   inicializarVentanaArmario(modalNativo);
 
   const btnEditDirect = modalNativo.querySelector('#btnEditArmarioProps');
@@ -256,6 +294,10 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
         window.__despachandoLuzNativa = true;
         try {
           payload.fuente = 'armario';
+          payload.origen = payload.origen || payload.origin || 'Armario OLT / Equipo';
+          if (payload.potencia == null && payload.potVal != null) {
+            payload.potencia = payload.potVal;
+          }
           if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(payload);
         } finally {
           window.__despachandoLuzNativa = false;
@@ -370,7 +412,7 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
   if (!motorInyectado) {
     const s = document.createElement('script');
     s.id = 'pop-v25-native-engine-script';
-    s.src = 'js/pop/v25-nativo-engine.js?v=202611162235';
+    s.src = 'js/pop/v25-nativo-engine.js?v=202611291305';
     document.body.appendChild(s);
     motorInyectado = true;
   } else {
@@ -410,9 +452,21 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
 }
 
 export function cerrarArmarioNativo() {
+  document.body.classList.remove('pop-armario-open');
   if (modalNativo) modalNativo.classList.add('hidden');
   const backdrop = document.getElementById('popModalV25Backdrop');
   if (backdrop) backdrop.classList.add('hidden');
+  // Ocultar leyendas y menús exclusivos del lienzo interno del armario para que no queden sobre el mapa
+  if (window.ShadcnIslands) {
+    if (typeof window.ShadcnIslands.setCommData === 'function') window.ShadcnIslands.setCommData({ commOn: false, rows: [] });
+    if (typeof window.ShadcnIslands.closeSlotConfig === 'function') window.ShadcnIslands.closeSlotConfig();
+    if (typeof window.ShadcnIslands.closeSignalConfig === 'function') window.ShadcnIslands.closeSignalConfig();
+    if (typeof window.ShadcnIslands.closeLineMenu === 'function') window.ShadcnIslands.closeLineMenu();
+  }
+  ['commLegend', 'hoverTrace', 'lineMenu', 'cableConnMenu', 'ozDynNodeMenu'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  });
   if (window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.getEstado === 'function') {
     const st = window.FTTHLuzGlobal.getEstado();
     if (st && st.activa && typeof window.FTTHLuzGlobal.mostrarVentanaTorch === 'function') {

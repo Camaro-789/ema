@@ -1,0 +1,50 @@
+# AGENTS.md — Constitución de Ingeniería MapOLT / FiberMap FTTH
+
+Estas reglas son **OBLIGATORIAS** en cada conversación, auditoría o modificación del repositorio `MapOLT / FiberMap`. Ningún agente o desarrollador puede saltárselas.
+
+---
+
+## 1. Principio Rector: Cero Código "A Pata" y Cero Regresiones
+
+1. **Prohibido parchear a ciegas:** Antes de editar cualquier archivo, es obligatorio auditar **todas** las referencias (`grep` / `Select-String`) de la función, endpoint, evento o variable global tanto en `backend/` como en `frontend/` y `ui/`.
+2. **Prohibido entregar trabajos a medias:** Si un cambio visual requiere datos o validaciones del backend (o viceversa), se auditan ambos lados **antes** de escribir código.
+3. **Respeto absoluto a los datos reales:**
+   * `backend/tachira_maps.db` es la base de datos real de desarrollo (contiene el proyecto **`sasa`**, `Proyecto San Cristobal Centro`, etc.). **NUNCA** modificarla ni borrar registros mediante scripts de prueba.
+   * Las pruebas automatizadas deben correr siempre contra BD sintética en memoria o transacciones con rollback.
+4. **Respeto a los archivos congelados (no destruir motores core):**
+   * `frontend/pop_gestor_v25.html`
+   * `frontend/js/pop-v25-mapolt-bridge.js`
+   * `frontend/js/ftth-pop-papel.js` (315 KB — motor de cajas/mangas)
+   * `frontend/js/pop/v25-nativo-engine.js` (308 KB — motor POP nativo)
+   * `frontend/js/trazabilidad/ftth-luz-global.js` (trazabilidad direccional de lámparas y potencias)
+   * Nunca se reescriben "de golpe"; solo se desacoplan progresivamente mediante contratos limpios.
+
+---
+
+## 2. Arquitectura Frontend (Patrón *Strangler Fig* + `shadcn/ui`)
+
+1. **Un solo punto de entrada:** El servidor FastAPI sirve la aplicación completa en `http://127.0.0.1:8000/`.
+2. **Prohibido crear UI nueva con `innerHTML`:** No se agregan nuevos modales, menús contextuales, tablas ni formularios con strings HTML en `frontend/index.html` o `frontend/js/`.
+3. **Toda UI nueva o modernizada vive en `ui/src/islands/`:**
+   * Stack obligatorio: **React 19 + TypeScript estricto + Tailwind CSS v4 (sin preflight global) + `shadcn/ui` (Radix UI primitives) + `lucide-react`**.
+   * **Aislamiento CSS:** Todos los estilos y portales Radix (`#shadcn-portal-root`) viven bajo `.shadcn-island` para garantizar **cero colisiones** con las hojas de estilo del mapa y los diagramas.
+   * **Cero estética "Windows XP":** Evitar `<select>` nativos del navegador, `window.prompt()`, bordes negros duros (`border: 1px solid #000`) y estilos inline dispersos. Usar componentes compuestos de `shadcn/ui` (`Dialog`, `Select`, `ContextMenu`, `Popover`, `Tabs`, `Badge`, `Switch`, `Input`, `Textarea`, `ScrollArea`, `Separator`) con sistema de diseño moderno coherente con OZMap (cabeceras navy `#09192d`, superficies limpias `#ffffff` / `#f8fafc`, acento `#0085c8`, bordes suaves `#e2e8f0`, tipografía `Inter` + `monospace` para datos ópticos/GPS).
+4. **Preservación de Contratos Globales:** Al migrar un módulo a una isla `shadcn/ui`, el puente en `ui/src/islands-entry.tsx` debe envolver (`...prev`) y preservar todos los métodos auxiliares (`FTTHTipos.showToast`, `FTTHTipos.getTipos`, `FTTHMapa.cargarTodosElementos`, etc.) que consuman otros módulos.
+
+---
+
+## 3. Estándares de Ingeniería FTTH (Nivel OZMap)
+
+Toda lógica de red óptica debe respetar [`.agents/skills/ftth-ozmap-design/SKILL.md`](.agents/skills/ftth-ozmap-design/SKILL.md):
+* **Autoridad en el Backend:** Las reglas de compatibilidad de puertos (`backend/app/domain/reglas.py`), normalización de cables (`con_buffer` / `drop`), límites de splitters (`1x2` a `1x64`, clase `AF` vs `AC`), y cálculo de presupuesto óptico / trazabilidad (`backend/app/domain/trazabilidad_optica.py`) tienen una única fuente de verdad en el servidor.
+* **Contrato OpenAPI Blindado:** Mantener intactas las **63 rutas OpenAPI** verificadas por `backend/tests/unit/test_frontend_llama_rutas_existentes.py`. Cualquier ruta auxiliar de archivos estáticos debe declararse con `include_in_schema=False`.
+
+---
+
+## 4. Gate de Verificación Obligatorio (Antes de Responder "Listo")
+
+Ninguna tarea se considera terminada hasta cumplir los 3 cheques:
+1. **Build Frontend Islas:** `cd ui && npm.cmd run build` $\rightarrow$ 0 errores de TypeScript, 0 errores de Vite.
+2. **Suite de Pruebas Backend + Guardias Frontend:**
+   `python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario"` $\rightarrow$ **100% en verde (607/607)**.
+3. **Verificación de No-Regresión en Proyecto `sasa`:** Confirmar que no se rompieron cables, diagramas de Armario/Caja/Manga, lámparas/potencias ni inspectores.

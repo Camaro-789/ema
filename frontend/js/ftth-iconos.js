@@ -33,7 +33,8 @@ const FTTHIconos = (() => {
     cables: 'cables.svg',
     switches: 'switches.svg',
     fusion: 'fusion.svg',
-    reserva: 'reserva.svg'
+    reserva: 'reserva.svg',
+    cliente: 'cliente.svg'
   });
 
   // Alias usados por versiones anteriores del código
@@ -48,7 +49,10 @@ const FTTHIconos = (() => {
     cable: 'cables',
     fibra: 'cables',
     fibras: 'cables',
-    switch: 'switches'
+    switch: 'switches',
+    inmueble: 'cliente',
+    abonado: 'cliente',
+    clientes: 'cliente'
   });
 
   /** Normaliza una categoría a una clave válida (con alias) */
@@ -139,7 +143,8 @@ const FTTHIconos = (() => {
    * Los demas nodos (caja, manga, ODF, OLT...) siguen usando sus SVG oficiales a
    * color, sin tocar: 'ftth-labels-layer' no usa esta imagen.
    */
-  function _generarCuadradoSDF(size = 32, radio = 0) {
+  // Genera un punto circular SDF para los postes en el mapa
+  function _generarCuadradoSDF(size = 32) {
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
@@ -147,23 +152,16 @@ const FTTHIconos = (() => {
     const img = ctx.createImageData(size, size);
     const d = img.data;
 
-    const pad = 4;            // margen para que la rampa SDF no toque el borde del bitmap
+    const pad = 8;
     const half = size / 2;
-    const halfBox = half - pad;
-    const spread = 4;          // ancho de la rampa: debe caber dentro de 'pad'
-    const r = Math.max(0, Math.min(radio, halfBox));
+    const radius = half - pad;
+    const spread = 5;
 
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
         const px = x + 0.5 - half;
         const py = y + 0.5 - half;
-        // Distancia con signo a un rectangulo (redondeado solo si r > 0).
-        const qx = Math.abs(px) - (halfBox - r);
-        const qy = Math.abs(py) - (halfBox - r);
-        const ax = Math.max(qx, 0);
-        const ay = Math.max(qy, 0);
-        const dist = Math.sqrt(ax * ax + ay * ay) + Math.min(Math.max(qx, qy), 0) - r;
-        // 0 en el borde exacto, negativo hacia dentro.
+        const dist = Math.sqrt(px * px + py * py) - radius;
         let a = 0.5 - dist / spread;
         if (a < 0) a = 0; else if (a > 1) a = 1;
         const i = (y * size + x) * 4;
@@ -188,6 +186,9 @@ const FTTHIconos = (() => {
 
     // Registrar la forma cuadrada SDF para los postes
     try {
+      if (map.hasImage && map.hasImage('ftth-ico-poste')) {
+        try { map.removeImage('ftth-ico-poste'); } catch (_) {}
+      }
       if (!map.hasImage || !map.hasImage('ftth-shape-square')) {
         map.addImage('ftth-shape-square', _generarCuadradoSDF(32), { sdf: true });
       }
@@ -197,6 +198,7 @@ const FTTHIconos = (() => {
 
     cargarParaMapa().then(imagenes => {
       Object.keys(imagenes).forEach(cat => {
+        if (cat === 'poste') return; // Los postes en el mapa se representan ?nicamente por su punto
         const id = 'ftth-ico-' + cat;
         try {
           if (!map.hasImage || !map.hasImage(id)) {

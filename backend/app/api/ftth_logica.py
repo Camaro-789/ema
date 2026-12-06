@@ -1294,31 +1294,14 @@ ACCION_ASIGNAR = "asignar_extremo"
 #   · SALIDA  (columna DERECHA)   = el tramo que SALE de la caja (su extremo A).
 #   · Un cable que PASA (se divide) entra por los DOS lados: el trozo que llega
 #     va a ENTRADA y el que sigue a SALIDA; por eso se ofrece en ambos botones.
-LADO_ENTRADA = "entrada"
-LADO_SALIDA = "salida"
-LADO_AMBOS = "ambos"
-
-
-def _lado_de_cable(accion, extremo) -> str:
-    """Lado del diagrama para un cable pendiente de meter (entrada/salida/ambos)."""
-    if accion == ACCION_DIVIDIR:
-        return LADO_AMBOS
-    return LADO_ENTRADA if str(extremo or "").upper() == "B" else LADO_SALIDA
-
-
-def _lado_guardado(props_inst, extremo) -> str:
-    """
-    Lado (entrada/salida) ELEGIDO por el usuario para ese extremo del cable.
-
-    A/B es solo la nomenclatura física de la punta; la DIRECCIÓN (entrada o
-    salida) la decide el usuario y se guarda en `propiedades_instancia.lado_A` /
-    `lado_B`. Si aún no la ha elegido, se mantiene el comportamiento de siempre
-    (B→entrada, A→salida) para no cambiar los cables ya guardados.
-    """
-    v = str((props_inst or {}).get("lado_" + str(extremo).upper()) or "").strip().lower()
-    if v in (LADO_ENTRADA, LADO_SALIDA):
-        return v
-    return LADO_ENTRADA if str(extremo).upper() == "B" else LADO_SALIDA
+from app.domain.topologia_cables import (
+    LADO_ENTRADA,
+    LADO_SALIDA,
+    LADO_AMBOS,
+    lado_de_cable as _lado_de_cable,
+    lado_guardado as _lado_guardado,
+    decision_division_cable as _decision_division,
+)
 
 
 def _ids_postes_de_cable(db: Session, cable) -> List[int]:
@@ -1334,36 +1317,15 @@ def _ids_postes_de_cable(db: Session, cable) -> List[int]:
     return logica.postes_de_la_geometria(db, cable.proyecto_id, cable.coords_json)
 
 
-def _decision_division(cable, elem_id, poste_id, ids) -> tuple:
-    """
-    (accion, extremo) para el poste de esta caja, o (None, None) si ese poste no
-    es parte de la ruta del cable o si la caja o su poste YA es uno de sus extremos.
-    """
-    ext_a = logica._to_int(cable.extremo_A_id)
-    ext_b = logica._to_int(cable.extremo_B_id)
-    if ext_a == elem_id or ext_b == elem_id:
-        return None, None
-    if poste_id and (ext_a == poste_id or ext_b == poste_id):
-        return None, None
-    if not ids or poste_id not in ids:
-        return None, None
-    pos = ids.index(poste_id)
-    es_primero, es_ultimo = pos == 0, pos == len(ids) - 1
-    if es_primero and ext_a is None:
-        return ACCION_ASIGNAR, "A"
-    if es_ultimo and ext_b is None:
-        return ACCION_ASIGNAR, "B"
-    return ACCION_DIVIDIR, None
-
-
 def _cables_divisibles(db: Session, elemento) -> List[Dict[str, Any]]:
     """
-    Cables que pasan por el poste de esta caja y qué se puede hacer con ellos:
+    Cables que pasan por el poste o nodo de esta caja/armario y qué se puede hacer con ellos:
     lo pinta el diagrama (botón «Dividir cable aquí» / «Anclar extremo a esta
     caja»). El frontend NO decide nada: solo muestra lo que diga el backend.
     """
-    poste_id = logica._to_int(elemento.poste_ref_id)
-    if not poste_id:
+    nodo_id = logica._to_int(elemento.id)
+    poste_ref = logica._to_int(elemento.poste_ref_id)
+    if not poste_ref and not nodo_id:
         return []
     tipos = {
         t.id: t for t in db.query(fisicos.FtthTipo)
@@ -1381,7 +1343,11 @@ def _cables_divisibles(db: Session, elemento) -> List[Dict[str, Any]]:
     salida: List[Dict[str, Any]] = []
     for cable in cables:
         ids = _ids_postes_de_cable(db, cable)
-        accion, extremo = _decision_division(cable, elemento.id, poste_id, ids)
+        punto_id = (
+            poste_ref if (poste_ref and poste_ref in ids)
+            else (nodo_id if (nodo_id and nodo_id in ids) else poste_ref)
+        )
+        accion, extremo = _decision_division(cable, elemento.id, punto_id, ids)
         if not accion:
             continue
         # Los hilos del cable: los necesita el selector de "SANGRADO" del diagrama
@@ -1400,8 +1366,8 @@ def _cables_divisibles(db: Session, elemento) -> List[Dict[str, Any]]:
         salida.append({
             "cable_id": cable.id,
             "nombre": _nombre_cable(cable, tipos.get(cable.tipo_id)),
-            "poste_id": poste_id,
-            "posicion": ids.index(poste_id),     # 0-based, en orden de recorrido
+            "poste_id": punto_id,
+            "posicion": ids.index(punto_id),     # 0-based, en orden de recorrido
             "total_postes": len(ids),
             "accion": accion,
             "acciones": [ACCION_DIVIDIR, "sangrar"] if accion == ACCION_DIVIDIR else [accion],
@@ -2542,13 +2508,15 @@ def quitar_cable_del_nodo(
                 f"Debes desconectar sus hilos primero."
             )
 
+    poste_ref_id = logica._to_int(elemento.poste_ref_id)
+    nodos_validos = [elemento.id] + ([poste_ref_id] if poste_ref_id else [])
     consulta = db.query(logica.FtthFibraExtremo).filter(
-        logica.FtthFibraExtremo.nodo_id == elemento.id
+        logica.FtthFibraExtremo.nodo_id.in_(nodos_validos)
     )
     if ids_fibras:
         consulta = consulta.filter(logica.FtthFibraExtremo.fibra_id.in_(ids_fibras))
     anclados = consulta.all()
-    esta_anclado_extremo = (cable.extremo_A_id == elemento.id) or (cable.extremo_B_id == elemento.id)
+    esta_anclado_extremo = (cable.extremo_A_id in nodos_validos) or (cable.extremo_B_id in nodos_validos)
     if not anclados and not esta_anclado_extremo:
         raise HTTPException(
             404,
@@ -2567,12 +2535,14 @@ def quitar_cable_del_nodo(
 
     # Desanclar el extremo físico del cable en el contenedor
     props = dict(cable.propiedades_instancia or {})
-    if cable.extremo_A_id == elemento.id:
+    if cable.extremo_A_id in nodos_validos:
         cable.extremo_A_id = None
         props["lado_A"] = None
-    if cable.extremo_B_id == elemento.id:
+        props["extremo_A_id"] = None
+    if cable.extremo_B_id in nodos_validos:
         cable.extremo_B_id = None
         props["lado_B"] = None
+        props["extremo_B_id"] = None
     cable.propiedades_instancia = props
 
     db.commit()

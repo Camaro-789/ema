@@ -18,7 +18,7 @@ const FIBER_COLORS=[
 
 const CAB_CATALOG=[{tipo:'Rack de piso 19"',sizes:[42,24,12]},{tipo:'Rack mural',sizes:[12,9,6]},{tipo:'Gabinete exterior / poste',sizes:[6,4]}];
 
-const CAB_COLORS=['#111111','#2563eb','#d97706','#16a34a','#7c3aed','#db2777','#0891b2'];
+const CAB_COLORS=['#2563eb','#0891b2','#059669','#d97706','#7c3aed','#db2777','#475569'];
 
 const CABLE_SIZES=[4,8,12,16,24,48,96];
 
@@ -28,7 +28,7 @@ let cables=[];
 
 let currentCabId='g1',currentCableId='C-GEN',matrixCab='all',dynCab='all';
 
-const TYPE_COLOR={CABLE:'#e08600',OLT:'#1d1d1f',SWITCH:'#1fa84f',SPLITTER:'#e08600',ODF:'#0071e3'};
+const TYPE_COLOR={CABLE:'#e08600',OLT:'#09192d',SWITCH:'#1fa84f',SPLITTER:'#e08600',ODF:'#0071e3'};
 
 const LINE_COLOR={SWITCH:'#0071e3',OLT:'#1fa84f',SPLITTER:'#e08600'};
 
@@ -195,13 +195,18 @@ const eqsOf=cabId=>equipmentData.filter(e=>e.cabId===cabId);
 const cabUsed=id=>eqsOf(id).reduce((n,e)=>n+e.tamano,0);
 
 function hiloInfo(cable,i){
-
-  if(cable.hilos===16)return FIBER_COLORS[i];                       // cable original: 12 colores + 4 reserva
-
-  const c=FIBER_COLORS[i%12],tubo=Math.floor(i/12)+1;                // TIA-598: 12 colores, se repite por tubo
-
-  return{nombre:c.nombre+(cable.hilos>12?` · Tubo ${tubo}`:''),hex:c.hex,t:c.t};
-
+  if(cable && Array.isArray(cable.fibras) && cable.fibras[i]){
+    const f=cable.fibras[i];
+    if(f && f.color_hex){
+      const tuboStr=f.tubo_no!=null?` · Tubo ${f.tubo_no}`:'';
+      return {nombre:(f.color||f.nombre||`Hilo ${i+1}`)+tuboStr, hex:f.color_hex, t:1};
+    }
+  }
+  if(cable && cable.hilos===16)return FIBER_COLORS[i%16]||FIBER_COLORS[i%12];
+  const perBuf=Number(cable && cable.cable_tipo && cable.cable_tipo.propiedades && (cable.cable_tipo.propiedades.fibrasLoose||cable.cable_tipo.propiedades.fibras_por_tubo))||12;
+  const c=FIBER_COLORS[i%perBuf]||FIBER_COLORS[i%12];
+  const tubo=Math.floor(i/perBuf)+1;
+  return{nombre:c.nombre+(cable && cable.hilos>perBuf?` · Tubo ${tubo}`:''),hex:c.hex,t:c.t};
 }
 
 function hiloEp(cable,i){const h=hiloInfo(cable,i);return mkEp(cable.id,'CABLE',`Hilo ${i+1}`,null,{name:cable.nombre,hex:h.hex});}
@@ -360,7 +365,8 @@ function canBeOrigin(ep,signal){
 
   if(isOriginEp(ep))return{ok:true};
 
-  const o=originsIn(ep);if(o.length)return bad(`Ya existe un origen en esta cadena (${epLabel(o[0])}). Solo un origen inicia la potencia.`);
+  const o=originsIn(ep).filter(x=>portInfo(x).active||!pi.active);
+  if(o.length)return bad(`Ya existe un origen en esta cadena (${epLabel(o[0])}). Solo un origen inicia la potencia.`);
 
   if(pi.needsSignal&&!signal)return bad('Indica qué tipo de señal entra por este hilo (acceso o enlace).');
 
@@ -486,17 +492,27 @@ function validateStep(a, b, opt = {}) {
 
   if (pb.kind === 'PON') {
     const oc = originConnOf(a);
-    const upstream = asOrigin ? (pa.kind === 'HILO' && opt.signal === 'ACCESO') : !!(oc && portInfo(oc.from).kind === 'HILO' && chainDomain(a) === 'ACCESO');
-    if (!upstream && pa.kind !== 'ODF' && pa.kind !== 'SPLITTER') {
-      return bad('Una PON es origen. Solo puede recibir una conexión en vista de subida desde la red de acceso.');
+    const upstream = asOrigin ? (pa.kind === 'HILO' && (opt.signal || 'ACCESO') === 'ACCESO') : !!(oc && portInfo(oc.from).kind === 'HILO' && (chainDomain(a) || 'ACCESO') === 'ACCESO');
+    if (!upstream && pa.kind !== 'ODF' && pa.kind !== 'SPLITTER' && pa.kind !== 'HILO') {
+      return bad('Una PON es origen. Solo puede recibir una conexión desde ODF, Splitter o hilo de red de acceso.');
     }
   }
   if (pa.kind === 'PON' && !asOrigin) {
     asOrigin = true;
   }
 
+  // Estilo OZMap: ODF y Splitter son pasivos (nunca son origen por sí mismos).
+  // Si se inicia un tramo desde ODF/Splitter o si el cable se une a una cadena con origen, es un tramo pasivo.
+  if (!pa.origin) {
+    asOrigin = false;
+    if (opt) opt.asOrigin = false;
+  } else if (asOrigin && !pa.active && (originsIn(b).length > 0 || pb.active)) {
+    asOrigin = false;
+    if (opt) opt.asOrigin = false;
+  }
+
   if (asOrigin) {
-    const co = canBeOrigin(a, opt.signal);
+    const co = canBeOrigin(a, opt.signal || (pa.needsSignal ? 'ACCESO' : null));
     if (!co.ok) return co;
   }
 
@@ -508,7 +524,7 @@ function validateStep(a, b, opt = {}) {
   // 9. Dominios (ACCESO vs ENLACE)
   const doms = new Set([...activeDomains(a), ...activeDomains(b)]);
   const dA = asOrigin ? (pa.domain || opt.signal || null) : chainDomain(a);
-  const dB = chainDomain(b);
+  const dB = chainDomain(b) || pb.domain;
   if (dA) doms.add(dA);
   if (dB) doms.add(dB);
 
@@ -520,25 +536,16 @@ function validateStep(a, b, opt = {}) {
     return bad('Los splitters solo transportan señal PON (ACCESO). No se pueden usar en una cadena de enlace de datos.');
   }
 
-  // 10. Orígenes activos
-  if (asOrigin) {
-    const ex = originsIn(a, b);
-    if (ex.length) {
-      if (originsIn(a).length === 0 && originsIn(b).length === 1) {
-        asOrigin = false;
-        if (opt) opt.asOrigin = false;
-      } else {
-        return bad(`Ya existe un origen en esta cadena (${epLabel(ex[0])}). Solo un origen inicia la potencia.`);
-      }
-    }
-  } else if (originsIn(a, b).length > 1) {
-    const origA = originsIn(a);
-    const origB = originsIn(b);
-    if (origA.length > 0 && origB.length > 0) {
-      const diff = origA.some(oa => !origB.some(ob => ob.key === oa.key));
-      if (diff) {
-        return bad(`Esta conexión uniría dos orígenes distintos (${epLabel(origA[0])} y ${epLabel(origB[0])}). Solo un origen inicia la potencia.`);
-      }
+  // 10. Orígenes activos (Estilo OZMap: un origen activo OLT/Switch promueve y reemplaza orígenes provisionales de cable)
+  const activeOrigA = originsIn(a).filter(o => portInfo(o).active);
+  const activeOrigB = originsIn(b).filter(o => portInfo(o).active);
+  if (pa.active && !activeOrigA.some(o => o.key === a.key)) activeOrigA.push(a);
+  if (pb.active && !activeOrigB.some(o => o.key === b.key)) activeOrigB.push(b);
+
+  if (activeOrigA.length > 0 && activeOrigB.length > 0) {
+    const diffActive = activeOrigA.some(oa => !activeOrigB.some(ob => ob.key === oa.key));
+    if (diffActive) {
+      return bad(`Colisión de fuentes activas: esta conexión uniría dos orígenes transmisores (${epLabel(activeOrigA[0])} y ${epLabel(activeOrigB[0])}).`);
     }
   }
 
@@ -548,30 +555,80 @@ function validateStep(a, b, opt = {}) {
 const canConnect=(a,b,asOrigin=false)=>validateStep(a,b,{asOrigin});
 
 function tryConnect(a,b,asOrigin=false,opt={}){
-
-  if(!asOrigin&&!opt.keepDir){   // una PON siempre es origen, aunque el usuario la toque en segundo lugar
-
-    if(portInfo(b).kind==='PON'&&portInfo(a).kind!=='PON'){const t=a;a=b;b=t;asOrigin=true;}
-
-    else if(portInfo(a).kind==='PON')asOrigin=true;
-
+  // Estilo OZMap: si cualquiera de los dos extremos es un puerto activo (PON/SFP/RJ45)
+  // o si se conecta de un pasivo (ODF/Splitter) hacia un puerto con capacidad de origen,
+  // orientamos el tramo desde el origen activo y promovemos la fuente de luz.
+  const pa0 = portInfo(a), pb0 = portInfo(b);
+  if (pb0.active && !pa0.active) {
+    const t = a; a = b; b = t;
+    asOrigin = true;
+  } else if (pa0.active) {
+    asOrigin = true;
+  } else if (!pa0.origin && pb0.origin && originsIn(a, b).length === 0) {
+    const t = a; a = b; b = t;
+    asOrigin = true;
+  } else if (!pa0.origin && !pb0.origin) {
+    asOrigin = false;
   }
 
-  const r=validateStep(a,b,{asOrigin,signal:opt.signal});if(!r.ok)return r;
+  const sig = opt.signal || (portInfo(a).needsSignal ? 'ACCESO' : null);
+  const vOpt = { asOrigin, signal: sig };
+  const r = validateStep(a, b, vOpt);
+  if (!r.ok) return r;
+  asOrigin = !!vOpt.asOrigin;
 
-  let from=a,to=b;if(!opt.keepDir&&!asOrigin&&rank(a)>rank(b)){from=b;to=a;}
+  let from = a, to = b;
+  if (!opt.keepDir && !asOrigin && rank(a) > rank(b)) { from = b; to = a; }
 
-  const c={id:++connSeq,from,to,origin:asOrigin};
+  const c = { id: ++connSeq, from, to, origin: asOrigin };
 
-  if(asOrigin&&portInfo(from).needsSignal)c.signal=opt.signal||null;
+  if (asOrigin && portInfo(from).needsSignal) c.signal = sig;
 
-  if(typeof pushUndoState==='function')pushUndoState();
+  if (typeof pushUndoState === 'function') pushUndoState();
   connections.push(c);
-  if(!opt.silent)logTrace('add',c);
-  if(typeof triggerAutoSave==='function') triggerAutoSave();
 
-  return{ok:true,conn:c,msg:`Conectado: ${epLabel(from)} → ${epLabel(to)}${asOrigin?` · origen TX ${fmt(getTx(from))} dBm`:''}`};
+  // Reconciliación automática de origen en la cadena (Estilo OZMap):
+  // Si la cadena ahora tiene un transmisor activo (OLT/Switch), cualquier origen
+  // provisional en un hilo de cable dentro de la misma cadena pasa a pasivo (origin = false).
+  const chain = chainOf(c.from);
+  const chainConns = connections.filter(x => chain.has(x.from.key) || chain.has(x.to.key));
+  let activeOrigConn = chainConns.find(x => x.origin && portInfo(x.from).active);
+  if (!activeOrigConn) {
+    // Verificar si en la cadena hay un puerto activo conectado cuyo tramo quedó con origin=false o invertido
+    const connWithActive = chainConns.find(x => portInfo(x.from).active || portInfo(x.to).active);
+    if (connWithActive) {
+      if (!portInfo(connWithActive.from).active && portInfo(connWithActive.to).active) {
+        const tmp = connWithActive.from;
+        connWithActive.from = connWithActive.to;
+        connWithActive.to = tmp;
+      }
+      connWithActive.origin = true;
+      activeOrigConn = connWithActive;
+    }
+  }
+  if (activeOrigConn) {
+    chainConns.forEach(x => {
+      if (x !== activeOrigConn && x.origin && !portInfo(x.from).active) {
+        x.origin = false;
+      }
+    });
+    traces.forEach(t => {
+      if (t.connIds && t.connIds.some(id => chainConns.some(cc => cc.id === id))) {
+        t.origin = activeOrigConn.from;
+        t.domain = portInfo(activeOrigConn.from).domain || t.domain || 'ACCESO';
+      }
+    });
+  } else {
+    const passiveOrigs = chainConns.filter(x => x.origin);
+    if (passiveOrigs.length > 1) {
+      passiveOrigs.slice(1).forEach(x => { x.origin = false; });
+    }
+  }
 
+  if (!opt.silent) logTrace('add', c);
+  if (typeof triggerAutoSave === 'function') triggerAutoSave();
+
+  return { ok: true, conn: c, msg: `Conectado: ${epLabel(c.from)} → ${epLabel(c.to)}${c.origin ? ` · origen TX ${fmt(getTx(c.from))} dBm` : ''}` };
 }
 
 function logTrace(kind,c){traceLog.push({n:++traceN,kind,ts:new Date(),connId:c.id,origin:!!c.origin,from:epLabel(c.from),to:epLabel(c.to),fromKey:c.from.key,fromType:c.from.type,toType:c.to.type,tx:c.origin?getTx(c.from):null});}
@@ -628,6 +685,35 @@ function showLineMenu(id,x,y){
 
   const c=connections.find(k=>k.id===id);if(!c)return;lastMenu={id,x,y};
 
+  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+
+  if (islands && typeof islands.openLineMenu === 'function') {
+    islands.openLineMenu({
+      x,
+      y,
+      connId: id,
+      fromLabel: epLabel(c.from),
+      toLabel: epLabel(c.to),
+      onLightLeft: () => {
+        torch.dir = 'L';
+        applyTorchState();
+        torchSetLock({ cid: id });
+      },
+      onLightRight: () => {
+        torch.dir = 'R';
+        applyTorchState();
+        torchSetLock({ cid: id });
+      },
+      onDelete: () => {
+        removeConnection(id);
+        toast('Conexión eliminada');
+        updateUI();
+      }
+    });
+    return;
+  }
+
   const en=energy.get(id);
 
   $('lineMenuTxt').innerHTML=`${epLabel(c.from)}<br><span style="color:#888">↓</span><br>${epLabel(c.to)}`+
@@ -657,6 +743,8 @@ function showLineMenu(id,x,y){
   {const rowLuz=document.createElement('div');rowLuz.style.cssText='display:flex;gap:4px;margin-top:6px;flex-wrap:wrap';
     rowLuz.append(mkBtn('⇐ LUZ IZQ',()=>{torch.dir='L';applyTorchState();torchSetLock({cid:id});hideLineMenu();}),
                   mkBtn('⇒ LUZ DER',()=>{torch.dir='R';applyTorchState();torchSetLock({cid:id});hideLineMenu();}));
+    rowLuz.append(mkBtn('🎯 OTDR IZQ',()=>{triggerOtdrArmario('L',id);hideLineMenu();}),
+                  mkBtn('🎯 OTDR DER',()=>{triggerOtdrArmario('R',id);hideLineMenu();}));
     const wk=typeof keyOfId==='function'?keyOfId(id):null;
     if(wk&&typeof dyn!=='undefined'&&dyn.waypoints&&dyn.waypoints[wk]){
       rowLuz.append(mkBtn('↺ FORMA AUTO',()=>{delete dyn.waypoints[wk];saveWaypoints();drawDyn();hideLineMenu();toast('Forma de línea restablecida.');}));
@@ -670,7 +758,15 @@ function showLineMenu(id,x,y){
 
 }
 
-const hideLineMenu=()=>$('lineMenu').classList.add('hidden');
+const hideLineMenu=()=>{
+  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+  if (islands && typeof islands.closeLineMenu === 'function') {
+    islands.closeLineMenu();
+  }
+  const m=$('lineMenu');
+  if(m)m.classList.add('hidden');
+};
 
 const selCls=ep=>`${tl(ep)} ${isOriginEp(ep)?'is-origin':''} ${selectedEndpoint&&selectedEndpoint.key===ep.key?'sel':''} ${(forcedOrigin&&forcedOrigin.key===ep.key)||(session&&session.origin.key===ep.key&&!connOf(ep))?'org':''} ${connOf(ep)?'linked':''}`;
 
@@ -1693,7 +1789,7 @@ function isCableOnLeft(k){
 
 function renderOzDynCable(k){
   const total=Math.max(1,Number(k.hilos)||1);
-  const perBuf=12;
+  const perBuf=Number(k.cable_tipo && k.cable_tipo.propiedades && (k.cable_tipo.propiedades.fibrasLoose||k.cable_tipo.propiedades.fibras_por_tubo))||(Number(k.cable_tipo && k.cable_tipo.fibrasLoose)||12);
   const numBufs=Math.ceil(total/perBuf);
   const isLeft=isCableOnLeft(k);
   const sideLetter=isLeft?'L':'R';
@@ -1732,7 +1828,8 @@ function renderOzDynCable(k){
 
 function renderOzDynSplitter(eq){
   const outCount=Math.max(2,splitN(eq.id));
-  const SPL_W=38,STEP_OUT=10.5;
+  const SPL_W=38;
+  const STEP_OUT=outCount>32?6.5:(outCount>16?8.5:10.5);
   const SPL_H=Math.max(78,Math.round((outCount-1)*STEP_OUT+14));
   const inY=Math.round(SPL_H/2);
   const inEp=mkEp(eq.id,'SPLITTER','IN');
@@ -3018,71 +3115,86 @@ const pasosHtml=L=>{
 };
 
 function renderTorchWin(){
+  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
 
-  let w=$('torchWin');if(!w){w=document.createElement('div');w.id='torchWin';document.body.appendChild(w);}
+  let w=$('torchWin');
+  if(!w && !islands){w=document.createElement('div');w.id='torchWin';document.body.appendChild(w);}
 
   const luzGlobal = (typeof window !== 'undefined' && window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.getEstado === 'function')
-
     ? window.FTTHLuzGlobal.getEstado()
-
     : ((window.parent && window.parent.FTTHLuzGlobal && typeof window.parent.FTTHLuzGlobal.getEstado === 'function')
-
         ? window.parent.FTTHLuzGlobal.getEstado()
-
         : null);
 
   const globalActiva = !!(luzGlobal && luzGlobal.activa);
-
   document.body.classList.toggle('torchlock', !!torchLock || globalActiva);
 
-
-
   // Si hay una trazabilidad global activa (por ej. desde una Caja o mapa exterior),
-
   // la ventana FTTHLuzGlobal conserva la prioridad absoluta y muestra la ruta completa intacta.
-
   if (globalActiva) {
-
-    const targetLuz = (window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.mostrarVentanaTorch === 'function')
-
-      ? window.FTTHLuzGlobal
-
-      : ((window.parent && window.parent.FTTHLuzGlobal && typeof window.parent.FTTHLuzGlobal.mostrarVentanaTorch === 'function')
-
-          ? window.parent.FTTHLuzGlobal
-
-          : null);
-
-    if (targetLuz) {
-
-      targetLuz.mostrarVentanaTorch(luzGlobal);
-
+    if (islands && typeof islands.openTrace === 'function') {
+      islands.openTrace(luzGlobal);
+      if (w) w.classList.add('hidden');
       lightEnsure();
-
       return;
-
     }
-
+    const targetLuz = (window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.mostrarVentanaTorch === 'function')
+      ? window.FTTHLuzGlobal
+      : ((window.parent && window.parent.FTTHLuzGlobal && typeof window.parent.FTTHLuzGlobal.mostrarVentanaTorch === 'function')
+          ? window.parent.FTTHLuzGlobal
+          : null);
+    if (targetLuz) {
+      targetLuz.mostrarVentanaTorch(luzGlobal);
+      lightEnsure();
+      return;
+    }
   }
 
-
-
   if(!torchLock){
-
-    w.classList.add('hidden');
-
+    if (islands && typeof islands.closeTrace === 'function' && !globalActiva) {
+      islands.closeTrace();
+    }
+    if (w) w.classList.add('hidden');
     return;
-
   }
 
   const L=torchLock;
+  if (islands && typeof islands.openTrace === 'function') {
+    const rawSteps = [];
+    if (Array.isArray(L.pasos) && L.pasos.length) {
+      L.pasos.forEach(p => { if (p && p.txt) rawSteps.push(p.txt); });
+    } else if (Array.isArray(L.items) && typeof conns !== 'undefined') {
+      L.items.forEach(it => {
+        const c = conns.find(x => x.id === it.cid);
+        const txt = c && typeof epLabel === 'function' ? `${epLabel(c.from)} → ${epLabel(c.to)}` : `Tramo ${it.cid}`;
+        rawSteps.push(txt);
+      });
+    }
+    islands.openTrace({
+      activa: true,
+      direccion: L.dir || 'R',
+      origen: L.label,
+      color: '#f59e0b',
+      potencia: L.potencia || (L.potVal != null ? L.potVal : null),
+      items: rawSteps,
+      summary: {
+        tramos: L.ids ? L.ids.size : 0,
+        fusiones: (L.fusionIds || new Set()).size,
+        cables: L.cableIds ? L.cableIds.size : 0,
+        equipos: L.eqIds ? L.eqIds.size : 0
+      }
+    });
+    if (w) w.classList.add('hidden');
+    lightEnsure();
+    return;
+  }
 
-  w.classList.remove('hidden');
-
-  w.innerHTML=`<div class="tw-h"><span class="tw-ic">${torchSvg(L.dir||'R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · TRAMO EXACTO</b><button onclick="torchClear()" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Punto pulsado</small><b>${escapeMatrixText(L.label)}</b><small>Recorrido de la luz (solo esta fibra)</small><div class="tw-steps">${pasosHtml(L)}</div>${(()=>{const r=L.roots&&L.roots.size?[...L.roots][0]:null;const d=r!=null?chainDirection(r):null;return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${(L.fusionIds||new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)</em></div>`;
-
+  if (w) {
+    w.classList.remove('hidden');
+    w.innerHTML=`<div class="tw-h"><span class="tw-ic">${torchSvg(L.dir||'R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · TRAMO EXACTO</b><button onclick="torchClear()" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Punto pulsado</small><b>${escapeMatrixText(L.label)}</b><small>Recorrido de la luz (solo esta fibra)</small><div class="tw-steps">${pasosHtml(L)}</div>${(()=>{const r=L.roots&&L.roots.size?[...L.roots][0]:null;const d=r!=null?chainDirection(r):null;return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${(L.fusionIds||new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)</em></div>`;
+  }
   lightEnsure();
-
 }
 
 function applyTorchMarks(){
@@ -3417,11 +3529,8 @@ document.addEventListener('mouseup',e=>{
 
       const pi=portInfo(ep);
 
-      if(connOf(ep)||!pi.origin)toast('Toda conexión pertenece a una trazabilidad: inicia en un origen (PON, SFP, RJ45 o hilo) con clic derecho.','err');
-
-      else if(pi.needsSignal)toast('Clic derecho en el hilo para elegir el tipo de señal y empezar la trazabilidad.','err');
-
-      else{const ck=canBeOrigin(ep);if(!ck.ok)toast(ck.msg,'err');else{beginSession(ep,null);sessionStep(tgt);return;}}
+      if(connOf(ep)){toast('Ese puerto ya está conectado. Desconéctalo primero.','err');}
+      else{beginSession(ep,pi.needsSignal?'ACCESO':null);sessionStep(tgt);return;}
 
     }else if(tp&&tp.dataset.ep===ep.key){handleEndpointClick(ep,false,e);return;}
 
@@ -3555,7 +3664,14 @@ function applyMatrixFilters(){
 
 let cableMenuCtx=null;
 
-function hideCableConnMenu(){const m=$('cableConnMenu');if(m)m.remove();cableMenuCtx=null;}
+function hideCableConnMenu(){
+  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+  if (islands && typeof islands.closeLineMenu === 'function') {
+    islands.closeLineMenu();
+  }
+  const m=$('cableConnMenu');if(m)m.remove();cableMenuCtx=null;
+}
 
 function showCableConnMenu(ep,x,y){
 
@@ -3564,6 +3680,35 @@ function showCableConnMenu(ep,x,y){
   if(!c)return rightClickEndpoint(ep);
 
   hideCableConnMenu();
+
+  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+
+  if (islands && typeof islands.openLineMenu === 'function') {
+    islands.openLineMenu({
+      x,
+      y,
+      connId: c.id,
+      fromLabel: epLabel(c.from),
+      toLabel: epLabel(c.to),
+      onLightLeft: () => {
+        torch.dir = 'L';
+        applyTorchState();
+        torchSetLock({ cid: c.id });
+      },
+      onLightRight: () => {
+        torch.dir = 'R';
+        applyTorchState();
+        torchSetLock({ cid: c.id });
+      },
+      onDelete: () => {
+        removeConnection(c.id);
+        toast('Conexión eliminada');
+        updateUI();
+      }
+    });
+    return;
+  }
 
   const t=traceOfConn(c.id);
 
@@ -3613,7 +3758,7 @@ function editarTrazabilidadDelMenu(){
 
 function matrixPanelHeader(id,title,subtitle,type,count,open,actions,tagsHtml=''){
 
-  return `<div class="mx-accordion-head ${open?'open':''}" role="button" tabindex="0" onclick="toggleMatrixPanel('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleMatrixPanel('${id}')}" aria-expanded="${open?'true':'false'}"><span class="mx-acc-type" style="background:${TYPE_COLOR[type]||'#475569'}">${type}</span><span class="mx-acc-title"><b style="display:inline-flex;align-items:center;gap:4px;">${title} ${tagsHtml}</b><small>${subtitle}</small></span><span class="mx-acc-count">${count}</span>${actions?`<span class="mx-acc-actions" onclick="event.stopPropagation()">${actions}</span>`:''}<span class="mx-acc-chevron">${open?'−':'+'}</span></div>`;
+  return `<div class="mx-accordion-head ${open?'open':''}" role="button" tabindex="0" onclick="toggleMatrixPanel('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleMatrixPanel('${id}')}" aria-expanded="${open?'true':'false'}"><span class="mx-acc-type" style="background:${TYPE_COLOR[type]||'#475569'};flex-shrink:0;">${type}</span><span class="mx-acc-title" style="display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0;overflow:hidden;"><b style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;">${title} ${tagsHtml}</b><small style="font-size:9.5px;opacity:0.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;">${subtitle}</small></span><span class="mx-acc-count" style="flex-shrink:0;white-space:nowrap;">${count}</span>${actions?`<span class="mx-acc-actions" style="flex-shrink:0;display:flex;gap:3px;" onclick="event.stopPropagation()">${actions}</span>`:''}<span class="mx-acc-chevron" style="flex-shrink:0;">${open?'−':'+'}</span></div>`;
 
 }
 
@@ -4009,7 +4154,7 @@ const oppFace=e=>mkEp(e.eqId,'ODF',e.port,e.face==='A'?'B':'A',e.extra);
 
 const isSplitOut=e=>e.type==='SPLITTER'&&/^OUT/.test(String(e.port));
 
-const startsAsOrigin=ep=>portInfo(ep).kind==='PON'||!!(session&&session.newOrigin&&!session.steps.length&&session.origin.key===ep.key);
+const startsAsOrigin=ep=>{const pi=portInfo(ep);if(!pi.origin)return false;return pi.active||!!(session&&session.newOrigin&&!session.steps.length&&session.origin.key===ep.key);};
 
 function openEnds(){
 
@@ -4222,14 +4367,23 @@ function sessionStep(target){
     return;
   }
   let first = s.newOrigin && !s.steps.length;
-  if(first && originsIn(target).length > 0 && originsIn(s.cursor).length === 0){
+  const piCursor = portInfo(s.cursor);
+  const piTarget = portInfo(target);
+  if (!piCursor.origin && !piTarget.origin) {
+    first = false;
+    s.newOrigin = false;
+  } else if (first && originsIn(target).length > 0 && originsIn(s.cursor).length === 0 && !piCursor.active) {
     first = false;
     s.newOrigin = false;
     const realOrig = originsIn(target)[0];
     if(realOrig) s.trace.origin = realOrig;
   }
   let fromEp = s.cursor, toEp = target, isOrig = first;
-  if (portInfo(target).kind === 'PON' && portInfo(s.cursor).kind !== 'PON') {
+  if (piTarget.active && !piCursor.active) {
+    fromEp = target;
+    toEp = s.cursor;
+    isOrig = true;
+  } else if (!piCursor.origin && piTarget.origin && originsIn(s.cursor, target).length === 0) {
     fromEp = target;
     toEp = s.cursor;
     isOrig = true;
@@ -4315,13 +4469,35 @@ function sessionSanitize(){
 
 /* ---- diálogo: tipo de señal de un hilo marcado como origen ---- */
 
-const closeSignal=()=>{const m=$('sigModal');if(m)m.remove();};
+const closeSignal=()=>{
+  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+  if (islands && typeof islands.closeSignalConfig === 'function') {
+    islands.closeSignalConfig();
+  }
+  const m=$('sigModal');if(m)m.remove();
+};
 
 function askSignal(ep,cb){
 
   closeSignal();
 
-  const m=document.createElement('div');m.id='sigModal';m.className='ov';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:130000;display:flex;align-items:center;justify-content:center;';
+  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+
+  if (islands && typeof islands.openSignalConfig === 'function') {
+    islands.openSignalConfig({
+      epLabel: epLabel(ep),
+      initialType: 'ENLACE',
+      initialTx: -2,
+      onConfirm: (sg, tx) => {
+        cb(sg, tx);
+      }
+    });
+    return;
+  }
+
+  const m=document.createElement('div');m.id='sigModal';m.className='ov';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:510000 !important;display:flex;align-items:center;justify-content:center;';
 
   m.innerHTML=`<div class="modal" style="width:470px"><div class="sh">Origen en ${escapeMatrixText(epLabel(ep))}</div><div style="padding:14px;display:flex;flex-direction:column;gap:10px;font-size:11px">
 
@@ -4605,13 +4781,15 @@ function openDynModal(html){
 
   m.className='ov';
 
-  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:130000;display:flex;align-items:center;justify-content:center;';
+  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:510000 !important;display:flex;align-items:center;justify-content:center;';
 
   m.innerHTML=html;
 
   const parent = document.getElementById('popModalV25Native') || document.body;
 
   parent.appendChild(m);
+
+  if(typeof makeModalsDraggable === 'function') makeModalsDraggable();
 
   let mDown = false;
 
@@ -5581,17 +5759,37 @@ const lightEnsure=()=>{if(commOn&&!light.raf)light.raf=requestAnimationFrame(lig
 function buildPulse(){}   // (compatibilidad: ya no hace falta precalcular)
 
 function renderCommLegend(){
+  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
 
-  let w=$('commLegend');if(!w){w=document.createElement('div');w.id='commLegend';document.body.appendChild(w);}
-
-  if(!commOn){w.classList.add('hidden');return;}
+  let w=$('commLegend');
+  if(!commOn){
+    if (islands && typeof islands.setCommData === 'function') {
+      islands.setCommData({ commOn: false, rows: [] });
+    }
+    if (w) w.classList.add('hidden');
+    return;
+  }
 
   const roots=[...new Set(pulseItems().map(i=>i.root))],rows=roots.map(r=>chainDirection(r)).filter(Boolean);
 
+  if (islands && typeof islands.setCommData === 'function') {
+    islands.setCommData({
+      commOn: true,
+      rows: rows.map(d => ({
+        kind: d.kind,
+        txt: d.txt,
+        origin: d.origin,
+        end: d.end
+      }))
+    });
+    if (w) w.classList.add('hidden');
+    return;
+  }
+
+  if(!w){w=document.createElement('div');w.id='commLegend';document.body.appendChild(w);}
   w.classList.remove('hidden');
-
-  w.innerHTML=`<div class="cl-h">COMUNICACIÓN · sentido de cada trazabilidad</div>${rows.length?rows.map(d=>`<div class="cl-r"><span class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</span><span class="cl-t">${escapeMatrixText(d.origin)} → ${escapeMatrixText(d.end)}</span></div>`).join(''):'<div class="cl-r"><span class="cl-t">Sin trazabilidades con señal.</span></div>'}`;
-
+  w.innerHTML=`<div class="cl-h" style="display:flex;align-items:center;justify-content:space-between;"><span>COMUNICACIÓN · sentido de cada trazabilidad</span><button type="button" onclick="toggleComm()" title="Cerrar leyenda" style="background:none;border:none;color:#fff;cursor:pointer;font-weight:800;font-size:11px;padding:0 4px;">✕</button></div>${rows.length?rows.map(d=>`<div class="cl-r"><span class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</span><span class="cl-t">${escapeMatrixText(d.origin)} → ${escapeMatrixText(d.end)}</span></div>`).join(''):'<div class="cl-r"><span class="cl-t">Sin trazabilidades con señal.</span></div>'}`;
 }
 
 function toggleComm(){
@@ -5616,7 +5814,46 @@ function editOltSlot(eqId, slotIdx){
 
   const sNum = s.slot !== undefined ? s.slot : (slotIdx + 1);
 
+  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
 
+  if (islands && typeof islands.openSlotConfig === 'function') {
+    islands.openSlotConfig({
+      eqId,
+      slotIdx,
+      sNum,
+      tarjeta: s.tarjeta || 'GTGH 16P',
+      puertos: s.puertos !== undefined ? s.puertos : 16,
+      potencia: s.potencia !== undefined ? s.potencia : 6,
+      onSave: async (data) => {
+        s.tarjeta = data.tarjeta;
+        s.puertos = data.puertos;
+        s.potencia = data.potencia;
+        slots[slotIdx] = s;
+        eq.slots_detalle = slots;
+
+        let suma = 0;
+        slots.forEach(x => { suma += (Number(x.puertos) || 0); });
+        eq.pon = suma;
+
+        if (window.parent && window.parent.fetch) {
+          const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
+          if (popId && eq.id) {
+            try {
+              await window.parent.fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ slots_detalle: slots })
+              });
+            } catch (err) { console.warn('No se pudo sincronizar el slot con el backend:', err); }
+          }
+        }
+        updateUI();
+        toast(`Slot ${sNum} actualizado: ${s.tarjeta} (${s.puertos} PON)`);
+      }
+    });
+    return;
+  }
 
   const prevModal = $('editSlotModal');
 
@@ -5628,7 +5865,7 @@ function editOltSlot(eqId, slotIdx){
 
   m.id = 'editSlotModal';
 
-  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:130000;display:flex;align-items:center;justify-content:center;';
+  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:510000 !important;display:flex;align-items:center;justify-content:center;';
 
   m.innerHTML = `
 
@@ -7177,44 +7414,53 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
   window.openCableModal = async function () {
     const idsEnDiagrama = new Set(cables.map(c => Number(c.id)));
-    let candidatos = [];
+    const armarioId = Number(currentArmarioId || (window._rawMapOltData && window._rawMapOltData.armario_id) || 130);
+    const porId = new Map();
 
-    // 1. Revisar cables_divisibles del nodo
+    // 1. Revisar cables_divisibles del nodo (en memoria y fresco del servidor)
+    const agregarDivisible = (c) => {
+      const cid = Number(c.cable_id || c.id);
+      if (!cid || idsEnDiagrama.has(cid)) return;
+      porId.set(cid, {
+        id: cid,
+        nombre: c.nombre || `Cable #${cid}`,
+        hilos: (c.fibras && c.fibras.length) || c.hilos || 2,
+        accion: c.accion,
+        extremo: c.extremo
+      });
+    };
+
     if (window._rawMapOltData && Array.isArray(window._rawMapOltData.cables_divisibles)) {
-      candidatos = window._rawMapOltData.cables_divisibles
-        .filter(c => !idsEnDiagrama.has(Number(c.cable_id || c.id)))
-        .map(c => ({
-          id: Number(c.cable_id || c.id),
-          nombre: c.nombre || `Cable #${c.cable_id || c.id}`,
-          hilos: (c.fibras && c.fibras.length) || c.hilos || 2,
-          accion: c.accion,
-          extremo: c.extremo
-        }));
+      window._rawMapOltData.cables_divisibles.forEach(agregarDivisible);
     }
 
-    // 2. Si no hay en cables_divisibles, consultar cables reales del proyecto
-    if (!candidatos.length) {
-      try {
-        const pid = window.currentProjectId || 1;
-        const res = await fetch(`/api/elementos?categoria=cables&proyecto_id=${pid}`);
-        if (res.ok) {
-          const list = await res.json();
-          if (Array.isArray(list)) {
-            candidatos = list
-              .filter(c => !idsEnDiagrama.has(Number(c.id)))
-              .map(c => ({
-                id: Number(c.id),
-                nombre: c.nombre || (c.propiedades_instancia && c.propiedades_instancia.nombre) || `Cable #${c.id}`,
-                hilos: (c.tipo && c.tipo.propiedades && c.tipo.propiedades.hilos) || 2
-              }));
+    // 2. Consultar endpoint oficial del contenedor para obtener cables disponibles en tiempo real
+    try {
+      const res = await fetch(`/api/contenedores/${armarioId}/cables`, { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        const lista = (data && Array.isArray(data.cables)) ? data.cables : [];
+        lista.forEach(c => {
+          const cid = Number(c.id);
+          if (!cid || idsEnDiagrama.has(cid) || porId.has(cid)) return;
+          if (c.anclable || c.libre_a || c.libre_b) {
+            porId.set(cid, {
+              id: cid,
+              nombre: c.nombre || `Cable #${cid}`,
+              hilos: Number(c.hilos) || 2,
+              accion: 'asignar_extremo',
+              extremo: (c.libre_b || !c.libre_a) ? 'B' : 'A',
+              libre_a: Boolean(c.libre_a),
+              libre_b: Boolean(c.libre_b)
+            });
           }
-        }
-      } catch (e) {
-        console.warn('[openCableModal] Error consultando cables del proyecto:', e);
+        });
       }
+    } catch (e) {
+      console.warn('[openCableModal] Error consultando cables del contenedor:', e);
     }
 
-    const unadded = candidatos.filter(c => !idsEnDiagrama.has(Number(c.id)));
+    const unadded = Array.from(porId.values()).filter(c => !idsEnDiagrama.has(Number(c.id)));
     let options = '';
     if (!unadded.length) {
       options = '<option disabled selected>(Todos los cables ya están en el diagrama)</option>';
@@ -7238,12 +7484,20 @@ window.onload=()=>{switchView('dyn');updateUI();};
       closeDynModal();
       toast(`Vinculando cable "${chosen.nombre}" al armario...`);
       try {
-        const armarioId = Number(currentArmarioId || (window._rawMapOltData && window._rawMapOltData.armario_id) || 130);
-        await fetch(`/api/elementos/${cid}`, {
+        const ext = String(chosen.extremo || ((chosen.libre_a && !chosen.libre_b) ? 'A' : 'B')).toUpperCase();
+        const payload = ext === 'A'
+          ? { extremo_A_id: armarioId, propiedades_instancia: { extremo_A_id: armarioId } }
+          : { extremo_B_id: armarioId, propiedades_instancia: { extremo_B_id: armarioId } };
+        const putRes = await fetch(`/api/elementos/${cid}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ extremo_B_id: armarioId })
+          body: JSON.stringify(payload)
         });
+        if (!putRes.ok) {
+          const errData = await putRes.json().catch(() => ({}));
+          throw new Error(errData.detail || 'No se pudo vincular el cable.');
+        }
+        if (window.armarioDataCache) window.armarioDataCache.delete(String(armarioId));
         if (window.parent && typeof window.parent.cargarDatosNodo === 'function') {
           const nuevosDatos = await window.parent.cargarDatosNodo(armarioId);
           applyMapOltData(nuevosDatos);
@@ -7474,7 +7728,12 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
             const en = v25.energia();
 
-            const potVal = (en && L.originCid && en.get(L.originCid)) ? en.get(L.originCid).tx : null;
+            const enTarget = (en && target && target.cid && en.get(target.cid))
+              || (en && L.originCid && en.get(L.originCid))
+              || null;
+            const potVal = (enTarget && enTarget.power != null)
+              ? enTarget.power
+              : ((enTarget && enTarget.tx != null) ? enTarget.tx : null);
 
             // Hilo exacto que pulsó el usuario dentro del armario (o el hilo de salida de esa cadena)
 
@@ -7564,7 +7823,11 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
               origin: L.label || L.origin,
 
+              origen: L.label || L.origin,
+
               potVal,
+
+              potencia: potVal,
 
               color,
 
@@ -9379,3 +9642,166 @@ document.addEventListener('keydown', (e) => {
     }
   }
 });
+
+
+/* ---- LOCALIZADOR OTDR EN ARMARIO / POP (PAPEL DINAMICO) ---- */
+function triggerOtdrArmario(dir, connId, cableId) {
+  const aid = (typeof currentArmarioId !== 'undefined' && currentArmarioId) ? currentArmarioId : (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : (window.currentArmarioId || 130));
+  const isLeft = (dir === 'L' || dir === 'left');
+  const dirNorm = isLeft ? 'left' : 'right';
+
+  let listaCables = [];
+  if (Array.isArray(cables) && cables.length) {
+    listaCables = cables.map(c => ({
+      id: Number(c.id),
+      nombre: c.nombre || ('Cable #' + c.id),
+      hilos: c.hilos || 0,
+      tipo_nombre: c.tipo_nombre || 'Cable'
+    }));
+  }
+  if (window.FTTHMapa && typeof window.FTTHMapa.obtenerCablesDeNodo === 'function') {
+    const mapaCabs = window.FTTHMapa.obtenerCablesDeNodo(aid);
+    mapaCabs.forEach(mc => {
+      if (!listaCables.some(c => c.id === Number(mc.id))) {
+        listaCables.push({
+          id: Number(mc.id),
+          nombre: mc.nombre || ('Cable #' + mc.id),
+          hilos: mc.capacidad || mc.hilos || 0,
+          tipo_nombre: mc.tipo_nombre || 'Cable'
+        });
+      }
+    });
+  }
+
+  let preId = cableId ? Number(cableId) : null;
+  if (!preId && connId) {
+    const conn = (typeof connections !== 'undefined' && connections) ? connections.find(x => x.id === connId) : null;
+    if (conn) {
+      const epCab = [conn.from, conn.to].find(ep => ep && ep.type === 'CABLE');
+      if (epCab && epCab.eqId) preId = Number(epCab.eqId);
+    }
+  }
+  if (!preId && typeof currentCableId !== 'undefined' && currentCableId) {
+    preId = Number(currentCableId);
+  }
+  if (!preId && listaCables.length) {
+    preId = listaCables[0].id;
+  }
+
+  if (!listaCables.length) {
+    if (typeof toast === 'function') toast('No hay cables de fibra registrados o conectados a este armario/POP.');
+    return;
+  }
+
+  const prevModal = document.getElementById('oz-pop-otdr-dialog');
+  if (prevModal) prevModal.remove();
+
+  const cablesOpts = listaCables.map(c => {
+    const isSel = preId && c.id === preId;
+    return '<option value="' + c.id + '" ' + (isSel ? 'selected' : '') + '>' + esc(c.nombre) + ' (' + c.hilos + ' hilos)</option>';
+  }).join('');
+
+  const dlg = document.createElement('div');
+  dlg.id = 'oz-pop-otdr-dialog';
+  dlg.style.cssText = 'position:fixed; inset:0; z-index:100050; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,0.65); backdrop-filter:blur(2px);';
+  dlg.innerHTML = `
+    <div style="background:#ffffff; border:1px solid #cbd5e1; box-shadow:0 20px 25px -5px rgba(0,0,0,0.3); width:90%; max-width:540px; border-radius:0; overflow:hidden; font-family:Inter,system-ui,sans-serif;">
+      <div style="background:#09192d; color:#ffffff; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #0085c8;">
+        <div style="font-weight:800; font-size:12px; display:flex; align-items:center; gap:8px; text-transform:uppercase; letter-spacing:0.5px;">
+          <svg viewBox="0 0 28 24" width="18" height="15" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="1.5" y="2" width="25" height="20" stroke-width="1.8"/>
+            <polyline points="5,5 5,18 23,18" stroke-width="1.1" opacity="0.5"/>
+            <path d="${isLeft ? 'M13 6H7M7 6L9.5 4M7 6L9.5 8' : 'M7 6h6M13 6l-2.5-2M13 6l-2.5 2'}" stroke-width="1.6"/>
+          </svg>
+          <span>OTDR — ${isLeft ? 'Sentido Izquierda (Hacia Origen/OLT)' : 'Sentido Derecha (Hacia Clientes/Red)'}</span>
+        </div>
+        <button type="button" id="oz-pop-otdr-close" style="background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer; line-height:1; font-weight:700;">✕</button>
+      </div>
+      <div style="padding:14px;">
+        <div style="background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; margin-bottom:12px; border-radius:0;">
+          <div style="font-size:11.5px; color:#991b1b; font-weight:700; margin-bottom:3px;">
+            Localizador Geográfico de Fallas en Red Óptica (OTDR)
+          </div>
+          <div style="font-size:11px; color:#7f1d1d;">
+            Ingresa los metros de distancia medidos desde el puerto/hilo para proyectar con precisión el punto sobre el cable en el mapa exterior.
+          </div>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;">1. Selecciona el Cable:</label>
+          <select id="oz-pop-otdr-sel" style="width:100%; padding:7px 10px; font-size:12px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:600; color:#0f172a;">
+            ${cablesOpts}
+          </select>
+        </div>
+
+        <div style="margin-bottom:12px;">
+          <label style="display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;">2. Distancia OTDR (metros):</label>
+          <input type="number" id="oz-pop-otdr-dist" placeholder="Ej: 420" min="0" step="1" style="width:100%; padding:7px 10px; font-size:13px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:800; color:#0f172a; box-sizing:border-box;">
+        </div>
+
+        <div id="oz-pop-otdr-prev" style="background:#f0f9ff; border:1px solid #bae6fd; padding:8px 10px; font-size:11px; color:#0369a1; border-radius:0; margin-bottom:14px;">
+          💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px;">
+          <button type="button" id="oz-pop-otdr-cancel" style="padding:6px 14px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:11px; font-weight:700; cursor:pointer; border-radius:0; text-transform:uppercase;">Cancelar</button>
+          <button type="button" id="oz-pop-otdr-submit" style="padding:6px 16px; background:#dc2626; color:#ffffff; border:none; font-size:11px; font-weight:800; cursor:pointer; border-radius:0; text-transform:uppercase; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(0,0,0,0.2);">
+            🎯 Localizar en Mapa
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(dlg);
+
+  const sel = dlg.querySelector('#oz-pop-otdr-sel');
+  const inp = dlg.querySelector('#oz-pop-otdr-dist');
+  const prev = dlg.querySelector('#oz-pop-otdr-prev');
+  const btnClose = dlg.querySelector('#oz-pop-otdr-close');
+  const btnCancel = dlg.querySelector('#oz-pop-otdr-cancel');
+  const btnSubmit = dlg.querySelector('#oz-pop-otdr-submit');
+
+  const closeDlg = () => dlg.remove();
+  btnClose.onclick = closeDlg;
+  btnCancel.onclick = closeDlg;
+
+  const updatePreview = () => {
+    if (!prev) return;
+    const cId = parseInt(sel?.value, 10);
+    const d = parseFloat(inp?.value);
+    if (!cId || isNaN(d) || d <= 0) {
+      prev.innerHTML = '💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.';
+      return;
+    }
+    if (window.FTTHMapa && typeof window.FTTHMapa.calcularEventoOTDR === 'function') {
+      const calc = window.FTTHMapa.calcularEventoOTDR(cId, d, aid, dirNorm);
+      if (calc) {
+        const vano = calc.postePrev ? ('Cerca de Poste #' + calc.postePrev.numero) : 'Sobre el tendido del cable';
+        prev.innerHTML = '📍 <b>Punto a ' + d.toFixed(1) + ' m</b> (Total cable: ' + calc.totalM.toFixed(1) + ' m) · ' + vano + ' · Pérdida est.: -' + calc.atenuacionEstimadaDb + ' dB';
+      }
+    }
+  };
+
+  inp.addEventListener('input', updatePreview);
+  sel.addEventListener('change', updatePreview);
+
+  btnSubmit.onclick = () => {
+    const cId = parseInt(sel?.value, 10);
+    const dist = parseFloat(inp?.value);
+    if (!cId || isNaN(dist) || dist <= 0) {
+      if (typeof toast === 'function') toast('Ingresa una distancia válida en metros.');
+      return;
+    }
+    closeDlg();
+    if (typeof window.cerrarArmarioNativo === 'function') {
+      window.cerrarArmarioNativo();
+    }
+    if (window.FTTHMapa && typeof window.FTTHMapa.localizarEventoOTDR === 'function') {
+      window.FTTHMapa.localizarEventoOTDR(cId, dist, aid, dirNorm);
+    }
+  };
+
+  inp.focus();
+}
+window.triggerOtdrArmario = triggerOtdrArmario;

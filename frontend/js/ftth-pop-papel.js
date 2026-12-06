@@ -106,11 +106,13 @@ const FTTHPopPapel = (() => {
           fetch(apiUrl(`/api/elementos/${current.id}`)),
           fetch(apiUrl(`/api/etiquetas?grupo=cajas&proyecto_id=${pid}`))
         ]);
+        let tipoIdActual = (nodeData && nodeData.nodo && nodeData.nodo.tipo_id) || null;
         if (eRes.ok) {
           const feat = await eRes.json();
           const fp = (feat && feat.properties) || {};
           elemProps = fp.propiedades_instancia || elemProps;
           tipoNom = fp.tipo_nombre || tipoNom;
+          tipoIdActual = fp.tipo_id || tipoIdActual;
         }
         if (tRes.ok) {
           const tagsArr = await tRes.json();
@@ -124,6 +126,7 @@ const FTTHPopPapel = (() => {
         : (elemProps.etiqueta ? [elemProps.etiqueta] : []);
       boxPropsData = {
         _elemId: current.id,
+        tipo_id: tipoIdActual,
         nombre: elemProps.nombre || elemProps.name || (nodeData && nodeData.nodo && nodeData.nodo.nombre) || tipoNom || `Caja #${current.id}`,
         tipo: tipoNom,
         instalacion: elemProps.instalacion || 'Aérea / Poste',
@@ -147,7 +150,25 @@ const FTTHPopPapel = (() => {
     const headerTitle = modal.querySelector('#oz-v7-header-title');
 
     if (inpNombre) inpNombre.value = boxPropsData.nombre || '';
-    if (inpTipo) inpTipo.value = boxPropsData.tipo || '';
+    if (inpTipo) {
+      const cat = current.categoria || 'cajanap';
+      const urlTipos = apiUrl(`/api/tipos/${cat}?proyecto_id=${pid}`);
+      fetch(urlTipos).then(r => r.ok ? r.json() : []).then(tipos => {
+        const list = Array.isArray(tipos) ? tipos : [];
+        let h = '';
+        list.forEach(t => {
+          const tName = t.nombre_id || t.nombre || `Tipo #${t.id}`;
+          h += `<option value="${t.id}">${esc(tName)}</option>`;
+        });
+        inpTipo.innerHTML = h;
+        if (boxPropsData.tipo_id) {
+          inpTipo.value = String(boxPropsData.tipo_id);
+        } else {
+          const match = list.find(t => (t.nombre_id || '').toLowerCase() === (boxPropsData.tipo || '').toLowerCase());
+          if (match) inpTipo.value = String(match.id);
+        }
+      }).catch(err => console.warn('Error cargando catálogo de tipos:', err));
+    }
     if (inpInst) inpInst.value = boxPropsData.instalacion || 'Aérea / Poste';
     if (selEstado) selEstado.value = boxPropsData.estado || 'Implantado';
     if (chkCert) chkCert.checked = !!boxPropsData.certificada;
@@ -296,7 +317,10 @@ const FTTHPopPapel = (() => {
       if (found && found.color) coloresMap[t] = found.color;
     });
 
+    const selTipoElem = modal.querySelector('#oz-v7-prop-tipo');
+    const nuevoTipoId = selTipoElem && selTipoElem.value ? Number(selTipoElem.value) : null;
     const payload = {
+      tipo_id: nuevoTipoId || undefined,
       propiedades_instancia: {
         nombre: boxPropsData.nombre,
         name: boxPropsData.nombre,
@@ -400,7 +424,7 @@ const FTTHPopPapel = (() => {
     dlg.querySelectorAll('[data-v7-dlg-close]').forEach(b => b.onclick = () => dlg.remove());
   }
 
-  function mostrarModalOtdrV7(dir) {
+  function mostrarModalOtdrV7(dir, preselectedCableId) {
     const isLeft = dir === 'left';
     torchDirection = dir;
     lampOn = true;
@@ -419,6 +443,42 @@ const FTTHPopPapel = (() => {
     const conLuz = hilosLado.filter(h => h.potencia_dbm != null || (h.trazabilidad && h.trazabilidad.origen_resumen));
     const muestra = conLuz.length ? conLuz : hilosLado.slice(0, 6);
 
+    // Obtener todos los cables del diagrama y del inventario conectados a este nodo
+    const cablesDiagrama = agruparCables();
+    const cablesMapa = (window.FTTHMapa && typeof window.FTTHMapa.obtenerCablesDeNodo === 'function')
+      ? window.FTTHMapa.obtenerCablesDeNodo(current.id)
+      : [];
+
+    const cablesMap = new Map();
+    cablesDiagrama.forEach(c => {
+      cablesMap.set(Number(c.id), {
+        id: Number(c.id),
+        nombre: c.nombreVisible || c.nombre || `Cable #${c.id}`,
+        lado: c.lado || 'entrada',
+        hilosCount: (c.fibras && c.fibras.length) || 0
+      });
+    });
+    cablesMapa.forEach(c => {
+      if (!cablesMap.has(Number(c.id))) {
+        cablesMap.set(Number(c.id), {
+          id: Number(c.id),
+          nombre: c.nombre || `Cable #${c.id}`,
+          lado: c.lado || 'entrada',
+          hilosCount: 0
+        });
+      }
+    });
+
+    const todosCables = Array.from(cablesMap.values());
+    const cablesLado = todosCables.filter(c => String(c.lado).toLowerCase() === ladoFiltro);
+    const cablesPrioritarios = cablesLado.length ? cablesLado : todosCables;
+
+    const cablesOpts = todosCables.length ? todosCables.map((c, idx) => {
+      const isSel = preselectedCableId ? (String(c.id) === String(preselectedCableId)) : (cablesPrioritarios[0] && cablesPrioritarios[0].id === c.id);
+      const ladoBadge = c.lado === 'salida' ? 'Lado Salida / Clientes' : 'Lado Entrada / OLT';
+      return `<option value="${c.id}" ${isSel ? 'selected' : ''}>${esc(c.nombre)} [${ladoBadge}]</option>`;
+    }).join('') : '<option value="0">No hay cables conectados a este nodo</option>';
+
     const rowsHtml = muestra.length ? muestra.map((h, i) => {
       const pot = h.potencia_dbm != null ? `${Number(h.potencia_dbm) > 0 ? '+' : ''}${Number(h.potencia_dbm).toFixed(2)} dBm` : '— dBm';
       const orig = (h.trazabilidad && h.trazabilidad.origen_resumen) || h.origen || (isLeft ? 'Hacia Armario / OLT' : 'Hacia Distribución / Clientes');
@@ -433,6 +493,35 @@ const FTTHPopPapel = (() => {
     }).join('') : `<tr><td colspan="5" style="padding:12px; text-align:center; color:#64748b;">No hay fibras registradas en el sentido ${isLeft ? 'Izquierdo (Entrada)' : 'Derecho (Salida)'}.</td></tr>`;
 
     const html = `
+      <div style="background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; margin-bottom:12px;">
+        <div style="font-weight:800; font-size:12px; color:#991b1b; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
+          <span>🎯</span> Localizador Geográfico de Falla / Corte (OTDR)
+        </div>
+        <div style="font-size:11px; color:#7f1d1d; margin-bottom:8px;">
+          Ingresa la distancia en metros reportada por tu reflectómetro óptico para proyectar el punto exacto sobre la ruta del cable en el mapa exterior.
+        </div>
+        <div style="display:grid; grid-template-columns: 1.4fr 1fr auto; gap:8px; align-items:flex-end;">
+          <div>
+            <label style="display:block; font-size:10.5px; font-weight:700; color:#1e293b; margin-bottom:3px;">1. Selecciona el Cable de Fibra:</label>
+            <select id="v7-otdr-cable-sel" style="width:100%; padding:6px 8px; font-size:11.5px; border:1px solid #cbd5e1; background:#fff; font-weight:600;">
+              ${cablesOpts}
+            </select>
+          </div>
+          <div>
+            <label style="display:block; font-size:10.5px; font-weight:700; color:#1e293b; margin-bottom:3px;">2. Distancia OTDR (metros):</label>
+            <input type="number" id="v7-otdr-distancia" placeholder="Ej: 350" min="0" step="1" style="width:100%; padding:6px 8px; font-size:12px; border:1px solid #cbd5e1; background:#fff; font-weight:800; color:#0f172a;">
+          </div>
+          <div>
+            <button type="button" id="v7-otdr-btn-localizar" style="padding:7px 16px; background:#dc2626; color:#fff; border:none; font-size:11px; font-weight:800; cursor:pointer; text-transform:uppercase; display:inline-flex; align-items:center; gap:5px; height:32px; box-shadow:0 1px 3px rgba(0,0,0,0.2);">
+              🎯 Localizar en Mapa
+            </button>
+          </div>
+        </div>
+        <div id="v7-otdr-preview-box" style="margin-top:8px; font-size:10.5px; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; padding:5px 8px;">
+          💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.
+        </div>
+      </div>
+
       <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; margin-bottom:10px;">
         <div><b>Dirección OTDR:</b> ${isLeft ? '⇐ Izquierda (Hacia OLT / Armario)' : '⇒ Derecha (Hacia Clientes / Red)'}</div>
         <div><b>λ:</b> 1490 / 1550 nm · <b>Empalmes activos:</b> ${empalmes.length} · <b>Puertos:</b> ${puertos.length}</div>
@@ -452,6 +541,51 @@ const FTTHPopPapel = (() => {
       <div style="margin-top:8px; font-size:10.5px; color:#475569;">💡 También puedes hacer clic directamente sobre cualquier hilo o puerto del diagrama para proyectar el pulso óptico en dirección ${isLeft ? 'izquierda' : 'derecha'}.</div>
     `;
     mostrarModalInformacionV7(`Reflectometría OTDR (${isLeft ? 'Izquierda' : 'Derecha'})`, 'DIAGNÓSTICO ÓPTICO OTDR', html);
+
+    const dlg = modal && modal.querySelector('#oz-v7-info-dialog');
+    if (dlg) {
+      const inpDist = dlg.querySelector('#v7-otdr-distancia');
+      const selCab = dlg.querySelector('#v7-otdr-cable-sel');
+      const prevBox = dlg.querySelector('#v7-otdr-preview-box');
+
+      const updateBox = () => {
+        if (!prevBox) return;
+        const cId = parseInt(selCab?.value, 10);
+        const d = parseFloat(inpDist?.value);
+        if (!cId || isNaN(d) || d <= 0) {
+          prevBox.innerHTML = '💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.';
+          return;
+        }
+        if (window.FTTHMapa && typeof window.FTTHMapa.calcularEventoOTDR === 'function') {
+          const calc = window.FTTHMapa.calcularEventoOTDR(cId, d, current.id, dir);
+          if (calc) {
+            let vano = calc.postePrev ? `Cerca de Poste #${calc.postePrev.numero}` : 'Sobre el cable';
+            prevBox.innerHTML = `📍 <b>Punto a ${d.toFixed(1)} m</b> (Total cable: ${calc.totalM.toFixed(1)} m) · ${vano} · Pérdida est.: -${calc.atenuacionEstimadaDb} dB`;
+          }
+        }
+      };
+
+      inpDist?.addEventListener('input', updateBox);
+      selCab?.addEventListener('change', updateBox);
+
+      const btnLoc = dlg.querySelector('#v7-otdr-btn-localizar');
+      if (btnLoc) {
+        btnLoc.onclick = () => {
+          const cSel = dlg.querySelector('#v7-otdr-cable-sel');
+          const cId = cSel ? parseInt(cSel.value, 10) : null;
+          const dist = parseFloat(dlg.querySelector('#v7-otdr-distancia')?.value);
+          if (!cId || isNaN(dist) || dist <= 0) {
+            mostrarAviso('Selecciona un cable e ingresa una distancia válida en metros.', 'error');
+            return;
+          }
+          dlg.remove();
+          cerrar();
+          if (window.FTTHMapa && typeof window.FTTHMapa.localizarEventoOTDR === 'function') {
+            window.FTTHMapa.localizarEventoOTDR(cId, dist, current.id, dir);
+          }
+        };
+      }
+    }
   }
 
   async function navegarDiagramaVecinoV7(dir) {
@@ -791,6 +925,27 @@ const FTTHPopPapel = (() => {
         cerrarPanelDerechoV7();
       });
     });
+
+    // Abrir ficha completa de propiedades (modal global) desde el diagrama
+    modal.querySelectorAll('[data-action="v7-open-props-modal"], #oz-v7-btn-open-full-props').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (current && current.id && window.showPropertiesModalById) {
+          window.showPropertiesModalById(current.id);
+        }
+      });
+    });
+
+    // Botón explícito para guardar propiedades desde el panel derecho
+    const btnSavePropsDrawer = modal.querySelector('#oz-v7-btn-save-props');
+    if (btnSavePropsDrawer) {
+      btnSavePropsDrawer.addEventListener('click', async e => {
+        e.preventDefault();
+        e.stopPropagation();
+        await guardarPropiedadesCajaV7(false);
+      });
+    }
 
     // 4. Eventos de la Pestaña 1 (Propiedades y Etiquetas de Caja)
     ['#oz-v7-prop-nombre', '#oz-v7-prop-estado', '#oz-v7-prop-certificada', '#oz-v7-prop-obs'].forEach(sel => {
@@ -1153,6 +1308,7 @@ const FTTHPopPapel = (() => {
         getT('splitter'), getT('olt'), getT('odf'), getT('switches')
       ]);
       return {
+    recargarPropiedades: () => cargarDatosPanelDerechoV7(true),
         splitter: Array.isArray(splitter) ? splitter : [],
         olt: Array.isArray(olt) ? olt : [],
         odf: Array.isArray(odf) ? odf : [],
@@ -1765,6 +1921,11 @@ const FTTHPopPapel = (() => {
               <svg width="16" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><path d="M10 7h7a3 3 0 0 1 3 3v4"/><polyline points="17 11 20 14 23 11"/></svg>
             </button>
 
+            <!-- Botón Ficha de Propiedades de la Caja -->
+            <button type="button" class="oz-v7-sq-btn" data-action="v7-open-props-modal" data-tip="Abrir Ficha de Propiedades de la Caja">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+
             <!-- 4. Calcular Potencia (Acelerómetro de carro) -->
             <button type="button" class="oz-v7-sq-btn ${showPowerBadges ? 'is-active' : ''}" data-action="v7-calc-power" data-tip="Calcular Potencia">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -1820,6 +1981,10 @@ const FTTHPopPapel = (() => {
 
             <!-- PESTAÑA 1: ! PROPIEDADES DE CAJA -->
             <div id="oz-v7-pane-props" class="oz-v7-pane ${activeRightTab === 'props' ? '' : 'hidden'}">
+              <button type="button" id="oz-v7-btn-open-full-props" style="width:100%; margin-bottom:12px; padding:7px 10px; background:#0f172a; color:#ffffff; font-size:11.5px; font-weight:700; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                Ficha Completa de Propiedades (Modal)
+              </button>
               <div class="oz-v7-sec-title">Identificación</div>
               <div style="margin-bottom:10px;">
                 <label class="oz-v7-label">Nombre:</label>
@@ -1827,8 +1992,8 @@ const FTTHPopPapel = (() => {
               </div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px;">
                 <div>
-                  <label class="oz-v7-label">Tipo:</label>
-                  <input type="text" id="oz-v7-prop-tipo" class="oz-v7-input" readonly value="${esc(category)}">
+                  <label class="oz-v7-label">Tipo de Caja (Plantilla):</label>
+                  <select id="oz-v7-prop-tipo" class="oz-v7-input" style="border-radius:0 !important;"></select>
                 </div>
                 <div>
                   <label class="oz-v7-label">Instalación:</label>
@@ -1880,6 +2045,12 @@ const FTTHPopPapel = (() => {
               <div>
                 <label class="oz-v7-label">Observaciones:</label>
                 <textarea id="oz-v7-prop-obs" rows="2" class="oz-v7-input" placeholder="Observaciones o notas sobre esta caja..."></textarea>
+              </div>
+              <div style="margin-top:14px; display:flex; gap:8px;">
+                <button type="button" id="oz-v7-btn-save-props" style="flex:1; padding:8px 12px; background:#0284c7; color:#ffffff; font-size:12px; font-weight:700; border:none; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px;">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                  Guardar Propiedades
+                </button>
               </div>
             </div>
 
@@ -2885,6 +3056,8 @@ const FTTHPopPapel = (() => {
           const menu = ensureOzCtx();
           menu.innerHTML = `
             <div class="oz-ctx-head"><span>${esc((sampleHilo && sampleHilo.cable) || ('Cable #' + cId))}</span><span>${cSide === 'entrada' ? 'Entrada (L)' : 'Salida (R)'}</span></div>
+            <div class="oz-ctx-item" data-ctx="otdr-l">🎯 OTDR hacia Izquierda (OLT)</div>
+            <div class="oz-ctx-item" data-ctx="otdr-r">🎯 OTDR hacia Derecha (Clientes)</div>
             <div class="oz-ctx-item" data-ctx="props">⚙️ Propiedades de Fibra y Etiquetas</div>
             ${extremo ? `<div class="oz-ctx-item" data-ctx="flip">⇄ Cambiar a ${cSide === 'entrada' ? 'Salida (R)' : 'Entrada (L)'}</div>` : ''}
             <div class="oz-ctx-item is-danger" data-ctx="del">🗑️ Quitar cable de esta caja</div>
@@ -4349,9 +4522,77 @@ const FTTHPopPapel = (() => {
     if (!response.ok) throw new Error(data.detail || 'No se pudo incorporar el cable real.');
     return data;
   }
-  function mostrarSelectorCable(lado) {
-    const cablesYaEnNodo = new Set((nodeData && nodeData.hilos || []).map(h => Number(h.cable_id)).filter(Boolean));
-    const candidatos = (nodeData && nodeData.cables_divisibles || []).filter(item => item && item.accion && !cablesYaEnNodo.has(Number(item.cable_id)));
+  async function mostrarSelectorCable(lado) {
+    const prevPicker = modal && modal.querySelector('.pop-paper-cable-picker');
+    if (prevPicker) prevPicker.remove();
+
+    const hilosNodo = (nodeData && nodeData.hilos) || [];
+    const empalmesNodo = (nodeData && nodeData.empalmes) || [];
+    const fibrasConEmpalme = new Set();
+    empalmesNodo.forEach(e => {
+      if (e.fibra_a_id) fibrasConEmpalme.add(Number(e.fibra_a_id));
+      if (e.fibra_b_id) fibrasConEmpalme.add(Number(e.fibra_b_id));
+    });
+
+    const cablesFijosEnLado = new Set();
+    const cablesConEmpalme = new Set();
+    hilosNodo.forEach(h => {
+      const cid = Number(h.cable_id);
+      if (!cid) return;
+      if (h.empalme || fibrasConEmpalme.has(Number(h.fibra_id))) {
+        cablesConEmpalme.add(cid);
+      }
+      const cTipo = h.cable_tipo || {};
+      const ancladoDirectoACaja = Number(cTipo.extremo_A_id) === Number(current && current.id) || Number(cTipo.extremo_B_id) === Number(current && current.id);
+      if (ancladoDirectoACaja && String(h.lado || 'entrada').toLowerCase() === String(lado).toLowerCase()) {
+        cablesFijosEnLado.add(cid);
+      }
+    });
+
+    const porId = new Map();
+    (nodeData && nodeData.cables_divisibles || []).forEach(item => {
+      const cid = Number(item && item.cable_id);
+      if (!cid || !item.accion) return;
+      if (cablesConEmpalme.has(cid) || cablesFijosEnLado.has(cid)) return;
+      porId.set(cid, item);
+    });
+
+    hilosNodo.forEach(h => {
+      const cid = Number(h.cable_id);
+      if (!cid || porId.has(cid) || cablesConEmpalme.has(cid) || cablesFijosEnLado.has(cid)) return;
+      porId.set(cid, {
+        cable_id: cid,
+        nombre: h.cable || `Cable #${cid}`,
+        accion: 'asignar_extremo',
+        extremo: h.extremo || 'A',
+        lado: h.lado
+      });
+    });
+
+    if (current && current.id) {
+      try {
+        const res = await fetch(apiUrl(`/api/contenedores/${current.id}/cables`), { cache: 'no-store' });
+        if (res.ok) {
+          const data = await res.json();
+          ((data && data.cables) || []).forEach(c => {
+            const cid = Number(c.id);
+            if (!cid || porId.has(cid) || cablesConEmpalme.has(cid) || cablesFijosEnLado.has(cid)) return;
+            if (c.anclable) {
+              porId.set(cid, {
+                cable_id: cid,
+                nombre: c.nombre || `Cable #${cid}`,
+                accion: 'asignar_extremo',
+                extremo: (c.libre_b && !c.libre_a) ? 'B' : 'A'
+              });
+            }
+          });
+        }
+      } catch (e) {
+        console.warn('[mostrarSelectorCable] Error consultando cables del contenedor:', e);
+      }
+    }
+
+    const candidatos = Array.from(porId.values());
     const selector = document.createElement('div');
     selector.className = 'pop-paper-splitter-picker pop-paper-cable-picker';
     selector.innerHTML = `<b>Agregar cable de ${lado.toUpperCase()}</b><label>Seleccione un cable real existente</label>
@@ -4366,13 +4607,22 @@ const FTTHPopPapel = (() => {
       selector.remove();
       try {
         if (item.accion === 'asignar_extremo') {
-          const extremo = String(item.extremo || '').toUpperCase();
+          const extremo = String(item.extremo || 'A').toUpperCase();
           const props = {};
           props[`lado_${extremo}`] = lado;
+          props[`extremo_${extremo}_id`] = current.id;
           await actualizarCable(id, extremo === 'A'
             ? { extremo_A_id: current.id, propiedades_instancia: props }
             : { extremo_B_id: current.id, propiedades_instancia: props });
+          if (cablePositions) {
+            delete cablePositions[id];
+            delete cablePositions[String(id)];
+            delete cablePositions[`${id}_entrada`];
+            delete cablePositions[`${id}_salida`];
+            guardarEstadoCaja();
+          }
         } else await dividirCable(id, item, lado);
+        nodeCache.delete(current.id);
         await cargarNodo();
         mostrarAviso(`Cable real agregado como ${lado}.`, 'success');
       } catch (error) { mostrarAviso(error.message, 'error'); }
@@ -5889,6 +6139,6 @@ const FTTHPopPapel = (() => {
     });
   });
 
-  return { abrir, cerrar, toggleBufferUI, recargarNodoActual, ejecutarUndo, ejecutarRedo, undo: ejecutarUndo, redo: ejecutarRedo };
+  return { abrir, cerrar, toggleBufferUI, recargarNodoActual, limpiarCache: () => nodeCache.clear(), ejecutarUndo, ejecutarRedo, undo: ejecutarUndo, redo: ejecutarRedo };
 })();
 window.FTTHPopPapel = FTTHPopPapel;

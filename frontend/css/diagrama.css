@@ -375,6 +375,10 @@
 
 .toolbar-btn:hover { background: #f5f5f7; }
 .toolbar-btn.active { background: #000000; color: #ffffff; }
+.toolbar-btn.otdr { border-radius: 0 !important; }
+.toolbar-btn.otdr:hover { background: #fef2f2; color: #dc2626; }
+.toolbar-btn.otdr.active { background: #dc2626; color: #ffffff; }
+
 
 .mode-btn {
   width: auto;

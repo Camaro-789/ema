@@ -49,7 +49,13 @@ const FTTHTipos = (() => {
     ],
     // Totales reales de mercado de un cable drop: select cerrado, no se puede
     // escribir un 7 ni un 15 (ver FTTHCableReglas.HILOS_DROP).
-    hilosDrop: [1, 2, 4, 6, 8],
+    hilosDrop: [
+      { v: '1', t: '1 hilo' },
+      { v: '2', t: '2 hilos' },
+      { v: '4', t: '4 hilos' },
+      { v: '6', t: '6 hilos' },
+      { v: '8', t: '8 hilos' }
+    ],
 
     propiedad: [
       { v: 'publica', t: 'Pública' },
@@ -1040,9 +1046,14 @@ const FTTHTipos = (() => {
   }
 
   function textoSelect(f, valor) {
-    const op = (f.options || []).find(o => String(typeof o === 'string' ? o : o.v) === String(valor));
+    const op = (f.options || []).find(o => {
+      const isObj = typeof o === 'object' && o !== null;
+      const v = isObj ? o.v : o;
+      return String(v) === String(valor);
+    });
     if (!op) return String(valor);
-    return typeof op === 'string' ? op : op.t;
+    const isObj = typeof op === 'object' && op !== null;
+    return isObj ? (op.t !== undefined ? op.t : op.v) : op;
   }
 
   // Valor de la fila para una columna (también se usa para ordenar)
@@ -1273,9 +1284,10 @@ const FTTHTipos = (() => {
         ops.push(`<option value="" disabled ${vacio ? 'selected' : ''}>${f.placeholderOption}</option>`);
       }
       (f.options || []).forEach(op => {
-        const v = typeof op === 'string' ? op : op.v;
-        const t = typeof op === 'string' ? op : op.t;
-        ops.push(`<option value="${escapeHtml(v)}" ${String(val) === String(v) ? 'selected' : ''}>${t}</option>`);
+        const isObj = typeof op === 'object' && op !== null;
+        const v = isObj ? op.v : op;
+        const t = isObj ? (op.t !== undefined ? op.t : op.v) : op;
+        ops.push(`<option value="${escapeHtml(v)}" ${String(val) === String(v) ? 'selected' : ''}>${escapeHtml(t)}</option>`);
       });
       control = `<select class="form-control" id="${id}"${f.onchange ? ` onchange="${f.onchange}"` : ''}>${ops.join('')}</select>`;
     } else if (f.type === 'textarea') {
@@ -1705,6 +1717,40 @@ const FTTHTipos = (() => {
     if (clave === 'cables') engancharEstructuraCable(cont);
     // El ODF recalcula su total (bandejas × por bandeja) y su resumen
     if (clave === 'odf') actualizarTotalOdf();
+
+    // La Caja NAP carga los tipos de splitter reales desde el backend
+    if (clave === 'cajanap') {
+      const selSplitter = cont.querySelector('#f_splitter_interno');
+      if (selSplitter) {
+        getTipos('splitter').then(splitters => {
+          const list = Array.isArray(splitters) ? splitters : [];
+          let opts = '<option value="">Sin Splitter</option>';
+          list.forEach(sp => {
+            const propsSp = sp.propiedades || {};
+            const divSp = propsSp.relacion_division || propsSp.division || '';
+            const label = sp.nombre_id || sp.nombre || `Splitter #${sp.id}`;
+            const extraDiv = divSp && !label.includes(divSp) ? ` (${divSp})` : '';
+            opts += `<option value="${sp.id}">${escapeHtml(label)}${escapeHtml(extraDiv)}</option>`;
+          });
+          selSplitter.innerHTML = opts;
+          const currentVal = (datos && datos.splitter_interno != null) ? String(datos.splitter_interno).trim() : '';
+          if (currentVal && currentVal.toLowerCase() !== 'sin splitter' && currentVal.toLowerCase() !== 'sin_splitter') {
+            const matchById = list.find(s => String(s.id) === currentVal);
+            const matchByName = list.find(s => (s.nombre_id || '').toLowerCase() === currentVal.toLowerCase());
+            if (matchById) selSplitter.value = String(matchById.id);
+            else if (matchByName) selSplitter.value = String(matchByName.id);
+            else {
+              selSplitter.innerHTML += `<option value="${escapeHtml(currentVal)}" selected>${escapeHtml(currentVal)}</option>`;
+              selSplitter.value = currentVal;
+            }
+          } else {
+            selSplitter.value = '';
+          }
+        }).catch(err => {
+          console.warn('Error cargando splitters para plantilla de caja:', err);
+        });
+      }
+    }
 
     if (clave === 'olt') {
       const formato = (datos && datos.formato) || 'compacto';

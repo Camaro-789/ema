@@ -14,7 +14,7 @@ import json
 import os
 import re
 from functools import lru_cache
-from typing import Optional
+from typing import Optional, Any
 
 from .errores import ErrorRegla
 
@@ -63,11 +63,18 @@ def dominio_de(extremo: dict) -> Optional[str]:
     return info_puerto(extremo["tipo"], extremo.get("puerto")).get("dominio")
 
 
-def perdida_splitter(division: Optional[str]) -> float:
-    """Pérdida teórica del splitter según su división (1x8 → 10.7 dB)."""
-    tabla = reglas()["splitters"]["divisiones_balanceadas"]
-    return float(tabla.get(str(division or "").strip(),
-                           reglas()["perdidas_db"]["splitter_por_defecto"]))
+def perdida_splitter(division: Optional[str], puerto_no: Optional[int] = None) -> float:
+    """Pérdida teórica del splitter según su división (1x8 → 10.7 dB, 10/90 → 10.6/0.8 dB)."""
+    div = str(division or "").strip().lower().replace(":", "x")
+    spl_data = reglas()["splitters"]
+    tabla_bal = spl_data.get("divisiones_balanceadas", {})
+    if div in tabla_bal:
+        return float(tabla_bal[div])
+    tabla_desb = spl_data.get("divisiones_desbalanceadas", {})
+    for ratio_k, vals in tabla_desb.items():
+        if ratio_k in div or ratio_k.replace("/", "-") in div:
+            return float(vals["thru"]) if puerto_no == 2 else float(vals["tap"])
+    return float(tabla_bal.get(div, reglas()["perdidas_db"]["splitter_por_defecto"]))
 
 
 def estado_potencia(senal: Optional[str], dbm: Optional[float], cobre: bool = False) -> str:

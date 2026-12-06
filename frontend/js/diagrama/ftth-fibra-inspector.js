@@ -95,6 +95,54 @@ const FTTHFibraInspector = (() => {
     return {};
   }
 
+  let _catalogoColoresInspector = null;
+  async function _cargarColoresEnInspector(selectedVal) {
+    const selColor = document.getElementById('ffi-field-color');
+    const colorPicker = document.getElementById('ffi-color-picker');
+    const swatch = document.getElementById('ffi-color-swatch');
+    if (!selColor) return;
+
+    if (!_catalogoColoresInspector) {
+      try {
+        const pid = window.currentProjectId || (window.parent && window.parent.currentProjectId) || 1;
+        const url = window.apiUrl ? window.apiUrl(`/api/colores?proyecto_id=${pid}`) : `/api/colores?proyecto_id=${pid}`;
+        const res = await fetch(url);
+        if (res.ok) {
+          _catalogoColoresInspector = await res.json();
+        }
+      } catch (e) {
+        console.warn('[FTTHFibraInspector] Error cargando colores:', e);
+      }
+    }
+
+    const items = Array.isArray(_catalogoColoresInspector) ? _catalogoColoresInspector : [];
+    const valNormalizado = String(selectedVal || '').toLowerCase();
+
+    let html = '';
+    let existeEnCatalogo = false;
+
+    items.forEach(c => {
+      const hex = (c.hex || '').toLowerCase();
+      if (valNormalizado && hex === valNormalizado) existeEnCatalogo = true;
+      html += `<option value="${escapeHtml(c.hex)}">${escapeHtml(c.nombre || c.hex)} (${escapeHtml(c.hex)})</option>`;
+    });
+
+    if (!existeEnCatalogo && selectedVal) {
+      html = `<option value="${escapeHtml(selectedVal)}" data-custom="1">Personalizado (${escapeHtml(selectedVal)})</option>` + html;
+    }
+
+    selColor.innerHTML = html;
+    if (selectedVal) {
+      selColor.value = selectedVal;
+    } else if (items.length > 0) {
+      selColor.value = items[0].hex;
+    }
+
+    const finalHex = (selColor.value && selColor.value.startsWith('#') && selColor.value.length === 7) ? selColor.value : '#0071e3';
+    if (colorPicker) colorPicker.value = finalHex;
+    if (swatch) swatch.style.background = finalHex;
+  }
+
   /** Distancia entre dos puntos en coordenadas [lon, lat] usando la fórmula de Haversine (en metros) */
   function calcularDistanciaGeo(p1, p2) {
     if (!p1 || !p2 || p1.length < 2 || p2.length < 2) return 0;
@@ -230,9 +278,37 @@ const FTTHFibraInspector = (() => {
    * @param {Array<Array<number>>} coords    LineString de la fibra [lon, lat]
    * @param {Array<object>}        features  Features del proyecto (para ubicar los postes)
    */
-  function resolverRecorridoFibra(coords, features, postesIntermedios) {
+  function resolverRecorridoFibra(coords, features, postesIntermedios, trazadoRuta) {
     const trazado = normalizarTrazado(coords);
     const objetos = _objetosSobreTrazado(features);
+
+    // Índice de objetos montados lógicamente sobre un poste mediante poste_ref_id
+    const objetosPorPosteRef = new Map();
+    objetos.forEach(o => {
+      const p = o.properties || {};
+      const refId = Number(p.poste_ref_id);
+      if (Number.isFinite(refId) && refId > 0) {
+        if (!objetosPorPosteRef.has(refId)) objetosPorPosteRef.set(refId, []);
+        objetosPorPosteRef.get(refId).push({
+          id: p.id,
+          categoria: String(p.categoria || '').toLowerCase(),
+          nombre: nombreObjeto(p),
+          tipo_nombre: p.tipo_nombre || '',
+          distancia_m: 0
+        });
+      }
+    });
+
+    function _ancladosEnPoste(posteId, existentes) {
+      const lista = Array.isArray(existentes) ? existentes.slice() : [];
+      const porRef = objetosPorPosteRef.get(Number(posteId)) || [];
+      porRef.forEach(item => {
+        if (item.id !== posteId && !lista.some(x => x.id === item.id)) {
+          lista.push(item);
+        }
+      });
+      return lista;
+    }
 
     // Distancia acumulada en cada punto del trazado
     const acumuladas = [];
@@ -282,7 +358,11 @@ const FTTHFibraInspector = (() => {
     const crudos = [];
     puntos.forEach(p => {
       if (!p.poste) return;
-      crudos.push({ punto: p, poste: p.poste, otros: p.objetos.filter(o => o !== p.poste) });
+      crudos.push({
+        punto: p,
+        poste: p.poste,
+        otros: _ancladosEnPoste(p.poste.id, p.objetos.filter(o => o !== p.poste))
+      });
     });
 
     const agrupados = [];
@@ -319,32 +399,106 @@ const FTTHFibraInspector = (() => {
     const primero = conObjeto.length ? conObjeto[0] : null;
     const ultimo = conObjeto.length ? conObjeto[conObjeto.length - 1] : null;
 
-    // ── Ruta FÍSICA del trazado (postes_intermedios) ─────────────────────────
-    // Si el tramo guardó los postes por los que pasó el usuario, ESA es la ruta
-    // real y en su ORDEN de clic (no se reordena por id ni por posición). Las
-    // distancias se toman del trazado cuando el poste coincide con la geometría.
-    const intermedios = Array.isArray(postesIntermedios)
-      ? postesIntermedios.map(n => Number(n)).filter(n => Number.isFinite(n))
+    // ── Ruta FÍSICA del trazado (postes_intermedios reconciliada con trazado_ruta y extremos geométricos) ──
+    const intermediosRaw = Array.isArray(postesIntermedios)
+      ? postesIntermedios.map(n => Number(n)).filter(n => Number.isFinite(n) && n > 0)
       : [];
+    const intermedios = [];
+    intermediosRaw.forEach(id => {
+      if (intermedios[intermedios.length - 1] !== id) intermedios.push(id);
+    });
+
+    if (intermedios.length > 0) {
+      // Si el primer vértice cae sobre un poste/armario que faltó registrar al inicio de postes_intermedios
+      if (postes.length > 0 && postes[0].orden_trazado === 1 && !intermedios.includes(Number(postes[0].id))) {
+        intermedios.unshift(Number(postes[0].id));
+      }
+      // Si trazado_ruta o el último vértice termina en un poste/armario que faltó al final
+      let idFinRuta = null;
+      if (Array.isArray(trazadoRuta) && trazadoRuta.length > 0) {
+        for (let idx = trazadoRuta.length - 1; idx >= 0; idx--) {
+          const pid = Number(trazadoRuta[idx] && trazadoRuta[idx].poste);
+          if (Number.isFinite(pid) && pid > 0) { idFinRuta = pid; break; }
+        }
+      }
+      if (!idFinRuta && postes.length > 0 && postes[postes.length - 1].orden_trazado === trazado.length) {
+        idFinRuta = Number(postes[postes.length - 1].id);
+      }
+      if (idFinRuta && !intermedios.includes(idFinRuta)) {
+        intermedios.push(idFinRuta);
+      }
+    }
+
     const geometriaPorId = new Map();
-    postes.forEach(p => { if (!geometriaPorId.has(p.id)) geometriaPorId.set(p.id, p); });
-    const objetosPuntuales = _objetosSobreTrazado(features);
-    const postesTrazado = intermedios.map((id, i) => {
+    postes.forEach(p => { if (!geometriaPorId.has(Number(p.id))) geometriaPorId.set(Number(p.id), p); });
+    const objetosPuntuales = objetos;
+
+    const postesTrazadoSinPaso = intermedios.map((id, i) => {
       const geo = geometriaPorId.get(id);
-      if (geo) return { ...geo, orden: i + 1, origen_ruta: 'trazado' };
+      if (geo) {
+        return {
+          ...geo,
+          otros: _ancladosEnPoste(id, geo.otros),
+          orden: i + 1,
+          origen_ruta: 'trazado'
+        };
+      }
       const feat = objetosPuntuales.find(o => Number((o.properties || {}).id) === id);
+      const propsFeat = (feat && feat.properties) || {};
+      const catReal = propsFeat.categoria ? String(propsFeat.categoria).toLowerCase() : 'poste';
+
+      // Proyectar sobre el vértice más cercano del trazado si tiene geometría
+      let acumEstimada = null;
+      if (feat && feat.geometry && Array.isArray(feat.geometry.coordinates) && trazado.length > 0) {
+        let mejorIdx = 0;
+        let mejorDist = Infinity;
+        trazado.forEach((pt, idx) => {
+          const d = calcularDistanciaGeo(pt, feat.geometry.coordinates);
+          if (d < mejorDist) {
+            mejorDist = d;
+            mejorIdx = idx;
+          }
+        });
+        acumEstimada = acumuladas[mejorIdx];
+      }
+
       return {
         id,
-        categoria: 'poste',
-        nombre: feat ? nombreObjeto(feat.properties || {}) : `Poste #${id}`,
-        tipo_nombre: feat ? ((feat.properties || {}).tipo_nombre || '') : '',
+        categoria: catReal,
+        nombre: feat ? nombreObjeto(propsFeat) : `Poste #${id}`,
+        tipo_nombre: propsFeat.tipo_nombre || '',
         paso_m: null,
-        acumulada_m: null,
+        acumulada_m: acumEstimada,
         orden: i + 1,
-        otros: [],
+        otros: _ancladosEnPoste(id, []),
         origen_ruta: 'trazado',
       };
     });
+
+    const postesTrazado = postesTrazadoSinPaso.map((item, i) => {
+      if (i === 0) {
+        return {
+          ...item,
+          acumulada_m: Number.isFinite(item.acumulada_m) ? item.acumulada_m : 0,
+          paso_m: 0,
+        };
+      }
+      const prev = postesTrazadoSinPaso[i - 1];
+      const acumActual = item.acumulada_m;
+      const acumPrev = Number.isFinite(prev.acumulada_m) ? prev.acumulada_m : (i === 1 ? 0 : null);
+      const pasoCalc = (Number.isFinite(acumActual) && Number.isFinite(acumPrev))
+        ? Math.max(0, acumActual - acumPrev)
+        : item.paso_m;
+      return {
+        ...item,
+        paso_m: pasoCalc,
+      };
+    });
+
+    const listaActiva = postesTrazado.length > 0 ? postesTrazado : postes;
+    const distPostes = listaActiva.length >= 2 && Number.isFinite(listaActiva[listaActiva.length - 1].acumulada_m) && Number.isFinite(listaActiva[0].acumulada_m)
+      ? Math.max(0, listaActiva[listaActiva.length - 1].acumulada_m - listaActiva[0].acumulada_m)
+      : (postes.length >= 2 ? (postes[postes.length - 1].acumulada_m - postes[0].acumulada_m) : total);
 
     return {
       trazado,
@@ -353,12 +507,10 @@ const FTTHFibraInspector = (() => {
       postes,
       postes_trazado: postesTrazado,
       ruta_trazado: postesTrazado.length > 0,
-      punta_a: primero ? primero.objetos[0] : null,
-      punta_b: ultimo ? ultimo.objetos[0] : null,
-      tiene_postes: postes.length > 0,
-      distancia_postes_m: postes.length >= 2
-        ? (postes[postes.length - 1].acumulada_m - postes[0].acumulada_m)
-        : 0
+      punta_a: (primero && primero.objetos[0]) || (listaActiva.length ? listaActiva[0] : null),
+      punta_b: (ultimo && ultimo.objetos[0]) || (listaActiva.length ? listaActiva[listaActiva.length - 1] : null),
+      tiene_postes: listaActiva.length > 0,
+      distancia_postes_m: distPostes
     };
   }
 
@@ -393,14 +545,18 @@ const FTTHFibraInspector = (() => {
   }
 
   /** Features del proyecto activo (memoria del mapa o, si no, la API) */
-  async function _featuresDelProyecto() {
-    const enMemoria = (window.FTTHMapa && Array.isArray(window.FTTHMapa._currentFeatures))
-      ? window.FTTHMapa._currentFeatures
+  async function _featuresDelProyecto(proyectoIdFallback) {
+    const mapa = window.FTTHMapa || (window.parent && window.parent.FTTHMapa) || null;
+    const enMemoria = mapa
+      ? (typeof mapa.obtenerFeatures === 'function'
+          ? mapa.obtenerFeatures()
+          : (Array.isArray(mapa._currentFeatures) ? mapa._currentFeatures : []))
       : [];
-    if (enMemoria.length) return enMemoria;
-    if (!window.currentProjectId) return [];
+    if (Array.isArray(enMemoria) && enMemoria.length) return enMemoria;
+    const pid = proyectoIdFallback || window.currentProjectId || (window.parent && window.parent.currentProjectId) || 1;
+    if (!pid) return [];
 
-    const ruta = `/api/elementos/todos?proyecto_id=${window.currentProjectId}`;
+    const ruta = `/api/elementos/todos?proyecto_id=${pid}`;
     try {
       const res = await fetch(window.apiUrl ? window.apiUrl(ruta) : ruta);
       if (!res.ok) return [];
@@ -490,21 +646,21 @@ const FTTHFibraInspector = (() => {
                   <select id="ffi-field-etiquetas" style="flex:1;">
                     <option value="">+ Seleccionar etiqueta existente...</option>
                   </select>
-                  <button type="button" id="ffi-btn-nueva-etiqueta" class="btn" style="padding:5px 9px; font-size:11px; font-weight:700; white-space:nowrap; background:#0284c7; color:#ffffff; border:1px solid #000000;" title="Crear nueva etiqueta para cables">
+                  <button type="button" id="ffi-btn-nueva-etiqueta" class="btn" style="padding:5px 10px; font-size:11px; font-weight:600; white-space:nowrap; background:#0085c8; color:#ffffff; border:1px solid #0085c8; border-radius:0;" title="Crear nueva etiqueta para cables">
                     + Nueva
                   </button>
                 </div>
                 <!-- Mini caja para crear y guardar etiqueta en backend (grupo cables) -->
-                <div id="ffi-tag-create-box" style="display:none; flex-direction:column; gap:6px; padding:8px; background:#f8fafc; border:1px solid #000000; box-shadow:2px 2px 0 #0284c7;">
-                  <div style="font-size:9.5px; font-weight:800; text-transform:uppercase; color:#0284c7; letter-spacing:0.5px;">
+                <div id="ffi-tag-create-box" style="display:none; flex-direction:column; gap:6px; padding:10px; background:#f8fafc; border:1px solid #cbd5e1;">
+                  <div style="font-size:10px; font-weight:700; text-transform:uppercase; color:#09192d; letter-spacing:0.5px;">
                     Nueva Etiqueta (Grupo Cables)
                   </div>
                   <div style="display:flex; gap:6px; align-items:center;">
-                    <input type="text" id="ffi-new-tag-name" placeholder="Nombre de etiqueta..." style="flex:1; height:28px; font-size:11px; padding:4px 8px; border:1px solid #000000;">
-                    <input type="color" id="ffi-new-tag-color" value="#0284c7" title="Color de la etiqueta" style="width:32px; height:28px; padding:1px; cursor:pointer; border:1px solid #000000; background:#ffffff;">
+                    <input type="text" id="ffi-new-tag-name" placeholder="Nombre de etiqueta..." style="flex:1; height:30px; font-size:11.5px; padding:4px 8px; border:1px solid #cbd5e1; background:#ffffff;">
+                    <input type="color" id="ffi-new-tag-color" value="#0284c7" title="Color de la etiqueta" style="width:32px; height:30px; padding:1px; cursor:pointer; border:1px solid #cbd5e1; background:#ffffff;">
                   </div>
                   <div style="display:flex; gap:4px; align-items:center; margin-top:1px;">
-                    <span style="font-size:9.5px; color:#555555; font-weight:700;">Colores:</span>
+                    <span style="font-size:10px; color:#64748b; font-weight:600;">Colores:</span>
                     <span class="ffi-preset-dot" data-col="#0284c7" style="background:#0284c7;" title="Azul"></span>
                     <span class="ffi-preset-dot" data-col="#10b981" style="background:#10b981;" title="Verde"></span>
                     <span class="ffi-preset-dot" data-col="#f59e0b" style="background:#f59e0b;" title="Ámbar"></span>
@@ -514,8 +670,8 @@ const FTTHFibraInspector = (() => {
                     <span class="ffi-preset-dot" data-col="#111111" style="background:#111111;" title="Negro"></span>
                   </div>
                   <div style="display:flex; justify-content:flex-end; gap:6px; margin-top:3px;">
-                    <button type="button" id="ffi-btn-tag-cancel" class="btn" style="padding:4px 8px; font-size:10.5px;">Cancelar</button>
-                    <button type="button" id="ffi-btn-tag-save" class="btn btn-primary" style="padding:4px 10px; font-size:10.5px; background:#0284c7; border:1px solid #000000; box-shadow:2px 2px 0 #000000; color:#ffffff;">
+                    <button type="button" id="ffi-btn-tag-cancel" class="btn" style="padding:4px 10px; font-size:11px; border-radius:0;">Cancelar</button>
+                    <button type="button" id="ffi-btn-tag-save" class="btn btn-primary" style="padding:4px 12px; font-size:11px; background:#141414; border:1px solid #141414; color:#ffffff; border-radius:0;">
                       Crear y Guardar
                     </button>
                   </div>
@@ -525,14 +681,21 @@ const FTTHFibraInspector = (() => {
 
             <div class="field-row">
               <label>Color:</label>
-              <div class="control">
-                <div class="color-swatch" id="ffi-color-swatch"></div>
-                <select id="ffi-field-color">
+              <div class="control" style="display:flex; align-items:center; gap:8px;">
+                <input type="color" id="ffi-color-picker" value="#0071e3" style="width:34px; height:30px; padding:1px; cursor:pointer; border:1px solid #cbd5e1; border-radius:0 !important; background:#ffffff;" title="Barra / Selector de color">
+                <div class="color-swatch" id="ffi-color-swatch" style="display:none;"></div>
+                <select id="ffi-field-color" style="flex:1; border-radius:0 !important;">
                   <option value="#0071e3">Azul (#0071e3)</option>
-                  <option value="#ff8c00">Naranja (#ff8c00)</option>
-                  <option value="#22c55e">Verde (#22c55e)</option>
-                  <option value="#111111">Negro (#111111)</option>
-                  <option value="#708090">Gris (#708090)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <label>Estilo de trazo:</label>
+              <div class="control">
+                <select id="ffi-field-estilo-linea" style="border-radius:0 !important;">
+                  <option value="solido">Línea continua (Sólida)</option>
+                  <option value="rayado">Línea rayada (Discontinua / Troncal)</option>
                 </select>
               </div>
             </div>
@@ -852,11 +1015,46 @@ const FTTHFibraInspector = (() => {
       }
     });
 
-    // Color swatch selector
+    // Selector de color con barra (picker) y catálogo dinámico
     const selColor = _rootEl.querySelector('#ffi-field-color');
+    const colorPicker = _rootEl.querySelector('#ffi-color-picker');
     const swatch = _rootEl.querySelector('#ffi-color-swatch');
-    if (selColor && swatch) {
-      selColor.addEventListener('change', () => { swatch.style.background = selColor.value; });
+
+    if (selColor) {
+      selColor.addEventListener('change', () => {
+        const v = selColor.value;
+        if (v && v.startsWith('#') && v.length === 7) {
+          if (colorPicker) colorPicker.value = v;
+        }
+        if (swatch) swatch.style.background = v;
+      });
+    }
+
+    if (colorPicker) {
+      colorPicker.addEventListener('input', () => {
+        const picked = colorPicker.value.toLowerCase();
+        if (swatch) swatch.style.background = picked;
+        if (!selColor) return;
+        let matched = false;
+        for (let i = 0; i < selColor.options.length; i++) {
+          if (selColor.options[i].value.toLowerCase() === picked) {
+            selColor.selectedIndex = i;
+            matched = true;
+            break;
+          }
+        }
+        if (!matched) {
+          let customOpt = selColor.querySelector('option[data-custom="1"]');
+          if (!customOpt) {
+            customOpt = document.createElement('option');
+            customOpt.dataset.custom = '1';
+            selColor.prepend(customOpt);
+          }
+          customOpt.value = colorPicker.value;
+          customOpt.textContent = `Personalizado (${colorPicker.value})`;
+          selColor.value = colorPicker.value;
+        }
+      });
     }
 
     // Botón Guardar
@@ -865,8 +1063,20 @@ const FTTHFibraInspector = (() => {
 
   /** Abre el inspector de propiedades para un cable dado su ID o feature completa */
   async function abrir(cableId, featureObj) {
+    const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+      || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+
+    const targetId = Number(cableId || (featureObj && featureObj.properties && featureObj.properties.id));
+
+    if (islands && typeof islands.openFiberInspector === 'function') {
+      if (!targetId) return;
+      islands.openFiberInspector(targetId);
+      if (_rootEl) _rootEl.classList.remove('active');
+      return;
+    }
+
     _ensureDOM();
-    _cableId = Number(cableId || (featureObj && featureObj.properties && featureObj.properties.id));
+    _cableId = targetId;
     if (!_cableId) return;
 
     // Abrir panel con animación
@@ -937,10 +1147,11 @@ const FTTHFibraInspector = (() => {
       _renderEtiquetasUI();
 
       const colorVal = instProps.color || props.color || '#0071e3';
-      const selColor = document.getElementById('ffi-field-color');
-      if (selColor) { selColor.value = colorVal; }
-      const swatch = document.getElementById('ffi-color-swatch');
-      if (swatch) swatch.style.background = colorVal;
+      await _cargarColoresEnInspector(colorVal);
+
+      const esRayado = instProps.rayado === true || instProps.estilo_linea === 'rayado';
+      const selEstilo = document.getElementById('ffi-field-estilo-linea');
+      if (selEstilo) selEstilo.value = esRayado ? 'rayado' : 'solido';
 
       const imp = instProps.implantado === true;
       document.getElementById('ffi-chk-implantado').checked = imp;
@@ -966,7 +1177,7 @@ const FTTHFibraInspector = (() => {
       // recorte la parte, un MultiLineString), no la del source. Deducir la ruta
       // de ese fragmento hacía que «Ver ruta» mostrara solo los postes del trozo
       // clicado: ruta completa o incompleta según DÓNDE se hiciera clic.
-      const features = await _featuresDelProyecto();
+      const features = await _featuresDelProyecto(props.proyecto_id);
       const enInventario = _featureEnInventario(features, _cableId);
       const geomInventario = enInventario ? enInventario.geometry : null;
       const geomRecibida = featureObj ? featureObj.geometry : null;
@@ -976,7 +1187,7 @@ const FTTHFibraInspector = (() => {
 
       // Nunca se calla una ruta calculada con datos de menos.
       let avisoTrazado = '';
-      if (!lineal(geomInventario)) {
+      if (!lineal(geomInventario) && !lineal(_cableData.geometry)) {
         if (lineal(geomRecibida)) {
           avisoTrazado = 'Ruta calculada con la geometría recibida del mapa: puede estar recortada '
             + '(no se encontró esta fibra en el inventario del proyecto).';
@@ -987,7 +1198,7 @@ const FTTHFibraInspector = (() => {
         }
       }
 
-      const recorrido = resolverRecorridoFibra(coords, features, instProps.postes_intermedios);
+      const recorrido = resolverRecorridoFibra(coords, features, instProps.postes_intermedios, instProps.trazado_ruta);
       const distTotal = recorrido.total_m;
       document.getElementById('ffi-longitud').value = distTotal.toFixed(2);
 
@@ -1010,24 +1221,27 @@ const FTTHFibraInspector = (() => {
       _ponerPunta('ffi-punta-a', puntaA, recorrido.punta_a, 'de origen');
       _ponerPunta('ffi-punta-b', puntaB, recorrido.punta_b, 'final');
 
-      // Resumen del recorrido (visible también en «Información»)
-      const nArmarios = recorrido.postes.filter(p => p.categoria === 'armario').length;
-      const nPostes = recorrido.postes.filter(p => p.categoria === 'poste' || esPoste(p)).length;
+      // Resumen del recorrido unificado entre «Información» y «Ruta de fibra»
+      const listaRuta = (recorrido.postes_trazado && recorrido.postes_trazado.length)
+        ? recorrido.postes_trazado
+        : (recorrido.postes || []);
+      const nArmarios = listaRuta.filter(p => p.categoria === 'armario').length;
+      const nPostes = listaRuta.filter(p => p.categoria === 'poste' || esPoste(p)).length;
       const itemsRuta = [];
       if (nArmarios) itemsRuta.push(`${nArmarios} armario${nArmarios > 1 ? 's' : ''}`);
       if (nPostes) itemsRuta.push(`${nPostes} poste${nPostes > 1 ? 's' : ''}`);
       document.getElementById('ffi-postes-ruta').value = itemsRuta.length
         ? `${itemsRuta.join(', ')}${recorrido.ruta_trazado ? ' (ruta de trazado)' : ''}`
         : '— (la fibra no pasa por postes ni armarios)';
-      document.getElementById('ffi-dist-postes').value = nPostes >= 2
+      document.getElementById('ffi-dist-postes').value = listaRuta.length >= 2
         ? `${recorrido.distancia_postes_m.toFixed(1)} m`
         : '—';
 
       // ── Poblar Panel Ruta de Fibra (postes y distancia entre ellos) ──────
       _poblarRuta(recorrido, puntaA, puntaB, avisoTrazado);
 
-      // Si la fibra pasa por postes, el clic derecho abre la ruta directamente
-      _activarPestana(nPostes ? 'ruta' : 'info');
+      // Si la fibra pasa por postes o armarios, abre la ruta directamente
+      _activarPestana((nPostes + nArmarios) > 0 ? 'ruta' : 'info');
 
     } catch (e) {
       console.error('[FTTHFibraInspector] Error cargando cable:', e);
@@ -1175,6 +1389,11 @@ const FTTHFibraInspector = (() => {
   }
 
   function cerrarInspector() {
+    const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
+      || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+    if (islands && typeof islands.closeFiberInspector === 'function') {
+      islands.closeFiberInspector();
+    }
     if (_rootEl) _rootEl.classList.remove('active');
   }
 
@@ -1184,7 +1403,11 @@ const FTTHFibraInspector = (() => {
     const nameVal = document.getElementById('ffi-field-name').value.trim();
     const tipoVal = document.getElementById('ffi-field-tipo').value;
     const nivelVal = document.getElementById('ffi-field-nivel').value;
-    const colorVal = document.getElementById('ffi-field-color').value;
+    const colorPicker = document.getElementById('ffi-color-picker');
+    const colorSelect = document.getElementById('ffi-field-color');
+    const colorVal = (colorPicker ? colorPicker.value : '') || (colorSelect ? colorSelect.value : '') || '#0284c7';
+    const estiloLinea = document.getElementById('ffi-field-estilo-linea')?.value || 'solido';
+    const esRayado = estiloLinea === 'rayado';
     const impVal = document.getElementById('ffi-chk-implantado').checked;
     const obsVal = document.getElementById('ffi-observaciones').value.trim();
 
@@ -1195,6 +1418,8 @@ const FTTHFibraInspector = (() => {
     instPropsOrig.name = nameVal;
     instPropsOrig.nivel = nivelVal;
     instPropsOrig.color = colorVal;
+    instPropsOrig.rayado = esRayado;
+    instPropsOrig.estilo_linea = estiloLinea;
     instPropsOrig.etiquetas = [..._etiquetasSeleccionadas];
     instPropsOrig.etiqueta = _etiquetasSeleccionadas.join(', ');
     const colMapSave = {};

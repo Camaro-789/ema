@@ -120,11 +120,41 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
             el.tipo_id = nuevo_tipo_id
             tipo_cambiado = True
 
-    if "lat" in payload and "lon" in payload:
-        el.lat = payload["lat"]
-        el.lon = payload["lon"]
-    if "coords_json" in payload:
+    es_lineal = (el.categoria or "").strip().lower() in ("cables", "ducto")
+
+    if "coords_json" in payload and payload["coords_json"] is not None:
         el.coords_json = payload["coords_json"]
+        if es_lineal:
+            el.lat = None
+            el.lon = None
+    elif "lat" in payload and "lon" in payload:
+        if es_lineal:
+            # Un elemento lineal (cable o ducto) JAMÁS debe convertirse en un Point.
+            # Si se envía lat/lon para mover la fibra, desplazamos el vértice indicado
+            # (o el más cercano) dentro de su LineString manteniendo su trazado completo.
+            el.lat = None
+            el.lon = None
+            nueva_lon = float(payload["lon"])
+            nueva_lat = float(payload["lat"])
+            coords_actuales = list(el.coords_json) if isinstance(el.coords_json, list) else []
+            if len(coords_actuales) >= 2:
+                idx_mover = _entero(payload.get("vertice_idx"))
+                if idx_mover is None or not (0 <= idx_mover < len(coords_actuales)):
+                    ref_lon = float(payload.get("origen_lon", nueva_lon))
+                    ref_lat = float(payload.get("origen_lat", nueva_lat))
+                    idx_mover = min(
+                        range(len(coords_actuales)),
+                        key=lambda i: (coords_actuales[i][0] - ref_lon) ** 2 + (coords_actuales[i][1] - ref_lat) ** 2,
+                    )
+                nuevas_coords = [list(pt) for pt in coords_actuales]
+                nuevas_coords[idx_mover] = [nueva_lon, nueva_lat]
+                el.coords_json = nuevas_coords
+        else:
+            el.lat = payload["lat"]
+            el.lon = payload["lon"]
+    elif es_lineal and (el.lat is not None or el.lon is not None):
+        el.lat = None
+        el.lon = None
     if "poste_ref_id" in payload:
         el.poste_ref_id = payload["poste_ref_id"]
     if "propiedades_instancia" in payload:
@@ -192,9 +222,19 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
                   f"({c['vertices_movidos']} movidos, modo {c['modo']}) · "
                   f"postes_intermedios={c['postes_intermedios']}", flush=True)
 
+    if es_lineal and isinstance(el.coords_json, list) and len(el.coords_json) >= 2:
+        recalculados.append({
+            "cable_id": el.id,
+            "coords": el.coords_json,
+            "vertices": len(el.coords_json),
+            "vertices_movidos": 1,
+            "modo": "vertice_cable",
+            "postes_intermedios": nuevo_propiedades.get("postes_intermedios") or [],
+        })
+
     db.commit()
     db.refresh(el)
-    return {"status": "ok", "cables_recalculados": recalculados}
+    return {"status": "ok", "cables_recalculados": recalculados, "coords": el.coords_json if es_lineal else None}
 
 @router.delete("/{elem_id}")
 def eliminar_elemento(elem_id: int, db: Session = Depends(get_db)):
@@ -211,9 +251,12 @@ def eliminar_elemento(elem_id: int, db: Session = Depends(get_db)):
     return {"status": "eliminado"}
 
 def feature_from_elemento(el: models.FtthElemento, tipo: models.FtthTipo = None) -> dict:
-    # GeoJSON estándar
+    # GeoJSON estándar: cables y ductos siempre conservan su geometría LineString
+    es_lineal = (el.categoria or "").strip().lower() in ("cables", "ducto")
     geom = None
-    if el.lat is not None and el.lon is not None:
+    if es_lineal and el.coords_json is not None:
+        geom = {"type": "LineString", "coordinates": el.coords_json}
+    elif el.lat is not None and el.lon is not None:
         geom = {"type": "Point", "coordinates": [el.lon, el.lat]}
     elif el.coords_json is not None:
         geom = {"type": "LineString", "coordinates": el.coords_json}
@@ -228,9 +271,23 @@ def feature_from_elemento(el: models.FtthElemento, tipo: models.FtthTipo = None)
     else:
         implantado = bool(implantado_raw)
 
-    color_imp = inst.get("color") or tipo_props.get("colorImp") or getattr(tipo, "color_mapa", None) or "#0284c7"
-    color_no_imp = tipo_props.get("colorNoImp") or "#4b5563"
-    color_final = color_imp if implantado else color_no_imp
+    color_inst = inst.get("color")
+    if color_inst and str(color_inst).strip():
+        color_final = str(color_inst).strip()
+    else:
+        color_imp = tipo_props.get("colorImp") or getattr(tipo, "color_mapa", None) or "#0284c7"
+        color_no_imp = tipo_props.get("colorNoImp") or "#4b5563"
+        color_final = color_imp if implantado else color_no_imp
+
+    # Trazado rayado / discontinuo (a criterio del usuario para troncales o proyectos)
+    rayado_raw = inst.get("rayado")
+    if rayado_raw is not None:
+        if isinstance(rayado_raw, str):
+            rayado = rayado_raw.lower() in ("true", "1", "yes", "si", "rayado")
+        else:
+            rayado = bool(rayado_raw)
+    else:
+        rayado = str(inst.get("estilo_linea", "")).lower() == "rayado" 
 
     tags_list = inst.get("etiquetas") or ([inst.get("etiqueta")] if inst.get("etiqueta") else [])
     tag_str = inst.get("etiqueta") or (tags_list[0] if tags_list else "")
@@ -238,16 +295,20 @@ def feature_from_elemento(el: models.FtthElemento, tipo: models.FtthTipo = None)
 
     props = {
         "id": el.id,
+        "proyecto_id": el.proyecto_id,
         "categoria": el.categoria,
         "tipo_id": el.tipo_id,
         "tipo_nombre": getattr(tipo, "nombre_id", None) or "Sin plantilla",
         "color": color_final,
         "implantado": implantado,
-        "lat": el.lat,
-        "lon": el.lon,
+        "rayado": rayado,
+        "lat": None if es_lineal else el.lat,
+        "lon": None if es_lineal else el.lon,
         "foto": getattr(tipo, "foto", None),
         "observaciones": getattr(tipo, "observaciones", None),
         "poste_ref_id": el.poste_ref_id,
+        "extremo_A_id": el.extremo_A_id if el.extremo_A_id is not None else inst.get("extremo_A_id"),
+        "extremo_B_id": el.extremo_B_id if el.extremo_B_id is not None else inst.get("extremo_B_id"),
         "numero": inst.get("numero"),
         "etiquetas": tags_list,
         "etiqueta": tag_str,

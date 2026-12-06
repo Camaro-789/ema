@@ -65,22 +65,22 @@ const FTTHArmarioPropsModal = (() => {
     _overlayEl.style.cssText = 'position:fixed; inset:0; z-index:2000000 !important; background:rgba(15,23,42,0.48); backdrop-filter: none; display:flex; align-items:center; justify-content:center;';
 
     _overlayEl.innerHTML = `
-      <aside class="inspector pop-prop-window" id="popPropArmarioWindow" role="dialog" style="position:relative; width:572px; max-width:95vw; height:680px; max-height:88vh; display:flex; flex-direction:column; background:#ffffff; border-radius:10px; border:1px solid #cbd5e1; box-shadow:0 14px 40px rgba(0,0,0,0.22); overflow:hidden; pointer-events:auto; z-index:2000001; margin:0 auto;">
+      <aside class="pop-prop-window" id="popPropArmarioWindow" role="dialog" style="position:relative; width:572px; max-width:95vw; height:680px; max-height:88vh; display:flex; flex-direction:column; background:#ffffff; border-radius:8px; border:1px solid #cbd5e1; box-shadow:0 25px 50px -12px rgba(15,23,42,0.28); overflow:hidden; pointer-events:auto; z-index:2000001; margin:auto;">
         
-        <!-- Cabecera Inspector con barra azul superior -->
-        <header class="inspector-header" id="popPropArmarioHeader" style="background:#ffffff; border-bottom:1px solid #e2e8f0; border-top:3.5px solid #0284c7; padding:9px 14px; display:flex; justify-content:space-between; align-items:center; cursor:grab; user-select:none; flex-shrink:0;">
+        <!-- Cabecera Inspector Navy OZMap Pro -->
+        <header class="inspector-header pop-prop-header" id="popPropArmarioHeader" style="background:#09192d; color:#ffffff; border-bottom:1px solid #1e293b; border-top:none; padding:10px 14px; display:flex; justify-content:space-between; align-items:center; cursor:grab; user-select:none; flex-shrink:0;">
           <div style="pointer-events:none;">
-            <div class="inspector-eyebrow" style="font-size:9.5px; font-weight:800; letter-spacing:0.7px; text-transform:uppercase; color:#0284c7; display:flex; align-items:center; gap:5px;">
+            <div class="inspector-eyebrow" style="font-size:10px; font-weight:700; letter-spacing:0.7px; text-transform:uppercase; color:#38bdf8; display:flex; align-items:center; gap:5px;">
               <i class="fa-solid fa-server"></i> POP / ARMARIO · PROPIEDADES
             </div>
-            <div class="inspector-title" id="pop-prop-title-text" style="font-size:14.5px; font-weight:700; color:#0f172a; margin-top:1px;">Armario</div>
+            <div class="inspector-title" id="pop-prop-title-text" style="font-size:13.5px; font-weight:700; color:#ffffff; margin-top:1px;">Armario</div>
           </div>
-          <div style="display:flex; align-items:center; gap:6px;">
-            <span id="pop-prop-header-badge" style="font-size:10px; font-weight:700; padding:2px 8px; border-radius:12px; background:#e0f2fe; color:#0369a1; text-transform:uppercase;">Implantado</span>
-            <button type="button" id="pop-prop-btn-expand" title="Maximizar / Reducir" style="background:none; border:none; font-size:12px; line-height:1; color:#64748b; cursor:pointer; padding:4px 6px; border-radius:4px; display:inline-flex; align-items:center; justify-content:center;">
+          <div style="display:flex; align-items:center; gap:4px;">
+            <span id="pop-prop-header-badge" style="font-size:10px; font-weight:600; padding:2px 8px; background:rgba(16,185,129,0.2); color:#6ee7b7; border:1px solid rgba(52,211,153,0.3); text-transform:uppercase;">Implantado</span>
+            <button type="button" id="pop-prop-btn-expand" title="Maximizar / Reducir" style="width:28px; height:28px; background:rgba(255,255,255,0.1); border:none; font-size:11px; line-height:1; color:rgba(255,255,255,0.85); cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">
               <i class="fa-solid fa-up-right-and-down-left-from-center"></i>
             </button>
-            <button type="button" class="inspector-close" id="pop-prop-btn-close" title="Cerrar (Esc)" style="background:none; border:none; font-size:18px; line-height:1; color:#64748b; cursor:pointer; padding:3px 6px;">&times;</button>
+            <button type="button" class="inspector-close" id="pop-prop-btn-close" title="Cerrar (Esc)" style="width:28px; height:28px; background:rgba(255,255,255,0.1); border:none; font-size:16px; line-height:1; color:rgba(255,255,255,0.85); cursor:pointer; display:inline-flex; align-items:center; justify-content:center;">&times;</button>
           </div>
         </header>
 
@@ -590,6 +590,12 @@ const FTTHArmarioPropsModal = (() => {
   }
 
   async function abrir(armarioId, cachedFeature = null) {
+    if (typeof window !== 'undefined' && window.ShadcnIslands && typeof window.ShadcnIslands.openArmarioProps === 'function') {
+      return window.ShadcnIslands.openArmarioProps(armarioId);
+    }
+    if (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands && typeof window.parent.ShadcnIslands.openArmarioProps === 'function') {
+      return window.parent.ShadcnIslands.openArmarioProps(armarioId);
+    }
     _openedTimestamp = Date.now();
     _armarioId = armarioId;
     if (cachedFeature) {
@@ -599,13 +605,13 @@ const FTTHArmarioPropsModal = (() => {
     // Siempre recrear DOM para garantizar que no hay estados ocultos ni listeners zombis
     crearModalDOM();
 
-    // Centrar
+    // Centrado nativo por flexbox y CSS (sin salto visual ni race condition)
     if (_windowEl) {
       _windowEl.style.position = 'relative';
       _windowEl.style.left = '';
       _windowEl.style.top = '';
       _windowEl.style.transform = '';
-      _windowEl.style.margin = '0 auto';
+      _windowEl.style.margin = 'auto';
     }
 
     // Mostrar overlay inmediatamente
@@ -818,6 +824,12 @@ const FTTHArmarioPropsModal = (() => {
       const brandInfo = document.getElementById('popBrandInfo');
       if (brandInfo) {
         brandInfo.innerHTML = `<b>POP · ${esc(nombre)}</b><small>Central Office Principal · Armario #${_armarioId}</small>`;
+      }
+
+      // Actualizar mapa GIS para reflejar el nuevo nombre, tipo o estado
+      const mapaRef = (window.parent && window.parent.FTTHMapa) || window.FTTHMapa;
+      if (mapaRef && typeof mapaRef.cargarTodosElementos === 'function') {
+        mapaRef.cargarTodosElementos();
       }
 
       if (cerrarAlFinal) {

@@ -413,8 +413,8 @@ const FTTHMapa = (() => {
               'icon-size': 0.48,
               'icon-allow-overlap': true,
               'icon-ignore-placement': true,
-              'icon-offset': [0, -10],
-              'icon-anchor': 'bottom',
+              'icon-offset': [0, 0],
+              'icon-anchor': 'center',
               'text-field': ['case',
                 ['has', 'pendiente'], ['get', 'tipo_nombre'],
                 ['!=', ['coalesce', ['get', 'etiqueta'], ''], ''],
@@ -424,7 +424,7 @@ const FTTHMapa = (() => {
                 ['concat', ['get', 'tipo_nombre'], ' #',
                   ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]]]],
               'text-size': 12,
-              'text-offset': [0, 1.1],
+              'text-offset': [0, 0.9],
               'text-anchor': 'top',
               'text-allow-overlap': true,
               'text-ignore-placement': true,
@@ -609,6 +609,10 @@ const FTTHMapa = (() => {
 
   // ── Prompt para finalizar cable ───────────────────────────────────────────
   function showReservaPrompt(onConfirm) {
+    if (typeof window !== 'undefined' && window.ShadcnIslands && typeof window.ShadcnIslands.openReservaPrompt === 'function') {
+      window.ShadcnIslands.openReservaPrompt({ onConfirm });
+      return;
+    }
     let prompt = document.getElementById('ftth-reserva-prompt');
     if (prompt) prompt.remove();
 
@@ -659,6 +663,12 @@ const FTTHMapa = (() => {
   }
 
   function abrirModalExtremosCable(props, instProps) {
+    if (typeof window !== 'undefined' && window.ShadcnIslands && typeof window.ShadcnIslands.openCableExtremos === 'function') {
+      const cId = props.id;
+      const cNom = (instProps && (instProps.name || instProps.nombre)) || props.tipo_nombre || ('Cable #' + cId);
+      window.ShadcnIslands.openCableExtremos({ cableId: cId, cableName: cNom, instProps });
+      return;
+    }
     const cableId = props.id;
     const cableNombre = instProps.name || instProps.nombre || props.tipo_nombre || `Cable #${cableId}`;
     
@@ -759,6 +769,498 @@ const FTTHMapa = (() => {
     });
   }
 
+  // ── Diagnóstico y Localización de Eventos / Fallas OTDR ───────────────────
+  let _otdrPopup = null;
+
+  function _distanciaGeoMetros(p1, p2) {
+    if (!p1 || !p2) return 0;
+    const rad = Math.PI / 180;
+    const R = 6371000;
+    const dLat = (p2[1] - p1[1]) * rad;
+    const dLon = (p2[0] - p1[0]) * rad;
+    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(p1[1] * rad) * Math.cos(p2[1] * rad) *
+              Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function obtenerCablesDeNodo(nodoId) {
+    const nid = Number(nodoId);
+    const nodoFeat = _currentFeatures.find(f => Number(f.id || (f.properties && f.properties.id)) === nid);
+    const posteRefId = nodoFeat && nodoFeat.properties ? Number(nodoFeat.properties.poste_ref_id) : null;
+
+    return _currentFeatures.filter(f => {
+      if (!f || !f.properties || f.properties.categoria !== 'cables') return false;
+      const p = f.properties;
+      const inst = (typeof p.propiedades_instancia === 'string')
+        ? JSON.parse(p.propiedades_instancia || '{}')
+        : (p.propiedades_instancia || {});
+      const extA = Number(p.extremo_A_id || inst.extremo_A_id);
+      const extB = Number(p.extremo_B_id || inst.extremo_B_id);
+      if (extA === nid || extB === nid) return true;
+      if (posteRefId && (extA === posteRefId || extB === posteRefId)) return true;
+      if (posteRefId && Array.isArray(inst.postes_intermedios) && inst.postes_intermedios.map(Number).includes(posteRefId)) return true;
+      return false;
+    }).map(f => {
+      const p = f.properties;
+      const inst = (typeof p.propiedades_instancia === 'string')
+        ? JSON.parse(p.propiedades_instancia || '{}')
+        : (p.propiedades_instancia || {});
+      const extA = Number(p.extremo_A_id || inst.extremo_A_id);
+      const extB = Number(p.extremo_B_id || inst.extremo_B_id);
+      let lado = 'entrada';
+      if (extA === nid || (posteRefId && extA === posteRefId)) lado = 'salida';
+      return {
+        id: Number(f.id || p.id),
+        nombre: inst.name || inst.nombre || p.tipo_nombre || `Cable #${f.id || p.id}`,
+        lado,
+        extremo_A_id: extA,
+        extremo_B_id: extB
+      };
+    });
+  }
+
+  function abrirHerramientaOTDRGlobal() {
+    const cables = _currentFeatures.filter(f => f.properties && f.properties.categoria === 'cables');
+    if (!cables.length) {
+      if (window.FTTHTipos) FTTHTipos.showToast('No hay cables de fibra óptica registrados en el proyecto activo', 'warning');
+      return;
+    }
+
+    let modal = document.getElementById('ftth-cable-otdr-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'ftth-cable-otdr-modal';
+      document.body.appendChild(modal);
+    }
+    modal.style.cssText = [
+      'position:fixed;top:0;left:0;right:0;bottom:0;',
+      'background:rgba(0,0,0,0.55);z-index:99999;',
+      'display:flex;align-items:center;justify-content:center;'
+    ].join('');
+
+    const cablesOpts = cables.map(c => {
+      const p = c.properties;
+      const inst = (typeof p.propiedades_instancia === 'string')
+        ? JSON.parse(p.propiedades_instancia || '{}')
+        : (p.propiedades_instancia || {});
+      const cNom = inst.name || inst.nombre || p.tipo_nombre || `Cable #${c.id || p.id}`;
+      let distAprox = 0;
+      if (c.geometry && Array.isArray(c.geometry.coordinates)) {
+        for (let i = 1; i < c.geometry.coordinates.length; i++) {
+          distAprox += _distanciaGeoMetros(c.geometry.coordinates[i - 1], c.geometry.coordinates[i]);
+        }
+      }
+      return `<option value="${c.id || p.id}">${escapeHtml(cNom)} (${distAprox.toFixed(0)} m)</option>`;
+    }).join('');
+
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:0;border:2px solid #0f172a;box-shadow:0 20px 60px rgba(0,0,0,0.4);width:450px;max-width:92%;padding:22px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #e2e8f0;padding-bottom:10px;">
+          <div style="font-size:14px;font-weight:800;color:#0f172a;"><i class="fa-solid fa-crosshairs" style="color:#dc2626;margin-right:6px;"></i> Localizador de Fallas OTDR</div>
+          <button id="cable-otdr-close" style="border:none;background:#f1f5f9;width:26px;height:26px;cursor:pointer;font-weight:bold;">&times;</button>
+        </div>
+        <div style="font-size:12px;color:#475569;margin-bottom:14px;">
+          Selecciona el cable medido y la distancia reportada por tu instrumento reflectómetro para proyectar el punto exacto del corte sobre el mapa.
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:11.5px;font-weight:700;color:#0f172a;margin-bottom:4px;">Cable de Fibra a Diagnosticar:</label>
+          <select id="global-otdr-cable-sel" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;font-size:12px;background:#fff;font-weight:600;">
+            ${cablesOpts}
+          </select>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:11.5px;font-weight:700;color:#0f172a;margin-bottom:4px;">Dirección de Disparo del OTDR:</label>
+          <select id="cable-otdr-dir" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;font-size:12px;background:#fff;">
+            <option value="right">Desde el Inicio (Extremo A) hacia el Fin</option>
+            <option value="left">Desde el Fin (Extremo B) hacia el Inicio</option>
+          </select>
+        </div>
+        <div style="margin-bottom:14px;">
+          <label style="display:block;font-size:11.5px;font-weight:700;color:#0f172a;margin-bottom:4px;">Distancia del Evento / Falla (metros):</label>
+          <input type="number" id="cable-otdr-metros" placeholder="Ej: 450" min="0" step="1" style="width:100%;padding:8px 12px;border:1px solid #cbd5e1;font-size:13px;font-weight:700;color:#0f172a;">
+        </div>
+        <div id="otdr-live-preview" style="font-size:11px;color:#0284c7;background:#f0f9ff;border:1px solid #bae6fd;padding:6px 10px;margin-bottom:16px;">
+          💡 Ingresa los metros para calcular la posición geodésica y el vano de postes.
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button id="cable-otdr-cancel" style="padding:7px 14px;background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;cursor:pointer;font-size:11.5px;font-weight:700;">Cancelar</button>
+          <button id="cable-otdr-submit" style="padding:7px 16px;background:#dc2626;color:#fff;border:none;cursor:pointer;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;gap:6px;">
+            <i class="fa-solid fa-crosshairs"></i> LOCALIZAR EN MAPA
+          </button>
+        </div>
+      </div>
+    `;
+
+    const close = () => { modal.style.display = 'none'; };
+    modal.querySelector('#cable-otdr-close').onclick = close;
+    modal.querySelector('#cable-otdr-cancel').onclick = close;
+
+    const inpDist = modal.querySelector('#cable-otdr-metros');
+    const selCab = modal.querySelector('#global-otdr-cable-sel');
+    const selDir = modal.querySelector('#cable-otdr-dir');
+    const liveBox = modal.querySelector('#otdr-live-preview');
+
+    const updatePreview = () => {
+      const cId = parseInt(selCab.value, 10);
+      const dist = parseFloat(inpDist.value);
+      if (!cId || isNaN(dist) || dist <= 0) {
+        liveBox.innerHTML = '💡 Ingresa los metros para calcular la posición geodésica y el vano de postes.';
+        return;
+      }
+      const calc = calcularEventoOTDR(cId, dist, null, selDir.value);
+      if (calc) {
+        liveBox.innerHTML = `📍 <b>Falla a ${dist.toFixed(1)} m</b> (Total cable: ${calc.totalM.toFixed(1)} m) · Atenuación est.: -${calc.atenuacionEstimadaDb} dB`;
+      }
+    };
+
+    inpDist.addEventListener('input', updatePreview);
+    selCab.addEventListener('change', updatePreview);
+    selDir.addEventListener('change', updatePreview);
+
+    modal.querySelector('#cable-otdr-submit').onclick = () => {
+      const cId = parseInt(selCab.value, 10);
+      const dist = parseFloat(inpDist.value);
+      if (!cId || isNaN(dist) || dist <= 0) {
+        if (window.FTTHTipos) FTTHTipos.showToast('Selecciona un cable e ingresa una distancia válida en metros', 'error');
+        return;
+      }
+      close();
+      localizarEventoOTDR(cId, dist, null, selDir.value);
+    };
+
+    modal.style.display = 'flex';
+  }
+
+  function calcularEventoOTDR(cableId, distanciaM, desdeNodoId = null, dirHint = null) {
+    const feat = _currentFeatures.find(f => Number(f.id || (f.properties && f.properties.id)) === Number(cableId));
+    if (!feat || !feat.geometry || !Array.isArray(feat.geometry.coordinates)) {
+      return null;
+    }
+    const coords = feat.geometry.coordinates;
+    if (coords.length < 2) return null;
+
+    const props = feat.properties || {};
+    const inst = (typeof props.propiedades_instancia === 'string')
+      ? JSON.parse(props.propiedades_instancia || '{}')
+      : (props.propiedades_instancia || {});
+
+    let revertir = false;
+    if (desdeNodoId != null) {
+      const extB = Number(props.extremo_B_id || inst.extremo_B_id);
+      if (extB === Number(desdeNodoId)) {
+        revertir = true;
+      } else {
+        const nodoFeat = _currentFeatures.find(f => Number(f.id || (f.properties && f.properties.id)) === Number(desdeNodoId));
+        if (nodoFeat && nodoFeat.geometry && nodoFeat.geometry.coordinates) {
+          const dInicio = _distanciaGeoMetros(nodoFeat.geometry.coordinates, coords[0]);
+          const dFin = _distanciaGeoMetros(nodoFeat.geometry.coordinates, coords[coords.length - 1]);
+          if (dFin < dInicio) revertir = true;
+        }
+      }
+    } else if (dirHint === 'right' || dirHint === 'salida') {
+      revertir = false;
+    } else if (dirHint === 'left' || dirHint === 'entrada') {
+      revertir = true;
+    }
+
+    const ruta = revertir ? [...coords].reverse() : [...coords];
+
+    let totalM = 0;
+    const segDists = [];
+    for (let i = 1; i < ruta.length; i++) {
+      const d = _distanciaGeoMetros(ruta[i - 1], ruta[i]);
+      segDists.push(d);
+      totalM += d;
+    }
+
+    const distObjetivo = Math.max(0, Number(distanciaM) || 0);
+    let acumulado = 0;
+    let coordFalla = ruta[ruta.length - 1];
+    let segIdx = Math.max(0, ruta.length - 2);
+
+    for (let i = 0; i < segDists.length; i++) {
+      const segLen = segDists[i];
+      if (acumulado + segLen >= distObjetivo) {
+        segIdx = i;
+        const distEnSeg = distObjetivo - acumulado;
+        const ratio = segLen > 0 ? (distEnSeg / segLen) : 0;
+        coordFalla = [
+          ruta[i][0] + ratio * (ruta[i + 1][0] - ruta[i][0]),
+          ruta[i][1] + ratio * (ruta[i + 1][1] - ruta[i][1])
+        ];
+        break;
+      }
+      acumulado += segLen;
+    }
+
+    const postes = _currentFeatures.filter(f => f.properties && f.properties.categoria === 'poste');
+    let postePrev = null;
+    let posteNext = null;
+    let minDPrev = Infinity;
+    let minDNext = Infinity;
+
+    postes.forEach(p => {
+      const pCoords = p.geometry && p.geometry.coordinates;
+      if (!pCoords) return;
+      const dAlPunto = _distanciaGeoMetros(coordFalla, pCoords);
+      const dAlInicio = _distanciaGeoMetros(ruta[0], pCoords);
+      if (dAlInicio <= distObjetivo && dAlPunto < minDPrev) {
+        minDPrev = dAlPunto;
+        postePrev = p;
+      }
+      if (dAlInicio > distObjetivo && dAlPunto < minDNext) {
+        minDNext = dAlPunto;
+        posteNext = p;
+      }
+    });
+
+    const attEstimadaDb = (distObjetivo / 1000.0) * 0.35;
+
+    return {
+      cableId: Number(cableId),
+      cableNombre: inst.name || inst.nombre || props.tipo_nombre || `Cable #${cableId}`,
+      distanciaM: distObjetivo,
+      totalM,
+      coordFalla,
+      excedeLongitud: distObjetivo > totalM,
+      postePrev: postePrev ? {
+        id: postePrev.id || postePrev.properties.id,
+        numero: (postePrev.properties.propiedades_instancia || {}).numero || postePrev.properties.numero || postePrev.id,
+        distanciaM: minDPrev
+      } : null,
+      posteNext: posteNext ? {
+        id: posteNext.id || posteNext.properties.id,
+        numero: (posteNext.properties.propiedades_instancia || {}).numero || posteNext.properties.numero || posteNext.id,
+        distanciaM: minDNext
+      } : null,
+      atenuacionEstimadaDb: Number(attEstimadaDb.toFixed(2)),
+      rutaRecorrida: ruta.slice(0, segIdx + 1).concat([coordFalla])
+    };
+  }
+
+  function localizarEventoOTDR(cableId, distanciaM, desdeNodoId = null, dirHint = null) {
+    const res = calcularEventoOTDR(cableId, distanciaM, desdeNodoId, dirHint);
+    if (!res) {
+      if (window.FTTHTipos) FTTHTipos.showToast('No se encontró el cable para el cálculo OTDR', 'error');
+      return null;
+    }
+
+    const map = getMap();
+    if (!map) return res;
+
+    const srcId = 'ftth-otdr-source';
+    const pointLayerId = 'ftth-otdr-point-layer';
+    const glowLayerId = 'ftth-otdr-glow-layer';
+    const lineLayerId = 'ftth-otdr-line-layer';
+
+    const geoData = {
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          geometry: { type: 'Point', coordinates: res.coordFalla },
+          properties: {
+            tipo: 'evento_falla',
+            titulo: `OTDR: ${res.distanciaM.toFixed(1)} m`,
+            cable: res.cableNombre
+          }
+        },
+        {
+          type: 'Feature',
+          geometry: { type: 'LineString', coordinates: res.rutaRecorrida },
+          properties: { tipo: 'traza_otdr' }
+        }
+      ]
+    };
+
+    if (map.getSource(srcId)) {
+      map.getSource(srcId).setData(geoData);
+    } else {
+      map.addSource(srcId, { type: 'geojson', data: geoData });
+    }
+
+    if (!map.getLayer(lineLayerId)) {
+      map.addLayer({
+        id: lineLayerId,
+        type: 'line',
+        source: srcId,
+        filter: ['==', ['get', 'tipo'], 'traza_otdr'],
+        paint: {
+          'line-color': '#ef4444',
+          'line-width': 4.5,
+          'line-dasharray': [2, 1.5],
+          'line-opacity': 0.95
+        }
+      });
+    } else {
+      map.setLayoutProperty(lineLayerId, 'visibility', 'visible');
+    }
+
+    if (!map.getLayer(glowLayerId)) {
+      map.addLayer({
+        id: glowLayerId,
+        type: 'circle',
+        source: srcId,
+        filter: ['==', ['get', 'tipo'], 'evento_falla'],
+        paint: {
+          'circle-radius': 18,
+          'circle-color': '#ef4444',
+          'circle-opacity': 0.35,
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#b91c1c'
+        }
+      });
+    } else {
+      map.setLayoutProperty(glowLayerId, 'visibility', 'visible');
+    }
+
+    if (!map.getLayer(pointLayerId)) {
+      map.addLayer({
+        id: pointLayerId,
+        type: 'circle',
+        source: srcId,
+        filter: ['==', ['get', 'tipo'], 'evento_falla'],
+        paint: {
+          'circle-radius': 8,
+          'circle-color': '#dc2626',
+          'circle-stroke-width': 3,
+          'circle-stroke-color': '#ffffff'
+        }
+      });
+    } else {
+      map.setLayoutProperty(pointLayerId, 'visibility', 'visible');
+    }
+
+    map.flyTo({
+      center: res.coordFalla,
+      zoom: 18.5,
+      duration: 1000
+    });
+
+    let detalleUbicacion = '';
+    if (res.postePrev && res.posteNext) {
+      detalleUbicacion = `Entre Poste #${res.postePrev.numero} (a ${res.postePrev.distanciaM.toFixed(1)} m) y Poste #${res.posteNext.numero}`;
+    } else if (res.postePrev) {
+      detalleUbicacion = `A ${res.postePrev.distanciaM.toFixed(1)} m del Poste #${res.postePrev.numero}`;
+    } else if (res.posteNext) {
+      detalleUbicacion = `A ${res.posteNext.distanciaM.toFixed(1)} m antes del Poste #${res.posteNext.numero}`;
+    } else {
+      detalleUbicacion = `Punto GPS: ${res.coordFalla[1].toFixed(6)}, ${res.coordFalla[0].toFixed(6)}`;
+    }
+
+    if (_otdrPopup) _otdrPopup.remove();
+    _otdrPopup = new maplibregl.Popup({ closeOnClick: false, offset: [0, -12] })
+      .setLngLat(res.coordFalla)
+      .setHTML(`
+        <div style="font-family:inherit; padding:5px 7px; font-size:12px; color:#0f172a; min-width:215px;">
+          <div style="display:flex; align-items:center; gap:6px; margin-bottom:5px;">
+            <span style="background:#fee2e2; color:#dc2626; border:1px solid #fecaca; font-size:10px; font-weight:800; padding:1px 6px; border-radius:0;">OTDR ${res.distanciaM.toFixed(1)} m</span>
+            <b style="font-size:12px; color:#991b1b;">⚠️ Posible Falla / Corte</b>
+          </div>
+          <div style="font-weight:700; color:#1e293b; margin-bottom:3px;">${escapeHtml(res.cableNombre)}</div>
+          <div style="font-size:11px; color:#475569; margin-bottom:4px;">📍 ${escapeHtml(detalleUbicacion)}</div>
+          <div style="font-size:10.5px; color:#64748b; background:#f8fafc; border:1px solid #e2e8f0; padding:4px 6px;">
+            Atenuación teórica: <b>-${res.atenuacionEstimadaDb} dB</b> (${(res.distanciaM / 1000).toFixed(2)} km de fibra)
+          </div>
+          <button type="button" onclick="FTTHMapa.limpiarEventoOTDR()" style="margin-top:6px; width:100%; background:#0f172a; color:#fff; border:none; padding:4px 0; font-size:11px; font-weight:700; cursor:pointer; text-transform:uppercase; border-radius:0;">Limpiar Marca</button>
+        </div>
+      `)
+      .addTo(map);
+
+    if (window.FTTHTipos) {
+      FTTHTipos.showToast(`🎯 Evento OTDR localizado a ${res.distanciaM.toFixed(1)} m [${detalleUbicacion}]`, 'warning');
+    }
+
+    return res;
+  }
+
+  function limpiarEventoOTDR() {
+    if (_otdrPopup) {
+      _otdrPopup.remove();
+      _otdrPopup = null;
+    }
+    const map = getMap();
+    if (!map) return;
+    const srcId = 'ftth-otdr-source';
+    const pointLayerId = 'ftth-otdr-point-layer';
+    const glowLayerId = 'ftth-otdr-glow-layer';
+    const lineLayerId = 'ftth-otdr-line-layer';
+
+    if (map.getLayer(pointLayerId)) map.setLayoutProperty(pointLayerId, 'visibility', 'none');
+    if (map.getLayer(glowLayerId)) map.setLayoutProperty(glowLayerId, 'visibility', 'none');
+    if (map.getLayer(lineLayerId)) map.setLayoutProperty(lineLayerId, 'visibility', 'none');
+    if (map.getSource(srcId)) map.getSource(srcId).setData({ type: 'FeatureCollection', features: [] });
+  }
+
+  function abrirModalOtdrCable(props, instProps) {
+    const cId = props.id;
+    const cNom = (instProps && (instProps.name || instProps.nombre)) || props.tipo_nombre || ('Cable #' + cId);
+    let modal = document.getElementById('ftth-cable-otdr-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'ftth-cable-otdr-modal';
+      document.body.appendChild(modal);
+    }
+    modal.style.cssText = [
+      'position:fixed;top:0;left:0;right:0;bottom:0;',
+      'background:rgba(0,0,0,0.5);z-index:99999;',
+      'display:flex;align-items:center;justify-content:center;'
+    ].join('');
+
+    const extA = instProps.extremo_A_id || props.extremo_A_id;
+    const extB = instProps.extremo_B_id || props.extremo_B_id;
+
+    modal.innerHTML = `
+      <div style="background:#fff;border-radius:0;border:2px solid #0f172a;box-shadow:0 20px 60px rgba(0,0,0,0.35);width:420px;max-width:92%;padding:20px;font-family:-apple-system,BlinkMacSystemFont,sans-serif;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;border-bottom:1px solid #e2e8f0;padding-bottom:10px;">
+          <div style="font-size:14px;font-weight:800;color:#0f172a;"><i class="fa-solid fa-crosshairs" style="color:#dc2626;margin-right:6px;"></i> Diagnóstico Reflectometría OTDR</div>
+          <button id="cable-otdr-close" style="border:none;background:#f1f5f9;width:26px;height:26px;cursor:pointer;font-weight:bold;">&times;</button>
+        </div>
+        <div style="font-size:12px;color:#475569;margin-bottom:14px;">
+          Ingresa la distancia medida por el reflectómetro para calcular el punto exacto de la falla o corte sobre la ruta física.
+        </div>
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:8px 10px;margin-bottom:12px;font-size:11.5px;">
+          <div><b>Cable:</b> ${escapeHtml(cNom)}</div>
+          <div style="color:#64748b;margin-top:2px;">Extremo A: ${extA ? ('Nodo #' + extA) : 'Inicio'} · Extremo B: ${extB ? ('Nodo #' + extB) : 'Fin'}</div>
+        </div>
+        <div style="margin-bottom:12px;">
+          <label style="display:block;font-size:11.5px;font-weight:700;color:#0f172a;margin-bottom:4px;">Origen de Medición (Desde dónde se disparó):</label>
+          <select id="cable-otdr-dir" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;font-size:12px;background:#fff;">
+            <option value="right">Extremo A (Hacia Extremo B) ${extA ? '— Nodo #' + extA : ''}</option>
+            <option value="left">Extremo B (Hacia Extremo A) ${extB ? '— Nodo #' + extB : ''}</option>
+          </select>
+        </div>
+        <div style="margin-bottom:16px;">
+          <label style="display:block;font-size:11.5px;font-weight:700;color:#0f172a;margin-bottom:4px;">Distancia del Evento / Falla (metros):</label>
+          <input type="number" id="cable-otdr-metros" placeholder="Ej: 350" min="0" step="1" style="width:100%;padding:8px 12px;border:1px solid #cbd5e1;font-size:13px;font-weight:700;color:#0f172a;">
+        </div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button id="cable-otdr-cancel" style="padding:7px 14px;background:#f1f5f9;color:#0f172a;border:1px solid #cbd5e1;cursor:pointer;font-size:11.5px;font-weight:700;">Cancelar</button>
+          <button id="cable-otdr-submit" style="padding:7px 16px;background:#dc2626;color:#fff;border:none;cursor:pointer;font-size:11.5px;font-weight:800;display:inline-flex;align-items:center;gap:6px;">
+            <i class="fa-solid fa-crosshairs"></i> LOCALIZAR EN MAPA
+          </button>
+        </div>
+      </div>
+    `;
+
+    const close = () => { modal.style.display = 'none'; };
+    modal.querySelector('#cable-otdr-close').onclick = close;
+    modal.querySelector('#cable-otdr-cancel').onclick = close;
+    modal.querySelector('#cable-otdr-submit').onclick = () => {
+      const dist = parseFloat(modal.querySelector('#cable-otdr-metros').value);
+      if (isNaN(dist) || dist < 0) {
+        if (window.FTTHTipos) FTTHTipos.showToast('Ingresa una distancia en metros válida', 'error');
+        return;
+      }
+      const dir = modal.querySelector('#cable-otdr-dir').value;
+      close();
+      localizarEventoOTDR(cId, dist, null, dir);
+    };
+    modal.style.display = 'flex';
+  }
+
+
   let _contextMenuHandled = false;
 
   // Cajas del mapa (NAP, manga): el trazado NO las ancla solo. Al terminar en una
@@ -856,7 +1358,7 @@ const FTTHMapa = (() => {
               posteMenu.id = 'ftth-cable-poste-menu';
               posteMenu.style.cssText = [
                 'position:fixed;z-index:90000;min-width:210px;',
-                'background:#fff;border:1px solid #e5e5ea;border-radius:10px;',
+                'background:#fff;border:1px solid #e2e8f0;border-radius:0px;',
                 'box-shadow:0 8px 24px rgba(0,0,0,0.18);padding:5px;',
                 'font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;',
                 'font-size:13px;',
@@ -867,10 +1369,10 @@ const FTTHMapa = (() => {
             posteMenu.innerHTML = `
               <div style="padding:6px 11px;font-size:11px;font-weight:700;color:#86868b;text-transform:uppercase;letter-spacing:0.05em;">${escapeHtml(posteNombre)}</div>
               <hr style="border:none;border-top:1px solid #f0f0f2;margin:4px 0;">
-              <button id="pm-anclar" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 11px;border:none;background:none;cursor:pointer;border-radius:6px;text-align:left;font-size:13px;color:#1d1d1f;font-weight:500;">
+              <button id="pm-anclar" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 11px;border:none;background:none;cursor:pointer;border-radius:0px;text-align:left;font-size:13px;color:#1d1d1f;font-weight:500;">
                 <i class="fa-solid fa-anchor" style="width:14px;text-align:center;color:#0071e3;"></i> ${esArmario ? 'Anclar al armario (con reserva)' : 'Anclar al poste (con reserva)'}
               </button>
-              <button id="pm-paso" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 11px;border:none;background:none;cursor:pointer;border-radius:6px;text-align:left;font-size:13px;color:#1d1d1f;font-weight:500;">
+              <button id="pm-paso" style="width:100%;display:flex;align-items:center;gap:9px;padding:8px 11px;border:none;background:none;cursor:pointer;border-radius:0px;text-align:left;font-size:13px;color:#1d1d1f;font-weight:500;">
                 <i class="fa-solid fa-circle-dot" style="width:14px;text-align:center;color:#86868b;"></i> Solo marcar como punto de paso
               </button>
             `;
@@ -1569,6 +2071,16 @@ const FTTHMapa = (() => {
 
   // ── Modal Selector de Tipos Existentes en BD ─────────────────────────────
   function mostrarPickerDeTipos(categoria, tipos) {
+    if (typeof window !== 'undefined' && window.ShadcnIslands && typeof window.ShadcnIslands.openTypePicker === 'function') {
+      window.ShadcnIslands.openTypePicker({
+        categoria,
+        tipos,
+        onSelect: (sel) => {
+          activarModoColocacion(categoria, sel.id, sel.nombre, sel.color);
+        }
+      });
+      return;
+    }
     let modal = document.getElementById('ftth-type-picker-modal');
     if (!modal) {
       modal = document.createElement('div');
@@ -2328,6 +2840,7 @@ const FTTHMapa = (() => {
     const cableOptionsHtml = cat === 'cables' ? `
       <hr class="ctx-divider">
       <button class="ctx-item" data-action="cable-extremos" style="color: #0284c7; font-weight: 600;">${iconoHTML('cables')}Extremos y Reservas (A / B)</button>
+      <button class="ctx-item" data-action="cable-otdr" style="color: #0284c7; font-weight: 600;"><i class="fa-solid fa-crosshairs"></i> Diagnóstico OTDR / Localizar Falla</button>
     ` : '';
 
     _ctxMenu.innerHTML = `
@@ -2373,6 +2886,8 @@ const FTTHMapa = (() => {
           agregarObjetoAlPoste('reserva', id, _ctxFeature.geometry);
         } else if (action === 'cable-extremos') {
           abrirModalExtremosCable(props, instProps);
+        } else if (action === 'cable-otdr') {
+          abrirModalOtdrCable(props, instProps);
         }
       });
     });
@@ -3292,7 +3807,12 @@ const FTTHMapa = (() => {
     obtenerFeature: (id) => _currentFeatures.find(f => (f.properties && f.properties.id == id) || f.id == id),
     tieneDiagrama,
     abrirDiagramaDelElemento,
-    abrirDiagramaGlobal
+    abrirDiagramaGlobal,
+    calcularEventoOTDR,
+    localizarEventoOTDR,
+    limpiarEventoOTDR,
+    obtenerCablesDeNodo,
+    abrirHerramientaOTDRGlobal
   };
 
 })();

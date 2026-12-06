@@ -743,6 +743,24 @@ def crear_elemento_en_db(
             and (categoria or "").lower() not in ("poste", "postes", "ducto", "ductos", "cables"):
         poste_ref_id = poste_mas_cercano(db, proyecto_id, lon, lat)
 
+    # Si un cable nace o termina en un nodo terminal (armario, ODF, OLT) en su ruta
+    # y el cliente dejó extremo_A_id / extremo_B_id vacío, se auto-ancla ese extremo.
+    if (categoria or "").lower() == "cables":
+        ids_ruta = instancia.get("postes_intermedios") or []
+        if isinstance(ids_ruta, list) and ids_ruta:
+            if not _to_int(instancia.get("extremo_A_id")):
+                primero_id = _to_int(ids_ruta[0])
+                if primero_id:
+                    el_ini = db.query(fisicos.FtthElemento).filter(fisicos.FtthElemento.id == primero_id).first()
+                    if el_ini and (el_ini.categoria or "").lower() in ("armario", "odf", "olt"):
+                        instancia["extremo_A_id"] = primero_id
+            if not _to_int(instancia.get("extremo_B_id")) and len(ids_ruta) >= 2:
+                ultimo_id = _to_int(ids_ruta[-1])
+                if ultimo_id and ultimo_id != _to_int(instancia.get("extremo_A_id")):
+                    el_fin = db.query(fisicos.FtthElemento).filter(fisicos.FtthElemento.id == ultimo_id).first()
+                    if el_fin and (el_fin.categoria or "").lower() in ("armario", "odf", "olt"):
+                        instancia["extremo_B_id"] = ultimo_id
+
     nuevo = fisicos.FtthElemento(
         proyecto_id=proyecto_id,
         tipo_id=tipo_id,
@@ -763,6 +781,34 @@ def crear_elemento_en_db(
     if (categoria or "").lower() == "cables":
         from app.api import ftth_logica as logica_router
         logica_router.auto_materializar_cable(nuevo, db, commit=False)
+
+    if (categoria or "").lower() == "cajanap" and tipo_id:
+        tipo_caja = db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == tipo_id).first()
+        if tipo_caja and tipo_caja.propiedades:
+            sp_val = tipo_caja.propiedades.get("splitter_interno")
+            if sp_val and str(sp_val).strip().lower() not in ("sin splitter", "sin_splitter", "none", "", "false", "0"):
+                sp_tipo = None
+                if str(sp_val).isdigit():
+                    sp_tipo = db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == int(sp_val)).first()
+                if not sp_tipo:
+                    sp_tipo = db.query(fisicos.FtthTipo).filter(
+                        fisicos.FtthTipo.proyecto_id == proyecto_id,
+                        fisicos.FtthTipo.categoria == "splitter",
+                        fisicos.FtthTipo.nombre_id == str(sp_val).strip()
+                    ).first()
+                if sp_tipo or str(sp_val).strip():
+                    from app.api import ftth_logica as logica_router
+                    division_calc = (sp_tipo.propiedades.get("division") or sp_tipo.propiedades.get("relacion_division") or str(sp_val)) if sp_tipo else str(sp_val)
+                    payload_sp = logica_router.DispositivoCreate(
+                        tipo="splitter",
+                        tipo_id=sp_tipo.id if sp_tipo else None,
+                        division=division_calc,
+                    )
+                    try:
+                        logica_router.crear_dispositivo(nuevo.id, payload_sp, db)
+                        print(f"[cajanap] Splitter interno auto-materializado en caja #{nuevo.id} (tipo {sp_tipo.id if sp_tipo else division_calc})", flush=True)
+                    except Exception as e:
+                        print(f"[cajanap] Advertencia creando splitter interno: {e}", flush=True)
 
     print(f"[linea] {categoria} #{instancia.get('numero')} (id {nuevo.id}) guardado: "
           f"vertices={len(coords or [])} "

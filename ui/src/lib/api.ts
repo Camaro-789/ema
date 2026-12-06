@@ -1,0 +1,422 @@
+/**
+ * Cliente API tipado para comunicarse con FastAPI.
+ * Contrato sincronizado automáticamente con openapi.json (63 rutas).
+ */
+export type { paths as OpenApiPaths, components as OpenApiComponents } from "./openapi-types"
+
+export interface FtthColorItem {
+  id: number
+  proyecto_id: number
+  nombre: string
+  hex: string
+  creado_en?: string | null
+}
+
+export interface FtthEtiquetaItem {
+  id: number
+  proyecto_id: number
+  grupo: string
+  nombre: string
+  color: string
+  creado_en?: string | null
+}
+
+export interface SystemHealth {
+  status: string
+  system: string
+  version: string
+  frontend: string
+}
+
+export interface SystemFlags {
+  pop_v25_enabled: boolean
+  pop_nativo_en_armario: boolean
+  version_contrato_diagrama: number
+}
+
+export interface MapProject {
+  id: number
+  name: string
+  description?: string
+  center_lat?: number
+  center_lon?: number
+  zoom_level?: number
+  created_at?: string
+}
+
+export interface FtthTipoItem {
+  id: number
+  proyecto_id: number
+  categoria: string
+  nombre_id: string
+  color_mapa?: string
+  foto?: string
+  observaciones?: string
+  propiedades: Record<string, any>
+}
+
+export interface GeoJsonFeature {
+  type: "Feature"
+  geometry: {
+    type: "Point" | "LineString" | "Polygon"
+    coordinates: any
+  }
+  properties: {
+    id: number
+    categoria: string
+    tipo_id?: number
+    tipo_nombre?: string
+    color?: string
+    numero?: number
+    lat?: number
+    lon?: number
+    poste_ref_id?: number
+    foto?: string
+    observaciones?: string
+    propiedades_tipo?: Record<string, any>
+    propiedades_instancia?: Record<string, any>
+    [key: string]: any
+  }
+}
+
+export interface GeoJsonFeatureCollection {
+  type: "FeatureCollection"
+  features: GeoJsonFeature[]
+}
+
+export interface NodoDTO {
+  nodo: {
+    id: number
+    proyecto_id: number
+    categoria: string
+    nombre?: string
+    lat?: number
+    lon?: number
+    poste_ref_id?: number
+    propiedades_instancia?: Record<string, any>
+  }
+  bandejas: Array<{
+    id: number
+    elemento_id: number
+    bandeja_no: number
+    capacidad: number
+    tipo?: string
+  }>
+  dispositivos: Array<{
+    id: number
+    elemento_id: number
+    tipo: string
+    nombre: string
+    modelo?: string
+  }>
+  puertos: Array<{
+    id: number
+    dispositivo_id: number
+    puerto_no: number
+    direccion: "in" | "out"
+    estado: string
+    potencia_dbm?: number
+  }>
+  empalmes: Array<{
+    id: number
+    bandeja_id?: number
+    extremo_a_id: number
+    extremo_b_id: number
+    perdida_db?: number
+  }>
+  hilos: any[]
+  hilos_que_terminan: any[]
+  resumen: Record<string, any>
+  advertencias: string[]
+}
+
+export const api = {
+  async getHealth(): Promise<SystemHealth> {
+    const res = await fetch('/api/health')
+    if (!res.ok) throw new Error(`Health error: ${res.statusText}`)
+    return res.json()
+  },
+
+  async getFlags(): Promise<SystemFlags> {
+    const res = await fetch('/api/config/flags')
+    if (!res.ok) throw new Error(`Flags error: ${res.statusText}`)
+    return res.json()
+  },
+
+  async getProjects(): Promise<MapProject[]> {
+    const res = await fetch('/api/v1/maps/projects')
+    if (!res.ok) throw new Error(`Projects error: ${res.statusText}`)
+    return res.json()
+  },
+
+  async createProject(name: string, description: string = ''): Promise<MapProject> {
+    const res = await fetch('/api/v1/maps/projects', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, description }),
+    })
+    if (!res.ok) throw new Error(`Create project error: ${res.statusText}`)
+    return res.json()
+  },
+
+  async getElementosTodos(proyectoId: number): Promise<GeoJsonFeatureCollection> {
+    const res = await fetch(`/api/elementos/todos?proyecto_id=${proyectoId}`)
+    if (!res.ok) throw new Error(`Elementos error: ${res.statusText}`)
+    return res.json()
+  },
+
+  async getElemento(elemId: number): Promise<GeoJsonFeature> {
+    const res = await fetch(`/api/elementos/${elemId}`)
+    if (!res.ok) throw new Error(`Elemento error: ${res.statusText}`)
+    return res.json()
+  },
+
+  async createElemento(payload: {
+    proyecto_id: number
+    tipo_id: number
+    categoria: string
+    lat?: number
+    lon?: number
+    coords_json?: any
+    poste_ref_id?: number
+    propiedades_instancia?: Record<string, any>
+  }): Promise<GeoJsonFeature> {
+    const res = await fetch('/api/elementos/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}))
+      throw new Error(errData.detail || `Error al crear elemento: ${res.statusText}`)
+    }
+    return res.json()
+  },
+
+  async updateElemento(elemId: number, payload: Record<string, any>): Promise<any> {
+    const res = await fetch(`/api/elementos/${elemId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) throw new Error(`Update error: ${res.statusText}`)
+    return res.json()
+  },
+
+  async deleteElemento(elemId: number): Promise<any> {
+    const res = await fetch(`/api/elementos/${elemId}`, {
+      method: 'DELETE',
+    })
+    if (!res.ok) throw new Error(`Delete error: ${res.statusText}`)
+    return res.json()
+  },
+
+  async getNodo(elemId: number): Promise<NodoDTO> {
+    const res = await fetch(`/api/elementos/${elemId}/nodo`)
+    if (!res.ok) throw new Error(`Nodo error: ${res.statusText}`)
+    return res.json()
+  },
+
+  async getTipos(categoria: string, proyectoId: number): Promise<FtthTipoItem[]> {
+    const res = await fetch(`/api/tipos/${categoria}?proyecto_id=${proyectoId}`)
+    if (!res.ok) throw new Error(`Tipos error: ${res.statusText}`)
+    return res.json()
+  },
+
+  async createTipo(payload: {
+    proyecto_id: number
+    categoria: string
+    nombre_id: string
+    color_mapa?: string
+    foto?: string | null
+    observaciones?: string | null
+    propiedades: Record<string, any>
+  }): Promise<FtthTipoItem> {
+    const res = await fetch('/api/tipos/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.detail || `Error al crear tipo: ${res.statusText}`)
+    }
+    return res.json()
+  },
+
+  async updateTipo(
+    tipoId: number,
+    payload: {
+      proyecto_id: number
+      categoria: string
+      nombre_id: string
+      color_mapa?: string
+      foto?: string | null
+      observaciones?: string | null
+      propiedades: Record<string, any>
+    }
+  ): Promise<FtthTipoItem> {
+    const res = await fetch(`/api/tipos/${tipoId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.detail || `Error al actualizar tipo: ${res.statusText}`)
+    }
+    return res.json()
+  },
+
+  async deleteTipo(tipoId: number): Promise<any> {
+    const res = await fetch(`/api/tipos/${tipoId}`, { method: 'DELETE' })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.detail || `Error al eliminar tipo: ${res.statusText}`)
+    }
+    return res.json()
+  },
+
+  async getCarpetas(proyectoId: number): Promise<any[]> {
+    const res = await fetch(`/api/carpetas?proyecto_id=${proyectoId}`)
+    if (!res.ok) throw new Error(`Carpetas error: ${res.statusText}`)
+    return res.json()
+  },
+
+  async createEmpalme(elemId: number, payload: {
+    fibra_a_id?: number
+    fibra_b_id?: number
+    puerto_id?: number
+    puerto_origen_id?: number
+    bandeja_id?: number
+    tipo?: string
+    etiqueta?: string
+  }): Promise<any> {
+    const res = await fetch(`/api/elementos/${elemId}/empalmes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.detail || `Error al crear empalme: ${res.statusText}`)
+    }
+    return res.json()
+  },
+
+  async deleteEmpalme(elemId: number, empalmeId: number): Promise<any> {
+    const res = await fetch(`/api/elementos/${elemId}/empalmes/${empalmeId}`, {
+      method: 'DELETE',
+    })
+    if (!res.ok) throw new Error(`Delete empalme error: ${res.statusText}`)
+    return res.json()
+  },
+
+  async createDispositivo(elemId: number, payload: {
+    tipo?: string
+    nombre: string
+    division?: string
+    puertos_in?: number
+    puertos_out?: number
+    bandeja_id?: number
+  }): Promise<any> {
+    const res = await fetch(`/api/elementos/${elemId}/dispositivos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.detail || `Error al crear dispositivo: ${res.statusText}`)
+    }
+    return res.json()
+  },
+
+  // --- Colores (/api/colores) ---
+  async getColores(proyectoId: number): Promise<FtthColorItem[]> {
+    const res = await fetch(`/api/colores?proyecto_id=${proyectoId}`)
+    if (!res.ok) throw new Error(`Error cargando colores: ${res.statusText}`)
+    return res.json()
+  },
+
+  async createColor(payload: { nombre: string; hex: string; proyecto_id: number }): Promise<FtthColorItem> {
+    const res = await fetch('/api/colores', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.detail || `Error al crear color: ${res.statusText}`)
+    }
+    return res.json()
+  },
+
+  async updateColor(colorId: number, payload: { nombre?: string; hex?: string }): Promise<FtthColorItem> {
+    const res = await fetch(`/api/colores/${colorId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.detail || `Error al actualizar color: ${res.statusText}`)
+    }
+    return res.json()
+  },
+
+  async deleteColor(colorId: number): Promise<any> {
+    const res = await fetch(`/api/colores/${colorId}`, { method: 'DELETE' })
+    if (!res.ok) throw new Error(`Error al eliminar color: ${res.statusText}`)
+    return res.json()
+  },
+
+  // --- Etiquetas (/api/etiquetas) ---
+  async getEtiquetas(proyectoId: number, grupo?: string): Promise<FtthEtiquetaItem[]> {
+    const qs = new URLSearchParams({ proyecto_id: String(proyectoId) })
+    if (grupo && grupo !== 'todas') qs.set('grupo', grupo)
+    const res = await fetch(`/api/etiquetas?${qs.toString()}`)
+    if (!res.ok) throw new Error(`Error cargando etiquetas: ${res.statusText}`)
+    return res.json()
+  },
+
+  async createEtiqueta(payload: {
+    nombre: string
+    color: string
+    grupo: string
+    proyecto_id: number
+  }): Promise<FtthEtiquetaItem> {
+    const res = await fetch('/api/etiquetas', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.detail || `Error al crear etiqueta: ${res.statusText}`)
+    }
+    return res.json()
+  },
+
+  async updateEtiqueta(
+    etiquetaId: number,
+    payload: { nombre?: string; color?: string; grupo?: string }
+  ): Promise<FtthEtiquetaItem> {
+    const res = await fetch(`/api/etiquetas/${etiquetaId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}))
+      throw new Error(err.detail || `Error al actualizar etiqueta: ${res.statusText}`)
+    }
+    return res.json()
+  },
+
+  async deleteEtiqueta(etiquetaId: number): Promise<any> {
+    const res = await fetch(`/api/etiquetas/${etiquetaId}`, { method: 'DELETE' })
+    if (!res.ok) throw new Error(`Error al eliminar etiqueta: ${res.statusText}`)
+    return res.json()
+  },
+}

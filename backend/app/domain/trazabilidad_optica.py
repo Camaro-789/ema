@@ -106,6 +106,17 @@ SPLITTER_LOSS = {
     "2x32": 18.00,
 }
 
+# Ratios estándar de splitters desbalanceados FBT (Tap loss / Thru loss) según ITU-T G.671
+SPLITTER_DESBALANCEADO_LOSS = {
+    "5/95": (14.60, 0.60),
+    "10/90": (10.60, 0.80),
+    "15/85": (8.80, 1.10),
+    "20/80": (7.60, 1.30),
+    "30/70": (5.70, 1.90),
+    "40/60": (4.40, 2.60),
+    "50/50": (3.70, 3.70),
+}
+
 
 def _dict(obj: Any) -> dict:
     if isinstance(obj, dict):
@@ -121,10 +132,15 @@ def _dict(obj: Any) -> dict:
 TOLERANCIA_MEDICION_DB = 1.0
 
 
-def perdida_splitter(division: Optional[str]) -> float:
+def perdida_splitter(division: Optional[str], puerto_no: Optional[int] = None) -> float:
     if not division:
         return 10.70
     div = str(division).lower().replace(" ", "").replace(":", "x")
+    if div in SPLITTER_LOSS:
+        return SPLITTER_LOSS[div]
+    for ratio_key, (tap_loss, thru_loss) in SPLITTER_DESBALANCEADO_LOSS.items():
+        if ratio_key in div or ratio_key.replace("/", "-") in div:
+            return thru_loss if puerto_no == 2 else tap_loss
     return SPLITTER_LOSS.get(div, 10.70)
 
 
@@ -181,6 +197,178 @@ def _nombre_contenedor(elem: Optional[FtthElemento]) -> Optional[str]:
     return None
 
 
+def _puertos_de_empalme(emp: FtthEmpalme) -> List[int]:
+    """Extrae todos los IDs de FtthPuerto involucrados en un empalme/jumper (sin importar dirección)."""
+    props = emp.propiedades if isinstance(emp.propiedades, dict) else {}
+    candidatos = [
+        emp.puerto_id,
+        props.get("puerto_id"),
+        props.get("puerto_origen_id"),
+        props.get("puerto_destino_id"),
+        -emp.fibra_a_id if (emp.fibra_a_id and emp.fibra_a_id < 0) else None,
+        -emp.fibra_b_id if (emp.fibra_b_id and emp.fibra_b_id < 0) else None,
+    ]
+    resultado: List[int] = []
+    for c in candidatos:
+        try:
+            val = int(c)
+            if val > 0 and val not in resultado:
+                resultado.append(val)
+        except (TypeError, ValueError):
+            continue
+    return resultado
+
+
+def _trazar_puerto_interno(
+    db: Session,
+    pid: int,
+    nodo_id: int,
+    visitados_puertos: Set[int],
+    visitados_empalmes: Set[int],
+    visitados_fibras: Set[int],
+) -> Optional[Dict[str, Any]]:
+    """
+    Recorre hacia atrás (bidireccionalmente) el grafo interno de un Armario/POP o Nodo
+    a partir de un puerto `pid`, soportando cascadas de cualquier longitud:
+      - OLT (PON/SFP) <-> ODF <-> Cable
+      - OLT (PON/SFP) <-> ODF 2 <-> ODF 1 <-> Cable
+      - OLT (PON/SFP) <-> ODF 2 <-> Splitter <-> ODF 1 <-> Cable
+      - Cable entrante <-> ODF 1 <-> ODF 2 <-> Cable saliente
+    sin importar en qué orden o dirección fueron creados los jumpers.
+    """
+    if not pid or pid in visitados_puertos:
+        return None
+    visitados_puertos.add(pid)
+
+    puerto = db.get(FtthPuerto, pid)
+    if not puerto:
+        return None
+    dev = db.get(FtthDispositivo, puerto.dispositivo_id) if puerto.dispositivo_id else None
+    elem = db.get(FtthElemento, puerto.elemento_id) if puerto.elemento_id else db.get(FtthElemento, nodo_id)
+    tipo_dev = (dev.tipo or "").upper() if dev else ""
+
+    elem_props = elem.propiedades_instancia if (elem and isinstance(elem.propiedades_instancia, dict)) else {}
+    elem_nom = elem_props.get("nombre") or (f"{elem.categoria.capitalize()} #{elem.id}" if elem else f"Nodo #{nodo_id}")
+
+    # 1. Caso base: transmisor activo (OLT / SWITCH)
+    if tipo_dev in ("OLT", "SWITCH"):
+        tx = TX_POR_DEFECTO.get(tipo_dev, 3.00)
+        pon_no = puerto.puerto_no
+        pon_label = puerto.etiqueta or (f"PON {pon_no}" if tipo_dev == "OLT" else f"Puerto {pon_no}")
+        dev_label = (dev.serie if dev and dev.serie else f"{tipo_dev} #{dev.id if dev else ''}").strip()
+        return {
+            "tx_dbm": tx,
+            "perdida_interna_db": 0.0,
+            "senal": "PON" if tipo_dev == "OLT" else "ACCESO",
+            "origen_tipo": tipo_dev,
+            "origen_nodo_id": elem.id if elem else nodo_id,
+            "origen_nodo_nombre": elem_nom,
+            "origen_dev_nombre": dev_label,
+            "origen_puerto_no": pon_no,
+            "origen_puerto_etiqueta": pon_label,
+            "origen_resumen": f"{elem_nom} · {dev_label} ({pon_label})",
+            "cable_ids": [],
+            "nodos_ids": [elem.id if elem else nodo_id],
+            "fibras_ids": [],
+            "empalmes_ids": [],
+            "ruta": [f"{elem_nom} ➔ {dev_label} ({pon_label}) [TX: +{tx:.2f} dBm]"],
+        }
+
+    # 2. Si estamos en una salida OUT de un Splitter, cruzar internamente hacia su entrada IN
+    if "SPLITTER" in tipo_dev and dev:
+        dir_p = str(puerto.direccion or "").upper()
+        if dir_p == "OUT" or str(puerto.etiqueta or "").upper().startswith("OUT"):
+            puerto_in = (
+                db.query(FtthPuerto)
+                .filter(FtthPuerto.dispositivo_id == dev.id, FtthPuerto.direccion == "IN")
+                .first()
+            )
+            if puerto_in and puerto_in.id not in visitados_puertos:
+                att_spl = float(dev.atenuacion_db) if getattr(dev, "atenuacion_db", None) is not None else perdida_splitter(dev.division)
+                base = _trazar_puerto_interno(
+                    db, puerto_in.id, elem.id if elem else nodo_id,
+                    visitados_puertos, visitados_empalmes, visitados_fibras
+                )
+                if base:
+                    base["perdida_interna_db"] = round(base["perdida_interna_db"] + att_spl, 2)
+                    div_lbl = dev.division or "1x8"
+                    base["ruta"].append(f"Splitter {dev.serie or ''} ({div_lbl}, -{att_spl:.2f} dB)".strip())
+                    return base
+            return None
+
+    # 3. Buscar jumpers o conectores vinculados a este puerto (ODF o Splitter IN) en el nodo
+    target_nodo_id = elem.id if elem else nodo_id
+    empalmes_nodo = (
+        db.query(FtthEmpalme)
+        .filter(FtthEmpalme.nodo_id == target_nodo_id)
+        .all()
+    )
+
+    perdida_paso_propio = PERDIDA_PASO_ODF if tipo_dev == "ODF" else 0.0
+
+    for j in empalmes_nodo:
+        if j.id in visitados_empalmes:
+            continue
+        puertos_j = _puertos_de_empalme(j)
+        if pid not in puertos_j:
+            continue
+
+        visitados_empalmes.add(j.id)
+
+        # 3a. Jumper Puerto <-> Puerto (ODF <-> OLT, ODF 1 <-> ODF 2, Splitter IN <-> ODF, etc.)
+        otros_puertos = [p for p in puertos_j if p != pid]
+        for otro_pid in otros_puertos:
+            if otro_pid in visitados_puertos:
+                continue
+            base = _trazar_puerto_interno(
+                db, otro_pid, target_nodo_id,
+                visitados_puertos, visitados_empalmes, visitados_fibras
+            )
+            if base:
+                base["perdida_interna_db"] = round(
+                    base["perdida_interna_db"] + PERDIDA_CONECTOR + perdida_paso_propio, 2
+                )
+                if j.id not in base["empalmes_ids"]:
+                    base["empalmes_ids"].append(j.id)
+                if tipo_dev == "ODF":
+                    base["ruta"].append(f"Jumper ➔ ODF {dev.serie or ''} (Puerto {puerto.puerto_no})".strip())
+                return base
+
+        # 3b. Conector desde otra fibra entrante al mismo puerto (ej. ODF alimentado por cable troncal externo)
+        jprops = j.propiedades if isinstance(j.propiedades, dict) else {}
+        for cand_fid in (j.fibra_a_id, j.fibra_b_id, jprops.get("fibra_id")):
+            try:
+                fid_in = int(cand_fid) if cand_fid is not None else 0
+            except (TypeError, ValueError):
+                fid_in = 0
+            if fid_in > 0 and fid_in not in visitados_fibras:
+                traza_ext = trazar_hilo(db, fid_in, target_nodo_id, visitados_fibras)
+                if traza_ext:
+                    perdida_extra = round(PERDIDA_CONECTOR + perdida_paso_propio, 2)
+                    ruta_ext = list(traza_ext.get("ruta") or [])
+                    if tipo_dev == "ODF":
+                        ruta_ext.append(f"Conector ➔ ODF {dev.serie or ''} (Puerto {puerto.puerto_no})".strip())
+                    return {
+                        "tx_dbm": traza_ext["tx_dbm"],
+                        "perdida_interna_db": round(traza_ext["perdida_db"] + perdida_extra, 2),
+                        "senal": traza_ext.get("senal", "PON"),
+                        "origen_tipo": traza_ext.get("origen_tipo", "OLT"),
+                        "origen_nodo_id": traza_ext.get("origen_nodo_id"),
+                        "origen_nodo_nombre": traza_ext.get("origen_nodo_nombre"),
+                        "origen_dev_nombre": traza_ext.get("origen_dev_nombre"),
+                        "origen_puerto_no": traza_ext.get("origen_puerto_no"),
+                        "origen_puerto_etiqueta": traza_ext.get("origen_puerto_etiqueta"),
+                        "origen_resumen": traza_ext.get("origen_resumen"),
+                        "cable_ids": list(traza_ext.get("cable_ids") or []),
+                        "nodos_ids": list(traza_ext.get("nodos_ids") or []),
+                        "fibras_ids": list(traza_ext.get("fibras_ids") or []),
+                        "empalmes_ids": list(traza_ext.get("empalmes_ids") or []) + [j.id],
+                        "ruta": ruta_ext,
+                    }
+
+    return None
+
+
 def trazar_hilo(db: Session, fibra_id: int, nodo_actual_id: int, visitados: Optional[Set[int]] = None) -> Optional[Dict[str, Any]]:
     """
     Rastrea hacia atrás de dónde proviene la luz de un hilo de fibra que llega a `nodo_actual_id`.
@@ -213,114 +401,62 @@ def trazar_hilo(db: Session, fibra_id: int, nodo_actual_id: int, visitados: Opti
         props = emp.propiedades if isinstance(emp.propiedades, dict) else {}
         pid = emp.puerto_id or props.get("puerto_id")
 
-        # CASO A: La fibra está conectada a un PUERTO (ej. ODF, Splitter, etc.)
+        # CASO A: La fibra está conectada a un PUERTO (ej. ODF, ODF1->ODF2->OLT, Splitter, OLT directo, etc.)
         if pid:
-            puerto = db.get(FtthPuerto, pid)
-            if not puerto:
-                continue
-            dev = db.get(FtthDispositivo, puerto.dispositivo_id)
-            elem = db.get(FtthElemento, puerto.elemento_id)
-            tipo_dev = (dev.tipo or "").upper() if dev else ""
-
-            elem_props = elem.propiedades_instancia if isinstance(elem.propiedades_instancia, dict) else {}
-            elem_nom = elem_props.get("nombre") or f"{elem.categoria.capitalize()} #{elem.id}" if elem else f"Nodo #{emp.nodo_id}"
-
-            # Si es ODF en un armario/POP:
-            if tipo_dev == "ODF":
-                # Buscar jumper conectado al ODF
-                jumpers = (
-                    db.query(FtthEmpalme)
-                    .filter(
-                        FtthEmpalme.nodo_id == (elem.id if elem else emp.nodo_id),
-                        or_(
-                            FtthEmpalme.puerto_id == pid,
-                            FtthEmpalme.propiedades.like(f'%"puerto_destino_id": {pid}%'),
-                            FtthEmpalme.propiedades.like(f'%"puerto_origen_id": {pid}%'),
-                            FtthEmpalme.fibra_a_id == -pid,
-                            FtthEmpalme.fibra_b_id == -pid
-                        )
-                    )
-                    .all()
-                )
-                for j in jumpers:
-                    jprops = j.propiedades if isinstance(j.propiedades, dict) else {}
-                    orig_pid = jprops.get("puerto_origen_id") or (-j.fibra_a_id if (j.fibra_a_id and j.fibra_a_id < 0) else None)
-                    if orig_pid and orig_pid != pid:
-                        puerto_olt = db.get(FtthPuerto, orig_pid)
-                        if puerto_olt:
-                            dev_olt = db.get(FtthDispositivo, puerto_olt.dispositivo_id)
-                            elem_olt = db.get(FtthElemento, puerto_olt.elemento_id)
-                            olt_props = elem_olt.propiedades_instancia if isinstance(elem_olt.propiedades_instancia, dict) else {}
-                            olt_nom = olt_props.get("nombre") or f"{elem_olt.categoria.capitalize()} #{elem_olt.id}" if elem_olt else "Armario"
-
-                            tx = TX_POR_DEFECTO.get((dev_olt.tipo or "").upper(), 3.00)
-                            p_cable = _calcular_perdida_cable_real(fibra_id, db)
-                            perdida = PERDIDA_CONECTOR + PERDIDA_PASO_ODF + PERDIDA_CONECTOR + p_cable
-                            potencia = round(tx - perdida, 2)
-
-                            pon_no = puerto_olt.puerto_no
-                            pon_label = puerto_olt.etiqueta or f"PON {pon_no}"
-                            dev_label = dev_olt.serie or f"OLT #{dev_olt.id}"
-
-                            fib_obj = db.get(FtthCableFibra, fibra_id)
-                            c_id = fib_obj.elemento_id if fib_obj else None
-                            cables = [c_id] if c_id else []
-                            nodos = [n for n in [elem_olt.id if elem_olt else None, elem.id if elem else emp.nodo_id, nodo_actual_id] if n]
-                            return {
-                                "potencia_dbm": potencia,
-                                "tx_dbm": tx,
-                                "perdida_db": round(perdida, 2),
-                                "senal": "PON",
-                                "estado_luz": "iluminado",
-                                "origen_tipo": (dev_olt.tipo or "OLT").upper(),
-                                "origen_nodo_id": elem_olt.id if elem_olt else None,
-                                "origen_nodo_nombre": olt_nom,
-                                "origen_dev_nombre": dev_label,
-                                "origen_puerto_no": pon_no,
-                                "origen_puerto_etiqueta": pon_label,
-                                "origen_resumen": f"{olt_nom} · {dev_label} ({pon_label})",
-                                "cable_ids": cables,
-                                "nodos_ids": nodos,
-                                "fibras_ids": [fibra_id],
-                                "empalmes_ids": [j.id, emp.id],
-                                "ruta": [
-                                    f"{olt_nom} ➔ {dev_label} ({pon_label}) [TX: +{tx:.2f} dBm]",
-                                    f"Jumper ➔ ODF {dev.serie or ''} (Puerto {puerto.puerto_no})",
-                                    f"Cable ➔ Nodo #{nodo_actual_id} [+{potencia:.2f} dBm]"
-                                ]
-                            }
-
-            # Si es directamente un puerto de OLT o transmisor:
-            if tipo_dev in ("OLT", "SWITCH"):
-                tx = TX_POR_DEFECTO.get(tipo_dev, 3.00)
+            base = _trazar_puerto_interno(
+                db,
+                int(pid),
+                emp.nodo_id,
+                visitados_puertos=set(),
+                visitados_empalmes={emp.id},
+                visitados_fibras=visitados,
+            )
+            if base:
+                tx = base["tx_dbm"]
                 p_cable = _calcular_perdida_cable_real(fibra_id, db)
-                perdida = PERDIDA_CONECTOR + p_cable
+                perdida = round(base["perdida_interna_db"] + PERDIDA_CONECTOR + p_cable, 2)
                 potencia = round(tx - perdida, 2)
+
                 fib_obj = db.get(FtthCableFibra, fibra_id)
                 c_id = fib_obj.elemento_id if fib_obj else None
-                cables = [c_id] if c_id else []
-                nodos = [n for n in [elem.id if elem else None, nodo_actual_id] if n]
+                cables = list(base.get("cable_ids") or [])
+                if c_id and c_id not in cables:
+                    cables.append(c_id)
+
+                nodos = list(base.get("nodos_ids") or [])
+                for nid in (emp.nodo_id, nodo_actual_id):
+                    if nid and nid not in nodos:
+                        nodos.append(nid)
+
+                fibras = list(base.get("fibras_ids") or [])
+                if fibra_id not in fibras:
+                    fibras.append(fibra_id)
+
+                emps = list(base.get("empalmes_ids") or [])
+                if emp.id not in emps:
+                    emps.append(emp.id)
+
+                ruta = list(base.get("ruta") or [])
+                ruta.append(f"Cable ➔ Nodo #{nodo_actual_id} [+{potencia:.2f} dBm]")
+
                 return {
                     "potencia_dbm": potencia,
                     "tx_dbm": tx,
-                    "perdida_db": round(perdida, 2),
-                    "senal": "PON" if tipo_dev == "OLT" else "ACCESO",
+                    "perdida_db": perdida,
+                    "senal": base.get("senal", "PON"),
                     "estado_luz": "iluminado",
-                    "origen_tipo": tipo_dev,
-                    "origen_nodo_id": elem.id if elem else None,
-                    "origen_nodo_nombre": elem_nom,
-                    "origen_dev_nombre": dev.serie or f"{tipo_dev} #{dev.id}",
-                    "origen_puerto_no": puerto.puerto_no,
-                    "origen_puerto_etiqueta": puerto.etiqueta or f"Puerto {puerto.puerto_no}",
-                    "origen_resumen": f"{elem_nom} · {dev.serie or tipo_dev} ({puerto.etiqueta or puerto.puerto_no})",
+                    "origen_tipo": base.get("origen_tipo", "OLT"),
+                    "origen_nodo_id": base.get("origen_nodo_id"),
+                    "origen_nodo_nombre": base.get("origen_nodo_nombre"),
+                    "origen_dev_nombre": base.get("origen_dev_nombre"),
+                    "origen_puerto_no": base.get("origen_puerto_no"),
+                    "origen_puerto_etiqueta": base.get("origen_puerto_etiqueta"),
+                    "origen_resumen": base.get("origen_resumen"),
                     "cable_ids": cables,
                     "nodos_ids": nodos,
-                    "fibras_ids": [fibra_id],
-                    "empalmes_ids": [emp.id],
-                    "ruta": [
-                        f"{elem_nom} ➔ {dev.serie or tipo_dev} [TX: +{tx:.2f} dBm]",
-                        f"Cable ➔ Nodo #{nodo_actual_id} [+{potencia:.2f} dBm]"
-                    ]
+                    "fibras_ids": fibras,
+                    "empalmes_ids": emps,
+                    "ruta": ruta,
                 }
 
         # CASO B: La fibra está fusionada a OTRA FIBRA en una manga o caja intermedia
@@ -419,6 +555,35 @@ def enriquecer_diagrama_con_trazabilidad(nodo_id: int, hilos: List[Dict[str, Any
     except Exception:
         pass
 
+    # 1.1 Inicializar emisores activos de POP (OLT) con su potencia óptica nominal (+3.00 dBm Clase C+)
+    for dev in dispositivos:
+        if str(dev.get("tipo", "")).lower() == "olt":
+            dev_id = dev["id"]
+            tx_olt = TX_POR_DEFECTO.get("OLT", 3.00)
+            dev_nom = dev.get("serie") or f"OLT #{dev_id}"
+            for p in puertos:
+                if p.get("dispositivo_id") == dev_id and p.get("potencia_dbm") is None and not p.get("calibrado"):
+                    dir_u = str(p.get("direccion", "")).upper()
+                    etiq = str(p.get("etiqueta", "")).upper()
+                    # Puertos PON de la OLT
+                    if dir_u in ("PON", "OUT", "") or "PON" in etiq:
+                        p["potencia_dbm"] = tx_olt
+                        p["estado_luz"] = "iluminado"
+                        p["senal"] = "PON"
+                        lbl = p.get("etiqueta") or f"PON {p.get('puerto_no')}"
+                        p["origen"] = f"{dev_nom} ({lbl})"
+                        p["trazabilidad"] = {
+                            "origen_tipo": "OLT",
+                            "origen_id": p.get("id"),
+                            "origen_resumen": p["origen"],
+                            "tx_dbm": tx_olt,
+                            "potencia_dbm": tx_olt,
+                            "perdida_db": 0.0,
+                            "senal": "PON",
+                            "estado_luz": "iluminado",
+                            "ruta": [f"Puerto OLT PON [{tx_olt:+.2f} dBm]"]
+                        }
+
     # 2. Bucle de propagación topológica multi-nivel (cascada splitter -> splitter)
     cambio = True
     pasadas = 0
@@ -471,7 +636,12 @@ def enriquecer_diagrama_con_trazabilidad(nodo_id: int, hilos: List[Dict[str, Any
                             if att_port is None:
                                 att_port = pp.get("atenuacion_db")
                             if att_port is None:
-                                att_port = att_splitter
+                                p_num = p_out.get("puerto_no") or pp.get("puerto_no")
+                                try:
+                                    p_num = int(p_num) if p_num is not None else None
+                                except (ValueError, TypeError):
+                                    p_num = None
+                                att_port = perdida_splitter(div, puerto_no=p_num)
 
                             pot_teorica = round(pot_in - att_port, 2)
                             p_out["potencia_teorica"] = pot_teorica
@@ -525,12 +695,12 @@ def enriquecer_diagrama_con_trazabilidad(nodo_id: int, hilos: List[Dict[str, Any
                                     }
                                     cambio = True
 
-        # B. Empalmes: Fibra -> Puerto, Puerto -> Puerto, o Puerto -> Fibra
+        # B. Empalmes: Fibra -> Puerto, Puerto <-> Puerto (bidireccional), o Puerto -> Fibra
         for emp in empalmes:
             fa = emp.get("fibra_a_id")
             fb = emp.get("fibra_b_id")
-            pid_dest = emp.get("puerto_id")
             props = emp.get("propiedades") if isinstance(emp.get("propiedades"), dict) else {}
+            pid_dest = emp.get("puerto_id") or props.get("puerto_destino_id") or props.get("puerto_id")
             pid_orig = props.get("puerto_origen_id") or (-fa if (fa and fa < 0) else None)
 
             tipo_emp = emp.get("tipo") or "fusion"
@@ -540,62 +710,94 @@ def enriquecer_diagrama_con_trazabilidad(nodo_id: int, hilos: List[Dict[str, Any
             orig_desc = None
             senal_tipo = "PON"
             traza_obj = None
+            pid_efectivo_dest = pid_dest
 
-            # Origen Fibra
-            if fa and fa > 0 and fa in hilos_con_luz:
+            emp_id_key = emp.get("id") or id(emp)
+
+            # Origen Fibra (solo si la fibra NO fue iluminada por este mismo empalme/conector)
+            if fa and fa > 0 and fa in hilos_con_luz and (hilos_map.get(fa) or {}).get("_alimentado_por") != emp_id_key:
                 traza_obj = hilos_con_luz[fa]
                 pot_orig = traza_obj["potencia_dbm"]
                 orig_desc = traza_obj["origen_resumen"]
                 senal_tipo = traza_obj.get("senal", "PON")
-            elif fb and fb > 0 and fb in hilos_con_luz:
+            elif fb and fb > 0 and fb in hilos_con_luz and (hilos_map.get(fb) or {}).get("_alimentado_por") != emp_id_key:
                 traza_obj = hilos_con_luz[fb]
                 pot_orig = traza_obj["potencia_dbm"]
                 orig_desc = traza_obj["origen_resumen"]
                 senal_tipo = traza_obj.get("senal", "PON")
-            # Origen Puerto (ej. OUT 1 de Splitter anterior)
+            # Origen Puerto <-> Puerto (bidireccional: soporta jumpers trazados de ODF a PON o ODF1 a ODF2)
             elif pid_orig and pid_orig in puertos_map:
                 p_o = puertos_map[pid_orig]
+                p_d = puertos_map.get(pid_dest) if pid_dest else None
+                if p_o.get("potencia_dbm") is not None and (
+                    p_d is None or p_d.get("potencia_dbm") is None or p_d.get("_alimentado_por") == (emp_id_key, pid_orig)
+                ):
+                    pot_orig = p_o["potencia_dbm"]
+                    orig_desc = p_o.get("origen")
+                    senal_tipo = p_o.get("senal", "PON")
+                    traza_obj = p_o.get("trazabilidad")
+                    pid_efectivo_dest = pid_dest if (pid_dest and pid_dest != pid_orig) else None
+                elif p_d and p_d.get("potencia_dbm") is not None and (
+                    p_o.get("potencia_dbm") is None or p_o.get("_alimentado_por") == (emp_id_key, pid_dest)
+                ):
+                    pot_orig = p_d["potencia_dbm"]
+                    orig_desc = p_d.get("origen")
+                    senal_tipo = p_d.get("senal", "PON")
+                    traza_obj = p_d.get("trazabilidad")
+                    pid_efectivo_dest = pid_orig
+            # Origen Puerto -> Fibra (conector donde el puerto está en puerto_id y la fibra en fibra_a_id/fibra_b_id)
+            elif pid_dest and pid_dest in puertos_map and ((fa and fa > 0) or (fb and fb > 0)):
+                p_o = puertos_map[pid_dest]
                 if p_o.get("potencia_dbm") is not None:
                     pot_orig = p_o["potencia_dbm"]
                     orig_desc = p_o.get("origen")
                     senal_tipo = p_o.get("senal", "PON")
                     traza_obj = p_o.get("trazabilidad")
+                    pid_efectivo_dest = None
 
             if pot_orig is None:
                 continue
 
-            # Destino Puerto (ej. IN de Splitter 2)
-            if pid_dest and pid_dest in puertos_map:
-                p_d = puertos_map[pid_dest]
-                pot_calc = round(pot_orig - p_perdida, 2)
+            # Destino Puerto (ej. IN de Splitter 2 o cascada ODF 1 -> ODF 2)
+            if pid_efectivo_dest and pid_efectivo_dest in puertos_map:
+                p_d = puertos_map[pid_efectivo_dest]
+                dev_d = dev_map.get(p_d.get("dispositivo_id")) or {}
+                es_odf_d = str(dev_d.get("tipo") or "").upper() == "ODF"
+                perdida_tramo = p_perdida + (PERDIDA_PASO_ODF if (es_odf_d and pid_orig and pid_dest) else 0.0)
+                pot_calc = round(pot_orig - perdida_tramo, 2)
                 if not p_d.get("calibrado") and p_d.get("potencia_dbm") != pot_calc:
                     p_d["potencia_dbm"] = pot_calc
                     p_d["estado_luz"] = "iluminado"
                     p_d["senal"] = senal_tipo
                     p_d["origen"] = orig_desc
+                    p_d["_alimentado_por"] = (emp_id_key, pid_orig if pid_efectivo_dest == pid_dest else pid_dest)
                     if traza_obj and "ruta" in traza_obj:
                         p_d["trazabilidad"] = {
                             **traza_obj,
                             "potencia_dbm": pot_calc,
-                            "ruta": list(traza_obj["ruta"]) + [f"Fusión/Jumper (-{p_perdida:.2f} dB) ➔ Puerto #{pid_dest} [{pot_calc:+.2f} dBm]"]
+                            "ruta": list(traza_obj["ruta"]) + [f"Fusión/Jumper (-{perdida_tramo:.2f} dB) ➔ Puerto #{pid_efectivo_dest} [{pot_calc:+.2f} dBm]"]
                         }
                     cambio = True
 
-            # Destino Fibra (ej. salida de Splitter conectada hacia hilo de fibra)
+            # Destino Fibra (ej. salida de Splitter u ODF conectada hacia hilo de fibra)
             fid_dest = None
-            if fa and fa > 0 and (pid_orig or (pid_dest and pid_dest != fa)):
-                fid_dest = fa
-            elif fb and fb > 0 and (pid_orig or (pid_dest and pid_dest != fb)):
-                fid_dest = fb
+            if pid_efectivo_dest is None:
+                if fa and fa > 0 and (pid_orig or pid_dest):
+                    fid_dest = fa
+                elif fb and fb > 0 and (pid_orig or pid_dest):
+                    fid_dest = fb
 
             if fid_dest and fid_dest in hilos_map:
                 pot_calc = round(pot_orig - p_perdida, 2)
                 hf = hilos_map[fid_dest]
-                if hf.get("potencia_dbm") != pot_calc:
+                if hf.get("potencia_dbm") != pot_calc and (
+                    fid_dest not in hilos_con_luz or hf.get("_alimentado_por") == emp_id_key
+                ):
                     hf["potencia_dbm"] = pot_calc
                     hf["estado_luz"] = "iluminado"
                     hf["senal"] = senal_tipo
                     hf["origen"] = orig_desc
+                    hf["_alimentado_por"] = emp_id_key
                     if traza_obj and "ruta" in traza_obj:
                         hf["trazabilidad"] = {
                             **traza_obj,

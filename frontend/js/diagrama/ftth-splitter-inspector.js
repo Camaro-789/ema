@@ -59,6 +59,12 @@ const FTTHSplitterInspector = (() => {
    * @param {Object} [opts] Opciones: { elemId, nodeData, onUpdated }
    */
   async function abrir(deviceId, opts = {}) {
+    if (typeof window !== 'undefined' && window.ShadcnIslands && typeof window.ShadcnIslands.openSplitterInspector === 'function') {
+      return window.ShadcnIslands.openSplitterInspector(deviceId, opts);
+    }
+    if (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands && typeof window.parent.ShadcnIslands.openSplitterInspector === 'function') {
+      return window.parent.ShadcnIslands.openSplitterInspector(deviceId, opts);
+    }
     _deviceId = Number(deviceId);
     _elemId = opts.elemId || window.currentArmarioId || (window.FTTHDiagrama && typeof window.FTTHDiagrama.boxId === 'function' ? window.FTTHDiagrama.boxId() : null);
     _onUpdatedCallback = opts.onUpdated || null;
