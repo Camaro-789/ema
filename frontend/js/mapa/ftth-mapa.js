@@ -7,7 +7,7 @@ const FTTHMapa = (() => {
 
   // ── Estado ────────────────────────────────────────────────────────────────
   let _modoActivo = null;        // { categoria, tipoId, tipoNombre, color }
-  let _modoSimple = false;       // true = se coloca UN solo objeto (modo "UNO" del panel)
+  let _modoSimple = true;        // Por defecto: UN solo objeto; ilimitado solo si se elige.
   let _pendientesGuardar = [];   // objetos colocados que AUN no se han mandado al servidor
   let _pendingLine = [];         // puntos de ducto en progreso
   let _currentFeatures = [];     // Features en memoria local del proyecto activo
@@ -2455,8 +2455,9 @@ const FTTHMapa = (() => {
   async function handleMapClick(e) {
     const { lng, lat } = e.lngLat;
 
-    // ANTI-DOBLE-DISPARO: MapLibre dispara el click en el layer Y luego el global.
-    if (_modoActivo && !e._layerFeature && _maplibreClickHandled) {
+    // ANTI-DOBLE-DISPARO: un clic en varias capas debe procesarse UNA vez.
+    // Antes solo se filtraba el clic global; por eso cada layer creaba un poste.
+    if (_modoActivo && _maplibreClickHandled) {
       return;
     }
 

@@ -1789,7 +1789,8 @@
     _ilimitado = null;
     const celda = document.getElementById('techIlimitado');
     if (celda) celda.classList.remove('active');
-    if (window.FTTHMapa && FTTHMapa.setModoSimple) FTTHMapa.setModoSimple(false);
+    // Por defecto: UNA colocación. Ilimitado solo si el usuario lo elige.
+    if (window.FTTHMapa && FTTHMapa.setModoSimple) FTTHMapa.setModoSimple(true);
   }
 
   // (+) recoge / despliega la barra horizontal con todos los elementos

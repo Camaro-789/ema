@@ -126,3 +126,10 @@ Esto ya se muestra asÃ­.
 - Rama: `depuracion`
 - Fase 5 (reportes) quedÃ³ guardada en `wip-fase5-reportes` para retomarla
   cuando se decida.
+
+### Postes duplicados
+
+- El guard anti-doble-disparo solo filtraba el clic global; cada capa podía
+  crear un poste. Ahora un clic se procesa una sola vez.
+- Por defecto, una colocación crea UN objeto. El modo ilimitado solo actúa
+  si el usuario lo elige explícitamente.
