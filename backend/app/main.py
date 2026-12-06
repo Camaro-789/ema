@@ -64,6 +64,7 @@ from app.api import contenedores, ftth_validacion
 from app.api import auth as auth_api
 from app.api import auditoria as auditoria_api
 from app.api import clientes as clientes_api
+from app.api import exports as exports_api
 from app.auth import advertencia_secreto, asegurar_admin, require_user
 from app.domain.errores import ErrorDominio
 
@@ -104,6 +105,7 @@ _PROTEGIDO = [Depends(require_user)]
 app.include_router(auth_api.router)
 app.include_router(auditoria_api.router, dependencies=_PROTEGIDO)
 app.include_router(clientes_api.router, dependencies=_PROTEGIDO)
+app.include_router(exports_api.router, dependencies=_PROTEGIDO)
 app.include_router(maps.router, prefix="/api/v1/maps", tags=["maps"], dependencies=_PROTEGIDO)
 app.include_router(formats.router, prefix="/api/v1/formats", tags=["formats"], dependencies=_PROTEGIDO)
 # FTTH — tipos, elementos y carpetas

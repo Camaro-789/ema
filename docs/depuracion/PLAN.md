@@ -54,8 +54,10 @@ El smoke abre con datos reales de la BD sintética:
   - Cajas y mangas comparten `ftth-puntos-layer`; el checkbox de una oculta
     ambas.
   - El árbol de carpetas React perdió el drag & drop de asignación.
-- [ ] Exportar/Importar:
-  - “Exportar red” solo exporta capas importadas; “Importar” no persiste.
+- [x] “Exportar red” ahora exporta la red real desde la base
+  (`/api/export/red`, GeoJSON/KML/CSV).
+- [ ] “Importar” sigue siendo una capa temporal; se renombró a “Importar capa”
+  para no prometer persistencia.
 - [ ] Autosave de objetos pendientes del mapa (hoy solo aviso al cerrar).
 
 ### P1 — Motores y contratos

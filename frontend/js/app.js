@@ -237,41 +237,39 @@ function flattenCoords(coords) {
     return result;
 }
 
-// Export current data
+// Export the real project network from the backend (not just imported overlays).
 async function exportData() {
-    if (!currentGeoJSON) {
-        alert('No hay datos para exportar');
+    if (!window.currentProjectId) {
+        alert('Selecciona o crea un proyecto antes de exportar.');
         return;
     }
 
     const format = prompt('Formato (geojson, kml, csv):', 'geojson');
     if (!format) return;
+    const formato = String(format).trim().toLowerCase();
+    if (!['geojson', 'kml', 'csv'].includes(formato)) {
+        alert('Formato no soportado. Usa geojson, kml o csv.');
+        return;
+    }
 
     try {
-        const response = await fetch(`/api/v1/formats/export/${format}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ features: currentGeoJSON.features })
-        });
-
-        const result = await response.json();
-
-        if (result.content) {
-            const blob = new Blob([result.content], { type: 'text/plain' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = `export.${format}`;
-            a.click();
-        } else {
-            // GeoJSON
-            const blob = new Blob([JSON.stringify(result)], { type: 'application/json' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url;
-            a.download = 'export.geojson';
-            a.click();
+        const response = await fetch(
+            `/api/export/red?proyecto_id=${encodeURIComponent(window.currentProjectId)}&formato=${encodeURIComponent(formato)}`,
+            { cache: 'no-store' }
+        );
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            throw new Error(data.detail || `HTTP ${response.status}`);
         }
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `red_${window.currentProjectId}.${formato}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
     } catch (error) {
         alert('Error exportando: ' + error.message);
     }
