@@ -8,6 +8,13 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 
+from app.config import (
+    CORS_ORIGINS,
+    POP_V25_ENABLED,
+    POP_NATIVO_EN_ARMARIO,
+    VERSION_CONTRATO_DIAGRAMA,
+)
+
 # Agregar directorio actual al path
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -30,10 +37,12 @@ class NoCacheStaticMiddleware(BaseHTTPMiddleware):
 
 app.add_middleware(NoCacheStaticMiddleware)
 
+# Con "*" no se pueden enviar credenciales (el navegador lo rechaza).
+# Si el despliegue define CORS_ORIGINS con dominios concretos, se habilitan.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    allow_origins=CORS_ORIGINS,
+    allow_credentials="*" not in CORS_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -46,7 +55,6 @@ from app.api import maps, layers, formats, ai, types
 from app.api import ftth_tipos, ftth_elementos, ftth_carpetas
 from app.api import ftth_logica, ftth_etiquetas, ftth_colores
 from app.api import contenedores, ftth_validacion
-from app.config import POP_V25_ENABLED, POP_NATIVO_EN_ARMARIO, VERSION_CONTRATO_DIAGRAMA
 from app.domain.errores import ErrorDominio
 
 Base.metadata.create_all(bind=engine)

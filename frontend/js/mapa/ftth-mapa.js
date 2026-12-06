@@ -1933,6 +1933,16 @@ const FTTHMapa = (() => {
     return _pendientesGuardar.length;
   }
 
+  // Red de seguridad: si el usuario coloco objetos y no pulso GUARDAR,
+  // el navegador pide confirmacion antes de cerrar o recargar la pestaña.
+  // Los objetos siguen viviendo solo en memoria hasta `guardarObjetos()`.
+  window.addEventListener('beforeunload', (e) => {
+    if (!_pendientesGuardar || _pendientesGuardar.length === 0) return;
+    e.preventDefault();
+    // Algunos navegadores antiguos necesitan returnValue no vacio.
+    e.returnValue = '';
+  });
+
   // Feature provisional para pintar el objeto en el mismo clic,
   // sin esperar la respuesta del servidor (se sustituye al confirmarse).
   function _featureProvisional(categoria, tipoId, tipoNombre, color, geometry) {

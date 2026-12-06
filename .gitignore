@@ -35,3 +35,6 @@ npm-debug.log*
 
 data/
 1.4/
+
+# Salidas de verificación (se regeneran con verificar_todo.ps1)
+docs/fase0/*.txt

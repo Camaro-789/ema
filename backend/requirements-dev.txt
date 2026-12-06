@@ -1,0 +1,5 @@
+# Dependencias de desarrollo y pruebas (no produccion).
+# Instalar con: pip install -r backend/requirements.txt -r backend/requirements-dev.txt
+
+pytest==9.2.0
+playwright==1.64.1

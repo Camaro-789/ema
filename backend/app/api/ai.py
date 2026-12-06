@@ -57,9 +57,21 @@ async def analyze_data(request: AnalysisRequest):
                 insights.append(f"Densidad promedio: {result['density']:.4f} puntos/km²")
         
         elif analysis_type == "clustering":
-            # Identificar clusters de puntos
-            from sklearn.cluster import DBSCAN
-            import numpy as np
+            # Identificar clusters de puntos.
+            # scikit-learn es opcional: no esta en requirements.txt para no
+            # imponer scipy/sklearn a una instalacion que solo usa el mapa.
+            try:
+                from sklearn.cluster import DBSCAN
+                import numpy as np
+            except ImportError as exc:
+                raise HTTPException(
+                    status_code=501,
+                    detail=(
+                        "El analisis de clustering requiere el extra opcional "
+                        "'scikit-learn'. Instala con: "
+                        "pip install -r backend/requirements-optional.txt"
+                    ),
+                ) from exc
             
             coords = []
             for f in features:

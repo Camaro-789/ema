@@ -9,6 +9,7 @@
 fastapi==0.109.0
 uvicorn==0.27.0
 sqlalchemy==2.0.52
+alembic==1.20.1
 pydantic==2.13.5
 starlette==0.35.1
 httpx==0.28.1
@@ -23,7 +24,8 @@ pandas==3.0.1
 # --- NO instalados hoy (el arranque no los necesita) ---
 # python-dotenv, xmltodict, redis, python-jose, passlib
 #
-# --- Se instalaran cuando la fase correspondiente los necesite ---
-# alembic   (Fase 2.1)
-# pytest    (Fases 2-3)
-# playwright (Fase 3.2 / 4.3)
+# --- Dependencias de desarrollo/pruebas ---
+# Ver `requirements-dev.txt` (pytest, playwright). No se instalan en produccion.
+#
+# --- Opcionales ---
+# Ver `requirements-optional.txt` (scikit-learn para el analisis AI de clustering).

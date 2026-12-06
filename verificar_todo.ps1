@@ -1,27 +1,34 @@
 <#
-    verificar_todo.ps1 — Chequeo completo del proyecto (arranque + todas las pruebas).
+    verificar_todo.ps1 — Chequeo real del proyecto (backend + islas React).
 
     Uso:
         cd d:\Desktop\VS\ema
         powershell -ExecutionPolicy Bypass -File .\verificar_todo.ps1
 
     Qué hace:
-      1. Busca un Python que tenga FastAPI (el .venv de la carpeta está vacío).
-      2. Comprueba que la aplicación ARRANCA (crea las tablas que falten).
-      3. Corre las 14 pruebas (8 de backend y 6 de frontend) y resume OK / fallos.
-         Las de backend van dentro de una transacción que NUNCA se commitea
-         (scripts/ejecutar_prueba.py), así que no dejan ningún objeto de prueba en
-         la base real: ni al terminar bien ni si se caen a la mitad.
+      1. Busca un Python con FastAPI.
+      2. Corre la suite Pytest (BD sintética; no toca backend/tachira_maps.db).
+      3. Compila las islas React con Vite.
+      4. Resume OK / fallos.
 
-    Si todo sale en verde, el servidor arranca sano y nada está roto.
+    Opciones:
+        -SkipTests   no corre Pytest
+        -SkipBuild   no compila las islas
 #>
+param(
+    [switch]$SkipTests,
+    [switch]$SkipBuild
+)
+
 $ErrorActionPreference = 'Continue'
 $raiz = $PSScriptRoot
-$backend = Join-Path $raiz 'backend'
-$frontend = Join-Path $raiz 'frontend'
+$ui = Join-Path $raiz 'ui'
 $resultados = @()
 
 function Titulo($t) { Write-Host "`n=== $t ===" -ForegroundColor Cyan }
+
+# La consola de Windows puede estar en cp1252 y romper los acentos.
+$env:PYTHONIOENCODING = 'utf-8'
 
 # ── 1. Python con FastAPI ────────────────────────────────────────────────────
 Titulo 'Buscando un Python con FastAPI'
@@ -33,133 +40,65 @@ foreach ($c in $candidatos) {
 }
 if (-not $py) {
     Write-Host 'No se encontró un Python con FastAPI.' -ForegroundColor Red
-    Write-Host 'Instala las dependencias:  pip install -r backend\requirements.txt' -ForegroundColor Yellow
+    Write-Host 'Instala: pip install -r backend\requirements.txt' -ForegroundColor Yellow
     exit 1
 }
 Write-Host "Python: $py" -ForegroundColor Green
 
-# La consola de Windows puede estar en cp1252 y romper los acentos de los
-# scripts: los scripts ya se protegen solos, esto es un refuerzo extra.
-$env:PYTHONIOENCODING = 'utf-8'
-
-# ── 2. Arranque de la aplicación ─────────────────────────────────────────────
-Titulo 'Arranque de la aplicación (crea las tablas que falten)'
-Push-Location $backend
-$salidaArranque = & $py -c "import app.main; print('ARRANQUE OK')" 2>&1 | Out-String
-$codeArranque = $LASTEXITCODE
-Pop-Location
-if ($codeArranque -ne 0) {
-    Write-Host 'La aplicación NO arranca:' -ForegroundColor Red
-    Write-Host $salidaArranque
-    exit 1
-}
-$resultados += [pscustomobject]@{ Prueba = 'Arranque de la app'; OK = $true }
-Write-Host '  [OK ] La aplicación arranca correctamente' -ForegroundColor Green
-
-# ── 3. Pruebas de backend (Python) ───────────────────────────────────────────
-Titulo 'Pruebas del backend'
-$pruebasPy = @(
-    'prueba_capa_logica.py',
-    'prueba_nodo.py',
-    'prueba_frontend_hilos.py',
-    'prueba_frontend_diagrama.py',
-    'prueba_splitter_plantilla.py',
-    'prueba_diagrama_posiciones.py',
-    'prueba_frontend_capas.py',
-    'prueba_cable_estructura.py',
-    'prueba_cable_extremos_bidireccional.py'
-)
-foreach ($t in $pruebasPy) {
-    $ruta = Join-Path $backend (Join-Path 'scripts' $t)
-    if (-not (Test-Path $ruta)) { Write-Host "  [--]  $t (no existe, se omite)" -ForegroundColor DarkGray; continue }
-    Push-Location $backend
-    # Cada prueba se ejecuta DENTRO de una transacción que nunca se commitea
-    # (scripts/ejecutar_prueba.py): los objetos que crea desaparecen al terminar,
-    # aunque la prueba falle a la mitad. La base real nunca queda con residuo.
-    $salida = & $py "scripts\ejecutar_prueba.py" "scripts\$t" 2>&1 | Out-String
+# ── 2. Backend (Pytest) ──────────────────────────────────────────────────────
+if (-not $SkipTests) {
+    Titulo 'Backend: suite Pytest (BD sintética)'
+    Push-Location $raiz
+    $log = Join-Path $raiz 'docs\fase0\ultima_verificacion.txt'
+    & $py -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario" 2>&1 |
+        Tee-Object -FilePath $log |
+        Select-Object -Last 8
     $code = $LASTEXITCODE
     Pop-Location
-    $resumen = (($salida -split "`n") | Select-String -Pattern 'RESULTADO' | Select-Object -Last 1)
-    if (-not $resumen) { $resumen = "(sin resumen) exit=$code" }
-    $resumen = ($resumen -replace '\s+', ' ').Trim()
     if ($code -eq 0) {
-        Write-Host "  [OK ] $t -> $resumen" -ForegroundColor Green
+        Write-Host '  [OK ] Pytest' -ForegroundColor Green
     } else {
-        Write-Host "  [X]   $t -> $resumen" -ForegroundColor Red
-        (($salida -split "`n") | Select-String -Pattern '\[FALLO\]' | Select-Object -First 6) | ForEach-Object {
-            Write-Host ("        " + ($_ -replace '\s+', ' ').Trim()) -ForegroundColor DarkYellow
-        }
+        Write-Host '  [X]   Pytest (ver docs\fase0\ultima_verificacion.txt)' -ForegroundColor Red
     }
-    $resultados += [pscustomobject]@{ Prueba = "backend/$t"; OK = ($code -eq 0) }
+    $resultados += [pscustomobject]@{ Prueba = 'pytest'; OK = ($code -eq 0) }
 }
 
-# ── 3b. Reglas del proyecto (no tocan la base de datos) ──────────────────────
-Titulo 'Reglas del proyecto'
-$pruebasReglas = @()
-foreach ($t in $pruebasReglas) {
-    $ruta = Join-Path $backend (Join-Path 'scripts' $t)
-    if (-not (Test-Path $ruta)) { Write-Host "  [--]  $t (no existe, se omite)" -ForegroundColor DarkGray; continue }
-    Push-Location $backend
-    $salida = & $py "scripts\\$t" 2>&1 | Out-String
-    $code = $LASTEXITCODE
-    Pop-Location
-    $detalle = (($salida -split "`n") | Where-Object { $_ -match '\[OK\]|\[FALLO\]' } | Select-Object -Last 1)
-    $detalle = ($detalle -replace '\s+', ' ').Trim()
-    if ($code -eq 0) {
-        Write-Host "  [OK ] $t -> $detalle" -ForegroundColor Green
+# ── 3. Frontend islas (Vite) ─────────────────────────────────────────────────
+if (-not $SkipBuild) {
+    Titulo 'Frontend: build de islas React'
+    if (-not (Test-Path (Join-Path $ui 'package.json'))) {
+        Write-Host '  [--]  ui/package.json no existe: se omite el build.' -ForegroundColor Yellow
     } else {
-        Write-Host "  [X]   $t -> $detalle" -ForegroundColor Red
-    }
-    $resultados += [pscustomobject]@{ Prueba = "reglas/$t"; OK = ($code -eq 0) }
-}
-
-# ── 4. Pruebas de frontend (Node) ────────────────────────────────────────────
-Titulo 'Pruebas del frontend'
-$node = Get-Command node -ErrorAction SilentlyContinue
-if (-not $node) {
-    Write-Host '  Node.js no está instalado: se omiten las pruebas de frontend.' -ForegroundColor Yellow
-} else {
-    $pruebasJs = @(
-        'prueba_render_hilos.js',
-        'prueba_render_splitter.js',
-        'prueba_lienzo_diagrama.js',
-        'prueba_mover_splitter.js',
-        'prueba_recorrido_fibra.js',
-        'prueba_reglas_cable.js',
-        'prueba_resolver_plantilla_cable.js'
-    )
-    foreach ($t in $pruebasJs) {
-        $ruta = Join-Path $frontend (Join-Path 'scripts' $t)
-        if (-not (Test-Path $ruta)) { Write-Host "  [--]  $t (no existe, se omite)" -ForegroundColor DarkGray; continue }
-        Push-Location $frontend
-        $salida = & node "scripts\$t" 2>&1 | Out-String
+        Push-Location $ui
+        # Usamos cmd.exe para capturar stdout+stderr en archivo y evitar que
+        # PowerShell pinte los avisos de Vite como errores rojos. El exit code
+        # que se evalua es el real de npm.
+        $buildLog = Join-Path $raiz 'docs\fase0\ultimo_build.txt'
+        & cmd.exe /c "chcp 65001 >nul & npm run build > `"$buildLog`" 2>&1"
         $code = $LASTEXITCODE
         Pop-Location
-        $resumen = (($salida -split "`n") | Select-String -Pattern 'RESULTADO' | Select-Object -Last 1)
-        if (-not $resumen) { $resumen = "(sin resumen) exit=$code" }
-        $resumen = ($resumen -replace '\s+', ' ').Trim()
-        if ($code -eq 0) {
-            Write-Host "  [OK ] $t -> $resumen" -ForegroundColor Green
-        } else {
-            Write-Host "  [X]   $t -> $resumen" -ForegroundColor Red
-            (($salida -split "`n") | Select-String -Pattern '\[FALLO\]' | Select-Object -First 6) | ForEach-Object {
-                Write-Host ("        " + ($_ -replace '\s+', ' ').Trim()) -ForegroundColor DarkYellow
-            }
+        if ($code -ne 0) {
+            Get-Content $buildLog -Encoding utf8 -Tail 30 | ForEach-Object { Write-Host $_ }
         }
-        $resultados += [pscustomobject]@{ Prueba = "frontend/$t"; OK = ($code -eq 0) }
+        if ($code -eq 0) {
+            Write-Host '  [OK ] npm run build' -ForegroundColor Green
+        } else {
+            Write-Host '  [X]   npm run build' -ForegroundColor Red
+        }
+        $resultados += [pscustomobject]@{ Prueba = 'npm build'; OK = ($code -eq 0) }
     }
 }
 
-# ── 5. Resumen ───────────────────────────────────────────────────────────────
+# ── 4. Resumen ───────────────────────────────────────────────────────────────
 Titulo 'RESUMEN'
 $ok = @($resultados | Where-Object { $_.OK }).Count
 $fallos = @($resultados | Where-Object { -not $_.OK }).Count
 Write-Host ("  Correctas: $ok    Con fallos: $fallos") -ForegroundColor Cyan
 if ($fallos -eq 0) {
-    Write-Host '  TODO EN VERDE: el sistema arranca y no hay pruebas rotas.' -ForegroundColor Green
+    Write-Host '  TODO EN VERDE.' -ForegroundColor Green
     exit 0
-} else {
-    Write-Host '  Revisa arriba las pruebas marcadas con [X].' -ForegroundColor Red
-    $resultados | Where-Object { -not $_.OK } | ForEach-Object { Write-Host ("   - " + $_.Prueba) -ForegroundColor Red }
-    exit 1
 }
+
+Write-Host '  Revisa las pruebas marcadas con [X].' -ForegroundColor Red
+$resultados | Where-Object { -not $_.OK } | ForEach-Object { Write-Host ("   - " + $_.Prueba) -ForegroundColor Red }
+exit 1

@@ -28,6 +28,22 @@ def bandera(nombre: str, por_defecto: bool = True) -> bool:
     return por_defecto
 
 
+def lista(nombre: str, por_defecto: list[str]) -> list[str]:
+    """Lee una lista separada por comas (CORS, aliases, etc.)."""
+    valor = (os.getenv(nombre) or "").strip()
+    if not valor:
+        return por_defecto
+    return [item.strip() for item in valor.split(",") if item.strip()]
+
+
+# Origenes permitidos para el navegador.
+# - "*" (por defecto) vale para desarrollo local, pero se fuerza
+#   `allow_credentials=False` en main.py porque el navegador no admite
+#   comodin + credenciales.
+# - En produccion: CORS_ORIGINS=https://app.midominio.com,https://admin.midominio.com
+CORS_ORIGINS = lista("CORS_ORIGINS", ["*"])
+
+
 POP_V25_ENABLED = bandera("POP_V25_ENABLED", True)
 
 # Fase 5.1: el armario abre el MÓDULO NATIVO. Apagado vuelve al puente congelado

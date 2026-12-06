@@ -4,25 +4,34 @@ services:
   db:
     image: postgis/postgis:15-3.3
     environment:
-      POSTGRES_USER: tachira
+      POSTGRES_USER: ${POSTGRES_USER:-tachira}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tachira123}
-      POSTGRES_DB: tachira_maps
+      POSTGRES_DB: ${POSTGRES_DB:-tachira_maps}
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   web:
     build:
-      context: ./backend
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: backend/Dockerfile
     ports:
       - "8000:8000"
     environment:
-      DATABASE_URL: postgresql://tachira:tachira123@db:5432/tachira_maps
+      DATABASE_URL: ${DATABASE_URL:-postgresql://tachira:tachira123@db:5432/tachira_maps}
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      POP_V25_ENABLED: ${POP_V25_ENABLED:-1}
+      POP_NATIVO_EN_ARMARIO: ${POP_NATIVO_EN_ARMARIO:-1}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     restart: unless-stopped
 
 volumes:
