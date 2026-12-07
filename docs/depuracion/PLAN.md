@@ -133,3 +133,13 @@ Esto ya se muestra asÃ­.
   crear un poste. Ahora un clic se procesa una sola vez.
 - Por defecto, una colocación crea UN objeto. El modo ilimitado solo actúa
   si el usuario lo elige explícitamente.
+
+### Limpieza de postes de `sasa` (BD real)
+
+- Script: `backend/scripts/limpiar_postes_proyecto.py` (simulación por defecto,
+  `--si` aplica y hace respaldo automático).
+- Borra todos los postes del proyecto, sus filas hijas y las referencias
+  colgantes; además elimina la fila de `ftth_secuencias` de `poste`, de modo que
+  el siguiente poste vuelve a empezar en 1.
+- Aplicado sobre `sasa` (id 5): 12 postes borrados, 0 restantes.
+- Verificado sobre una copia: 3 postes creados como #1, #2, #3 ? borrados ? 0.
