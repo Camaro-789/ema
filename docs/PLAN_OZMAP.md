@@ -63,6 +63,51 @@
 
 ---
 
+## 2.1 Resultados de la auditoría en vivo (Fase A)
+
+- **Fecha:** 2026-12-10
+- **Script:** `backend/tests/e2e/herramientas/auditoria_faseA.py`
+- **Evidencia:** `docs/depuracion/auditoria_faseA/INFORME.md` + capturas
+- **Entorno:** copia de la BD real (`data/auditoria_faseA.db`); la BD real no se tocó.
+
+Resultado:
+
+```text
+42 PASS · 0 fallos de calidad · 0 SKIP · 7 brechas esperadas
+```
+
+Módulos que abrieron y respondieron correctamente:
+
+- Login, mapa, selector de proyecto `sasa` y panel de capas.
+- Dashboard con el proyecto en **0 elementos**.
+- Flujo de postes: dos clics en modo UNO → **1 poste**, numerado **#1**,
+  y al borrarlo el conteo vuelve a **0**.
+- Motores: armario (OLT + splitter + cable), caja NAP (splitter + cable),
+  inspector de fibra y diagrama lógico.
+- Clientes: crear cliente, contrato, ONT, asignar/liberar puerto CTO,
+  viabilidad y capa de clientes en el mapa.
+- Exportación real: GeoJSON, KML y CSV.
+
+Brechas confirmadas (coinciden con el plan, no son regresiones):
+
+1. La importación convierte KML pero **no persiste** en el inventario.
+2. Reportes: solo Dashboard básico; la rama `wip-fase5-reportes` no está fusionada.
+3. Operaciones de campo: no existen.
+4. Integración OLT/ONT: solo inventario manual.
+5. Fotos reales: `GET /fotos` devuelve `[]`.
+6. Multiempresa/tenant: preparado, sin filtrado.
+7. PostGIS/índice espacial: SQLite sin escala espacial.
+
+Evidencia visual:
+
+- `docs/depuracion/auditoria_faseA/03_dashboard.png`
+- `docs/depuracion/auditoria_faseA/05_motor_armario.png`
+- `docs/depuracion/auditoria_faseA/06_motor_caja.png`
+- `docs/depuracion/auditoria_faseA/11_puerto_asignado.png`
+- `docs/depuracion/auditoria_faseA/13_mapa_clientes.png`
+
+---
+
 ## 3. Matriz funcional frente a OZMap
 
 Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ falta.
@@ -176,11 +221,12 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ falta.
 Tareas:
 - [ ] Fusionar/limpiar `depuracion` → `main`.
 - [ ] Terminar la prueba de conexión del armario desde la UI (no solo API).
-- [ ] Confirmar que un clic coloca un solo objeto y que el borrado baja el conteo.
+- [x] Confirmar que un clic coloca un solo objeto y que el borrado baja el conteo.
 - [ ] Decidir el destino del fallback iframe del armario.
-- [ ] Auditoría en vivo con Playwright: mapa, postes, caja, manga, armario,
+- [x] Auditoría en vivo con Playwright: mapa, postes, caja, manga, armario,
       cable, clientes, exportación e importación. Capturas por módulo.
-- [ ] Convertir esta matriz en un checklist con PASS/FAIL y evidencia.
+- [x] Convertir esta matriz en un checklist con PASS/FAIL y evidencia
+      (`docs/depuracion/auditoria_faseA/INFORME.md`).
 - [ ] Documentar qué motor está activo por categoría.
 
 **Aceptación:** 640+ tests verdes, build OK, smoke de motores OK y matriz con

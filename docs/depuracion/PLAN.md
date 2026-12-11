@@ -143,3 +143,11 @@ Esto ya se muestra asÃ­.
   el siguiente poste vuelve a empezar en 1.
 - Aplicado sobre `sasa` (id 5): 12 postes borrados, 0 restantes.
 - Verificado sobre una copia: 3 postes creados como #1, #2, #3 ? borrados ? 0.
+
+### Auditoría funcional Fase A (2026-12-10)
+
+- Script: `backend/tests/e2e/herramientas/auditoria_faseA.py`.
+- Evidencia: `docs/depuracion/auditoria_faseA/INFORME.md` + capturas.
+- Resultado: 42 PASS, 0 fallos de calidad, 7 brechas esperadas de paridad.
+- Se ejecutó sobre una copia de la BD real; la BD real no se tocó.
+- Plan consolidado: `docs/PLAN_OZMAP.md`.
