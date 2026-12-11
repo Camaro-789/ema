@@ -11,6 +11,9 @@ import {
   Server,
   Layers,
   Lightbulb,
+  Activity,
+  Gauge,
+  Users,
 } from "lucide-react"
 
 interface DashboardIslandProps {
@@ -18,6 +21,13 @@ interface DashboardIslandProps {
   onOpenChange: (open: boolean) => void
   projectId: number | null
   projectName: string
+}
+
+interface ResumenRed {
+  puertos: { total: number; libres: number; ocupados: number; reservados: number; saturacion_pct: number }
+  clientes: { total: number; contratos_activos: number; onts: number }
+  cables: { total: number; metros: number; km: number }
+  salud: { total: number; errores: number; avisos: number }
 }
 
 function haversineMeters(lon1: number, lat1: number, lon2: number, lat2: number): number {
@@ -59,6 +69,7 @@ export const DashboardIsland: React.FC<DashboardIslandProps> = ({
   projectName,
 }) => {
   const [features, setFeatures] = useState<GeoJsonFeature[]>([])
+  const [resumen, setResumen] = useState<ResumenRed | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -67,8 +78,15 @@ export const DashboardIsland: React.FC<DashboardIslandProps> = ({
     setLoading(true)
     setError(null)
     try {
-      const data = await api.getElementosTodos(projectId)
+      const [data, reporte] = await Promise.all([
+        api.getElementosTodos(projectId),
+        fetch(`/api/reportes/resumen?proyecto_id=${projectId}`).then(async (res) => {
+          if (!res.ok) return null
+          return (await res.json()) as ResumenRed
+        }),
+      ])
       setFeatures(data.features || [])
+      setResumen(reporte)
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -149,6 +167,7 @@ export const DashboardIsland: React.FC<DashboardIslandProps> = ({
               <span>Calculando inventario de planta externa...</span>
             </div>
           ) : (
+            <>
             <div className="grid grid-cols-3 gap-2.5">
               {cards.map((c) => {
                 const Icon = c.icon
@@ -168,6 +187,53 @@ export const DashboardIsland: React.FC<DashboardIslandProps> = ({
                 )
               })}
             </div>
+
+            {resumen && (
+              <div className="grid grid-cols-4 gap-2.5">
+                {[
+                  {
+                    label: "Puertos libres",
+                    value: `${resumen.puertos.libres}/${resumen.puertos.total}`,
+                    sub: `${resumen.puertos.saturacion_pct}% saturación`,
+                    icon: Gauge,
+                  },
+                  {
+                    label: "Clientes",
+                    value: resumen.clientes.total,
+                    sub: `${resumen.clientes.contratos_activos} contratos activos`,
+                    icon: Users,
+                  },
+                  {
+                    label: "Fibra",
+                    value: `${resumen.cables.km} km`,
+                    sub: `${resumen.cables.total} cables`,
+                    icon: Cable,
+                  },
+                  {
+                    label: "Salud de red",
+                    value: resumen.salud.errores ? `${resumen.salud.errores} err` : "OK",
+                    sub: `${resumen.salud.avisos} avisos`,
+                    icon: Activity,
+                  },
+                ].map((c) => {
+                  const Icon = c.icon
+                  return (
+                    <div
+                      key={c.label}
+                      className="bg-white border border-[#e3e3e3] p-2.5 flex flex-col items-center justify-center text-center hover:border-[#0085c8] transition-colors"
+                    >
+                      <Icon className="w-3.5 h-3.5 text-[#0085c8] mb-1" />
+                      <div className="text-lg font-bold text-[#141414] font-mono leading-tight">
+                        {c.value}
+                      </div>
+                      <div className="text-[10px] font-medium text-[#64748b]">{c.label}</div>
+                      <div className="text-[9px] text-[#94a3b8]">{c.sub}</div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            </>
           )}
         </div>
     </WindowShell>

@@ -80,3 +80,39 @@ def test_exportacion_red_y_clientes():
 def test_exportacion_formato_invalido():
     res = peticion("GET", "/api/reportes/export/red?proyecto_id=1&formato=pdf")
     assert res.status_code == 400
+
+def test_reporte_programado_ejecucion_manual():
+    import os
+
+    res = peticion("POST", "/api/reportes/programados", json={
+        "proyecto_id": 1,
+        "nombre": "Reporte programado prueba",
+        "formato": "xlsx",
+        "frecuencia": "diaria",
+    })
+    assert res.status_code == 200, res.text
+    prog = res.json()
+    assert prog["activo"] is True
+    assert prog["proxima_ejecucion"]
+
+    res = peticion("POST", f"/api/reportes/programados/{prog['id']}/ejecutar")
+    assert res.status_code == 200, res.text
+    ejecutado = res.json()
+    assert ejecutado["ultimo_archivo"]
+    assert os.path.exists(ejecutado["ultimo_archivo"])
+    assert ejecutado["ultimo_archivo"].lower().endswith(".xlsx")
+
+    res = peticion("GET", "/api/reportes/programados?proyecto_id=1")
+    assert any(p["id"] == prog["id"] for p in res.json())
+
+    res = peticion("DELETE", f"/api/reportes/programados/{prog['id']}")
+    assert res.status_code == 200
+    if os.path.exists(ejecutado["ultimo_archivo"]):
+        os.remove(ejecutado["ultimo_archivo"])
+
+
+def test_reporte_programado_frecuencia_invalida():
+    res = peticion("POST", "/api/reportes/programados", json={
+        "proyecto_id": 1, "nombre": "Malo", "formato": "csv", "frecuencia": "cada_rato",
+    })
+    assert res.status_code == 400

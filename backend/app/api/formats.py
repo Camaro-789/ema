@@ -118,22 +118,28 @@ def parse_gpx(content: str) -> dict:
     return {"type": "FeatureCollection", "features": features}
 
 def parse_csv(content: str) -> dict:
-    """Parsear CSV a GeoJSON"""
+    """Parsear CSV a GeoJSON.
+
+    Si detecta columnas de latitud/longitud, crea puntos. Si no, conserva las
+    filas con `geometry=None` para que la UI pueda mapear columnas manualmente.
+    """
     reader = csv.DictReader(content.splitlines())
     features = []
     for row in reader:
         lat = None
         lon = None
         for key in row.keys():
-            key_lower = key.lower().strip()
+            key_lower = (key or "").lower().strip()
             if key_lower in ['lat', 'latitude', 'y']:
                 try: lat = float(row[key])
                 except ValueError: pass
             elif key_lower in ['lon', 'lng', 'longitude', 'x']:
                 try: lon = float(row[key])
                 except ValueError: pass
+        geometry = None
         if lat is not None and lon is not None:
-            features.append({"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": row})
+            geometry = {"type": "Point", "coordinates": [lon, lat]}
+        features.append({"type": "Feature", "geometry": geometry, "properties": row})
     return {"type": "FeatureCollection", "features": features}
 
 def parse_wkt(content: str) -> dict:

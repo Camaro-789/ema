@@ -3,16 +3,22 @@ import { WindowShell } from "@/components/ui/window-shell"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Input } from "@/components/ui/input"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import {
   AlertTriangle,
   BarChart3,
   Cable,
+  CalendarClock,
   CheckCircle2,
   Download,
+  FileSpreadsheet,
   Loader2,
   MapPin,
+  Play,
   Printer,
   RefreshCw,
+  Trash2,
   Users,
   Wifi,
 } from "lucide-react"
@@ -79,8 +85,20 @@ interface Salud {
   hallazgos: Hallazgo[]
 }
 
-async function jsonFetch<T>(url: string): Promise<T> {
-  const res = await fetch(url)
+interface Programado {
+  id: number
+  proyecto_id: number
+  nombre: string
+  formato: string
+  frecuencia: string
+  activo: boolean
+  proxima_ejecucion: string | null
+  ultima_ejecucion: string | null
+  ultimo_archivo: string | null
+}
+
+async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init)
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
     throw new Error((data as any).detail || `Error ${res.status}`)
@@ -149,6 +167,11 @@ export const ReportesIsland: React.FC<ReportesIslandProps> = ({
   const [descargando, setDescargando] = useState<string | null>(null)
   const [tab, setTab] = useState("resumen")
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null)
+  const [programados, setProgramados] = useState<Programado[]>([])
+  const [progNombre, setProgNombre] = useState("Reporte de red")
+  const [progFormato, setProgFormato] = useState("xlsx")
+  const [progFrecuencia, setProgFrecuencia] = useState("diaria")
+  const [guardandoProg, setGuardandoProg] = useState(false)
 
   const cargar = useCallback(async () => {
     if (!projectId) return
@@ -177,6 +200,68 @@ export const ReportesIsland: React.FC<ReportesIslandProps> = ({
   useEffect(() => {
     if (open) cargar()
   }, [open, cargar])
+
+  const cargarProgramados = useCallback(async () => {
+    if (!projectId) return
+    try {
+      const data = await jsonFetch<Programado[]>(`/api/reportes/programados?proyecto_id=${projectId}`)
+      setProgramados(data || [])
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    }
+  }, [projectId])
+
+  useEffect(() => {
+    if (open) cargarProgramados()
+  }, [open, cargarProgramados])
+
+  const crearProgramado = async () => {
+    if (!projectId) return
+    setGuardandoProg(true)
+    setFeedback(null)
+    try {
+      await jsonFetch<Programado>("/api/reportes/programados", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          proyecto_id: projectId,
+          nombre: progNombre || "Reporte de red",
+          formato: progFormato,
+          frecuencia: progFrecuencia,
+        }),
+      })
+      setFeedback({ type: "ok", msg: "Reporte programado creado." })
+      await cargarProgramados()
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    } finally {
+      setGuardandoProg(false)
+    }
+  }
+
+  const ejecutarProgramado = async (id: number) => {
+    setFeedback(null)
+    try {
+      const res = await jsonFetch<Programado>(`/api/reportes/programados/${id}/ejecutar`, {
+        method: "POST",
+      })
+      setFeedback({ type: "ok", msg: `Reporte generado: ${res.ultimo_archivo || "archivo"}` })
+      await cargarProgramados()
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    }
+  }
+
+  const eliminarProgramado = async (id: number) => {
+    setFeedback(null)
+    try {
+      await jsonFetch(`/api/reportes/programados/${id}`, { method: "DELETE" })
+      setFeedback({ type: "ok", msg: "Reporte programado eliminado." })
+      await cargarProgramados()
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    }
+  }
 
   const exportar = async (tipo: string, url: string, nombre: string) => {
     setDescargando(tipo)
@@ -281,6 +366,7 @@ export const ReportesIsland: React.FC<ReportesIslandProps> = ({
               <TabsTrigger value="capacidad" className="rounded-none text-xs">Capacidad</TabsTrigger>
               <TabsTrigger value="cobertura" className="rounded-none text-xs">Cobertura</TabsTrigger>
               <TabsTrigger value="salud" className="rounded-none text-xs">Salud de red</TabsTrigger>
+              <TabsTrigger value="programados" className="rounded-none text-xs">Programados</TabsTrigger>
             </TabsList>
             <div className="flex items-center gap-1.5">
               <Button variant="outline" size="sm" onClick={imprimir} className="rounded-none h-8 text-xs">
@@ -294,6 +380,15 @@ export const ReportesIsland: React.FC<ReportesIslandProps> = ({
               >
                 {descargando === "red-csv" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                 Red CSV
+              </Button>
+              <Button
+                variant="outline" size="sm"
+                onClick={() => exportar("red-xlsx", `/api/reportes/export/red?proyecto_id=${projectId}&formato=xlsx`, `red_${projectId}.xlsx`)}
+                disabled={Boolean(descargando)}
+                className="rounded-none h-8 text-xs"
+              >
+                {descargando === "red-xlsx" ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileSpreadsheet className="w-3.5 h-3.5" />}
+                Excel
               </Button>
               <Button
                 variant="outline" size="sm"
@@ -526,6 +621,89 @@ export const ReportesIsland: React.FC<ReportesIslandProps> = ({
                     </div>
                   ))
                 )}
+              </div>
+            </TabsContent>
+
+            <TabsContent value="programados" className="m-0 space-y-3">
+              <div className="border border-[#e2e8f0]">
+                <div className="px-3 py-2 bg-[#f1f5f9] border-b border-[#e2e8f0] text-[10px] font-bold uppercase tracking-wider text-[#475569]">
+                  Nuevo reporte programado
+                </div>
+                <div className="p-3 grid grid-cols-4 gap-2">
+                  <Input
+                    value={progNombre}
+                    onChange={(e) => setProgNombre(e.target.value)}
+                    placeholder="Nombre"
+                    className="h-8 text-xs rounded-none"
+                  />
+                  <Select value={progFormato} onValueChange={setProgFormato}>
+                    <SelectTrigger className="h-8 text-xs rounded-none">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="xlsx" className="text-xs">Excel (XLSX)</SelectItem>
+                      <SelectItem value="csv" className="text-xs">CSV</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={progFrecuencia} onValueChange={setProgFrecuencia}>
+                    <SelectTrigger className="h-8 text-xs rounded-none">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="diaria" className="text-xs">Diaria</SelectItem>
+                      <SelectItem value="semanal" className="text-xs">Semanal</SelectItem>
+                      <SelectItem value="mensual" className="text-xs">Mensual</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Button
+                    type="button"
+                    className="h-8 text-xs rounded-none bg-[#0f172a] hover:bg-[#1e293b]"
+                    disabled={guardandoProg}
+                    onClick={crearProgramado}
+                  >
+                    {guardandoProg ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" /> : <CalendarClock className="w-3.5 h-3.5 mr-1.5" />}
+                    Programar
+                  </Button>
+                </div>
+                <div className="px-3 pb-3 text-[11px] text-[#64748b]">
+                  El programador revisa cada minuto y genera el archivo en
+                  <span className="font-mono"> data/reportes_programados/</span>.
+                </div>
+              </div>
+
+              <div className="border border-[#e2e8f0]">
+                <div className="px-3 py-2 bg-[#f1f5f9] border-b border-[#e2e8f0] text-[10px] font-bold uppercase tracking-wider text-[#475569]">
+                  Programados ({programados.length})
+                </div>
+                <div className="divide-y divide-[#f1f5f9]">
+                  {programados.map((p) => (
+                    <div key={p.id} className="p-3 flex items-center gap-3">
+                      <CalendarClock className="w-4 h-4 text-[#0085c8] shrink-0" />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-xs font-semibold text-[#0f172a]">
+                          {p.nombre} <Badge variant="outline" className="rounded-none text-[9px] ml-1">{p.formato.toUpperCase()}</Badge>
+                          <Badge variant="outline" className="rounded-none text-[9px] ml-1">{p.frecuencia}</Badge>
+                        </div>
+                        <div className="text-[10px] text-[#64748b] font-mono">
+                          Próxima: {p.proxima_ejecucion ? new Date(p.proxima_ejecucion).toLocaleString() : "—"}
+                          {p.ultima_ejecucion && ` · Última: ${new Date(p.ultima_ejecucion).toLocaleString()}`}
+                        </div>
+                        <div className="text-[10px] text-[#64748b] truncate">
+                          {p.ultimo_archivo || "Sin archivo generado todavía"}
+                        </div>
+                      </div>
+                      <Button variant="outline" size="sm" className="rounded-none h-7 text-[11px]" onClick={() => ejecutarProgramado(p.id)}>
+                        <Play className="w-3 h-3 mr-1" /> Ejecutar
+                      </Button>
+                      <Button variant="outline" size="sm" className="rounded-none h-7 text-[11px] text-red-600" onClick={() => eliminarProgramado(p.id)}>
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    </div>
+                  ))}
+                  {programados.length === 0 && (
+                    <div className="p-4 text-xs text-[#64748b]">No hay reportes programados.</div>
+                  )}
+                </div>
               </div>
             </TabsContent>
           </div>

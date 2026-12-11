@@ -75,6 +75,10 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
   const [tipoId, setTipoId] = useState("")
   const [archivo, setArchivo] = useState<File | null>(null)
   const [parsed, setParsed] = useState<ParseResult | null>(null)
+  const [columnas, setColumnas] = useState<string[]>([])
+  const [mapLat, setMapLat] = useState("")
+  const [mapLon, setMapLon] = useState("")
+  const [mapNombre, setMapNombre] = useState("")
   const [deduplicar, setDeduplicar] = useState(true)
   const [parseando, setParseando] = useState(false)
   const [importando, setImportando] = useState(false)
@@ -101,12 +105,32 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
     }
   }, [open, projectId, categoria, cargarTipos])
 
-  const conteoGeometrias = useMemo(() => {
-    const features = parsed?.geojson?.features || []
-    const puntos = features.filter((f) => (f.geometry?.type || "").toLowerCase() === "point").length
-    const lineas = features.filter((f) => (f.geometry?.type || "").toLowerCase() === "linestring").length
-    return { puntos, lineas, total: features.length }
-  }, [parsed])
+  const featuresImportables = useMemo(() => {
+    const feats = parsed?.geojson?.features || []
+    if (parsed?.format !== "csv" || !mapLat || !mapLon) return feats
+    return feats.map((f) => {
+      const props = f.properties || {}
+      const lat = Number.parseFloat(String(props[mapLat] ?? "").replace(",", "."))
+      const lon = Number.parseFloat(String(props[mapLon] ?? "").replace(",", "."))
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return f
+      const nuevosProps = { ...props }
+      if (mapNombre && props[mapNombre]) nuevosProps.name = props[mapNombre]
+      return {
+        ...f,
+        geometry: { type: "Point", coordinates: [lon, lat] },
+        properties: nuevosProps,
+      }
+    })
+  }, [parsed, mapLat, mapLon, mapNombre])
+
+  const conteoImportable = useMemo(() => {
+    const geoms = featuresImportables.map((f) => (f.geometry?.type || "").toLowerCase())
+    return {
+      puntos: geoms.filter((g) => g === "point").length,
+      lineas: geoms.filter((g) => g === "linestring").length,
+      total: featuresImportables.length,
+    }
+  }, [featuresImportables])
 
   const procesarArchivo = async (file: File) => {
     setArchivo(file)
@@ -122,6 +146,15 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
         body: form,
       })
       setParsed(data)
+      const feats = data.geojson?.features || []
+      const cols = Object.keys(feats[0]?.properties || {})
+      setColumnas(cols)
+      const norm = (s: string) => s.toLowerCase().trim()
+      const buscar = (opciones: string[]) =>
+        cols.find((c) => opciones.includes(norm(c))) || ""
+      setMapLat(buscar(["lat", "latitude", "latitud", "y"]))
+      setMapLon(buscar(["lon", "lng", "longitude", "longitud", "x"]))
+      setMapNombre(buscar(["name", "nombre", "descripcion", "description"]))
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -142,7 +175,7 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
           proyecto_id: projectId,
           tipo_id: Number(tipoId),
           categoria,
-          features: parsed.geojson.features,
+          features: featuresImportables,
           deduplicar,
         }),
       })
@@ -160,7 +193,7 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
   }
 
   const categoriaInfo = CATEGORIAS.find((c) => c.value === categoria)
-  const puedeImportar = Boolean(projectId && parsed && tipoId && !importando)
+  const puedeImportar = Boolean(projectId && parsed && tipoId && !importando && featuresImportables.length > 0)
 
   return (
     <WindowShell
@@ -226,7 +259,7 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
                 <b>{parsed.features}</b> geometrías · formato <b>{parsed.format}</b> ·{" "}
                 {parsed.geometry_types.join(", ") || "sin geometría"}
                 <div className="text-[#64748b] mt-1">
-                  Puntos: {conteoGeometrias.puntos} · Líneas: {conteoGeometrias.lineas}
+                  Puntos: {conteoImportable.puntos} · Líneas: {conteoImportable.lineas}
                 </div>
               </div>
             )}
@@ -282,14 +315,80 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
             {categoriaInfo?.geometria === "punto"
               ? "Esta categoría importa puntos (Point)."
               : "Esta categoría importa líneas (LineString)."}
-            {parsed && categoriaInfo?.geometria === "punto" && conteoGeometrias.puntos === 0 && (
+            {parsed && categoriaInfo?.geometria === "punto" && conteoImportable.puntos === 0 && (
               <span className="text-amber-700"> El archivo no tiene puntos compatibles.</span>
             )}
-            {parsed && categoriaInfo?.geometria === "linea" && conteoGeometrias.lineas === 0 && (
+            {parsed && categoriaInfo?.geometria === "linea" && conteoImportable.lineas === 0 && (
               <span className="text-amber-700"> El archivo no tiene líneas compatibles.</span>
             )}
           </div>
         </section>
+
+        {/* Mapeo manual de columnas (CSV) */}
+        {parsed?.format === "csv" && columnas.length > 0 && (
+          <section className="border border-[#e2e8f0]">
+            <div className="px-3 py-2 bg-[#f8fafc] border-b border-[#e2e8f0] text-xs font-semibold text-[#0f172a]">
+              Mapeo de columnas (CSV)
+            </div>
+            <div className="p-3 grid grid-cols-3 gap-3">
+              <div>
+                <label className="text-[11px] font-medium text-[#64748b]">Latitud</label>
+                <Select
+                  value={mapLat || "__none__"}
+                  onValueChange={(v) => setMapLat(v === "__none__" ? "" : v)}
+                >
+                  <SelectTrigger className="h-8 text-xs rounded-none mt-1">
+                    <SelectValue placeholder="—" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__" className="text-xs">—</SelectItem>
+                    {columnas.map((c) => (
+                      <SelectItem key={c} value={c} className="text-xs">{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-[#64748b]">Longitud</label>
+                <Select
+                  value={mapLon || "__none__"}
+                  onValueChange={(v) => setMapLon(v === "__none__" ? "" : v)}
+                >
+                  <SelectTrigger className="h-8 text-xs rounded-none mt-1">
+                    <SelectValue placeholder="—" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__" className="text-xs">—</SelectItem>
+                    {columnas.map((c) => (
+                      <SelectItem key={c} value={c} className="text-xs">{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <label className="text-[11px] font-medium text-[#64748b]">Nombre (opcional)</label>
+                <Select
+                  value={mapNombre || "__none__"}
+                  onValueChange={(v) => setMapNombre(v === "__none__" ? "" : v)}
+                >
+                  <SelectTrigger className="h-8 text-xs rounded-none mt-1">
+                    <SelectValue placeholder="—" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__" className="text-xs">—</SelectItem>
+                    {columnas.map((c) => (
+                      <SelectItem key={c} value={c} className="text-xs">{c}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="px-3 pb-3 text-[11px] text-[#64748b]">
+              Columnas detectadas: {columnas.join(", ")}. Se importarán{" "}
+              <b>{conteoImportable.puntos}</b> puntos con este mapeo.
+            </div>
+          </section>
+        )}
 
         {/* Paso 3: vista previa */}
         {parsed && (
@@ -307,7 +406,7 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
                     </tr>
                   </thead>
                   <tbody>
-                    {parsed.geojson.features.slice(0, 8).map((f, i) => (
+                    {featuresImportables.slice(0, 8).map((f, i) => (
                       <tr key={i} className="border-t border-[#f1f5f9]">
                         <td className="px-2 py-1 text-[#0f172a]">
                           {f.properties?.name || f.properties?.nombre || `Elemento ${i + 1}`}

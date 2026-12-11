@@ -16,6 +16,7 @@ httpx==0.28.1
 python-multipart==0.0.6
 shapely==2.1.2
 psycopg2-binary==2.9.13
+xlsxwriter==3.3.4
 
 # --- Instalados en el equipo pero NO importados por app/ ---
 numpy==2.4.3

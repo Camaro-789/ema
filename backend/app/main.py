@@ -57,6 +57,7 @@ import app.models.ftth_models as _ftth_models  # noqa: F401 — registra tablas 
 import app.models.ftth_logica as _ftth_logica  # noqa: F401 — registra la capa lógica (tubos/hilos/extremos)
 import app.models.auth as _auth_models  # noqa: F401 — registra usuarios/auditoría
 import app.models.crm as _crm_models  # noqa: F401 — registra clientes/contratos/ONT
+import app.models.reportes as _reportes_models  # noqa: F401 — reportes programados
 from app.api import maps, formats
 from app.api import ftth_tipos, ftth_elementos, ftth_carpetas
 from app.api import ftth_logica, ftth_etiquetas, ftth_colores
@@ -121,6 +122,20 @@ app.include_router(ftth_colores.router, dependencies=_PROTEGIDO)
 # Módulo nativo de contenedores (Fase 2.6/2.7) — armario/POP en esta entrega
 app.include_router(contenedores.router, dependencies=_PROTEGIDO)
 app.include_router(ftth_validacion.router, dependencies=_PROTEGIDO)
+
+
+@app.on_event("startup")
+async def _iniciar_programador_reportes() -> None:
+    import asyncio
+
+    app.state.reportes_task = asyncio.create_task(reportes_api.bucle_reportes())
+
+
+@app.on_event("shutdown")
+async def _detener_programador_reportes() -> None:
+    tarea = getattr(app.state, "reportes_task", None)
+    if tarea:
+        tarea.cancel()
 
 
 @app.exception_handler(ErrorDominio)
