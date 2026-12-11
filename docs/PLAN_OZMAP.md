@@ -220,14 +220,17 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ falta.
 
 Tareas:
 - [ ] Fusionar/limpiar `depuracion` → `main`.
-- [ ] Terminar la prueba de conexión del armario desde la UI (no solo API).
+- [x] Terminar la prueba de conexión del armario desde la UI (no solo API).
+      `backend/tests/e2e/herramientas/smoke_armario_ui.py`.
 - [x] Confirmar que un clic coloca un solo objeto y que el borrado baja el conteo.
-- [ ] Decidir el destino del fallback iframe del armario.
+- [x] Decidir el destino del fallback iframe del armario: conservarlo desactivado
+      por defecto y retirarlo en Fase F (ver `docs/arquitectura/MOTORES_POR_CATEGORIA.md`).
 - [x] Auditoría en vivo con Playwright: mapa, postes, caja, manga, armario,
       cable, clientes, exportación e importación. Capturas por módulo.
 - [x] Convertir esta matriz en un checklist con PASS/FAIL y evidencia
       (`docs/depuracion/auditoria_faseA/INFORME.md`).
-- [ ] Documentar qué motor está activo por categoría.
+- [x] Documentar qué motor está activo por categoría
+      (`docs/arquitectura/MOTORES_POR_CATEGORIA.md`).
 
 **Aceptación:** 640+ tests verdes, build OK, smoke de motores OK y matriz con
 evidencia real (no supuestos).

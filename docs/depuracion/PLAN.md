@@ -151,3 +151,11 @@ Esto ya se muestra asÃ­.
 - Resultado: 42 PASS, 0 fallos de calidad, 7 brechas esperadas de paridad.
 - Se ejecutó sobre una copia de la BD real; la BD real no se tocó.
 - Plan consolidado: `docs/PLAN_OZMAP.md`.
+
+### Cierre de pendientes Fase A (2026-12-10)
+
+- Conexion OLT <-> splitter probada DESDE LA UI del armario nativo:
+  `backend/tests/e2e/herramientas/smoke_armario_ui.py` (PON 1 + IN, persistida).
+- Fallback iframe del armario: se conserva desactivado por defecto y se retira
+  en la Fase F. Motivos en `docs/arquitectura/MOTORES_POR_CATEGORIA.md`.
+- Motores activos por categoria documentados en el mismo archivo.
