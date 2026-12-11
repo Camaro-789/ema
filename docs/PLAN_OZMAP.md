@@ -1,0 +1,309 @@
+# Plan de paridad funcional con OZMap
+
+> **Objetivo:** que MapOLT/FiberMap sea **funcionalmente equivalente a OZMap**,
+> no visualmente igual. Cero código "a pata": toda pantalla nueva vive en islas
+> React + shadcn/ui y toda regla de negocio tiene autoridad en el backend.
+>
+> **Fecha:** 2026-12-10
+> **Rama de trabajo:** `depuracion` → `main`
+> **Base de referencia:** código real, rutas OpenAPI, tests y documentación del
+> repositorio (no solo lo que prometen los documentos).
+
+---
+
+## 1. Principios rectores
+
+1. **HTML/CSS no desaparecen.** El navegador siempre renderiza HTML/CSS. Lo que
+   desaparece es la UI escrita a mano y la lógica duplicada. El HTML/CSS debe
+   ser **generado** por componentes y motores a partir de datos y tokens.
+2. **Una sola fuente de verdad por regla.** Compatibilidad de puertos, energía,
+   trazabilidad, capacidad y validaciones viven en `backend/app/domain/`.
+3. **Migración por rebanadas verticales.** Modelo → dominio → API → isla →
+   comparación → flag → retiro del legado. Nunca reescribir de golpe.
+4. **No borrar motores congelados sin prueba de paridad.** `pop_gestor_v25.html`,
+   `pop-v25-mapolt-bridge.js`, `ftth-pop-papel.js`, `v25-nativo-engine.js` y
+   `ftth-luz-global.js` se retiran solo con smoke test y comparación aprobada.
+5. **Datos reales intactos.** `backend/tachira_maps.db` solo se toca con respaldo
+   y orden explícita. Las pruebas usan copias o BD sintética.
+6. **Gate obligatorio:** 100 % tests, build de islas y smoke de motores antes de
+   declarar terminada una fase.
+
+---
+
+## 2. Estado actual medido
+
+| Indicador | Valor |
+|---|---|
+| Rutas `/api` | ~80 (contrato OpenAPI blindado por tests) |
+| Tests backend | 640 passed, 3 skipped, 2 deselected |
+| Build islas | OK |
+| Islas React | 16 en `ui/src/islands/` |
+| Host legacy | `frontend/index.html` 2.067 líneas, 43 `onclick` |
+| CSS legacy | 12 archivos, ~300 KB |
+| JS legacy | 24 archivos, ~1,47 MB (incluye motores congelados) |
+| Motores congelados | `ftth-pop-papel.js` (330 KB), `pop/v25-nativo-engine.js` (308 KB) |
+| BD | SQLite, sin índice espacial ni paginación |
+| Auth | JWT + roles + auditoría real |
+| Export | GeoJSON / KML / CSV desde la BD real |
+| Import | Convierte KML/GPX/CSV/WKT/GeoJSON, **no persiste** |
+| Reportes | Solo Dashboard básico; rama `wip-fase5-reportes` sin fusionar |
+| Operaciones de campo | No implementadas (Fase 4 saltada) |
+| OLT/ONT | Solo inventario manual; sin integración |
+
+### Documentación existente que este plan integra
+
+- `docs/fase0/PLAN_FASES.md` — fases 0 a 7.
+- `docs/depuracion/PLAN.md` — depuración y estabilización.
+- `docs/paridad/MATRIZ_PARIDAD.md` — paridad del **armario** contra el v25.
+- `docs/paridad/INFORME_PARIDAD.md` — evidencia lado a lado.
+- `docs/paridad/ESTADO_NATIVO.md` — flags, motores y riesgos.
+
+> **Aclaración importante:** la “paridad 100 %” documentada es contra el gestor
+> legacy `pop_gestor_v25.html`, **no contra OZMap**. Este plan mide contra OZMap.
+
+---
+
+## 3. Matriz funcional frente a OZMap
+
+Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ falta.
+
+### 3.1 Red y mapa
+
+| Función OZMap | Estado | Evidencia / brecha |
+|---|---|---|
+| Mapa GIS con mapas base y búsqueda de lugar | ✅ | MapLibre + Nominatim |
+| Proyectos y cambio de proyecto | ✅ | `ProjectManagerIsland`, `/api/v1/maps/projects` |
+| Capas, carpetas, visibilidad y drag & drop | ✅ | `ftth-carpetas.js`, `#folders-panel` |
+| Colocación, edición, movimiento y borrado de elementos | ✅ | `ftth-mapa.js`; bug de postes duplicados corregido |
+| Postes | ✅ | CRUD real; numeración reiniciable |
+| Cajas NAP / CTO | ✅ | Incluye splitter interno |
+| Mangas / cierres | ✅ | Motor de manga |
+| Armarios / POP | ✅ | Motor nativo rack/papel/matriz |
+| Cables y ductos | ✅ | Trazado, extremos, ruta y postes intermedios |
+| Catálogo de tipos, colores, etiquetas, plantillas | ✅ | `ftth_tipos`, `ftth_colores`, `ftth_etiquetas` |
+| Ductos con capacidad y ocupación | 🟡 | Se dibujan; falta capacidad/ocupación y obra civil |
+| Planificación de red futura | 🟡 | `estado_implantacion`; falta módulo de demanda/plan |
+| Escala: PostGIS, tiles, paginación | ❌ | SQLite, sin índice espacial |
+
+### 3.2 Fibra y óptica
+
+| Función OZMap | Estado | Evidencia / brecha |
+|---|---|---|
+| Hilos y código de 12 colores | ✅ | `ftth_cable_fibras`, paleta EIA-598-A |
+| Empalmes y extremos | ✅ | `ftth_fibra_extremos`, `ftth_empalmes` |
+| División y sangrado de cables | ✅ | `/cables/{id}/dividir`, `/sangrar` |
+| Trazabilidad de cadena y continuidad | ✅ | `trazabilidad_optica.py`, `/continuidad-hilo` |
+| Cálculo de energía y umbrales dBm | ✅ | `reglas.py`, DTO de diagrama |
+| Linterna / flujo de luz | ✅ | `ftth-luz-global.js`, `/api/traza-luz` |
+| Reservas y holguras de cable | 🟡 | Campos `reserva_A_m`/`reserva_B_m`; falta UI/validación completa |
+| Validación de red | ✅ | `/api/proyectos/{id}/validacion-red` (falta exponerla mejor en UI) |
+
+### 3.3 Clientes y comercial
+
+| Función OZMap | Estado | Evidencia / brecha |
+|---|---|---|
+| Registro de clientes y búsqueda | ✅ | `clientes.py` + `ClientesIsland` |
+| Contratos / servicios | ✅ | `ftth_contratos` |
+| ONT/ONU | ✅ | `ftth_onts` |
+| Puertos CTO: asignar, reservar, liberar | ✅ | `ftth_cliente_puertos` |
+| Viabilidad por cercanía | ✅ | `/api/clientes/viabilidad` |
+| Capa de clientes en el mapa | ✅ | `ftth-clientes-layer` |
+| Historial del cliente | ✅ | Auditoría real |
+| Asignación de puerto haciendo clic en el mapa | 🟡 | Hoy se hace desde la ficha |
+| Reserva temporal con expiración | ❌ | No existe |
+| Reporte de ocupación por CTO/zona | ❌ | Depende de Fase B |
+
+### 3.4 Operación y empresa
+
+| Función OZMap | Estado | Evidencia / brecha |
+|---|---|---|
+| Login, roles y auditoría | ✅ | `auth.py`, `auditoria` |
+| Órdenes de trabajo / OS | ❌ | Fase 4 no ejecutada |
+| Cuadrillas, agenda, prioridad y SLA | ❌ | No existe |
+| Evidencias/fotos, checklist y firma | ❌ | `/fotos` devuelve vacío |
+| PWA / modo offline | ❌ | No existe |
+| Reportes y dashboards avanzados | 🟡 | Solo conteos básicos; rama WIP |
+| Exportación PDF/Excel/KMZ y programada | ❌ | Hoy GeoJSON/KML/CSV manual |
+| Importación con mapeo y persistencia | ❌ | Solo convierte a GeoJSON |
+| Integración OLT/ONT y alarmas | ❌ | Inventario manual únicamente |
+| Aprovisionamiento y baja automática | ❌ | No existe |
+| Multiempresa (`tenant`) | 🟡 | Columnas preparadas, sin filtrado |
+| Permisos por proyecto/entidad | ❌ | Roles globales solamente |
+| API pública, webhooks, ERP/CRM | ❌ | No existe |
+| Backups y restauración desde UI | ❌ | Botones falsos retirados |
+
+### 3.5 Calidad de la UI
+
+| Aspecto | Estado | Brecha |
+|---|---|---|
+| Islas React + shadcn/ui | ✅ | 16 islas operativas |
+| Cero UI nueva con `innerHTML` | 🟡 | Regla vigente; host legacy aún contiene `onclick` |
+| Tokens de diseño y CSS único | 🟡 | 12 CSS legacy conviviendo con Tailwind |
+| Un solo motor por pantalla | 🟡 | Armario nativo + fallback iframe; caja/manga legacy |
+| Undo/redo | ❌ | Persistencia transaccional, sin deshacer |
+| Accesibilidad y teclado | 🟡 | Parcial en islas; legacy sin revisar |
+
+---
+
+## 4. Brechas priorizadas
+
+### P0 — Bloquean la paridad funcional
+1. **Operaciones de campo (OS, cuadrillas, agenda, SLA, evidencias, offline).**
+2. **Reportes reales (ocupación, capacidad, cobertura, salud, PDF/Excel).**
+3. **Importación real con mapeo, vista previa y persistencia.**
+4. **Integración OLT/ONT (inventario, alarmas, aprovisionamiento).**
+
+### P1 — Necesarias para operar en serio
+5. Fotos/evidencias con almacenamiento y permisos.
+6. Multiempresa y permisos por proyecto.
+7. PostGIS/PostgreSQL, tiles y paginación.
+8. API pública/webhooks e integraciones.
+
+### P2 — Deuda técnica y acabado
+9. Retirar el fallback iframe y motores duplicados.
+10. Consolidar CSS/tokens y migrar el host legacy.
+11. Undo/redo y versiones restaurables.
+12. Backups reales y restauración.
+
+---
+
+## 5. Fases de ejecución
+
+### Fase A — Cerrar la depuración y tener la verdad
+
+**Objetivo:** dejar `main` estable y una auditoría funcional verificable.
+
+Tareas:
+- [ ] Fusionar/limpiar `depuracion` → `main`.
+- [ ] Terminar la prueba de conexión del armario desde la UI (no solo API).
+- [ ] Confirmar que un clic coloca un solo objeto y que el borrado baja el conteo.
+- [ ] Decidir el destino del fallback iframe del armario.
+- [ ] Auditoría en vivo con Playwright: mapa, postes, caja, manga, armario,
+      cable, clientes, exportación e importación. Capturas por módulo.
+- [ ] Convertir esta matriz en un checklist con PASS/FAIL y evidencia.
+- [ ] Documentar qué motor está activo por categoría.
+
+**Aceptación:** 640+ tests verdes, build OK, smoke de motores OK y matriz con
+evidencia real (no supuestos).
+
+### Fase B — Reportes e importación (Fase 5)
+
+**Objetivo:** que los datos sirvan para decidir y que se pueda entrar/salir del
+sistema sin trabajo manual.
+
+Tareas:
+- [ ] Retomar `wip-fase5-reportes` y fusionarla de forma controlada.
+- [ ] Reportes: ocupación por CTO, capacidad, cobertura, salud de red.
+- [ ] Exportación PDF/Excel/KMZ y reportes programados.
+- [ ] Importación real: mapeo de columnas, vista previa, deduplicación,
+      validación y persistencia en el inventario.
+- [ ] Exponer `validacion-red` en la UI.
+- [ ] Dashboard con KPIs reales (no solo conteos).
+
+**Aceptación:** un reporte de ocupación coincide con la BD; un KML/CSV importado
+aparece en el mapa y se puede editar; “Exportar red” sigue exportando datos reales.
+
+### Fase C — Operaciones de campo (Fase 4)
+
+**Objetivo:** cubrir la brecha funcional más grande frente a OZMap.
+
+Tareas:
+- [ ] Modelo de órdenes de trabajo: tipo, estado, prioridad, SLA y fechas.
+- [ ] Cuadrillas, asignación y agenda.
+- [ ] Evidencias: fotos, checklist y firma.
+- [ ] PWA con modo offline y sincronización al recuperar señal.
+- [ ] Tablero de cumplimiento y vencimientos.
+- [ ] Permisos por rol para crear/asignar/ejecutar/cerrar.
+
+**Aceptación:** una OS se crea, se asigna, se ejecuta desde el móvil, guarda
+evidencias y queda auditada; funciona sin conexión y sincroniza al volver.
+
+### Fase D — Integración OLT/ONT (Fase 6)
+
+**Objetivo:** que el inventario real de la OLT coincida con el mapa.
+
+Tareas:
+- [ ] Interfaz de adaptador por fabricante.
+- [ ] Primer adaptador real (Huawei, ZTE o Fiberhome, según el equipo disponible).
+- [ ] Inventario de ONU/ONT, estado, potencia y alarmas.
+- [ ] Aprovisionamiento y baja.
+- [ ] Sincronización documentada vs. real y resolución de conflictos.
+
+**Aceptación:** una OLT de laboratorio sincroniza puertos y ONUs sin
+intervención manual y las alarmas aparecen en el elemento correcto.
+
+### Fase E — Escala y empresa
+
+**Objetivo:** que aguante varios proyectos y varias empresas.
+
+Tareas:
+- [ ] Migrar a PostgreSQL/PostGIS con índices espaciales.
+- [ ] Tiles vectoriales y paginación en listados grandes.
+- [ ] Multiempresa real y permisos por proyecto/entidad.
+- [ ] API pública documentada, webhooks e integraciones.
+- [ ] Backups reales y restauración.
+
+**Aceptación:** un proyecto con miles de elementos carga con fluidez; un usuario
+solo ve y modifica lo que le corresponde; un backup se restaura sin pérdida.
+
+### Fase F — Limpieza visual y técnica definitiva
+
+**Objetivo:** una sola implementación por pantalla, sin código muerto.
+
+Tareas:
+- [ ] Migrar el host legacy a islas y tokens de diseño.
+- [ ] Eliminar `pop_gestor_v25.html`, el puente y motores duplicados.
+- [ ] Eliminar CSS/JS muerto y `onclick` del HTML.
+- [ ] Regla permanente: cero UI nueva con `innerHTML`.
+- [ ] Documentar la arquitectura final.
+
+**Aceptación:** una sola implementación por pantalla, sin fallback iframe, con
+comparación visual y pruebas aprobadas.
+
+---
+
+## 6. Orden recomendado
+
+```text
+Fase A  →  Fase B  →  Fase C  →  Fase D  →  Fase E  →  Fase F
+(verdad)   (datos)    (campo)    (OLT)      (escala)   (limpieza)
+```
+
+Motivo: primero saber con certeza qué funciona; luego cerrar el ciclo de datos
+(reportes/importación); después la operación de campo, que es la brecha más
+grande; al final integraciones, escala y limpieza.
+
+---
+
+## 7. Definition of Done (por fase)
+
+Una fase se considera terminada solo si cumple **todo**:
+
+1. `python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario"` en verde.
+2. `cd ui && npm.cmd run build` sin errores.
+3. Smoke de motores OK sobre copia de BD.
+4. Capturas antes/después de las pantallas tocadas.
+5. Checklist manual del módulo aprobado.
+6. No se rompió `sasa` ni los diagramas de armario/caja/manga.
+7. La regla de negocio vive en el backend y tiene test.
+8. No se agregó UI con `innerHTML` ni un motor nuevo duplicado.
+9. Documentación actualizada (`docs/PLAN_OZMAP.md` y plan de fase).
+
+---
+
+## 8. Qué NO hacer
+
+- No borrar `pop_gestor_v25.html` ni los motores congelados sin paridad probada.
+- No reescribir la UI de golpe.
+- No duplicar reglas de puertos/energía en el frontend.
+- No tocar la BD real sin respaldo y orden explícita.
+- No seguir agregando botones sin backend real.
+- No confundir “paridad con el v25” con “paridad con OZMap”.
+
+---
+
+## 9. Próximo paso inmediato
+
+Ejecutar la **Fase A**: auditoría en vivo con Playwright y checklist PASS/FAIL.
+Con esa evidencia se ajustan las estimaciones de las fases B–F y se decide qué
+módulo legacy se puede retirar primero.
