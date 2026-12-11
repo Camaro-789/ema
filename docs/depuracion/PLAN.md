@@ -280,3 +280,11 @@ iframe dentro de ftth-pop-papel.js, a retirar en Fase F.
 - Ocultado el modal legacy de tipos (#ftth-tipos-modal) para evitar la pantalla negra.
 - Sustituido el onclick inline del flyout por un listener delegado en islands-entry.
 - Verificado con clics reales en docs/depuracion/tipos_css/delegado/.
+
+### Catalogo hibrido OLT/ODF (2026-12-11)
+
+- La isla de Tipos recupera el selector de modelo preconfigurado.
+- OLT: modo compacto (PON por puerto) y modular (editor de slots); presets
+  Huawei, ZTE, V-SOL, HSGQ, C-Data y ZTE C600.
+- ODF: presets 12/24/36/48/72/96/144 y conector SC/APC, SC/UPC, LC/APC, LC/UPC.
+- Verificado en vivo: docs/depuracion/presets_olt_odf/.

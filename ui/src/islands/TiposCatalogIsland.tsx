@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react"
+import React, { useState, useEffect, useCallback, useMemo } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -201,6 +201,19 @@ export const FTTH_CATEGORIAS: CategoryDef[] = [
       { key: "bandejas", label: "Bandejas", type: "number", defaultValue: 2 },
       { key: "puertos_bandeja", label: "Puertos / Bandeja", type: "number", defaultValue: 12 },
       { key: "tamano", label: "Tamaño (U)", type: "number", defaultValue: 1 },
+      {
+        key: "conector",
+        label: "Conector",
+        type: "select",
+        defaultValue: "SC/APC",
+        options: [
+          { value: "SC/APC", label: "SC/APC" },
+          { value: "SC/UPC", label: "SC/UPC" },
+          { value: "LC/APC", label: "LC/APC" },
+          { value: "LC/UPC", label: "LC/UPC" },
+        ],
+      },
+      { key: "caras", label: "Caras", type: "number", defaultValue: 2 },
     ],
     summaryCols: [
       { key: "bandejas", label: "Bandejas" },
@@ -214,19 +227,34 @@ export const FTTH_CATEGORIAS: CategoryDef[] = [
     icon: "assets/icons/olt.svg",
     defaultColor: "#14b8a6",
     fields: [
+      { key: "marca", label: "Marca", type: "text", placeholder: "Ej: Huawei / ZTE / C-Data" },
+      { key: "modelo", label: "Modelo", type: "text", placeholder: "Ej: MA5800-X7 / C600" },
+      {
+        key: "tecnologia",
+        label: "Tecnología",
+        type: "select",
+        defaultValue: "GPON",
+        options: [
+          { value: "GPON", label: "GPON" },
+          { value: "EPON", label: "EPON" },
+          { value: "XGS-PON", label: "XGS-PON" },
+          { value: "Combo", label: "Combo GPON/XGS-PON" },
+        ],
+      },
       {
         key: "formato",
         label: "Chasis",
         type: "select",
         defaultValue: "compacto",
         options: [
-          { value: "compacto", label: "Compacto (1U / 2U)" },
-          { value: "modular", label: "Modular (Slots)" },
+          { value: "compacto", label: "Compacto (PON por puerto)" },
+          { value: "modular", label: "Modular (Slots / tarjetas)" },
         ],
       },
-      { key: "puertos", label: "Puertos PON", type: "number", defaultValue: 16 },
+      { key: "puertos", label: "Puertos PON (compacto)", type: "number", defaultValue: 16 },
       { key: "potencia_tx", label: "Potencia TX (dBm)", type: "number", defaultValue: 5 },
-      { key: "modelo", label: "Marca / Modelo", type: "text", placeholder: "Ej: Huawei MA5800 / ZTE C320" },
+      { key: "maxClientes", label: "Máx. clientes / ONUs", type: "number", defaultValue: 128 },
+      { key: "tamano", label: "Tamaño (U)", type: "number", defaultValue: 1 },
     ],
     summaryCols: [
       { key: "formato", label: "Chasis" },
@@ -386,10 +414,21 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
   const [colorMapa, setColorMapa] = useState("#0284c7")
   const [observaciones, setObservaciones] = useState("")
   const [propsForm, setPropsForm] = useState<Record<string, any>>({})
+  const [presetId, setPresetId] = useState("custom")
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null)
 
   const catDef = FTTH_CATEGORIAS.find((c) => c.id === activeCat) || FTTH_CATEGORIAS[0]
+
+  const presetsDisponibles = useMemo(() => {
+    if (typeof window === "undefined") return [] as any[]
+    const t = (window as any).FTTHTipos
+    const lista = activeCat === "olt" ? t?.PRESETS_OLT : activeCat === "odf" ? t?.PRESETS_ODF : null
+    return Array.isArray(lista) ? lista : []
+  }, [activeCat])
+
+  const slots = Array.isArray(propsForm.slots_detalle) ? propsForm.slots_detalle : []
+  const totalPon = slots.reduce((total: number, s: any) => total + (Number(s.puertos) || 0), 0)
 
   const flash = (type: "ok" | "err", msg: string) => {
     setFeedback({ type, msg })
@@ -427,10 +466,21 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
     setNombreId("")
     setColorMapa(catDef.defaultColor)
     setObservaciones("")
+    setPresetId("custom")
     const defaults: Record<string, any> = {}
     catDef.fields.forEach((f) => {
       if (f.defaultValue !== undefined) defaults[f.key] = f.defaultValue
     })
+    if (activeCat === "olt") {
+      const pon = Number(defaults.puertos) || 16
+      defaults.slots_detalle = [{ slot: 1, tarjeta: `GPON ${pon}P`, puertos: pon, indice: 1, potencia: Number(defaults.potencia_tx) || 6 }]
+      defaults.puertos_pon = pon
+      defaults.potencia = Number(defaults.potencia_tx) || 6
+      defaults.numSlots = 1
+    }
+    if (activeCat === "odf") {
+      defaults.puertos = (Number(defaults.bandejas) || 2) * (Number(defaults.puertos_bandeja) || 12)
+    }
     setPropsForm(defaults)
     setFormOpen(true)
   }
@@ -440,8 +490,67 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
     setNombreId(item.nombre_id)
     setColorMapa(item.color_mapa || catDef.defaultColor)
     setObservaciones(item.observaciones || "")
+    setPresetId(item.propiedades?.preset_olt || item.propiedades?.preset_odf || "custom")
     setPropsForm({ ...(item.propiedades || {}) })
     setFormOpen(true)
+  }
+
+  const aplicarPreset = (id: string) => {
+    setPresetId(id)
+    const preset = presetsDisponibles.find((p) => p.id === id)
+    const defaults: Record<string, any> = {}
+    catDef.fields.forEach((f) => {
+      if (f.defaultValue !== undefined) defaults[f.key] = f.defaultValue
+    })
+    if (!preset || id === "custom") {
+      if (activeCat === "olt") {
+        const pon = Number(defaults.puertos) || 16
+        defaults.slots_detalle = [{ slot: 1, tarjeta: `GPON ${pon}P`, puertos: pon, indice: 1, potencia: Number(defaults.potencia_tx) || 6 }]
+        defaults.puertos_pon = pon
+        defaults.potencia = Number(defaults.potencia_tx) || 6
+      }
+      if (activeCat === "odf") {
+        defaults.puertos = (Number(defaults.bandejas) || 2) * (Number(defaults.puertos_bandeja) || 12)
+      }
+      setPropsForm(defaults)
+      setNombreId("")
+      setObservaciones("")
+      setColorMapa(catDef.defaultColor)
+      return
+    }
+
+    const props: Record<string, any> = {}
+    Object.entries(preset).forEach(([k, v]) => {
+      if (!["id", "nombre", "descripcion"].includes(k)) props[k] = v
+    })
+    if (activeCat === "olt") {
+      const crudos = Array.isArray(props.slots_detalle) ? props.slots_detalle : []
+      const norm = crudos.map((s: any, i: number) => ({
+        ...s,
+        slot: i + 1,
+        puertos: Number(s.puertos) || 0,
+        potencia: Number(s.potencia) || 0,
+      }))
+      const total = norm.reduce((t: number, s: any) => t + s.puertos, 0) || Number(props.puertos_pon) || Number(props.puertos) || 8
+      props.slots_detalle = norm.length ? norm : [{ slot: 1, tarjeta: `GPON ${total}P`, puertos: total, indice: 1, potencia: Number(props.potencia) || 6 }]
+      props.puertos_pon = total
+      props.puertos = total
+      props.potencia_tx = props.potencia_tx ?? props.potencia ?? 5
+      props.formato = props.formato || (props.slots_detalle.length > 1 ? "modular" : "compacto")
+      props.preset_olt = id
+    }
+    if (activeCat === "odf") {
+      const bandejas = Number(props.bandejas) || 2
+      const por = Number(props.puertos_bandeja) || 12
+      props.puertos = bandejas * por
+      props.conector = props.conector || "SC/APC"
+      props.caras = props.caras ?? 2
+      props.preset_odf = id
+    }
+    setPropsForm(props)
+    setNombreId(preset.codigo || preset.nombre)
+    setObservaciones(preset.descripcion || "")
+    setColorMapa(preset.colorImp || catDef.defaultColor)
   }
 
   const handlePropChange = (key: string, value: any) => {
@@ -458,7 +567,65 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
         next.fibras = 2
       }
     }
+    // OLT: compacto (PON por puerto) vs modular (tarjetas/slots).
+    if (activeCat === "olt") {
+      if (key === "formato") {
+        if (value === "modular") {
+          const actuales = Array.isArray(next.slots_detalle) && next.slots_detalle.length > 1
+            ? next.slots_detalle
+            : [
+                { slot: 1, tarjeta: "GPON 16P", puertos: 16, indice: 1, potencia: 6 },
+                { slot: 2, tarjeta: "GPON 16P", puertos: 16, indice: 1, potencia: 6 },
+              ]
+          next.slots_detalle = actuales.map((s: any, i: number) => ({ ...s, slot: i + 1, puertos: Number(s.puertos) || 0 }))
+          next.puertos_pon = next.slots_detalle.reduce((t: number, s: any) => t + s.puertos, 0)
+          next.puertos = next.puertos_pon
+        } else {
+          const total = Number(next.puertos) || Number(next.puertos_pon) || 16
+          next.slots_detalle = [{ slot: 1, tarjeta: `GPON ${total}P`, puertos: total, indice: 1, potencia: Number(next.potencia_tx) || 6 }]
+          next.puertos_pon = total
+          next.puertos = total
+        }
+      }
+      if (key === "puertos" && next.formato !== "modular") {
+        const total = Number(value) || 0
+        next.puertos_pon = total
+        next.slots_detalle = [{ slot: 1, tarjeta: `GPON ${total}P`, puertos: total, indice: 1, potencia: Number(next.potencia_tx) || 6 }]
+      }
+      if (key === "potencia_tx") next.potencia = Number(value) || 0
+    }
+    // ODF: el total siempre es bandejas × puertos por bandeja.
+    if (activeCat === "odf" && (key === "bandejas" || key === "puertos_bandeja")) {
+      const bandejas = Number(key === "bandejas" ? value : next.bandejas) || 1
+      const por = Number(key === "puertos_bandeja" ? value : next.puertos_bandeja) || 12
+      next.puertos = bandejas * por
+    }
     setPropsForm(next)
+  }
+
+  const actualizarSlot = (index: number, campo: string, valor: any) => {
+    const lista = [...(propsForm.slots_detalle || [])]
+    lista[index] = {
+      ...lista[index],
+      [campo]: campo === "puertos" || campo === "potencia" ? Number(valor) || 0 : valor,
+    }
+    const total = lista.reduce((t: number, s: any) => t + (Number(s.puertos) || 0), 0)
+    setPropsForm({ ...propsForm, slots_detalle: lista, puertos_pon: total, puertos: total })
+  }
+
+  const agregarSlot = () => {
+    const lista = [...(propsForm.slots_detalle || [])]
+    lista.push({ slot: lista.length + 1, tarjeta: "Vacío", puertos: 0, indice: 1, potencia: 0 })
+    const total = lista.reduce((t: number, s: any) => t + (Number(s.puertos) || 0), 0)
+    setPropsForm({ ...propsForm, slots_detalle: lista, puertos_pon: total, puertos: total })
+  }
+
+  const quitarSlot = (index: number) => {
+    const lista = (propsForm.slots_detalle || [])
+      .filter((_: any, i: number) => i !== index)
+      .map((s: any, i: number) => ({ ...s, slot: i + 1 }))
+    const total = lista.reduce((t: number, s: any) => t + (Number(s.puertos) || 0), 0)
+    setPropsForm({ ...propsForm, slots_detalle: lista, puertos_pon: total, puertos: total })
   }
 
   const handleSave = async (e: React.FormEvent) => {
@@ -474,6 +641,26 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
       })
       if (activeCat === "splitter" && cleanedProps.division) {
         cleanedProps.relacion_division = cleanedProps.division
+      }
+      if (activeCat === "olt") {
+        const lista = Array.isArray(cleanedProps.slots_detalle) ? cleanedProps.slots_detalle : []
+        cleanedProps.slots_detalle = lista.map((s: any, i: number) => ({
+          ...s,
+          slot: i + 1,
+          puertos: Number(s.puertos) || 0,
+          potencia: Number(s.potencia) || 0,
+        }))
+        const total = cleanedProps.slots_detalle.reduce((t: number, s: any) => t + s.puertos, 0)
+        cleanedProps.puertos_pon = total || Number(cleanedProps.puertos) || 0
+        cleanedProps.puertos = cleanedProps.puertos_pon
+        cleanedProps.potencia = Number(cleanedProps.potencia_tx) || cleanedProps.potencia || 0
+      }
+      if (activeCat === "odf") {
+        const bandejas = Number(cleanedProps.bandejas) || 1
+        const por = Number(cleanedProps.puertos_bandeja) || 12
+        cleanedProps.puertos = bandejas * por
+        cleanedProps.conector = cleanedProps.conector || "SC/APC"
+        cleanedProps.caras = Number(cleanedProps.caras) || 2
       }
 
       const payload = {
@@ -620,6 +807,27 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
                   </button>
                 </div>
 
+                {presetsDisponibles.length > 1 && (
+                  <div className="border border-[#cbd5e1] bg-white p-3">
+                    <Label className="block mb-1">Modelo preconfigurado</Label>
+                    <Select value={presetId} onValueChange={aplicarPreset}>
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Elige un modelo o crea manualmente" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {presetsDisponibles.map((p: any) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {p.nombre}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-[#64748b] mt-1">
+                      Autocompleta marca, modelo, slots/bandejas y puertos. Después puedes editar cualquier campo.
+                    </p>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div className="sm:col-span-2">
                     <Label className="block mb-1">
@@ -699,6 +907,63 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
                     />
                   </div>
                 </div>
+
+                {activeCat === "olt" && propsForm.formato === "modular" && (
+                  <div className="border border-[#cbd5e1] bg-white p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-[#09192d]">
+                        Tarjetas / Slots
+                      </span>
+                      <span className="text-[11px] text-[#64748b]">
+                        Total PON: <b className="text-[#09192d]">{totalPon}</b>
+                      </span>
+                    </div>
+                    {slots.map((s: any, i: number) => (
+                      <div key={i} className="grid grid-cols-12 gap-2 items-center">
+                        <span className="col-span-1 text-[10px] font-mono text-[#64748b]">S{i + 1}</span>
+                        <Input
+                          className="col-span-5 h-7 text-xs"
+                          value={s.tarjeta || ""}
+                          placeholder="GPON 16P / GPFD 16P"
+                          onChange={(e) => actualizarSlot(i, "tarjeta", e.target.value)}
+                        />
+                        <Input
+                          type="number"
+                          className="col-span-2 h-7 text-xs"
+                          value={s.puertos ?? 0}
+                          placeholder="PON"
+                          onChange={(e) => actualizarSlot(i, "puertos", e.target.value)}
+                        />
+                        <Input
+                          type="number"
+                          className="col-span-2 h-7 text-xs"
+                          value={s.potencia ?? 0}
+                          placeholder="dBm"
+                          onChange={(e) => actualizarSlot(i, "potencia", e.target.value)}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="col-span-2 h-7 text-[10px] rounded-none text-red-600"
+                          onClick={() => quitarSlot(i)}
+                        >
+                          <Trash2 className="w-3 h-3 mr-1" /> Quitar
+                        </Button>
+                      </div>
+                    ))}
+                    <Button type="button" variant="outline" size="sm" className="h-7 text-[11px] rounded-none" onClick={agregarSlot}>
+                      <Plus className="w-3 h-3 mr-1" /> Añadir slot
+                    </Button>
+                  </div>
+                )}
+
+                {activeCat === "odf" && (
+                  <div className="text-[11px] text-[#64748b]">
+                    Total de puertos: <b className="text-[#09192d]">{Number(propsForm.puertos) || 0}</b>
+                    {" "}({Number(propsForm.bandejas) || 0} bandejas × {Number(propsForm.puertos_bandeja) || 0})
+                  </div>
+                )}
 
                 <div className="flex justify-end gap-2 pt-2 border-t border-[#e3e3e3]">
                   <Button
