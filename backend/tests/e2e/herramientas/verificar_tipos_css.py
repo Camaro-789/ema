@@ -47,8 +47,10 @@ def main() -> int:
         pagina.wait_for_timeout(4000)
         errores.clear()
 
-        pagina.evaluate("() => window.FTTHTipos.abrirTipo('poste')")
-        pagina.wait_for_timeout(1500)
+        pagina.locator("#btn-menu-tipos").click()
+        pagina.wait_for_timeout(400)
+        pagina.locator('.sub-tipo-btn[data-clave="poste"]').click()
+        pagina.wait_for_timeout(1200)
         estado_legacy = pagina.evaluate(
             """() => {
               const m=document.getElementById('ftth-tipos-modal');

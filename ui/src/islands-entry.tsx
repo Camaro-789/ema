@@ -94,6 +94,23 @@ const IslandsHost: React.FC = () => {
   useEffect(() => {
     const syncProject = () => setProjectMeta(getActiveProjectMeta())
 
+    // Delegado: los botones del flyout de Tipos abren la isla. Antes dependían de
+    // un onclick inline que dejó de ser fiable al retirar el modal legacy.
+    const handleSubTipo = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null
+      const btn = target?.closest?.(".sub-tipo-btn") as HTMLElement | null
+      if (!btn) return
+      const categoria = btn.getAttribute("data-clave")
+      if (!categoria) return
+      event.preventDefault()
+      event.stopPropagation()
+      const w = window as any
+      if (w.ShadcnIslands?.openTipos) {
+        w.ShadcnIslands.openTipos(categoria)
+      }
+    }
+    document.addEventListener("click", handleSubTipo, true)
+
     const handleLuzActualizada = (e: any) => {
       if (e?.detail) setTraceData(e.detail)
     }
@@ -326,6 +343,7 @@ const IslandsHost: React.FC = () => {
     }
 
     return () => {
+      document.removeEventListener("click", handleSubTipo, true)
       window.removeEventListener("ftth:luz-actualizada", handleLuzActualizada as EventListener)
       window.removeEventListener("ftth:luz-apagada", handleLuzApagada as EventListener)
       window.removeEventListener("ftth:comunicacion-toggle", handleCommToggle as EventListener)

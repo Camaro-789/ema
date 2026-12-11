@@ -93,3 +93,13 @@ perdió la regla que lo mantenía oculto y podía mostrarse sin estilos al abrir
 La UI activa es la isla `TiposCatalogIsland`, que crea/edita plantillas con
 Tailwind. Verificado: abrir catálogo, abrir "Nuevo Poste" y crear el formulario
 sin que aparezca el modal legacy. Capturas en `docs/depuracion/tipos_css/corregido/`.
+
+## Segunda corrección: el clic no abría nada
+
+Tras ocultar el modal legacy, el botón del flyout usaba `onclick="FTTHTipos.abrirTipo(...)"`
+y dejó de ser fiable. Se sustituyó por un listener delegado en
+`ui/src/islands-entry.tsx` que abre `ShadcnIslands.openTipos(categoria)` al pulsar
+`.sub-tipo-btn`. Los 12 `onclick` inline de `frontend/index.html` fueron retirados.
+
+Verificado con clics reales: rail "Tipos de Objetos" -> categoría Poste -> isla
+visible y formulario de creación funcionando. Capturas en `docs/depuracion/tipos_css/delegado/`.

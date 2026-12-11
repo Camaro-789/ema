@@ -274,3 +274,9 @@ iframe dentro de ftth-pop-papel.js, a retirar en Fase F.
   el archivo queda UTF-8 limpio, sin bytes NUL.
 - CSS acumulado: 309,532 -> 244,214 bytes (-21.1%).
 - Evidencia: docs/depuracion/tipos_css/RESULTADO.md
+
+### Correccion adicional (2026-12-11)
+
+- Ocultado el modal legacy de tipos (#ftth-tipos-modal) para evitar la pantalla negra.
+- Sustituido el onclick inline del flyout por un listener delegado en islands-entry.
+- Verificado con clics reales en docs/depuracion/tipos_css/delegado/.
