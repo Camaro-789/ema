@@ -163,13 +163,13 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ falta.
 | Función OZMap | Estado | Evidencia / brecha |
 |---|---|---|
 | Login, roles y auditoría | ✅ | `auth.py`, `auditoria` |
-| Órdenes de trabajo / OS | ❌ | Fase 4 no ejecutada |
-| Cuadrillas, agenda, prioridad y SLA | ❌ | No existe |
-| Evidencias/fotos, checklist y firma | ❌ | `/fotos` devuelve vacío |
+| Órdenes de trabajo / OS | ✅ | CRUD, estados, SLA, checklist y evidencias |
+| Cuadrillas, agenda, prioridad y SLA | 🟡 | Cuadrillas, prioridad y SLA; falta agenda/calendario visual |
+| Evidencias/fotos, checklist y firma | 🟡 | Fotos de orden y checklist; falta firma y fotos de elementos |
 | PWA / modo offline | ❌ | No existe |
-| Reportes y dashboards avanzados | 🟡 | Solo conteos básicos; rama WIP |
-| Exportación PDF/Excel/KMZ y programada | ❌ | Hoy GeoJSON/KML/CSV manual |
-| Importación con mapeo y persistencia | 🟡 | Persiste puntos/líneas con deduplicación; falta mapeo manual de columnas |
+| Reportes y dashboards avanzados | ✅ | Reportes, Excel/CSV/PDF y KPIs en Dashboard |
+| Exportación PDF/Excel/KMZ y programada | 🟡 | PDF, Excel, CSV, KML y programados; falta KMZ |
+| Importación con mapeo y persistencia | ✅ | Persistencia, mapeo CSV y deduplicación |
 | Integración OLT/ONT y alarmas | ❌ | Inventario manual únicamente |
 | Aprovisionamiento y baja automática | ❌ | No existe |
 | Multiempresa (`tenant`) | 🟡 | Columnas preparadas, sin filtrado |
@@ -244,37 +244,40 @@ sistema sin trabajo manual.
 Tareas:
 - [x] Retomar `wip-fase5-reportes` y fusionarla de forma controlada.
 - [x] Reportes: ocupación por CTO, capacidad, cobertura, salud de red.
-- [x] Exportación GeoJSON/KML/CSV y PDF por impresión del navegador.
-- [ ] Reportes programados y Excel nativo.
+- [x] Exportación GeoJSON/KML/CSV, Excel (XLSX) y PDF por impresión.
+- [x] Reportes programados (diaria/semanal/mensual) y Excel nativo.
 - [x] Importación persistente: vista previa, validación de tipo/geometría,
       deduplicación por coordenada/nombre y guardado real en el inventario.
-- [ ] Mapeo manual de columnas para CSV (hoy se toman `name`/`nombre` y las
-      propiedades escalares del archivo).
+- [x] Mapeo manual de columnas para CSV (latitud, longitud y nombre).
 - [x] Exponer la validación de red en la UI (pestaña “Salud de red”).
-- [ ] Dashboard con KPIs reales (hoy el Dashboard sigue siendo conteos básicos).
+- [x] Dashboard con KPIs reales (puertos, clientes, fibra y salud).
 
 **Aceptación:** un reporte de ocupación coincide con la BD; un KML/CSV importado
 aparece en el mapa y se puede editar; “Exportar red” sigue exportando datos reales.
 
-**Avance 2026-12-10:** reportes integrados y verificados en vivo
-(`docs/depuracion/reportes_faseB/`). Importación persistente implementada y
-verificada en vivo (`docs/depuracion/importacion_red/`). Falta mapeo avanzado de
-columnas, reportes programados/Excel y KPIs del Dashboard.
+**Avance 2026-12-10:** Fase B cerrada: reportes, Excel, CSV, programados,
+mapeo CSV y KPIs verificados en vivo (`docs/depuracion/reportes_faseB/`,
+`docs/depuracion/importacion_red/`).
 
 ### Fase C — Operaciones de campo (Fase 4)
 
 **Objetivo:** cubrir la brecha funcional más grande frente a OZMap.
 
 Tareas:
-- [ ] Modelo de órdenes de trabajo: tipo, estado, prioridad, SLA y fechas.
-- [ ] Cuadrillas, asignación y agenda.
-- [ ] Evidencias: fotos, checklist y firma.
+- [x] Modelo de órdenes de trabajo: tipo, estado, prioridad, SLA y fechas.
+- [x] Cuadrillas, asignación, prioridad y SLA (falta agenda visual).
+- [x] Evidencias: fotos y checklist (falta firma).
 - [ ] PWA con modo offline y sincronización al recuperar señal.
-- [ ] Tablero de cumplimiento y vencimientos.
-- [ ] Permisos por rol para crear/asignar/ejecutar/cerrar.
+- [x] Tablero de cumplimiento y vencimientos.
+- [ ] Permisos por rol (hoy `require_user`; falta granularidad).
 
 **Aceptación:** una OS se crea, se asigna, se ejecuta desde el móvil, guarda
 evidencias y queda auditada; funciona sin conexión y sincroniza al volver.
+
+**Avance 2026-12-10:** núcleo de Fase C implementado y verificado en vivo
+(`docs/depuracion/operaciones_faseC/`): órdenes, cuadrillas, estados, SLA,
+checklist, evidencias y tablero de cumplimiento. Pendiente: agenda visual,
+firma digital y PWA offline.
 
 ### Fase D — Integración OLT/ONT (Fase 6)
 

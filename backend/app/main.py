@@ -58,6 +58,7 @@ import app.models.ftth_logica as _ftth_logica  # noqa: F401 — registra la capa
 import app.models.auth as _auth_models  # noqa: F401 — registra usuarios/auditoría
 import app.models.crm as _crm_models  # noqa: F401 — registra clientes/contratos/ONT
 import app.models.reportes as _reportes_models  # noqa: F401 — reportes programados
+import app.models.operaciones as _operaciones_models  # noqa: F401 — cuadrillas/órdenes
 from app.api import maps, formats
 from app.api import ftth_tipos, ftth_elementos, ftth_carpetas
 from app.api import ftth_logica, ftth_etiquetas, ftth_colores
@@ -66,6 +67,7 @@ from app.api import auth as auth_api
 from app.api import auditoria as auditoria_api
 from app.api import clientes as clientes_api
 from app.api import reportes as reportes_api
+from app.api import operaciones as operaciones_api
 from app.api import exports as exports_api
 from app.auth import advertencia_secreto, asegurar_admin, require_user
 from app.domain.errores import ErrorDominio
@@ -108,6 +110,7 @@ app.include_router(auth_api.router)
 app.include_router(auditoria_api.router, dependencies=_PROTEGIDO)
 app.include_router(clientes_api.router, dependencies=_PROTEGIDO)
 app.include_router(reportes_api.router, dependencies=_PROTEGIDO)
+app.include_router(operaciones_api.router, dependencies=_PROTEGIDO)
 app.include_router(exports_api.router, dependencies=_PROTEGIDO)
 app.include_router(maps.router, prefix="/api/v1/maps", tags=["maps"], dependencies=_PROTEGIDO)
 app.include_router(formats.router, prefix="/api/v1/formats", tags=["formats"], dependencies=_PROTEGIDO)

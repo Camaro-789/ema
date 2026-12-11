@@ -184,3 +184,19 @@ iframe dentro de ftth-pop-papel.js, a retirar en Fase F.
   Capturas en docs/depuracion/importacion_red/.
 - Contrato OpenAPI: 89 -> 90 rutas.
 - Pendiente: mapeo manual de columnas, reportes programados/Excel y KPIs.
+
+### Fase B cerrada (2026-12-10)
+
+- Reportes: Excel XLSX, programados (diaria/semanal/mensual) y KPIs en Dashboard.
+- Importacion: mapeo manual de columnas CSV (lat/lon/nombre), deduplicacion y persistencia.
+- Verificado: backend tests + build + capturas en docs/depuracion/reportes_faseB/
+  y docs/depuracion/importacion_red/.
+
+### Fase C - nucleo de operaciones de campo (2026-12-10)
+
+- Tablas: ftth_cuadrillas y ftth_ordenes_trabajo (migracion 0009).
+- API /api/operaciones: cuadrillas, ordenes, estados, SLA, checklist y evidencias.
+- UI OperacionesIsland: ordenes, cuadrillas y tablero de cumplimiento.
+- Verificado en vivo: crear cuadrilla, crear orden, checklist, en curso, evidencia
+  y completada. Capturas en docs/depuracion/operaciones_faseC/.
+- Pendiente: agenda/calendario visual, firma digital, PWA offline y permisos finos.
