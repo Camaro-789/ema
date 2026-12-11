@@ -325,6 +325,7 @@ Tareas:
 - [x] `pop_gestor_v25.html`, puente iframe y código muerto retirados.
 - [x] Armario: CSS/JS legacy de propiedades retirados (13.4 KB CSS + 44 KB JS) sin cambio visual.
 - [x] Personalización: CSS/JS legacy retirados (10.7 KB CSS + 742 líneas JS) sin cambio visual.
+- [x] Tipos de Objetos: `tipos-pro.css` retirado (37 KB), toast movido a `style.css` y archivo limpiado de una mezcla UTF-16.
 - [ ] Eliminar el resto de CSS/JS muerto y `onclick` del HTML.
 - [ ] Regla permanente: cero UI nueva con `innerHTML`.
 - [ ] Documentar la arquitectura final.

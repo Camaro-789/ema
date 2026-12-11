@@ -265,3 +265,12 @@ iframe dentro de ftth-pop-papel.js, a retirar en Fase F.
 - PersonalizacionIsland es la unica ruta; smoke y captura antes/despues identicos.
 - CSS acumulado: 309,532 -> 285,434 bytes (-7.8%).
 - Evidencia: docs/depuracion/personalizacion_css/RESULTADO.md
+
+### CSS tipos consolidado + style.css limpio (2026-12-11)
+
+- Retirado frontend/css/tipos-pro.css (37 KB); ftth-tipos.js se conserva por sus helpers.
+- Reglas del toast global movidas a style.css.
+- Detectada y retirada una cola UTF-16 no aplicable en style.css (6,314 bytes);
+  el archivo queda UTF-8 limpio, sin bytes NUL.
+- CSS acumulado: 309,532 -> 244,214 bytes (-21.1%).
+- Evidencia: docs/depuracion/tipos_css/RESULTADO.md
