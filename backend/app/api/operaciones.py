@@ -13,11 +13,17 @@ from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.auth import usuario_actual
+from app.auth import require_roles, usuario_actual
 from app.database import get_db
 from app.models.operaciones import Cuadrilla, OrdenTrabajo
 
 router = APIRouter(prefix="/api/operaciones", tags=["operaciones"])
+
+puede_escribir = require_roles("admin", "ingeniero", "supervisor", "tecnico")
+
+
+def _tenant(usuario) -> int:
+    return int(getattr(usuario, "tenant_id", 1) or 1)
 
 ESTADOS = ("pendiente", "asignada", "en_curso", "completada", "cancelada")
 TRANSICIONES = {
@@ -87,6 +93,7 @@ def _serializar_orden(o: OrdenTrabajo) -> dict:
         "fecha_cierre": o.fecha_cierre.isoformat() if o.fecha_cierre else None,
         "checklist": _lista(o.checklist),
         "evidencias": _lista(o.evidencias),
+        "firma": o.firma,
         "notas": o.notas,
         "creado_por": o.creado_por,
     }
@@ -112,10 +119,11 @@ class CuadrillaUpdate(BaseModel):
 
 
 @router.get("/cuadrillas", summary="Listar cuadrillas del proyecto")
-def listar_cuadrillas(proyecto_id: int, db: Session = Depends(get_db)):
+def listar_cuadrillas(proyecto_id: int, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    tenant_id = _tenant(usuario)
     filas = (
         db.query(Cuadrilla)
-        .filter(Cuadrilla.proyecto_id == proyecto_id)
+        .filter(Cuadrilla.proyecto_id == proyecto_id, Cuadrilla.tenant_id == tenant_id)
         .order_by(Cuadrilla.nombre.asc())
         .all()
     )
@@ -123,11 +131,13 @@ def listar_cuadrillas(proyecto_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/cuadrillas", summary="Crear cuadrilla")
-def crear_cuadrilla(datos: CuadrillaCreate, db: Session = Depends(get_db)):
+def crear_cuadrilla(datos: CuadrillaCreate, db: Session = Depends(get_db), _usuario=Depends(puede_escribir)):
+    tenant_id = _tenant(_usuario)
     nombre = (datos.nombre or "").strip()
     if not nombre:
         raise HTTPException(status_code=400, detail="El nombre de la cuadrilla es obligatorio.")
     c = Cuadrilla(
+        tenant_id=tenant_id,
         proyecto_id=datos.proyecto_id,
         nombre=nombre,
         lider=(datos.lider or "").strip() or None,
@@ -142,7 +152,7 @@ def crear_cuadrilla(datos: CuadrillaCreate, db: Session = Depends(get_db)):
 
 
 @router.patch("/cuadrillas/{cuadrilla_id}", summary="Editar cuadrilla")
-def editar_cuadrilla(cuadrilla_id: int, datos: CuadrillaUpdate, db: Session = Depends(get_db)):
+def editar_cuadrilla(cuadrilla_id: int, datos: CuadrillaUpdate, db: Session = Depends(get_db), _usuario=Depends(puede_escribir)):
     c = db.query(Cuadrilla).filter(Cuadrilla.id == cuadrilla_id).first()
     if not c:
         raise HTTPException(status_code=404)
@@ -162,7 +172,7 @@ def editar_cuadrilla(cuadrilla_id: int, datos: CuadrillaUpdate, db: Session = De
 
 
 @router.delete("/cuadrillas/{cuadrilla_id}", summary="Eliminar cuadrilla")
-def eliminar_cuadrilla(cuadrilla_id: int, db: Session = Depends(get_db)):
+def eliminar_cuadrilla(cuadrilla_id: int, db: Session = Depends(get_db), _usuario=Depends(puede_escribir)):
     c = db.query(Cuadrilla).filter(Cuadrilla.id == cuadrilla_id).first()
     if not c:
         raise HTTPException(status_code=404)
@@ -247,19 +257,27 @@ def listar_ordenes(
     proyecto_id: int,
     estado: Optional[str] = None,
     cuadrilla_id: Optional[int] = None,
+    limite: int = Query(200, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
 ):
-    q = db.query(OrdenTrabajo).filter(OrdenTrabajo.proyecto_id == proyecto_id)
+    tenant_id = _tenant(usuario)
+    q = db.query(OrdenTrabajo).filter(
+        OrdenTrabajo.proyecto_id == proyecto_id,
+        OrdenTrabajo.tenant_id == tenant_id,
+    )
     if estado:
         q = q.filter(OrdenTrabajo.estado == estado)
     if cuadrilla_id:
         q = q.filter(OrdenTrabajo.cuadrilla_id == cuadrilla_id)
-    filas = q.order_by(OrdenTrabajo.fecha_creacion.desc(), OrdenTrabajo.id.desc()).all()
+    filas = q.order_by(OrdenTrabajo.fecha_creacion.desc(), OrdenTrabajo.id.desc()).offset(offset).limit(limite).all()
     return [_serializar_orden(o) for o in filas]
 
 
 @router.post("/ordenes", summary="Crear orden de trabajo")
-def crear_orden(datos: OrdenCreate, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+def crear_orden(datos: OrdenCreate, db: Session = Depends(get_db), usuario=Depends(puede_escribir)):
+    tenant_id = _tenant(usuario)
     titulo = (datos.titulo or "").strip()
     if not titulo:
         raise HTTPException(status_code=400, detail="El título es obligatorio.")
@@ -267,9 +285,10 @@ def crear_orden(datos: OrdenCreate, db: Session = Depends(get_db), usuario=Depen
     if prioridad not in PRIORIDADES:
         raise HTTPException(status_code=400, detail=f"Prioridad inválida. Usa {PRIORIDADES}.")
     if datos.cuadrilla_id:
-        if not db.query(Cuadrilla).filter(Cuadrilla.id == datos.cuadrilla_id).first():
+        if not db.query(Cuadrilla).filter(Cuadrilla.id == datos.cuadrilla_id, Cuadrilla.tenant_id == tenant_id).first():
             raise HTTPException(status_code=400, detail="La cuadrilla no existe.")
     o = OrdenTrabajo(
+        tenant_id=tenant_id,
         proyecto_id=datos.proyecto_id,
         codigo=_siguiente_codigo(db, datos.proyecto_id),
         tipo=(datos.tipo or "instalacion").strip().lower(),
@@ -293,16 +312,22 @@ def crear_orden(datos: OrdenCreate, db: Session = Depends(get_db), usuario=Depen
 
 
 @router.get("/ordenes/{orden_id}", summary="Detalle de una orden")
-def obtener_orden(orden_id: int, db: Session = Depends(get_db)):
-    o = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).first()
+def obtener_orden(orden_id: int, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    o = db.query(OrdenTrabajo).filter(
+        OrdenTrabajo.id == orden_id,
+        OrdenTrabajo.tenant_id == _tenant(usuario),
+    ).first()
     if not o:
         raise HTTPException(status_code=404)
     return _serializar_orden(o)
 
 
 @router.patch("/ordenes/{orden_id}", summary="Editar orden de trabajo")
-def editar_orden(orden_id: int, datos: OrdenUpdate, db: Session = Depends(get_db)):
-    o = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).first()
+def editar_orden(orden_id: int, datos: OrdenUpdate, db: Session = Depends(get_db), _usuario=Depends(puede_escribir)):
+    o = db.query(OrdenTrabajo).filter(
+        OrdenTrabajo.id == orden_id,
+        OrdenTrabajo.tenant_id == _tenant(_usuario),
+    ).first()
     if not o:
         raise HTTPException(status_code=404)
     if o.estado in ("completada", "cancelada"):
@@ -342,8 +367,11 @@ def editar_orden(orden_id: int, datos: OrdenUpdate, db: Session = Depends(get_db
 
 
 @router.post("/ordenes/{orden_id}/estado", summary="Cambiar estado de la orden")
-def cambiar_estado(orden_id: int, datos: EstadoCambio, db: Session = Depends(get_db)):
-    o = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).first()
+def cambiar_estado(orden_id: int, datos: EstadoCambio, db: Session = Depends(get_db), _usuario=Depends(puede_escribir)):
+    o = db.query(OrdenTrabajo).filter(
+        OrdenTrabajo.id == orden_id,
+        OrdenTrabajo.tenant_id == _tenant(_usuario),
+    ).first()
     if not o:
         raise HTTPException(status_code=404)
     nuevo = (datos.estado or "").strip().lower()
@@ -371,8 +399,11 @@ def cambiar_estado(orden_id: int, datos: EstadoCambio, db: Session = Depends(get
 
 
 @router.put("/ordenes/{orden_id}/checklist", summary="Actualizar checklist")
-def actualizar_checklist(orden_id: int, datos: ChecklistCambio, db: Session = Depends(get_db)):
-    o = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).first()
+def actualizar_checklist(orden_id: int, datos: ChecklistCambio, db: Session = Depends(get_db), _usuario=Depends(puede_escribir)):
+    o = db.query(OrdenTrabajo).filter(
+        OrdenTrabajo.id == orden_id,
+        OrdenTrabajo.tenant_id == _tenant(_usuario),
+    ).first()
     if not o:
         raise HTTPException(status_code=404)
     o.checklist = _checklist_normalizada(datos.items)
@@ -381,9 +412,36 @@ def actualizar_checklist(orden_id: int, datos: ChecklistCambio, db: Session = De
     return _serializar_orden(o)
 
 
-@router.delete("/ordenes/{orden_id}", summary="Eliminar orden")
-def eliminar_orden(orden_id: int, db: Session = Depends(get_db)):
+class FirmaCambio(BaseModel):
+    firma: str
+    nombre: Optional[str] = None
+
+
+@router.post("/ordenes/{orden_id}/firma", summary="Guardar firma del cliente")
+def firmar_orden(orden_id: int, datos: FirmaCambio, db: Session = Depends(get_db), _usuario=Depends(puede_escribir)):
     o = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).first()
+    if not o:
+        raise HTTPException(status_code=404)
+    firma = (datos.firma or "").strip()
+    if not firma.startswith("data:image/"):
+        raise HTTPException(status_code=400, detail="La firma debe ser una imagen data URL.")
+    if len(firma) > 3_000_000:
+        raise HTTPException(status_code=400, detail="La firma es demasiado grande.")
+    o.firma = firma
+    if datos.nombre:
+        prefijo = (o.notas or "").strip()
+        o.notas = (prefijo + "\n" if prefijo else "") + f"Firmado por: {datos.nombre.strip()}"
+    db.commit()
+    db.refresh(o)
+    return _serializar_orden(o)
+
+
+@router.delete("/ordenes/{orden_id}", summary="Eliminar orden")
+def eliminar_orden(orden_id: int, db: Session = Depends(get_db), _usuario=Depends(puede_escribir)):
+    o = db.query(OrdenTrabajo).filter(
+        OrdenTrabajo.id == orden_id,
+        OrdenTrabajo.tenant_id == _tenant(_usuario),
+    ).first()
     if not o:
         raise HTTPException(status_code=404)
     db.delete(o)
@@ -404,6 +462,7 @@ async def subir_evidencia(
     orden_id: int,
     archivo: UploadFile = File(...),
     db: Session = Depends(get_db),
+    _usuario=Depends(puede_escribir),
 ):
     o = db.query(OrdenTrabajo).filter(OrdenTrabajo.id == orden_id).first()
     if not o:
@@ -448,8 +507,12 @@ def descargar_evidencia(orden_id: int, archivo: str, db: Session = Depends(get_d
 # ── Resumen / cumplimiento ─────────────────────────────────────────────────
 
 @router.get("/resumen", summary="Resumen de operaciones y SLA")
-def resumen_operaciones(proyecto_id: int, db: Session = Depends(get_db)):
-    ordenes = db.query(OrdenTrabajo).filter(OrdenTrabajo.proyecto_id == proyecto_id).all()
+def resumen_operaciones(proyecto_id: int, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    tenant_id = _tenant(usuario)
+    ordenes = db.query(OrdenTrabajo).filter(
+        OrdenTrabajo.proyecto_id == proyecto_id,
+        OrdenTrabajo.tenant_id == tenant_id,
+    ).all()
     por_estado = {e: 0 for e in ESTADOS}
     por_prioridad = {p: 0 for p in PRIORIDADES}
     vencidas = 0
@@ -460,6 +523,7 @@ def resumen_operaciones(proyecto_id: int, db: Session = Depends(get_db)):
             vencidas += 1
     cuadrillas = db.query(func.count(Cuadrilla.id)).filter(
         Cuadrilla.proyecto_id == proyecto_id,
+        Cuadrilla.tenant_id == tenant_id,
         Cuadrilla.activo.is_(True),
     ).scalar() or 0
     return {

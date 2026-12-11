@@ -82,6 +82,7 @@ interface Orden {
   fecha_cierre: string | null
   checklist: ChecklistItem[]
   evidencias: Evidencia[]
+  firma: string | null
   notas: string | null
 }
 
@@ -124,6 +125,84 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T
 }
 
+const SignaturePad: React.FC<{ onSave: (dataUrl: string) => void }> = ({ onSave }) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const dibujando = useRef(false)
+  const ultimo = useRef<{ x: number; y: number } | null>(null)
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext("2d")
+    if (!ctx) return
+    ctx.fillStyle = "#ffffff"
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.lineWidth = 2
+    ctx.lineCap = "round"
+    ctx.strokeStyle = "#0f172a"
+  }, [])
+
+  const punto = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current!
+    const rect = canvas.getBoundingClientRect()
+    return {
+      x: ((e.clientX - rect.left) * canvas.width) / rect.width,
+      y: ((e.clientY - rect.top) * canvas.height) / rect.height,
+    }
+  }
+
+  const iniciar = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    dibujando.current = true
+    ultimo.current = punto(e)
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+
+  const mover = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!dibujando.current) return
+    const canvas = canvasRef.current
+    const ctx = canvas?.getContext("2d")
+    if (!canvas || !ctx || !ultimo.current) return
+    const p = punto(e)
+    ctx.beginPath()
+    ctx.moveTo(ultimo.current.x, ultimo.current.y)
+    ctx.lineTo(p.x, p.y)
+    ctx.stroke()
+    ultimo.current = p
+  }
+
+  const terminar = () => {
+    dibujando.current = false
+    ultimo.current = null
+  }
+
+  return (
+    <div className="space-y-2">
+      <canvas
+        ref={canvasRef}
+        width={520}
+        height={140}
+        className="w-full border border-[#cbd5e1] bg-white touch-none cursor-crosshair"
+        onPointerDown={iniciar}
+        onPointerMove={mover}
+        onPointerUp={terminar}
+        onPointerLeave={terminar}
+      />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="rounded-none h-7 text-[11px]"
+        onClick={() => {
+          const canvas = canvasRef.current
+          if (canvas) onSave(canvas.toDataURL("image/png"))
+        }}
+      >
+        Guardar firma
+      </Button>
+    </div>
+  )
+}
+
 export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
   open,
   onClose,
@@ -141,6 +220,7 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
   const [crearOpen, setCrearOpen] = useState(false)
   const [guardando, setGuardando] = useState(false)
   const [nuevaCuadrilla, setNuevaCuadrilla] = useState({ nombre: "", lider: "", telefono: "" })
+  const [firmaNombre, setFirmaNombre] = useState("")
   const [nuevaOrden, setNuevaOrden] = useState({
     titulo: "", tipo: "instalacion", prioridad: "media", sla_horas: "24",
     cuadrilla_id: "", descripcion: "", fecha_programada: "", checklistTexto: "",
@@ -174,6 +254,17 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
     () => ordenes.filter((o) => filtroEstado === "todos" || o.estado === filtroEstado),
     [ordenes, filtroEstado]
   )
+
+  const agenda = useMemo(() => {
+    const grupos = new Map<string, Orden[]>()
+    for (const o of ordenes) {
+      const fecha = o.fecha_programada || o.fecha_creacion
+      const clave = fecha ? new Date(fecha).toISOString().slice(0, 10) : "9999-12-31"
+      if (!grupos.has(clave)) grupos.set(clave, [])
+      grupos.get(clave)!.push(o)
+    }
+    return [...grupos.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  }, [ordenes])
 
   const nombreCuadrilla = (id: number | null) =>
     cuadrillas.find((c) => c.id === id)?.nombre || "Sin cuadrilla"
@@ -302,6 +393,21 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
     }
   }
 
+  const guardarFirma = async (orden: Orden, firma: string) => {
+    try {
+      const actualizada = await jsonFetch<Orden>(`/api/operaciones/ordenes/${orden.id}/firma`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ firma, nombre: firmaNombre || null }),
+      })
+      setSeleccionada(actualizada)
+      setFeedback({ type: "ok", msg: "Firma guardada." })
+      await cargar()
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    }
+  }
+
   const eliminarOrden = async (orden: Orden) => {
     try {
       await jsonFetch(`/api/operaciones/ordenes/${orden.id}`, { method: "DELETE" })
@@ -356,6 +462,7 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
             <TabsList className="justify-start rounded-none bg-[#f1f5f9] p-1 border border-[#e2e8f0]">
               <TabsTrigger value="ordenes" className="rounded-none text-xs">Órdenes ({ordenes.length})</TabsTrigger>
               <TabsTrigger value="cuadrillas" className="rounded-none text-xs">Cuadrillas ({cuadrillas.length})</TabsTrigger>
+              <TabsTrigger value="agenda" className="rounded-none text-xs">Agenda</TabsTrigger>
               <TabsTrigger value="resumen" className="rounded-none text-xs">Cumplimiento</TabsTrigger>
             </TabsList>
           </div>
@@ -407,6 +514,30 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
                   <div className="p-6 text-center text-xs text-[#64748b]">No hay órdenes con ese filtro.</div>
                 )}
               </div>
+            </TabsContent>
+
+            <TabsContent value="agenda" className="m-0 space-y-3">
+              {agenda.map(([fecha, items]) => (
+                <div key={fecha} className="border border-[#e2e8f0]">
+                  <div className="px-3 py-2 bg-[#f1f5f9] border-b border-[#e2e8f0] text-[10px] font-bold uppercase tracking-wider text-[#475569]">
+                    {fecha === "9999-12-31" ? "Sin fecha programada" : new Date(fecha + "T12:00:00").toLocaleDateString(undefined, { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}
+                  </div>
+                  <div className="divide-y divide-[#f1f5f9]">
+                    {items.map((o) => (
+                      <div key={o.id} className="p-2.5 flex items-center gap-2">
+                        <span className="font-mono text-[10px] text-[#64748b] w-24">{o.codigo}</span>
+                        <span className="text-xs text-[#0f172a] flex-1">{o.titulo}</span>
+                        <Badge className={`rounded-none text-[9px] border ${ESTADO_CLASE[o.estado] || ""}`}>{o.estado}</Badge>
+                        <span className="text-[10px] text-[#64748b]">{nombreCuadrilla(o.cuadrilla_id)}</span>
+                        <Button variant="outline" size="sm" className="rounded-none h-6 text-[10px]" onClick={() => setSeleccionada(o)}>Abrir</Button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              {agenda.length === 0 && (
+                <div className="p-6 text-center text-xs text-[#64748b]">No hay órdenes en la agenda.</div>
+              )}
             </TabsContent>
 
             <TabsContent value="cuadrillas" className="m-0 space-y-3">
@@ -619,6 +750,28 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
                     ))}
                     {seleccionada.evidencias.length === 0 && <div className="text-xs text-[#64748b]">Sin evidencias.</div>}
                   </div>
+                </div>
+              </div>
+
+              <div className="border border-[#e2e8f0]">
+                <div className="px-3 py-2 bg-[#f1f5f9] border-b text-[10px] font-bold uppercase tracking-wider text-[#475569]">Firma del cliente</div>
+                <div className="p-3 space-y-2">
+                  {seleccionada.firma ? (
+                    <div className="space-y-1">
+                      <img src={seleccionada.firma} alt="Firma" className="max-h-24 border border-[#e2e8f0] bg-white" />
+                      <div className="text-[10px] text-[#166534]">Firma registrada.</div>
+                    </div>
+                  ) : (
+                    <>
+                      <Input
+                        placeholder="Nombre de quien firma"
+                        value={firmaNombre}
+                        onChange={(e) => setFirmaNombre(e.target.value)}
+                        className="h-7 text-xs rounded-none"
+                      />
+                      <SignaturePad onSave={(data) => guardarFirma(seleccionada, data)} />
+                    </>
+                  )}
                 </div>
               </div>
             </div>

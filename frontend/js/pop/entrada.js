@@ -35,7 +35,7 @@ function hookPopPapel() {
     const origAbrir = window.FTTHPopPapel.abrir;
     window.FTTHPopPapel.abrir = function (id, opciones) {
       const cat = String((opciones && opciones.categoria) || '').toLowerCase();
-      if (window.FTTH_FLAGS && window.FTTH_FLAGS.pop_nativo_en_armario && cat === 'armario') {
+      if (cat === 'armario') {
         return abrir(id, opciones);
       }
       return origAbrir.apply(this, arguments);

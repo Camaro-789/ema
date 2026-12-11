@@ -96,3 +96,36 @@ def test_transicion_invalida_sin_cuadrilla():
     res = peticion("POST", f"/api/operaciones/ordenes/{orden['id']}/estado", json={"estado": "en_curso"})
     assert res.status_code == 400
     peticion("DELETE", f"/api/operaciones/ordenes/{orden['id']}")
+
+def test_firma_digital_de_orden():
+    res = peticion("POST", "/api/operaciones/ordenes", json={
+        "proyecto_id": 1, "titulo": "Orden con firma", "prioridad": "media",
+    })
+    orden = res.json()
+    res = peticion("POST", f"/api/operaciones/ordenes/{orden['id']}/firma", json={
+        "firma": "data:image/png;base64,AAAA", "nombre": "Cliente Prueba",
+    })
+    assert res.status_code == 200, res.text
+    assert res.json()["firma"].startswith("data:image/png")
+    assert "Firmado por: Cliente Prueba" in (res.json()["notas"] or "")
+
+    res = peticion("POST", f"/api/operaciones/ordenes/{orden['id']}/firma", json={
+        "firma": "no-es-imagen",
+    })
+    assert res.status_code == 400
+    peticion("DELETE", f"/api/operaciones/ordenes/{orden['id']}")
+
+def test_paginacion_de_ordenes():
+    ids = []
+    for i in range(3):
+        res = peticion("POST", "/api/operaciones/ordenes", json={
+            "proyecto_id": 1, "titulo": f"Paginada {i}", "prioridad": "baja",
+        })
+        ids.append(res.json()["id"])
+    res = peticion("GET", "/api/operaciones/ordenes?proyecto_id=1&limite=2&offset=0")
+    assert res.status_code == 200
+    assert len(res.json()) <= 2
+    res = peticion("GET", "/api/operaciones/ordenes?proyecto_id=1&limite=2&offset=2")
+    assert res.status_code == 200
+    for i in ids:
+        peticion("DELETE", f"/api/operaciones/ordenes/{i}")

@@ -18,6 +18,7 @@ class Cuadrilla(Base):
     __tablename__ = "ftth_cuadrillas"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, nullable=False, default=1, server_default="1", index=True)
     proyecto_id = Column(Integer, nullable=False, index=True)
     nombre = Column(String(120), nullable=False)
     lider = Column(String(120), nullable=True)
@@ -34,6 +35,7 @@ class OrdenTrabajo(Base):
     )
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, nullable=False, default=1, server_default="1", index=True)
     proyecto_id = Column(Integer, nullable=False, index=True)
     codigo = Column(String(40), nullable=False, index=True)
     tipo = Column(String(30), nullable=False, default="instalacion")
@@ -51,5 +53,6 @@ class OrdenTrabajo(Base):
     fecha_cierre = Column(DateTime, nullable=True)
     checklist = Column(Text, nullable=False, default="[]")  # JSON list[{id,texto,hecho}]
     evidencias = Column(Text, nullable=False, default="[]")  # JSON list[{nombre,ruta,subido_en}]
+    firma = Column(Text, nullable=True)  # data URL de la firma del cliente
     notas = Column(Text, nullable=True)
     creado_por = Column(String(120), nullable=True)

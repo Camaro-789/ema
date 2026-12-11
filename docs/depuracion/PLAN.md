@@ -200,3 +200,33 @@ iframe dentro de ftth-pop-papel.js, a retirar en Fase F.
 - Verificado en vivo: crear cuadrilla, crear orden, checklist, en curso, evidencia
   y completada. Capturas en docs/depuracion/operaciones_faseC/.
 - Pendiente: agenda/calendario visual, firma digital, PWA offline y permisos finos.
+
+### Fase C - cierre (2026-12-10)
+
+- Permisos de escritura por rol en operaciones (admin/ingeniero/supervisor/tecnico).
+- Agenda visual por fecha, firma digital en canvas y endpoint de firma.
+- Verificado en vivo: docs/depuracion/operaciones_faseC/.
+- Pendiente: PWA offline.
+
+### Fase D - OLT/ONT (2026-12-10)
+
+- Contrato OltAdapter + adaptador simulado.
+- Tablas ftth_olt_onus y ftth_olt_alarmas (migracion 0011) con tenant_id.
+- API /api/olt: adaptadores, sincronizar, ONUs, alarmas, aprovisionar, reconocer, resumen.
+- UI OltIsland y rail OLT/ONT.
+- Verificado en vivo: docs/depuracion/olt_faseD/.
+- Pendiente: adaptadores reales Huawei/ZTE/Nokia/Fiberhome y baja de ONU.
+
+### Fase E - escala y multiempresa (2026-12-10)
+
+- Paginacion limite/offset en ordenes.
+- tenant_id en operaciones y OLT, con filtrado por usuario.
+- Documento docs/arquitectura/ESCALA_Y_MULTITENANT.md.
+- Pendiente: PostGIS/PostgreSQL, tiles, tenant en todas las tablas y permisos por proyecto.
+
+### Fase F - limpieza (2026-12-10)
+
+- Retiradas funciones muertas del iframe v25 en ftth-pop-papel.js.
+- entrada.js ya no consulta pop_nativo_en_armario.
+- Smoke de motores (armario, caja, manga, cable, diagrama) en verde.
+- Pendiente: consolidar CSS/tokens y eliminar onclick del host legacy.

@@ -128,7 +128,7 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ falta.
 | Catálogo de tipos, colores, etiquetas, plantillas | ✅ | `ftth_tipos`, `ftth_colores`, `ftth_etiquetas` |
 | Ductos con capacidad y ocupación | 🟡 | Se dibujan; falta capacidad/ocupación y obra civil |
 | Planificación de red futura | 🟡 | `estado_implantacion`; falta módulo de demanda/plan |
-| Escala: PostGIS, tiles, paginación | ❌ | SQLite, sin índice espacial |
+| Escala: PostGIS, tiles, paginación | 🟡 | Paginación en operaciones; PostgreSQL/PostGIS pendiente |
 
 ### 3.2 Fibra y óptica
 
@@ -164,15 +164,15 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ falta.
 |---|---|---|
 | Login, roles y auditoría | ✅ | `auth.py`, `auditoria` |
 | Órdenes de trabajo / OS | ✅ | CRUD, estados, SLA, checklist y evidencias |
-| Cuadrillas, agenda, prioridad y SLA | 🟡 | Cuadrillas, prioridad y SLA; falta agenda/calendario visual |
-| Evidencias/fotos, checklist y firma | 🟡 | Fotos de orden y checklist; falta firma y fotos de elementos |
+| Cuadrillas, agenda, prioridad y SLA | ✅ | Cuadrillas, agenda, prioridad y SLA |
+| Evidencias/fotos, checklist y firma | ✅ | Fotos de orden, checklist y firma |
 | PWA / modo offline | ❌ | No existe |
 | Reportes y dashboards avanzados | ✅ | Reportes, Excel/CSV/PDF y KPIs en Dashboard |
 | Exportación PDF/Excel/KMZ y programada | 🟡 | PDF, Excel, CSV, KML y programados; falta KMZ |
 | Importación con mapeo y persistencia | ✅ | Persistencia, mapeo CSV y deduplicación |
-| Integración OLT/ONT y alarmas | ❌ | Inventario manual únicamente |
-| Aprovisionamiento y baja automática | ❌ | No existe |
-| Multiempresa (`tenant`) | 🟡 | Columnas preparadas, sin filtrado |
+| Integración OLT/ONT y alarmas | 🟡 | Adaptador simulado + inventario/alarmas; falta adaptador real |
+| Aprovisionamiento y baja automática | 🟡 | Alta de ONU; falta baja y aprovisionamiento real |
+| Multiempresa (`tenant`) | 🟡 | Tenant en operaciones y OLT; falta el resto de tablas |
 | Permisos por proyecto/entidad | ❌ | Roles globales solamente |
 | API pública, webhooks, ERP/CRM | ❌ | No existe |
 | Backups y restauración desde UI | ❌ | Botones falsos retirados |
@@ -184,7 +184,7 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ falta.
 | Islas React + shadcn/ui | ✅ | 16 islas operativas |
 | Cero UI nueva con `innerHTML` | 🟡 | Regla vigente; host legacy aún contiene `onclick` |
 | Tokens de diseño y CSS único | 🟡 | 12 CSS legacy conviviendo con Tailwind |
-| Un solo motor por pantalla | 🟡 | Armario nativo + fallback iframe; caja/manga legacy |
+| Un solo motor por pantalla | 🟡 | Armario nativo sin iframe; caja/manga legacy |
 | Undo/redo | ❌ | Persistencia transaccional, sin deshacer |
 | Accesibilidad y teclado | 🟡 | Parcial en islas; legacy sin revisar |
 
@@ -265,8 +265,8 @@ mapeo CSV y KPIs verificados en vivo (`docs/depuracion/reportes_faseB/`,
 
 Tareas:
 - [x] Modelo de órdenes de trabajo: tipo, estado, prioridad, SLA y fechas.
-- [x] Cuadrillas, asignación, prioridad y SLA (falta agenda visual).
-- [x] Evidencias: fotos y checklist (falta firma).
+- [x] Cuadrillas, agenda, prioridad y SLA.
+- [x] Evidencias: fotos, checklist y firma digital.
 - [ ] PWA con modo offline y sincronización al recuperar señal.
 - [x] Tablero de cumplimiento y vencimientos.
 - [ ] Permisos por rol (hoy `require_user`; falta granularidad).
@@ -274,33 +274,39 @@ Tareas:
 **Aceptación:** una OS se crea, se asigna, se ejecuta desde el móvil, guarda
 evidencias y queda auditada; funciona sin conexión y sincroniza al volver.
 
-**Avance 2026-12-10:** núcleo de Fase C implementado y verificado en vivo
-(`docs/depuracion/operaciones_faseC/`): órdenes, cuadrillas, estados, SLA,
-checklist, evidencias y tablero de cumplimiento. Pendiente: agenda visual,
-firma digital y PWA offline.
+**Avance 2026-12-10:** agenda, firma digital y roles implementados. PWA
+offline sigue pendiente.
+
+**Avance 2026-12-10:** Fase C casi completa: órdenes, cuadrillas, agenda,
+estados, SLA, checklist, evidencias, firma y tablero de cumplimiento.
+Verificado en `docs/depuracion/operaciones_faseC/`. Pendiente: PWA offline.
 
 ### Fase D — Integración OLT/ONT (Fase 6)
 
 **Objetivo:** que el inventario real de la OLT coincida con el mapa.
 
 Tareas:
-- [ ] Interfaz de adaptador por fabricante.
-- [ ] Primer adaptador real (Huawei, ZTE o Fiberhome, según el equipo disponible).
-- [ ] Inventario de ONU/ONT, estado, potencia y alarmas.
-- [ ] Aprovisionamiento y baja.
+- [x] Interfaz de adaptador por fabricante (`OltAdapter`).
+- [x] Adaptador simulado completo; falta adaptador real (Huawei/ZTE/Nokia/Fiberhome).
+- [x] Inventario de ONU/ONT, estado, potencia y alarmas.
+- [x] Aprovisionamiento (alta) de ONU; falta baja real.
 - [ ] Sincronización documentada vs. real y resolución de conflictos.
 
 **Aceptación:** una OLT de laboratorio sincroniza puertos y ONUs sin
 intervención manual y las alarmas aparecen en el elemento correcto.
+
+**Avance 2026-12-10:** contrato `OltAdapter`, adaptador simulado, inventario
+de ONUs, alarmas y alta de ONU verificados en `docs/depuracion/olt_faseD/`.
+Los adaptadores reales requieren credenciales y equipo.
 
 ### Fase E — Escala y empresa
 
 **Objetivo:** que aguante varios proyectos y varias empresas.
 
 Tareas:
-- [ ] Migrar a PostgreSQL/PostGIS con índices espaciales.
-- [ ] Tiles vectoriales y paginación en listados grandes.
-- [ ] Multiempresa real y permisos por proyecto/entidad.
+- [ ] Migrar a PostgreSQL/PostGIS (requiere infraestructura; ver `docs/arquitectura/ESCALA_Y_MULTITENANT.md`).
+- [x] Paginación en listados grandes (operaciones); tiles vectoriales pendientes.
+- [🟡] Multiempresa parcial: tenant en operaciones y OLT; permisos por proyecto pendientes.
 - [ ] API pública documentada, webhooks e integraciones.
 - [ ] Backups reales y restauración.
 
@@ -313,8 +319,8 @@ solo ve y modifica lo que le corresponde; un backup se restaura sin pérdida.
 
 Tareas:
 - [ ] Migrar el host legacy a islas y tokens de diseño.
-- [ ] Eliminar `pop_gestor_v25.html`, el puente y motores duplicados.
-- [ ] Eliminar CSS/JS muerto y `onclick` del HTML.
+- [x] `pop_gestor_v25.html`, puente iframe y código muerto retirados.
+- [ ] Eliminar CSS/JS muerto y `onclick` del HTML (pendiente).
 - [ ] Regla permanente: cero UI nueva con `innerHTML`.
 - [ ] Documentar la arquitectura final.
 

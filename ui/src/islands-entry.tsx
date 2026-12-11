@@ -8,6 +8,7 @@ import { ClientesIsland } from "@/islands/ClientesIsland"
 import { ReportesIsland } from "@/islands/ReportesIsland"
 import { ImportarRedIsland } from "@/islands/ImportarRedIsland"
 import { OperacionesIsland } from "@/islands/OperacionesIsland"
+import { OltIsland } from "@/islands/OltIsland"
 import { PersonalizacionIsland, type PersTab } from "@/islands/PersonalizacionIsland"
 import { TiposCatalogIsland } from "@/islands/TiposCatalogIsland"
 import { ElementPropertiesIsland } from "@/islands/ElementPropertiesIsland"
@@ -61,6 +62,7 @@ const IslandsHost: React.FC = () => {
   const [reportesOpen, setReportesOpen] = useState(false)
   const [importarOpen, setImportarOpen] = useState(false)
   const [opsOpen, setOpsOpen] = useState(false)
+  const [oltOpen, setOltOpen] = useState(false)
   const [clienteInicialId, setClienteInicialId] = useState<number | null>(null)
 
   const [persOpen, setPersOpen] = useState(false)
@@ -152,6 +154,11 @@ const IslandsHost: React.FC = () => {
         setOpsOpen(true)
       },
       closeOperaciones: () => setOpsOpen(false),
+      openOlt: () => {
+        syncProject()
+        setOltOpen(true)
+      },
+      closeOlt: () => setOltOpen(false),
       openPersonalizacion: (tab: PersTab = "colores") => {
         syncProject()
         setTiposOpen(false)
@@ -240,6 +247,8 @@ const IslandsHost: React.FC = () => {
     win.closeImportarRedModal = apiBridge.closeImportarRed
     win.openOperacionesModal = apiBridge.openOperaciones
     win.closeOperacionesModal = apiBridge.closeOperaciones
+    win.openOltModal = apiBridge.openOlt
+    win.closeOltModal = apiBridge.closeOlt
 
     const btnImportarRed = document.getElementById("btn-import-red")
     const handleImportarRed = () => apiBridge.openImportarRed()
@@ -248,6 +257,10 @@ const IslandsHost: React.FC = () => {
     const btnOperaciones = document.getElementById("btn-operaciones")
     const handleOperaciones = () => apiBridge.openOperaciones()
     if (btnOperaciones) btnOperaciones.addEventListener("click", handleOperaciones)
+
+    const btnOlt = document.getElementById("btn-olt")
+    const handleOlt = () => apiBridge.openOlt()
+    if (btnOlt) btnOlt.addEventListener("click", handleOlt)
     // 2. Personalización (preservando métodos auxiliares)
     const prevPers = win.FTTHPersonalizacion || {}
     win.FTTHPersonalizacion = {
@@ -322,6 +335,8 @@ const IslandsHost: React.FC = () => {
       if (btnImportarRed) btnImportarRed.removeEventListener("click", handleImportarRed)
       const btnOperaciones = document.getElementById("btn-operaciones")
       if (btnOperaciones) btnOperaciones.removeEventListener("click", handleOperaciones)
+      const btnOlt = document.getElementById("btn-olt")
+      if (btnOlt) btnOlt.removeEventListener("click", handleOlt)
     }
   }, [])
 
@@ -359,6 +374,12 @@ const IslandsHost: React.FC = () => {
       <OperacionesIsland
         open={opsOpen}
         onClose={() => setOpsOpen(false)}
+        projectId={projectMeta.id}
+        projectName={projectMeta.name}
+      />
+      <OltIsland
+        open={oltOpen}
+        onClose={() => setOltOpen(false)}
         projectId={projectMeta.id}
         projectName={projectMeta.name}
       />

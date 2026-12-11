@@ -78,10 +78,11 @@ Evidencia:
    OLT ↔ splitter desde la UI con persistencia verificada
    (`backend/tests/e2e/herramientas/smoke_armario_ui.py`).
 
-**Deuda pendiente:** dentro de `ftth-pop-papel.js` quedaron funciones muertas del
-camino iframe (`conectarV25`, `inyectarPuente`, `enviarDatosV25`,
-`recibirMensajeV25`). No se ejecutan para armario, pero deben retirarse en la
-Fase F junto con el resto del legado, con smoke de caja/manga en verde.
+**Deuda retirada en Fase F:** las funciones muertas del camino iframe
+(`conectarV25`, `inyectarPuente`, `enviarDatosV25`, `recibirMensajeV25`,
+`guardarEquipoV25`, etc.) ya se eliminaron de `ftth-pop-papel.js`. El flag
+`pop_nativo_en_armario` dejó de consultarse en `entrada.js`: el armario siempre
+abre con el motor nativo. Smoke de caja/manga/armario en verde tras la limpieza.
 
 ---
 
