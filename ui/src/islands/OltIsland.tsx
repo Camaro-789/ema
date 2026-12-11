@@ -181,6 +181,16 @@ export const OltIsland: React.FC<OltIslandProps> = ({
     }
   }
 
+  const darDeBaja = async (onu: Onu) => {
+    try {
+      await jsonFetch(`/api/olt/elementos/${oltId}/onus/${onu.id}`, { method: "DELETE" })
+      setFeedback({ type: "ok", msg: `ONU ${onu.serial} dada de baja.` })
+      await cargarOnus(oltId)
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    }
+  }
+
   const resumen = useMemo(() => {
     const estados: Record<string, number> = {}
     onus.forEach((o) => { estados[o.estado] = (estados[o.estado] || 0) + 1 })
@@ -294,6 +304,7 @@ export const OltIsland: React.FC<OltIslandProps> = ({
                           <th className="text-left px-2 py-1 font-medium">PON</th>
                           <th className="text-left px-2 py-1 font-medium">Estado</th>
                           <th className="text-right px-2 py-1 font-medium">Potencia</th>
+                          <th className="text-right px-2 py-1 font-medium">Acción</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -306,10 +317,15 @@ export const OltIsland: React.FC<OltIslandProps> = ({
                               <Badge className={`rounded-none text-[9px] border ${ESTADO_CLASE[o.estado] || ""}`}>{o.estado}</Badge>
                             </td>
                             <td className="px-2 py-1 text-right font-mono">{o.potencia_dbm != null ? `${o.potencia_dbm} dBm` : "—"}</td>
+                            <td className="px-2 py-1 text-right">
+                              <Button variant="outline" size="sm" className="rounded-none h-6 text-[10px] text-red-600" onClick={() => darDeBaja(o)}>
+                                Baja
+                              </Button>
+                            </td>
                           </tr>
                         ))}
                         {onus.length === 0 && (
-                          <tr><td colSpan={5} className="px-2 py-4 text-center text-[#64748b]">Sin ONUs. Pulsa Sincronizar.</td></tr>
+                          <tr><td colSpan={6} className="px-2 py-4 text-center text-[#64748b]">Sin ONUs. Pulsa Sincronizar.</td></tr>
                         )}
                       </tbody>
                     </table>

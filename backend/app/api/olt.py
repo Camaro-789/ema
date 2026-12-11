@@ -78,7 +78,10 @@ class AprovisionarRequest(BaseModel):
 
 @router.get("/adaptadores", summary="Adaptadores OLT disponibles")
 def adaptadores():
-    disponibles = [{"nombre": "simulado", "disponible": True, "descripcion": "Inventario determinista para pruebas"}]
+    disponibles = [
+        {"nombre": "simulado", "disponible": True, "descripcion": "Inventario determinista para pruebas"},
+        {"nombre": "http", "disponible": True, "descripcion": "API REST/JSON configurable (base_url, token)"},
+    ]
     for f in FABRICANTES_PENDIENTES:
         disponibles.append({
             "nombre": f,
@@ -192,6 +195,26 @@ def aprovisionar(
     db.commit()
     db.refresh(onu)
     return _serializar_onu(onu)
+
+
+@router.delete("/elementos/{elemento_id}/onus/{onu_id}", summary="Dar de baja una ONU")
+def dar_baja_onu(
+    elemento_id: int,
+    onu_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(puede_escribir),
+):
+    tenant_id = _tenant(usuario)
+    onu = db.query(OltOnu).filter(
+        OltOnu.id == onu_id,
+        OltOnu.elemento_id == elemento_id,
+        OltOnu.tenant_id == tenant_id,
+    ).first()
+    if not onu:
+        raise HTTPException(status_code=404)
+    db.delete(onu)
+    db.commit()
+    return {"status": "eliminado"}
 
 
 @router.post("/alarmas/{alarma_id}/reconocer", summary="Reconocer una alarma")

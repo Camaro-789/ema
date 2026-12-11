@@ -230,3 +230,13 @@ iframe dentro de ftth-pop-papel.js, a retirar en Fase F.
 - entrada.js ya no consulta pop_nativo_en_armario.
 - Smoke de motores (armario, caja, manga, cable, diagrama) en verde.
 - Pendiente: consolidar CSS/tokens y eliminar onclick del host legacy.
+
+### Pendientes implementados (2026-12-11)
+
+- PWA: manifest, service worker, banner offline y cola de estado/checklist en
+  localStorage. Verificado con recarga sin red y sincronizacion al volver.
+  Capturas en docs/depuracion/pwa_offline/.
+- OLT: adaptador HTTP generico configurable y baja de ONU.
+- Tenant_id en reportes programados (migracion 0013).
+- PostGIS: docker-compose.postgis.yml + docs/arquitectura/postgis/ listos para
+  levantar PostgreSQL/PostGIS; migracion de coordenadas pendiente.

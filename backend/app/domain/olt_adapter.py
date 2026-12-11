@@ -11,6 +11,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from typing import Any, Dict, List
 
+import httpx
+
 
 @dataclass
 class OltSnapshot:
@@ -98,8 +100,76 @@ class NoConfiguradoOltAdapter(OltAdapter):
         )
 
 
+class HttpOltAdapter(OltAdapter):
+    """Adaptador genérico para OLTs con API REST/JSON.
+
+    Configuración esperada en `config`:
+      base_url, onus_url, alarmas_url, token, timeout
+    Respuestas aceptadas: lista JSON o `{"onus": [...]}` / `{"alarmas": [...]}`.
+    Cada fabricante puede reutilizar esto o implementar su propio `OltAdapter`.
+    """
+
+    nombre = "http"
+
+    def __init__(self, transport: httpx.BaseTransport | None = None):
+        self.transport = transport
+
+    def _get(self, url: str, token: str | None, timeout: float) -> Any:
+        headers = {"Accept": "application/json"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        with httpx.Client(timeout=timeout, transport=self.transport) as cliente:
+            respuesta = cliente.get(url, headers=headers)
+            respuesta.raise_for_status()
+            return respuesta.json()
+
+    def _lista(self, data: Any, clave: str) -> List[dict]:
+        if isinstance(data, list):
+            return [x for x in data if isinstance(x, dict)]
+        if isinstance(data, dict):
+            valor = data.get(clave) or data.get("data") or data.get("items") or []
+            if isinstance(valor, list):
+                return [x for x in valor if isinstance(x, dict)]
+        return []
+
+    def sincronizar(self, elemento: Any, config: Dict[str, Any] | None = None) -> OltSnapshot:
+        config = config or {}
+        base = str(config.get("base_url") or "").rstrip("/")
+        if not base:
+            raise ValueError("El adaptador HTTP requiere config.base_url.")
+        token = config.get("token")
+        timeout = float(config.get("timeout") or 10)
+        onus_url = str(config.get("onus_url") or f"{base}/onus")
+        alarmas_url = str(config.get("alarmas_url") or f"{base}/alarmas")
+        try:
+            onus_raw = self._lista(self._get(onus_url, token, timeout), "onus")
+            alarmas_raw = self._lista(self._get(alarmas_url, token, timeout), "alarmas")
+        except httpx.HTTPError as exc:
+            raise ValueError(f"No se pudo consultar la OLT HTTP: {exc}") from exc
+
+        onus = []
+        for x in onus_raw:
+            onus.append({
+                "serial": x.get("serial") or x.get("serial_number") or x.get("sn"),
+                "mac": x.get("mac") or x.get("mac_address"),
+                "modelo": x.get("modelo") or x.get("model") or x.get("modelo_onu"),
+                "estado": str(x.get("estado") or x.get("status") or "activo").lower(),
+                "potencia_dbm": x.get("potencia_dbm", x.get("rx_power", x.get("power_dbm"))),
+                "puerto_pon": x.get("puerto_pon") or x.get("pon_port") or x.get("port"),
+            })
+        alarmas = []
+        for x in alarmas_raw:
+            alarmas.append({
+                "tipo": x.get("tipo") or x.get("type") or "general",
+                "severidad": str(x.get("severidad") or x.get("severity") or "aviso").lower(),
+                "mensaje": x.get("mensaje") or x.get("message") or "Alarma de OLT",
+            })
+        return OltSnapshot(onus=onus, alarmas=alarmas)
+
+
 ADAPTADORES: Dict[str, OltAdapter] = {
     "simulado": SimuladoOltAdapter(),
+    "http": HttpOltAdapter(),
 }
 FABRICANTES_PENDIENTES = ("huawei", "zte", "nokia", "fiberhome")
 

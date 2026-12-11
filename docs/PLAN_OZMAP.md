@@ -267,19 +267,19 @@ Tareas:
 - [x] Modelo de órdenes de trabajo: tipo, estado, prioridad, SLA y fechas.
 - [x] Cuadrillas, agenda, prioridad y SLA.
 - [x] Evidencias: fotos, checklist y firma digital.
-- [ ] PWA con modo offline y sincronización al recuperar señal.
+- [x] PWA: shell offline, caché de API y cola de estado/checklist (evidencias requieren red).
 - [x] Tablero de cumplimiento y vencimientos.
 - [ ] Permisos por rol (hoy `require_user`; falta granularidad).
 
 **Aceptación:** una OS se crea, se asigna, se ejecuta desde el móvil, guarda
 evidencias y queda auditada; funciona sin conexión y sincroniza al volver.
 
-**Avance 2026-12-10:** agenda, firma digital y roles implementados. PWA
-offline sigue pendiente.
+**Avance 2026-12-11:** agenda, firma digital, roles y PWA offline implementados
+y verificados en `docs/depuracion/pwa_offline/`.
 
-**Avance 2026-12-10:** Fase C casi completa: órdenes, cuadrillas, agenda,
-estados, SLA, checklist, evidencias, firma y tablero de cumplimiento.
-Verificado en `docs/depuracion/operaciones_faseC/`. Pendiente: PWA offline.
+**Avance 2026-12-11:** Fase C completa: órdenes, cuadrillas, agenda, estados,
+SLA, checklist, evidencias, firma, roles y PWA offline. Verificado en
+`docs/depuracion/operaciones_faseC/` y `docs/depuracion/pwa_offline/`.
 
 ### Fase D — Integración OLT/ONT (Fase 6)
 
@@ -288,6 +288,7 @@ Verificado en `docs/depuracion/operaciones_faseC/`. Pendiente: PWA offline.
 Tareas:
 - [x] Interfaz de adaptador por fabricante (`OltAdapter`).
 - [x] Adaptador simulado completo; falta adaptador real (Huawei/ZTE/Nokia/Fiberhome).
+- [x] Adaptador HTTP genérico configurable (`base_url`, token) y baja de ONU.
 - [x] Inventario de ONU/ONT, estado, potencia y alarmas.
 - [x] Aprovisionamiento (alta) de ONU; falta baja real.
 - [ ] Sincronización documentada vs. real y resolución de conflictos.
@@ -295,18 +296,19 @@ Tareas:
 **Aceptación:** una OLT de laboratorio sincroniza puertos y ONUs sin
 intervención manual y las alarmas aparecen en el elemento correcto.
 
-**Avance 2026-12-10:** contrato `OltAdapter`, adaptador simulado, inventario
-de ONUs, alarmas y alta de ONU verificados en `docs/depuracion/olt_faseD/`.
-Los adaptadores reales requieren credenciales y equipo.
+**Avance 2026-12-11:** contrato `OltAdapter`, adaptador simulado, adaptador HTTP
+genérico, inventario, alarmas, alta y baja de ONU. Verificado en
+`docs/depuracion/olt_faseD/`. Los adaptadores de fabricante requieren
+credenciales y equipo real.
 
 ### Fase E — Escala y empresa
 
 **Objetivo:** que aguante varios proyectos y varias empresas.
 
 Tareas:
-- [ ] Migrar a PostgreSQL/PostGIS (requiere infraestructura; ver `docs/arquitectura/ESCALA_Y_MULTITENANT.md`).
+- [ ] Migrar a PostgreSQL/PostGIS (docker-compose y guía listos en `docs/arquitectura/postgis/`; falta ejecutar la migración).
 - [x] Paginación en listados grandes (operaciones); tiles vectoriales pendientes.
-- [🟡] Multiempresa parcial: tenant en operaciones y OLT; permisos por proyecto pendientes.
+- [🟡] Multiempresa parcial: tenant en operaciones, OLT y reportes programados.
 - [ ] API pública documentada, webhooks e integraciones.
 - [ ] Backups reales y restauración.
 

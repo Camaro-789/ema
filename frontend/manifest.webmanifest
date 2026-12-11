@@ -1,0 +1,26 @@
+{
+  "name": "MapOlt C.A. — FiberMap FTTH",
+  "short_name": "MapOlt",
+  "description": "Gestión de red FTTH: mapa, planta externa, clientes y operaciones de campo.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#09192d",
+  "theme_color": "#09192d",
+  "orientation": "any",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "/assets/icons/app.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/icons/app-maskable.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

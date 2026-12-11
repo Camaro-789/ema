@@ -10,6 +10,7 @@ class ReporteProgramado(Base):
     __tablename__ = "ftth_reportes_programados"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, nullable=False, default=1, server_default="1", index=True)
     proyecto_id = Column(Integer, nullable=False, index=True)
     nombre = Column(String(120), nullable=False, default="Reporte de red")
     formato = Column(String(10), nullable=False, default="xlsx")

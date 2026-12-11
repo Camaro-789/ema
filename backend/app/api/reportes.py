@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from app.api.ftth_elementos import feature_from_elemento
 from app.api.ftth_validacion import validacion_red as _validacion_red
 from app.database import get_db
+from app.auth import usuario_actual
 from app.models.crm import Cliente, ClientePuerto, Contrato, Ont
 from app.models.ftth_logica import FtthDispositivo, FtthPuerto
 from app.models.ftth_models import FtthElemento, FtthTipo
@@ -546,6 +547,10 @@ class ProgramadoCreate(BaseModel):
     frecuencia: str = "diaria"
 
 
+def _tenant(usuario) -> int:
+    return int(getattr(usuario, "tenant_id", 1) or 1)
+
+
 def _filas_red(db: Session, proyecto_id: int) -> list[dict]:
     filas = []
     for feat in _features_red(db, proyecto_id):
@@ -614,10 +619,12 @@ def _ejecutar_programado(db: Session, prog: ReporteProgramado) -> dict:
 
 
 @router.get("/programados", summary="Listar reportes programados")
-def listar_programados(proyecto_id: int, db: Session = Depends(get_db)):
+def listar_programados(proyecto_id: int, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    tenant_id = _tenant(usuario)
     filas = (
         db.query(ReporteProgramado)
-        .filter(ReporteProgramado.proyecto_id == proyecto_id)
+        .filter(ReporteProgramado.proyecto_id == proyecto_id,
+                ReporteProgramado.tenant_id == tenant_id)
         .order_by(ReporteProgramado.id.desc())
         .all()
     )
@@ -625,7 +632,8 @@ def listar_programados(proyecto_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/programados", summary="Crear un reporte programado")
-def crear_programado(datos: ProgramadoCreate, db: Session = Depends(get_db)):
+def crear_programado(datos: ProgramadoCreate, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    tenant_id = _tenant(usuario)
     formato = (datos.formato or "xlsx").lower()
     frecuencia = (datos.frecuencia or "diaria").lower()
     if formato not in FORMATOS_PROGRAMADOS:
@@ -633,6 +641,7 @@ def crear_programado(datos: ProgramadoCreate, db: Session = Depends(get_db)):
     if frecuencia not in FRECUENCIAS:
         raise HTTPException(status_code=400, detail="Frecuencia inválida. Usa diaria, semanal o mensual.")
     prog = ReporteProgramado(
+        tenant_id=tenant_id,
         proyecto_id=datos.proyecto_id,
         nombre=(datos.nombre or "Reporte de red").strip() or "Reporte de red",
         formato=formato,
@@ -647,8 +656,11 @@ def crear_programado(datos: ProgramadoCreate, db: Session = Depends(get_db)):
 
 
 @router.delete("/programados/{programado_id}", summary="Eliminar un reporte programado")
-def eliminar_programado(programado_id: int, db: Session = Depends(get_db)):
-    prog = db.query(ReporteProgramado).filter(ReporteProgramado.id == programado_id).first()
+def eliminar_programado(programado_id: int, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    prog = db.query(ReporteProgramado).filter(
+        ReporteProgramado.id == programado_id,
+        ReporteProgramado.tenant_id == _tenant(usuario),
+    ).first()
     if not prog:
         raise HTTPException(status_code=404)
     db.delete(prog)
@@ -657,8 +669,11 @@ def eliminar_programado(programado_id: int, db: Session = Depends(get_db)):
 
 
 @router.post("/programados/{programado_id}/ejecutar", summary="Ejecutar un reporte ahora")
-def ejecutar_programado(programado_id: int, db: Session = Depends(get_db)):
-    prog = db.query(ReporteProgramado).filter(ReporteProgramado.id == programado_id).first()
+def ejecutar_programado(programado_id: int, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    prog = db.query(ReporteProgramado).filter(
+        ReporteProgramado.id == programado_id,
+        ReporteProgramado.tenant_id == _tenant(usuario),
+    ).first()
     if not prog:
         raise HTTPException(status_code=404)
     return _ejecutar_programado(db, prog)

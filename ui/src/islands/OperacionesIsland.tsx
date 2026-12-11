@@ -125,6 +125,33 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
   return data as T
 }
 
+const COLA_KEY = "mapolt_ops_queue_v1"
+
+interface ColaItem {
+  tipo: "estado" | "checklist"
+  ordenId: number
+  payload: Record<string, any>
+  ts: number
+}
+
+function leerCola(): ColaItem[] {
+  try {
+    const raw = localStorage.getItem(COLA_KEY)
+    const data = raw ? JSON.parse(raw) : []
+    return Array.isArray(data) ? data : []
+  } catch {
+    return []
+  }
+}
+
+function guardarCola(items: ColaItem[]) {
+  try {
+    localStorage.setItem(COLA_KEY, JSON.stringify(items))
+  } catch {
+    /* almacenamiento lleno o bloqueado */
+  }
+}
+
 const SignaturePad: React.FC<{ onSave: (dataUrl: string) => void }> = ({ onSave }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const dibujando = useRef(false)
@@ -221,6 +248,7 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
   const [guardando, setGuardando] = useState(false)
   const [nuevaCuadrilla, setNuevaCuadrilla] = useState({ nombre: "", lider: "", telefono: "" })
   const [firmaNombre, setFirmaNombre] = useState("")
+  const [colaPendiente, setColaPendiente] = useState(0)
   const [nuevaOrden, setNuevaOrden] = useState({
     titulo: "", tipo: "instalacion", prioridad: "media", sla_horas: "24",
     cuadrilla_id: "", descripcion: "", fecha_programada: "", checklistTexto: "",
@@ -249,6 +277,62 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
   useEffect(() => {
     if (open) cargar()
   }, [open, cargar])
+
+  const flushQueue = useCallback(async () => {
+    const items = leerCola()
+    if (!items.length) {
+      setColaPendiente(0)
+      return
+    }
+    const rest: ColaItem[] = []
+    for (const item of items) {
+      try {
+        const url = item.tipo === "estado"
+          ? `/api/operaciones/ordenes/${item.ordenId}/estado`
+          : `/api/operaciones/ordenes/${item.ordenId}/checklist`
+        const res = await fetch(url, {
+          method: item.tipo === "estado" ? "POST" : "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(item.payload),
+        })
+        if (!res.ok) {
+          if (res.status >= 500) {
+            rest.push(item)
+          } else {
+            const data = await res.json().catch(() => ({}))
+            setFeedback({ type: "err", msg: (data as any).detail || `No se pudo sincronizar ${item.tipo}` })
+          }
+        }
+      } catch {
+        rest.push(item)
+      }
+    }
+    guardarCola(rest)
+    setColaPendiente(rest.length)
+    if (rest.length === 0) {
+      setFeedback({ type: "ok", msg: "Cambios pendientes sincronizados." })
+      await cargar()
+    }
+  }, [cargar])
+
+  useEffect(() => {
+    setColaPendiente(leerCola().length)
+    const alVolver = () => { void flushQueue() }
+    window.addEventListener("online", alVolver)
+    window.addEventListener("mapolt:online", alVolver)
+    if (navigator.onLine) void flushQueue()
+    return () => {
+      window.removeEventListener("online", alVolver)
+      window.removeEventListener("mapolt:online", alVolver)
+    }
+  }, [flushQueue])
+
+  const encolar = (item: ColaItem) => {
+    const items = leerCola()
+    items.push(item)
+    guardarCola(items)
+    setColaPendiente(items.length)
+  }
 
   const visibles = useMemo(
     () => ordenes.filter((o) => filtroEstado === "todos" || o.estado === filtroEstado),
@@ -341,7 +425,13 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
       setFeedback({ type: "ok", msg: `Orden ${actualizada.codigo}: ${estado}` })
       await cargar()
     } catch (err) {
-      setFeedback({ type: "err", msg: (err as Error).message })
+      if (!navigator.onLine) {
+        encolar({ tipo: "estado", ordenId: orden.id, payload: { estado }, ts: Date.now() })
+        setSeleccionada({ ...orden, estado })
+        setFeedback({ type: "ok", msg: "Sin conexión: cambio guardado y se sincronizará." })
+      } else {
+        setFeedback({ type: "err", msg: (err as Error).message })
+      }
     }
   }
 
@@ -373,7 +463,13 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
       setSeleccionada(actualizada)
       await cargar()
     } catch (err) {
-      setFeedback({ type: "err", msg: (err as Error).message })
+      if (!navigator.onLine) {
+        encolar({ tipo: "checklist", ordenId: orden.id, payload: { items }, ts: Date.now() })
+        setSeleccionada({ ...orden, checklist: items })
+        setFeedback({ type: "ok", msg: "Sin conexión: checklist guardado localmente." })
+      } else {
+        setFeedback({ type: "err", msg: (err as Error).message })
+      }
     }
   }
 
@@ -440,7 +536,14 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
       defaultWidth="1060px"
       defaultHeight="720px"
       feedback={feedback}
-      footerLeft={<span>Órdenes, cuadrillas, SLA, checklist y evidencias.</span>}
+      footerLeft={
+        <span>
+          Órdenes, cuadrillas, SLA, checklist y evidencias.
+          {colaPendiente > 0 && (
+            <b className="ml-1 text-amber-700">· {colaPendiente} cambio(s) por sincronizar</b>
+          )}
+        </span>
+      }
       headerActions={
         <Button
           type="button"

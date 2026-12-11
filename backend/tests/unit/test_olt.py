@@ -88,3 +88,40 @@ def test_adaptador_no_configurado():
         assert "adaptador" in res.json()["detail"].lower()
     finally:
         peticion("DELETE", f"/api/elementos/{olt_id}")
+
+def test_baja_de_onu():
+    olt_id = _crear_olt()
+    try:
+        peticion("POST", f"/api/olt/elementos/{olt_id}/sincronizar", json={
+            "adaptador": "simulado", "config": {"onus": 2},
+        })
+        onus = peticion("GET", f"/api/olt/elementos/{olt_id}/onus").json()
+        assert len(onus) == 2
+        res = peticion("DELETE", f"/api/olt/elementos/{olt_id}/onus/{onus[0]['id']}")
+        assert res.status_code == 200, res.text
+        restantes = peticion("GET", f"/api/olt/elementos/{olt_id}/onus").json()
+        assert len(restantes) == 1
+    finally:
+        peticion("DELETE", f"/api/elementos/{olt_id}")
+
+
+def test_adaptador_http_generico():
+    import httpx
+    from app.domain.olt_adapter import HttpOltAdapter
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/onus"):
+            return httpx.Response(200, json={"onus": [
+                {"serial_number": "HTTP-1", "mac_address": "AA:BB:CC:00:00:01",
+                 "model": "HG8245H", "status": "ACTIVO", "rx_power": -19.2, "pon_port": "PON 1"},
+            ]})
+        return httpx.Response(200, json=[{"type": "LOS", "severity": "CRITICA",
+                                          "message": "Sin señal"}])
+
+    adapter = HttpOltAdapter(transport=httpx.MockTransport(handler))
+    snap = adapter.sincronizar(None, {"base_url": "http://olt.local", "token": "x"})
+    assert len(snap.onus) == 1
+    assert snap.onus[0]["serial"] == "HTTP-1"
+    assert snap.onus[0]["potencia_dbm"] == -19.2
+    assert snap.onus[0]["estado"] == "activo"
+    assert snap.alarmas[0]["severidad"] == "critica"
