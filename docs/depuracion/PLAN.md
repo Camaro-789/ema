@@ -159,3 +159,8 @@ Esto ya se muestra así.
 - Fallback iframe del armario: se conserva desactivado por defecto y se retira
   en la Fase F. Motivos en `docs/arquitectura/MOTORES_POR_CATEGORIA.md`.
 - Motores activos por categoria documentados en el mismo archivo.
+
+CORRECCION: el fallback iframe del armario YA NO EXISTE. pop_gestor_v25.html y
+pop-v25-mapolt-bridge.js fueron eliminados en e892b62, y ftth-pop-papel.js
+redirige armario al motor nativo. Queda deuda: funciones muertas del camino
+iframe dentro de ftth-pop-papel.js, a retirar en Fase F.

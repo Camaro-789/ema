@@ -27,7 +27,7 @@ envuelve o reemplaza varios globals (`FTTHFibraInspector`, `FTTHSplitterInspecto
 | Colocación y edición en el mapa | Legacy JS | `frontend/js/mapa/ftth-mapa.js` | Activo | — |
 | Postes, cajas, mangas, cables, ductos (geometría) | Legacy JS | `ftth-mapa.js` + API | Activo | — |
 | Panel de capas y carpetas | Legacy JS | `frontend/js/ftth-carpetas.js` | Activo | — |
-| Armario / POP (rack, panel dinámico, matriz) | Motor nativo | `frontend/js/pop/v25-nativo.js` + `v25-nativo-engine.js` | Activo | iframe `pop_gestor_v25.html` con `POP_NATIVO_EN_ARMARIO=0` |
+| Armario / POP (rack, panel dinámico, matriz) | Motor nativo | `frontend/js/pop/v25-nativo.js` + `v25-nativo-engine.js` | Activo, única ruta | Sin fallback: el iframe y el puente fueron eliminados |
 | Propiedades del armario | Isla React | `ui/src/islands/ArmarioPropsIsland.tsx` | Activo | `frontend/js/pop/ftth-armario-props.js` (legacy) |
 | Caja NAP / manga (diagrama visual) | Legacy JS | `frontend/js/ftth-pop-papel.js` | Activo, congelado | — |
 | Diagrama lógico de caja/armario | Legacy JS | `frontend/js/diagrama/ftth-diagrama.js` | Activo | — |
@@ -53,34 +53,35 @@ En `backend/app/config.py` y `frontend/js/ftth-flags.js`:
 | Flag | Valor por defecto | Efecto |
 |---|---|---|
 | `POP_V25_ENABLED` | `True` | Permite el acceso al diagrama POP heredado |
-| `POP_NATIVO_EN_ARMARIO` | `True` | El armario abre con el motor nativo |
+| `POP_NATIVO_EN_ARMARIO` | `True` | Redundante: el armario ya solo usa el motor nativo |
 | `version_contrato_diagrama` | `1` | Versión del DTO del diagrama |
 
-Con `POP_NATIVO_EN_ARMARIO=0`, `frontend/js/pop/entrada.js` deja pasar la llamada
-al motor legacy y `ftth-pop-papel.js` abre el iframe `pop_gestor_v25.html`.
+Histórico: el iframe `pop_gestor_v25.html` y `pop-v25-mapolt-bridge.js` fueron
+eliminados en el commit `e892b62`. Además, `ftth-pop-papel.js` redirige
+explícitamente el armario al motor nativo (`abrirPopNativo`) antes de tocar el
+iframe. Por eso hoy **no hay fallback funcional**: si se fuerza el flag a `0`,
+el armario sigue abriendo con el motor nativo.
 
 ---
 
 ## 4. Decisión sobre el fallback iframe del armario
 
-**Decisión: conservarlo temporalmente, desactivado por defecto, y retirarlo en la
-Fase F.**
+**Decisión: el fallback ya no existe; el motor nativo es la única ruta.**
 
-Motivos:
+Evidencia:
 
-1. El motor nativo está probado: paridad 37/37 contra el v25 y, desde esta fase,
-   conexión OLT ↔ splitter **desde la UI** con persistencia verificada
+1. `frontend/pop_gestor_v25.html` y `frontend/js/pop-v25-mapolt-bridge.js`
+   fueron eliminados en `e892b62`.
+2. `frontend/js/ftth-pop-papel.js` (líneas 1519–1527) intercepta `armario` y
+   llama a `window.abrirPopNativo(...)`, sin crear iframe.
+3. El motor nativo está probado: paridad 37/37 contra el v25 y conexión
+   OLT ↔ splitter desde la UI con persistencia verificada
    (`backend/tests/e2e/herramientas/smoke_armario_ui.py`).
-2. El iframe vive dentro de `ftth-pop-papel.js`, que sigue siendo el motor de
-   **caja y manga**. Retirar solo la rama de armario obliga a tocar un archivo
-   congelado sin haber migrado caja/manga.
-3. Mantener el fallback detrás de una flag no afecta al usuario (por defecto está
-   apagado) y permite comparar si aparece una regresión.
-4. La eliminación segura será cuando caja y manga tengan motor nativo y paridad
-   probada; ahí se retiran iframe, puente y `pop_gestor_v25.html` juntos.
 
-**Criterio de retiro:** 0 usos del iframe en producción + smoke de armario,
-caja, manga y diagrama en verde + comparación visual aprobada.
+**Deuda pendiente:** dentro de `ftth-pop-papel.js` quedaron funciones muertas del
+camino iframe (`conectarV25`, `inyectarPuente`, `enviarDatosV25`,
+`recibirMensajeV25`). No se ejecutan para armario, pero deben retirarse en la
+Fase F junto con el resto del legado, con smoke de caja/manga en verde.
 
 ---
 

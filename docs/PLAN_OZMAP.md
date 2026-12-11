@@ -223,8 +223,9 @@ Tareas:
 - [x] Terminar la prueba de conexión del armario desde la UI (no solo API).
       `backend/tests/e2e/herramientas/smoke_armario_ui.py`.
 - [x] Confirmar que un clic coloca un solo objeto y que el borrado baja el conteo.
-- [x] Decidir el destino del fallback iframe del armario: conservarlo desactivado
-      por defecto y retirarlo en Fase F (ver `docs/arquitectura/MOTORES_POR_CATEGORIA.md`).
+- [x] Decidir el destino del fallback iframe del armario: ya no existe
+      (eliminado en `e892b62`); el motor nativo es la única ruta
+      (ver `docs/arquitectura/MOTORES_POR_CATEGORIA.md`).
 - [x] Auditoría en vivo con Playwright: mapa, postes, caja, manga, armario,
       cable, clientes, exportación e importación. Capturas por módulo.
 - [x] Convertir esta matriz en un checklist con PASS/FAIL y evidencia
