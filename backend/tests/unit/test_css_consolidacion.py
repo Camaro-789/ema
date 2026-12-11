@@ -25,3 +25,10 @@ def test_toast_global_sigue_estilizado():
 def test_style_css_sin_mezcla_utf16():
     crudo = (RAIZ / "frontend" / "css" / "style.css").read_bytes()
     assert b"\x00" not in crudo, "style.css no debe contener bytes NUL (mezcla UTF-16)"
+
+
+def test_modal_legacy_tipos_oculto():
+    style = _leer("frontend/css/style.css")
+    assert "#ftth-tipos-modal" in style
+    assert "#tipos-form-section" in style
+    assert "display: none !important" in style

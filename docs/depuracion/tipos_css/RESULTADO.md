@@ -78,3 +78,18 @@ ReducciÃ³n:   -65,318 bytes (-21.1%)
 - `ftth-tipos.js` sigue vivo: hay que desacoplar sus helpers antes de retirarlo.
 - `prop-modal.css`, `pop-diagrama.css`, `pop-papel-dinamico.css` y `style.css`
   requieren refactor por pantalla.
+
+## Corrección posterior (regresión detectada)
+
+El modal legacy `#ftth-tipos-modal` seguía en el DOM. Al retirar `tipos-pro.css`
+perdió la regla que lo mantenía oculto y podía mostrarse sin estilos al abrir
+"Crear Nuevo Tipo". Se corrigió con una regla explícita en `style.css`:
+
+```css
+#ftth-tipos-modal,
+#tipos-form-section { display: none !important; }
+```
+
+La UI activa es la isla `TiposCatalogIsland`, que crea/edita plantillas con
+Tailwind. Verificado: abrir catálogo, abrir "Nuevo Poste" y crear el formulario
+sin que aparezca el modal legacy. Capturas en `docs/depuracion/tipos_css/corregido/`.

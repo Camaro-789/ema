@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -48,6 +49,15 @@ def main() -> int:
 
         pagina.evaluate("() => window.FTTHTipos.abrirTipo('poste')")
         pagina.wait_for_timeout(1500)
+        estado_legacy = pagina.evaluate(
+            """() => {
+              const m=document.getElementById('ftth-tipos-modal');
+              const f=document.getElementById('tipos-form-section');
+              return {modal: m?getComputedStyle(m).display:null, form: f?getComputedStyle(f).display:null};
+            }"""
+        )
+        if estado_legacy["modal"] != "none" or estado_legacy["form"] != "none":
+            fallos.append(f"El modal legacy de tipos sigue visible: {estado_legacy}")
         texto = pagina.evaluate(
             "() => (document.querySelector('#shadcn-islands-root')?.innerText || '')"
         )
@@ -57,8 +67,30 @@ def main() -> int:
             fallos.append("No se ve la categoría Poste en la isla")
         pagina.screenshot(path=str(salida / "01_tipos.png"), full_page=True)
 
+        # Crear plantilla desde la isla (flujo que reportó el error).
+        try:
+            pagina.get_by_role("button", name=re.compile("Nuevo Poste")).click(timeout=8000)
+            pagina.wait_for_timeout(800)
+            texto_form = pagina.evaluate(
+                "() => (document.querySelector('#shadcn-islands-root')?.innerText || '')"
+            )
+            if "crear nuevo poste" not in texto_form.lower():
+                fallos.append("El formulario de creación de la isla no abrió")
+            pagina.screenshot(path=str(salida / "03_crear.png"), full_page=True)
+        except Exception as exc:
+            fallos.append(f"No se pudo abrir el formulario de creación: {exc}")
+
         pagina.evaluate("() => { try { window.FTTHTipos.closeModal(); } catch(_) {} }")
         pagina.wait_for_timeout(500)
+
+        # El formulario legacy no debe reaparecer aunque algo lo invoque.
+        pagina.evaluate("() => { try { window.FTTHTipos.showCreateForm(); } catch(_) {} }")
+        pagina.wait_for_timeout(500)
+        legacy_visible = pagina.evaluate(
+            "() => { const f=document.getElementById('tipos-form-section'); const m=document.getElementById('ftth-tipos-modal'); return (f&&getComputedStyle(f).display!=='none') || (m&&getComputedStyle(m).display!=='none'); }"
+        )
+        if legacy_visible:
+            fallos.append("El formulario legacy reapareció al invocarlo")
 
         # Toast global (sus estilos viven aparte del catálogo).
         pagina.evaluate("() => window.FTTHTipos.showToast('Toast de prueba', 'success')")
