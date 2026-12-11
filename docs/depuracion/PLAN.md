@@ -164,3 +164,13 @@ CORRECCION: el fallback iframe del armario YA NO EXISTE. pop_gestor_v25.html y
 pop-v25-mapolt-bridge.js fueron eliminados en e892b62, y ftth-pop-papel.js
 redirige armario al motor nativo. Queda deuda: funciones muertas del camino
 iframe dentro de ftth-pop-papel.js, a retirar en Fase F.
+
+### Fase B - Reportes integrados (2026-12-10)
+
+- Se integro la rama wip-fase5-reportes (backend/app/api/reportes.py +
+  ReportesIsland) resolviendo conflictos con depuracion.
+- El contrato OpenAPI subio de 81 a 89 rutas (actualizado en AGENTS.md y test).
+- Verificado en vivo: resumen, ocupacion, capacidad, cobertura, salud de red y
+  descarga CSV. Capturas en docs/depuracion/reportes_faseB/.
+- Pendiente: importacion persistente, reportes programados, Excel nativo y KPIs
+  avanzados en el Dashboard.

@@ -1,0 +1,472 @@
+"""Reportes y exportación real de la red (Fase 5).
+
+Todo sale de la base de datos del proyecto, no de capas importadas:
+- Resumen general.
+- Ocupación por CTO/contenedor.
+- Capacidad por splitter.
+- Cobertura de clientes.
+- Salud de red (reutiliza el validador de integridad).
+- Exportación GeoJSON/KML/CSV/CSV de ocupación.
+
+El PDF se genera en el frontend con la vista imprimible del navegador.
+"""
+from __future__ import annotations
+
+import csv
+import io
+import math
+from collections import Counter
+from typing import Any, Optional
+from xml.sax.saxutils import escape as xml_escape
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.api.ftth_elementos import feature_from_elemento
+from app.api.ftth_validacion import validacion_red as _validacion_red
+from app.database import get_db
+from app.models.crm import Cliente, ClientePuerto, Contrato, Ont
+from app.models.ftth_logica import FtthDispositivo, FtthPuerto
+from app.models.ftth_models import FtthElemento, FtthTipo
+
+router = APIRouter(prefix="/api/reportes", tags=["reportes"])
+
+CATEGORIAS_CTO = ("cajanap", "armario", "manga", "splitter")
+
+
+def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    radio = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return radio * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+
+
+def _longitud_cable_m(coords) -> float:
+    if not isinstance(coords, list) or len(coords) < 2:
+        return 0.0
+    total = 0.0
+    for i in range(1, len(coords)):
+        try:
+            lon1, lat1 = float(coords[i - 1][0]), float(coords[i - 1][1])
+            lon2, lat2 = float(coords[i][0]), float(coords[i][1])
+            total += _haversine_m(lat1, lon1, lat2, lon2)
+        except (TypeError, ValueError, IndexError):
+            continue
+    return total
+
+
+def _nombre_elemento(el: FtthElemento, tipo: Optional[FtthTipo] = None) -> str:
+    inst = el.propiedades_instancia or {}
+    nombre = inst.get("nombre") or inst.get("name")
+    if nombre:
+        return str(nombre)
+    numero = inst.get("numero")
+    base = getattr(tipo, "nombre_id", None) or (el.categoria or "elemento")
+    return f"{base} #{numero or el.id}"
+
+
+def _porcentaje(parte: int, total: int) -> float:
+    if not total:
+        return 0.0
+    return round((parte * 100.0) / total, 1)
+
+
+def _puertos_proyecto(db: Session, proyecto_id: int):
+    return (
+        db.query(FtthPuerto)
+        .join(FtthElemento, FtthPuerto.elemento_id == FtthElemento.id)
+        .filter(FtthElemento.proyecto_id == proyecto_id)
+        .all()
+    )
+
+
+@router.get("/resumen", summary="Resumen general del proyecto")
+def resumen(proyecto_id: int, db: Session = Depends(get_db)):
+    elementos = (
+        db.query(FtthElemento.categoria, func.count(FtthElemento.id))
+        .filter(FtthElemento.proyecto_id == proyecto_id)
+        .group_by(FtthElemento.categoria)
+        .all()
+    )
+    por_categoria = {categoria or "sin_categoria": int(total) for categoria, total in elementos}
+    total_elementos = sum(por_categoria.values())
+
+    clientes = (
+        db.query(Cliente.estado, func.count(Cliente.id))
+        .filter(Cliente.proyecto_id == proyecto_id)
+        .group_by(Cliente.estado)
+        .all()
+    )
+    clientes_por_estado = {estado or "sin_estado": int(total) for estado, total in clientes}
+    total_clientes = sum(clientes_por_estado.values())
+
+    contratos_activos = (
+        db.query(func.count(Contrato.id))
+        .join(Cliente, Contrato.cliente_id == Cliente.id)
+        .filter(Cliente.proyecto_id == proyecto_id, Contrato.estado == "activo")
+        .scalar()
+    ) or 0
+    onts = (
+        db.query(func.count(Ont.id))
+        .join(Cliente, Ont.cliente_id == Cliente.id)
+        .filter(Cliente.proyecto_id == proyecto_id)
+        .scalar()
+    ) or 0
+
+    puertos = _puertos_proyecto(db, proyecto_id)
+    estados = Counter((p.estado or "libre") for p in puertos)
+    total_puertos = len(puertos)
+    libres = estados.get("libre", 0)
+    ocupados = estados.get("ocupado", 0)
+    reservados = estados.get("reservado", 0)
+
+    cables = db.query(FtthElemento).filter(
+        FtthElemento.proyecto_id == proyecto_id,
+        FtthElemento.categoria == "cables",
+    ).all()
+    metros = sum(_longitud_cable_m(c.coords_json) for c in cables)
+
+    salud = _validacion_red(proyecto_id, db)
+
+    return {
+        "proyecto_id": proyecto_id,
+        "elementos": {
+            "total": total_elementos,
+            "por_categoria": por_categoria,
+        },
+        "clientes": {
+            "total": total_clientes,
+            "por_estado": clientes_por_estado,
+            "contratos_activos": int(contratos_activos),
+            "onts": int(onts),
+        },
+        "puertos": {
+            "total": total_puertos,
+            "libres": libres,
+            "ocupados": ocupados,
+            "reservados": reservados,
+            "saturacion_pct": _porcentaje(ocupados + reservados, total_puertos),
+        },
+        "cables": {
+            "total": len(cables),
+            "metros": round(metros, 1),
+            "km": round(metros / 1000.0, 2),
+        },
+        "salud": {
+            "total": salud["total"],
+            "errores": salud["errores"],
+            "avisos": salud["avisos"],
+        },
+    }
+
+
+@router.get("/ocupacion", summary="Ocupación de puertos por CTO/contenedor")
+def ocupacion(proyecto_id: int, db: Session = Depends(get_db)):
+    elementos = (
+        db.query(FtthElemento)
+        .filter(
+            FtthElemento.proyecto_id == proyecto_id,
+            FtthElemento.categoria.in_(CATEGORIAS_CTO),
+        )
+        .order_by(FtthElemento.id.asc())
+        .all()
+    )
+    tipos = {
+        t.id: t
+        for t in db.query(FtthTipo).filter(FtthTipo.proyecto_id == proyecto_id).all()
+    }
+    salida = []
+    for el in elementos:
+        puertos = (
+            db.query(FtthPuerto)
+            .filter(
+                FtthPuerto.elemento_id == el.id,
+                FtthPuerto.direccion.in_(("OUT", "BIDI")),
+            )
+            .all()
+        )
+        ids = [p.id for p in puertos]
+        asignaciones = []
+        if ids:
+            asignaciones = db.query(ClientePuerto).filter(
+                ClientePuerto.puerto_id.in_(ids),
+                ClientePuerto.estado.in_(("activa", "reservada")),
+            ).all()
+        clientes = len({a.cliente_id for a in asignaciones})
+        libres = sum(1 for p in puertos if p.estado == "libre")
+        reservados = sum(1 for p in puertos if p.estado == "reservado")
+        ocupados = len(puertos) - libres - reservados
+        total = len(puertos)
+        salida.append({
+            "id": el.id,
+            "nombre": _nombre_elemento(el, tipos.get(el.tipo_id)),
+            "categoria": el.categoria,
+            "numero": (el.propiedades_instancia or {}).get("numero"),
+            "total": total,
+            "libres": libres,
+            "ocupados": ocupados,
+            "reservados": reservados,
+            "clientes": clientes,
+            "saturacion_pct": _porcentaje(ocupados + reservados, total),
+        })
+    salida.sort(key=lambda x: (-x["saturacion_pct"], x["nombre"] or ""))
+    return salida
+
+
+@router.get("/capacidad", summary="Capacidad por splitter")
+def capacidad(proyecto_id: int, db: Session = Depends(get_db)):
+    dispositivos = (
+        db.query(FtthDispositivo)
+        .join(FtthElemento, FtthDispositivo.elemento_id == FtthElemento.id)
+        .filter(
+            FtthElemento.proyecto_id == proyecto_id,
+            FtthDispositivo.tipo == "splitter",
+        )
+        .all()
+    )
+    elementos = {
+        el.id: el
+        for el in db.query(FtthElemento).filter(FtthElemento.proyecto_id == proyecto_id).all()
+    }
+    salida = []
+    for d in dispositivos:
+        puertos = db.query(FtthPuerto).filter(
+            FtthPuerto.dispositivo_id == d.id,
+            FtthPuerto.direccion.in_(("OUT", "BIDI")),
+        ).all()
+        total = len(puertos)
+        libres = sum(1 for p in puertos if p.estado == "libre")
+        ocupados = total - libres
+        el = elementos.get(d.elemento_id)
+        salida.append({
+            "dispositivo_id": d.id,
+            "elemento_id": d.elemento_id,
+            "elemento": _nombre_elemento(el) if el else f"Elemento #{d.elemento_id}",
+            "serie": d.serie,
+            "division": d.division,
+            "atenuacion_db": d.atenuacion_db,
+            "total": total,
+            "libres": libres,
+            "ocupados": ocupados,
+            "saturacion_pct": _porcentaje(ocupados, total),
+        })
+    salida.sort(key=lambda x: (-x["saturacion_pct"], x["elemento"] or ""))
+    return salida
+
+
+@router.get("/cobertura", summary="Cobertura de clientes")
+def cobertura(proyecto_id: int, db: Session = Depends(get_db)):
+    clientes = db.query(Cliente).filter(Cliente.proyecto_id == proyecto_id).all()
+    por_estado = Counter((c.estado or "sin_estado") for c in clientes)
+    ids = [c.id for c in clientes]
+    con_puerto = 0
+    if ids:
+        con_puerto = (
+            db.query(func.count(func.distinct(ClientePuerto.cliente_id)))
+            .filter(
+                ClientePuerto.cliente_id.in_(ids),
+                ClientePuerto.estado.in_(("activa", "reservada")),
+            )
+            .scalar()
+        ) or 0
+
+    ctos = (
+        db.query(FtthElemento)
+        .filter(
+            FtthElemento.proyecto_id == proyecto_id,
+            FtthElemento.categoria.in_(CATEGORIAS_CTO),
+        )
+        .all()
+    )
+    con_libres = 0
+    saturadas = 0
+    for el in ctos:
+        puertos = db.query(FtthPuerto).filter(
+            FtthPuerto.elemento_id == el.id,
+            FtthPuerto.direccion.in_(("OUT", "BIDI")),
+        ).all()
+        libres = sum(1 for p in puertos if p.estado == "libre")
+        if libres > 0:
+            con_libres += 1
+        elif puertos:
+            saturadas += 1
+
+    total = len(clientes)
+    return {
+        "total": total,
+        "por_estado": dict(por_estado),
+        "con_puerto": int(con_puerto),
+        "sin_puerto": max(0, total - int(con_puerto)),
+        "cobertura_pct": _porcentaje(int(con_puerto), total),
+        "ctos_total": len(ctos),
+        "ctos_con_libres": con_libres,
+        "ctos_saturadas": saturadas,
+    }
+
+
+@router.get("/salud", summary="Salud de red (validación de integridad)")
+def salud(proyecto_id: int, db: Session = Depends(get_db)):
+    return _validacion_red(proyecto_id, db)
+
+
+# ── Exportación ──────────────────────────────────────────────────────────────
+
+def _features_red(db: Session, proyecto_id: int) -> list[dict]:
+    elementos = (
+        db.query(FtthElemento)
+        .filter(FtthElemento.proyecto_id == proyecto_id)
+        .order_by(FtthElemento.id.asc())
+        .all()
+    )
+    tipos = {
+        t.id: t for t in db.query(FtthTipo).filter(FtthTipo.proyecto_id == proyecto_id).all()
+    }
+    return [feature_from_elemento(el, tipos.get(el.tipo_id)) for el in elementos]
+
+
+def _kml_de_features(features: list[dict]) -> str:
+    partes = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<kml xmlns="http://www.opengis.net/kml/2.2"><Document>',
+    ]
+    for feat in features:
+        props = feat.get("properties") or {}
+        geom = feat.get("geometry") or {}
+        coords = geom.get("coordinates") or []
+        nombre = props.get("numero") or props.get("tipo_nombre") or props.get("categoria") or "Elemento"
+        partes.append("<Placemark>")
+        partes.append(f"<name>{xml_escape(str(nombre))}</name>")
+        partes.append(
+            "<description>"
+            + xml_escape(f"{props.get('categoria', '')} · {props.get('tipo_nombre', '')}")
+            + "</description>"
+        )
+        if geom.get("type") == "Point" and len(coords) >= 2:
+            partes.append(f"<Point><coordinates>{coords[0]},{coords[1]},0</coordinates></Point>")
+        elif geom.get("type") == "LineString" and coords:
+            linea = " ".join(f"{c[0]},{c[1]},0" for c in coords if len(c) >= 2)
+            partes.append(f"<LineString><coordinates>{linea}</coordinates></LineString>")
+        partes.append("</Placemark>")
+    partes.append("</Document></kml>")
+    return "\n".join(partes)
+
+
+def _csv_de_filas(filas: list[dict]) -> str:
+    if not filas:
+        return ""
+    salida = io.StringIO()
+    writer = csv.DictWriter(salida, fieldnames=list(filas[0].keys()))
+    writer.writeheader()
+    writer.writerows(filas)
+    return salida.getvalue()
+
+
+def _respuesta_archivo(contenido: str, media_type: str, nombre: str) -> Response:
+    return Response(
+        content=contenido,
+        media_type=media_type,
+        headers={"Content-Disposition": f'attachment; filename="{nombre}"'},
+    )
+
+
+@router.get("/export/red", summary="Exportar la red real del proyecto")
+def exportar_red(
+    proyecto_id: int,
+    formato: str = Query(default="geojson"),
+    db: Session = Depends(get_db),
+):
+    formato = (formato or "geojson").strip().lower()
+    features = _features_red(db, proyecto_id)
+    if formato == "geojson":
+        import json
+        contenido = json.dumps({"type": "FeatureCollection", "features": features}, ensure_ascii=False)
+        return _respuesta_archivo(contenido, "application/geo+json", f"red_{proyecto_id}.geojson")
+    if formato == "kml":
+        return _respuesta_archivo(_kml_de_features(features), "application/vnd.google-earth.kml+xml",
+                                  f"red_{proyecto_id}.kml")
+    if formato == "csv":
+        filas = []
+        for feat in features:
+            props = feat.get("properties") or {}
+            geom = feat.get("geometry") or {}
+            coords = geom.get("coordinates") or []
+            fila = {
+                "id": props.get("id"),
+                "categoria": props.get("categoria"),
+                "tipo": props.get("tipo_nombre"),
+                "numero": props.get("numero"),
+                "estado": "implantado" if props.get("implantado") else "no_implantado",
+            }
+            if geom.get("type") == "Point" and len(coords) >= 2:
+                fila["lon"] = coords[0]
+                fila["lat"] = coords[1]
+            filas.append(fila)
+        return _respuesta_archivo(_csv_de_filas(filas), "text/csv", f"red_{proyecto_id}.csv")
+    raise HTTPException(status_code=400, detail="Formato no soportado. Usa geojson, kml o csv.")
+
+
+@router.get("/export/clientes", summary="Exportar clientes del proyecto")
+def exportar_clientes(
+    proyecto_id: int,
+    formato: str = Query(default="csv"),
+    db: Session = Depends(get_db),
+):
+    formato = (formato or "csv").strip().lower()
+    clientes = (
+        db.query(Cliente)
+        .filter(Cliente.proyecto_id == proyecto_id)
+        .order_by(Cliente.nombre.asc())
+        .all()
+    )
+    filas = []
+    for c in clientes:
+        asignacion = (
+            db.query(ClientePuerto)
+            .filter(
+                ClientePuerto.cliente_id == c.id,
+                ClientePuerto.estado.in_(("activa", "reservada")),
+            )
+            .first()
+        )
+        filas.append({
+            "codigo": c.codigo,
+            "nombre": c.nombre,
+            "documento": c.documento,
+            "telefono": c.telefono,
+            "email": c.email,
+            "direccion": c.direccion,
+            "estado": c.estado,
+            "lat": c.lat,
+            "lon": c.lon,
+            "cto_id": asignacion.elemento_id if asignacion else None,
+            "puerto_id": asignacion.puerto_id if asignacion else None,
+            "estado_puerto": asignacion.estado if asignacion else None,
+        })
+    if formato == "csv":
+        return _respuesta_archivo(_csv_de_filas(filas), "text/csv", f"clientes_{proyecto_id}.csv")
+    if formato == "geojson":
+        import json
+        features = []
+        for c, fila in zip(clientes, filas):
+            if c.lat is None or c.lon is None:
+                continue
+            features.append({
+                "type": "Feature",
+                "geometry": {"type": "Point", "coordinates": [c.lon, c.lat]},
+                "properties": fila,
+            })
+        contenido = json.dumps({"type": "FeatureCollection", "features": features}, ensure_ascii=False)
+        return _respuesta_archivo(contenido, "application/geo+json", f"clientes_{proyecto_id}.geojson")
+    raise HTTPException(status_code=400, detail="Formato no soportado. Usa csv o geojson.")
+
+
+@router.get("/export/ocupacion", summary="Exportar ocupación por CTO")
+def exportar_ocupacion(
+    proyecto_id: int,
+    db: Session = Depends(get_db),
+):
+    filas = ocupacion(proyecto_id, db)
+    return _respuesta_archivo(_csv_de_filas(filas), "text/csv", f"ocupacion_{proyecto_id}.csv")

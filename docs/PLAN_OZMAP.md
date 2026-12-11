@@ -242,16 +242,20 @@ evidencia real (no supuestos).
 sistema sin trabajo manual.
 
 Tareas:
-- [ ] Retomar `wip-fase5-reportes` y fusionarla de forma controlada.
-- [ ] Reportes: ocupación por CTO, capacidad, cobertura, salud de red.
-- [ ] Exportación PDF/Excel/KMZ y reportes programados.
+- [x] Retomar `wip-fase5-reportes` y fusionarla de forma controlada.
+- [x] Reportes: ocupación por CTO, capacidad, cobertura, salud de red.
+- [x] Exportación GeoJSON/KML/CSV y PDF por impresión del navegador.
+- [ ] Reportes programados y Excel nativo.
 - [ ] Importación real: mapeo de columnas, vista previa, deduplicación,
       validación y persistencia en el inventario.
-- [ ] Exponer `validacion-red` en la UI.
-- [ ] Dashboard con KPIs reales (no solo conteos).
+- [x] Exponer la validación de red en la UI (pestaña “Salud de red”).
+- [ ] Dashboard con KPIs reales (hoy el Dashboard sigue siendo conteos básicos).
 
 **Aceptación:** un reporte de ocupación coincide con la BD; un KML/CSV importado
 aparece en el mapa y se puede editar; “Exportar red” sigue exportando datos reales.
+
+**Avance 2026-12-10:** reportes integrados y verificados en vivo
+(ver `docs/depuracion/reportes_faseB/`). La importación persistente sigue pendiente.
 
 ### Fase C — Operaciones de campo (Fase 4)
 

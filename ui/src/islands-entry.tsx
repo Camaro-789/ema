@@ -5,6 +5,7 @@ import { AuthIsland } from "@/islands/AuthIsland"
 import { AuthUserIsland } from "@/islands/AuthUserIsland"
 import { DashboardIsland } from "@/islands/DashboardIsland"
 import { ClientesIsland } from "@/islands/ClientesIsland"
+import { ReportesIsland } from "@/islands/ReportesIsland"
 import { PersonalizacionIsland, type PersTab } from "@/islands/PersonalizacionIsland"
 import { TiposCatalogIsland } from "@/islands/TiposCatalogIsland"
 import { ElementPropertiesIsland } from "@/islands/ElementPropertiesIsland"
@@ -55,6 +56,7 @@ function getActiveProjectMeta(): ProjectMeta {
 const IslandsHost: React.FC = () => {
   const [dashboardOpen, setDashboardOpen] = useState(false)
   const [clientesOpen, setClientesOpen] = useState(false)
+  const [reportesOpen, setReportesOpen] = useState(false)
   const [clienteInicialId, setClienteInicialId] = useState<number | null>(null)
 
   const [persOpen, setPersOpen] = useState(false)
@@ -131,6 +133,11 @@ const IslandsHost: React.FC = () => {
         setClientesOpen(true)
       },
       closeClientes: () => setClientesOpen(false),
+      openReportes: () => {
+        syncProject()
+        setReportesOpen(true)
+      },
+      closeReportes: () => setReportesOpen(false),
       openPersonalizacion: (tab: PersTab = "colores") => {
         syncProject()
         setTiposOpen(false)
@@ -213,6 +220,8 @@ const IslandsHost: React.FC = () => {
     win.closeDashboardModal = apiBridge.closeDashboard
     win.openClientesModal = apiBridge.openClientes
     win.closeClientesModal = apiBridge.closeClientes
+    win.openReportesModal = apiBridge.openReportes
+    win.closeReportesModal = apiBridge.closeReportes
     // 2. Personalización (preservando métodos auxiliares)
     const prevPers = win.FTTHPersonalizacion || {}
     win.FTTHPersonalizacion = {
@@ -304,6 +313,12 @@ const IslandsHost: React.FC = () => {
         projectId={projectMeta.id}
         projectName={projectMeta.name}
         initialClientId={clienteInicialId}
+      />
+      <ReportesIsland
+        open={reportesOpen}
+        onClose={() => setReportesOpen(false)}
+        projectId={projectMeta.id}
+        projectName={projectMeta.name}
       />
       <PersonalizacionIsland
         open={persOpen}
