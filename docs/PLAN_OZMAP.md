@@ -169,7 +169,7 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ falta.
 | PWA / modo offline | ❌ | No existe |
 | Reportes y dashboards avanzados | 🟡 | Solo conteos básicos; rama WIP |
 | Exportación PDF/Excel/KMZ y programada | ❌ | Hoy GeoJSON/KML/CSV manual |
-| Importación con mapeo y persistencia | ❌ | Solo convierte a GeoJSON |
+| Importación con mapeo y persistencia | 🟡 | Persiste puntos/líneas con deduplicación; falta mapeo manual de columnas |
 | Integración OLT/ONT y alarmas | ❌ | Inventario manual únicamente |
 | Aprovisionamiento y baja automática | ❌ | No existe |
 | Multiempresa (`tenant`) | 🟡 | Columnas preparadas, sin filtrado |
@@ -246,8 +246,10 @@ Tareas:
 - [x] Reportes: ocupación por CTO, capacidad, cobertura, salud de red.
 - [x] Exportación GeoJSON/KML/CSV y PDF por impresión del navegador.
 - [ ] Reportes programados y Excel nativo.
-- [ ] Importación real: mapeo de columnas, vista previa, deduplicación,
-      validación y persistencia en el inventario.
+- [x] Importación persistente: vista previa, validación de tipo/geometría,
+      deduplicación por coordenada/nombre y guardado real en el inventario.
+- [ ] Mapeo manual de columnas para CSV (hoy se toman `name`/`nombre` y las
+      propiedades escalares del archivo).
 - [x] Exponer la validación de red en la UI (pestaña “Salud de red”).
 - [ ] Dashboard con KPIs reales (hoy el Dashboard sigue siendo conteos básicos).
 
@@ -255,7 +257,9 @@ Tareas:
 aparece en el mapa y se puede editar; “Exportar red” sigue exportando datos reales.
 
 **Avance 2026-12-10:** reportes integrados y verificados en vivo
-(ver `docs/depuracion/reportes_faseB/`). La importación persistente sigue pendiente.
+(`docs/depuracion/reportes_faseB/`). Importación persistente implementada y
+verificada en vivo (`docs/depuracion/importacion_red/`). Falta mapeo avanzado de
+columnas, reportes programados/Excel y KPIs del Dashboard.
 
 ### Fase C — Operaciones de campo (Fase 4)
 

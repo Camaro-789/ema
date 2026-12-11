@@ -6,6 +6,7 @@ import { AuthUserIsland } from "@/islands/AuthUserIsland"
 import { DashboardIsland } from "@/islands/DashboardIsland"
 import { ClientesIsland } from "@/islands/ClientesIsland"
 import { ReportesIsland } from "@/islands/ReportesIsland"
+import { ImportarRedIsland } from "@/islands/ImportarRedIsland"
 import { PersonalizacionIsland, type PersTab } from "@/islands/PersonalizacionIsland"
 import { TiposCatalogIsland } from "@/islands/TiposCatalogIsland"
 import { ElementPropertiesIsland } from "@/islands/ElementPropertiesIsland"
@@ -57,6 +58,7 @@ const IslandsHost: React.FC = () => {
   const [dashboardOpen, setDashboardOpen] = useState(false)
   const [clientesOpen, setClientesOpen] = useState(false)
   const [reportesOpen, setReportesOpen] = useState(false)
+  const [importarOpen, setImportarOpen] = useState(false)
   const [clienteInicialId, setClienteInicialId] = useState<number | null>(null)
 
   const [persOpen, setPersOpen] = useState(false)
@@ -138,6 +140,11 @@ const IslandsHost: React.FC = () => {
         setReportesOpen(true)
       },
       closeReportes: () => setReportesOpen(false),
+      openImportarRed: () => {
+        syncProject()
+        setImportarOpen(true)
+      },
+      closeImportarRed: () => setImportarOpen(false),
       openPersonalizacion: (tab: PersTab = "colores") => {
         syncProject()
         setTiposOpen(false)
@@ -222,6 +229,12 @@ const IslandsHost: React.FC = () => {
     win.closeClientesModal = apiBridge.closeClientes
     win.openReportesModal = apiBridge.openReportes
     win.closeReportesModal = apiBridge.closeReportes
+    win.openImportarRedModal = apiBridge.openImportarRed
+    win.closeImportarRedModal = apiBridge.closeImportarRed
+
+    const btnImportarRed = document.getElementById("btn-import-red")
+    const handleImportarRed = () => apiBridge.openImportarRed()
+    if (btnImportarRed) btnImportarRed.addEventListener("click", handleImportarRed)
     // 2. Personalización (preservando métodos auxiliares)
     const prevPers = win.FTTHPersonalizacion || {}
     win.FTTHPersonalizacion = {
@@ -292,6 +305,8 @@ const IslandsHost: React.FC = () => {
       window.removeEventListener("ftth:comunicacion-toggle", handleCommToggle as EventListener)
       window.removeEventListener("ftth:comunicacion-actualizada", handleCommActualizada as EventListener)
       window.removeEventListener("ftth:abrir-cliente", handleAbrirCliente as EventListener)
+      const btnImportarRed = document.getElementById("btn-import-red")
+      if (btnImportarRed) btnImportarRed.removeEventListener("click", handleImportarRed)
     }
   }, [])
 
@@ -317,6 +332,12 @@ const IslandsHost: React.FC = () => {
       <ReportesIsland
         open={reportesOpen}
         onClose={() => setReportesOpen(false)}
+        projectId={projectMeta.id}
+        projectName={projectMeta.name}
+      />
+      <ImportarRedIsland
+        open={importarOpen}
+        onClose={() => setImportarOpen(false)}
         projectId={projectMeta.id}
         projectName={projectMeta.name}
       />

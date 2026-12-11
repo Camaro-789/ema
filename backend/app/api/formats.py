@@ -5,12 +5,20 @@ import shutil
 import csv
 import zipfile
 import xml.etree.ElementTree as ET
-from fastapi import APIRouter, UploadFile, File, HTTPException
+from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
 from fastapi.responses import JSONResponse
 from shapely.geometry import Point, LineString, Polygon, mapping, shape
 from shapely.wkt import loads as wkt_loads
 import json
 import io
+from typing import Any, Dict, List
+
+from pydantic import BaseModel
+from sqlalchemy.orm import Session
+
+from app.database import get_db
+import app.models.ftth_models as fisicos
+import app.models.ftth_logica as logica
 
 router = APIRouter()
 
@@ -182,6 +190,181 @@ async def import_format(file: UploadFile = File(...)):
     except HTTPException: raise
     except Exception as e: raise HTTPException(status_code=500, detail=f"Error procesando: {str(e)}")
     finally: shutil.rmtree(temp_dir, ignore_errors=True)
+
+
+# ── Importación persistente ────────────────────────────────────────────────
+# A diferencia de /import (que solo convierte a GeoJSON para una capa temporal),
+# este endpoint crea elementos reales en el proyecto con la misma autoridad que
+# la API de elementos: tipos válidos, numeración y geometría.
+
+CATEGORIAS_PUNTO = {"poste", "cajanap", "manga", "armario"}
+CATEGORIAS_LINEA = {"ducto", "cables"}
+
+
+class ImportarRedRequest(BaseModel):
+    proyecto_id: int
+    tipo_id: int
+    categoria: str
+    features: List[Dict[str, Any]]
+    deduplicar: bool = True
+
+
+def _clave_punto(lat: float, lon: float) -> tuple:
+    return (round(float(lat), 6), round(float(lon), 6))
+
+
+def _clave_linea(coords: List[List[float]]) -> tuple:
+    return (
+        round(float(coords[0][1]), 6), round(float(coords[0][0]), 6),
+        round(float(coords[-1][1]), 6), round(float(coords[-1][0]), 6),
+    )
+
+
+def _props_importadas(props_raw: Dict[str, Any]) -> Dict[str, Any]:
+    """Copia propiedades escalares del archivo y normaliza name→nombre."""
+    props: Dict[str, Any] = {}
+    for clave, valor in (props_raw or {}).items():
+        if clave in ("name", "nombre"):
+            continue
+        if valor is None or isinstance(valor, (str, int, float, bool)):
+            props[str(clave)] = valor
+    nombre = str((props_raw or {}).get("name") or (props_raw or {}).get("nombre") or "").strip()
+    if nombre:
+        props["nombre"] = nombre
+    return props
+
+
+@router.post("/importar-red", summary="Importar geometrías y guardarlas en la red")
+def importar_red(datos: ImportarRedRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    categoria = (datos.categoria or "").strip().lower()
+    permiso = CATEGORIAS_PUNTO | CATEGORIAS_LINEA
+    if categoria not in permiso:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Categoría no importable: {categoria}. Válidas: {sorted(permiso)}",
+        )
+
+    tipo = (
+        db.query(fisicos.FtthTipo)
+        .filter(fisicos.FtthTipo.id == datos.tipo_id,
+                fisicos.FtthTipo.proyecto_id == datos.proyecto_id)
+        .first()
+    )
+    if not tipo:
+        raise HTTPException(status_code=400, detail="El tipo no existe en este proyecto.")
+    if (tipo.categoria or "").strip().lower() != categoria:
+        raise HTTPException(
+            status_code=400,
+            detail=f"El tipo {datos.tipo_id} es '{tipo.categoria}', no '{categoria}'.",
+        )
+
+    existentes = (
+        db.query(fisicos.FtthElemento)
+        .filter(fisicos.FtthElemento.proyecto_id == datos.proyecto_id,
+                fisicos.FtthElemento.categoria == categoria)
+        .all()
+    )
+    puntos_usados = set()
+    lineas_usadas = set()
+    nombres_usados = set()
+    for el in existentes:
+        if el.lat is not None and el.lon is not None:
+            puntos_usados.add(_clave_punto(el.lat, el.lon))
+        coords = el.coords_json
+        if isinstance(coords, list) and len(coords) >= 2:
+            try:
+                lineas_usadas.add(_clave_linea(coords))
+            except (TypeError, ValueError, IndexError):
+                pass
+        inst = el.propiedades_instancia or {}
+        nombre = str(inst.get("nombre") or "").strip().lower()
+        if nombre:
+            nombres_usados.add(nombre)
+
+    creados_ids: List[int] = []
+    omitidos = 0
+    errores: List[Dict[str, Any]] = []
+
+    for indice, feature in enumerate(datos.features or []):
+        try:
+            geom = (feature or {}).get("geometry") or {}
+            tipo_geom = str(geom.get("type") or "").strip().lower()
+            props_raw = (feature or {}).get("properties") or {}
+            props = _props_importadas(props_raw)
+            nombre = str(props.get("nombre") or "").strip().lower()
+
+            if tipo_geom == "point":
+                if categoria not in CATEGORIAS_PUNTO:
+                    raise ValueError(f"'{categoria}' no admite puntos")
+                coords = geom.get("coordinates") or []
+                if len(coords) < 2:
+                    raise ValueError("Point sin coordenadas")
+                lon, lat = float(coords[0]), float(coords[1])
+                clave = _clave_punto(lat, lon)
+                if datos.deduplicar and (clave in puntos_usados or (nombre and nombre in nombres_usados)):
+                    omitidos += 1
+                    continue
+                nuevo = logica.crear_elemento_en_db(
+                    db,
+                    proyecto_id=datos.proyecto_id,
+                    tipo_id=datos.tipo_id,
+                    categoria=categoria,
+                    lat=lat,
+                    lon=lon,
+                    coords_json=None,
+                    poste_ref_id=None,
+                    propiedades_instancia=props,
+                    commit=True,
+                )
+                creados_ids.append(int(nuevo.id))
+                puntos_usados.add(clave)
+                if nombre:
+                    nombres_usados.add(nombre)
+
+            elif tipo_geom == "linestring":
+                if categoria not in CATEGORIAS_LINEA:
+                    raise ValueError(f"'{categoria}' no admite líneas")
+                coords = geom.get("coordinates") or []
+                pares = []
+                for par in coords:
+                    if isinstance(par, (list, tuple)) and len(par) >= 2:
+                        pares.append([float(par[0]), float(par[1])])
+                if len(pares) < 2:
+                    raise ValueError("LineString con menos de 2 puntos")
+                clave = _clave_linea(pares)
+                if datos.deduplicar and (clave in lineas_usadas or (nombre and nombre in nombres_usados)):
+                    omitidos += 1
+                    continue
+                nuevo = logica.crear_elemento_en_db(
+                    db,
+                    proyecto_id=datos.proyecto_id,
+                    tipo_id=datos.tipo_id,
+                    categoria=categoria,
+                    lat=pares[0][1],
+                    lon=pares[0][0],
+                    coords_json=pares,
+                    poste_ref_id=None,
+                    propiedades_instancia=props,
+                    commit=True,
+                )
+                creados_ids.append(int(nuevo.id))
+                lineas_usadas.add(clave)
+                if nombre:
+                    nombres_usados.add(nombre)
+            else:
+                raise ValueError(f"Geometría no soportada: {tipo_geom or 'sin tipo'}")
+        except Exception as exc:  # una fila mala no aborta toda la importación
+            db.rollback()
+            errores.append({"indice": indice, "error": str(exc)})
+
+    return {
+        "total": len(datos.features or []),
+        "creados": len(creados_ids),
+        "omitidos": omitidos,
+        "errores": errores[:50],
+        "creados_ids": creados_ids,
+    }
+
 
 @router.post("/export/{format}")
 async def export_format(data: dict, format: str):

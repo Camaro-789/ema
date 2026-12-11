@@ -174,3 +174,13 @@ iframe dentro de ftth-pop-papel.js, a retirar en Fase F.
   descarga CSV. Capturas en docs/depuracion/reportes_faseB/.
 - Pendiente: importacion persistente, reportes programados, Excel nativo y KPIs
   avanzados en el Dashboard.
+
+### Fase B - Importacion persistente (2026-12-10)
+
+- Nuevo endpoint POST /api/v1/formats/importar-red: valida tipo/categoria,
+  deduplica por coordenada/nombre y crea elementos reales.
+- Nueva isla ImportarRedIsland y boton "Importar a red".
+- Verificado en vivo: KML de 1 punto -> 1 elemento, nombre persistido.
+  Capturas en docs/depuracion/importacion_red/.
+- Contrato OpenAPI: 89 -> 90 rutas.
+- Pendiente: mapeo manual de columnas, reportes programados/Excel y KPIs.
