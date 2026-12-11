@@ -8,6 +8,7 @@ import app.models.ftth_models as models
 import app.models.ftth_logica as logica
 from app.auth import ip_de, registrar_auditoria, usuario_actual
 from app.models.auth import Auditoria
+from app.tenant import elemento_del_tenant, proyecto_del_tenant, tenant_de
 import json
 
 router = APIRouter(prefix="/api/elementos", tags=["ftth-elementos"])
@@ -42,7 +43,11 @@ def crear_elemento(
 ):
     # Validar el tipo ANTES de insertar: si la plantilla no existe (fue borrada),
     # antes se guardaba la fila huérfana y luego reventaba con AttributeError (500).
-    db_tipo = db.query(models.FtthTipo).filter(models.FtthTipo.id == payload.tipo_id).first()
+    proyecto_del_tenant(db, payload.proyecto_id, usuario)
+    db_tipo = db.query(models.FtthTipo).filter(
+        models.FtthTipo.id == payload.tipo_id,
+        models.FtthTipo.proyecto_id == payload.proyecto_id,
+    ).first()
     if not db_tipo:
         raise HTTPException(
             status_code=400,
@@ -65,6 +70,9 @@ def crear_elemento(
         propiedades_instancia=payload.propiedades_instancia,
         commit=True,
     )
+    nuevo.tenant_id = tenant_de(usuario)
+    db.commit()
+    db.refresh(nuevo)
 
     # La creación no lleva id en la URL, así que el middleware no puede
     # asociarla al elemento. Se registra aquí para que el historial la muestre.
@@ -86,7 +94,9 @@ def crear_elemento(
     return feature_from_elemento(nuevo, db_tipo)
 
 @router.get("/todos", summary="Obtener todos los elementos en GeoJSON")
-def obtener_todos(proyecto_id: int, db: Session = Depends(get_db)):
+def obtener_todos(proyecto_id: int, db: Session = Depends(get_db),
+                  usuario=Depends(usuario_actual)):
+    proyecto_del_tenant(db, proyecto_id, usuario)
     elementos = db.query(models.FtthElemento).filter(models.FtthElemento.proyecto_id == proyecto_id).all()
     
     # Pre-cargar tipos para armar features ricas
@@ -102,7 +112,8 @@ def obtener_todos(proyecto_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/{elem_id}", summary="Obtener UN elemento como Feature GeoJSON")
-def obtener_elemento(elem_id: int, db: Session = Depends(get_db)):
+def obtener_elemento(elem_id: int, db: Session = Depends(get_db),
+                     usuario=Depends(usuario_actual)):
     """Feature completa de un elemento, con la MISMA forma que las de /todos.
 
     Lo usan el botón «Propiedades» del diagrama y el respaldo del inspector de
@@ -114,9 +125,7 @@ def obtener_elemento(elem_id: int, db: Session = Depends(get_db)):
     GET /api/elementos/{elem_id}. Se declara DESPUÉS de /todos a propósito:
     FastAPI compara en orden de declaración y esa ruta debe seguir ganando.
     """
-    el = db.query(models.FtthElemento).filter(models.FtthElemento.id == elem_id).first()
-    if not el:
-        raise HTTPException(404, "Elemento no encontrado")
+    el = elemento_del_tenant(db, elem_id, usuario)
     tipo = db.query(models.FtthTipo).filter(models.FtthTipo.id == el.tipo_id).first()
     return feature_from_elemento(el, tipo)
 
@@ -169,11 +178,10 @@ def fotos_elemento(elem_id: int):
 
 
 @router.put("/{elem_id}")
-def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Depends(get_db)):
+def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Depends(get_db),
+                        usuario=Depends(usuario_actual)):
     # Actualización genérica de instancia
-    el = db.query(models.FtthElemento).filter(models.FtthElemento.id == elem_id).first()
-    if not el:
-        raise HTTPException(404, "Elemento no encontrado")
+    el = elemento_del_tenant(db, elem_id, usuario)
 
     nuevo_propiedades = dict(el.propiedades_instancia or {})
 
@@ -310,10 +318,9 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     return {"status": "ok", "cables_recalculados": recalculados, "coords": el.coords_json if es_lineal else None}
 
 @router.delete("/{elem_id}")
-def eliminar_elemento(elem_id: int, db: Session = Depends(get_db)):
-    el = db.query(models.FtthElemento).filter(models.FtthElemento.id == elem_id).first()
-    if not el:
-        raise HTTPException(404)
+def eliminar_elemento(elem_id: int, db: Session = Depends(get_db),
+                      usuario=Depends(usuario_actual)):
+    el = elemento_del_tenant(db, elem_id, usuario)
     # Los hijos (tubos, hilos, extremos, puertos, bandejas...) se borran AQUÍ:
     # en SQLite los `ON DELETE CASCADE` de los modelos no se aplican solos, y sus
     # huérfanos los heredaba un elemento NUEVO al reutilizarse el id.

@@ -95,7 +95,7 @@ Brechas confirmadas (coinciden con el plan, no son regresiones):
 3. Operaciones de campo: no existen.
 4. Integración OLT/ONT: solo inventario manual.
 5. Fotos reales: `GET /fotos` devuelve `[]`.
-6. Multiempresa/tenant: preparado, sin filtrado.
+6. Multiempresa/tenant: aislamiento por proyecto implementado (raíz).
 7. PostGIS/índice espacial: SQLite sin escala espacial.
 
 Evidencia visual:
@@ -172,7 +172,7 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ falta.
 | Importación con mapeo y persistencia | ✅ | Persistencia, mapeo CSV y deduplicación |
 | Integración OLT/ONT y alarmas | 🟡 | Adaptador simulado + inventario/alarmas; falta adaptador real |
 | Aprovisionamiento y baja automática | 🟡 | Alta de ONU; falta baja y aprovisionamiento real |
-| Multiempresa (`tenant`) | 🟡 | Tenant en operaciones y OLT; falta el resto de tablas |
+| Multiempresa (`tenant`) | 🟡 | Aislamiento por proyecto/elemento + módulos; falta defensa en tablas hijas |
 | Permisos por proyecto/entidad | ❌ | Roles globales solamente |
 | API pública, webhooks, ERP/CRM | ❌ | No existe |
 | Backups y restauración desde UI | ❌ | Botones falsos retirados |
@@ -308,7 +308,8 @@ credenciales y equipo real.
 Tareas:
 - [ ] Migrar a PostgreSQL/PostGIS (docker-compose y guía listos en `docs/arquitectura/postgis/`; falta ejecutar la migración).
 - [x] Paginación en listados grandes (operaciones); tiles vectoriales pendientes.
-- [🟡] Multiempresa parcial: tenant en operaciones, OLT y reportes programados.
+- [x] Aislamiento por proyecto (map_projects + ftth_elementos) y módulos con tenant_id.
+- [ ] Defensa en profundidad: tenant_id directo en tablas hijas y panel de empresas.
 - [ ] API pública documentada, webhooks e integraciones.
 - [ ] Backups reales y restauración.
 

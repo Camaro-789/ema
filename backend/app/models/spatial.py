@@ -27,6 +27,7 @@ class VectorTile(Base):
 class MapProject(Base):
     __tablename__ = "map_projects"
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, nullable=False, default=1, server_default="1", index=True)
     name = Column(String(255), index=True)
     description = Column(String(1024))
     center_lat = Column(Float)

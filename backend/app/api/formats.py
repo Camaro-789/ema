@@ -17,6 +17,8 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.auth import usuario_actual
+from app.tenant import proyecto_del_tenant
 import app.models.ftth_models as fisicos
 import app.models.ftth_logica as logica
 
@@ -241,7 +243,9 @@ def _props_importadas(props_raw: Dict[str, Any]) -> Dict[str, Any]:
 
 
 @router.post("/importar-red", summary="Importar geometrías y guardarlas en la red")
-def importar_red(datos: ImportarRedRequest, db: Session = Depends(get_db)) -> Dict[str, Any]:
+def importar_red(datos: ImportarRedRequest, db: Session = Depends(get_db),
+                 usuario=Depends(usuario_actual)) -> Dict[str, Any]:
+    proyecto_del_tenant(db, datos.proyecto_id, usuario)
     categoria = (datos.categoria or "").strip().lower()
     permiso = CATEGORIAS_PUNTO | CATEGORIAS_LINEA
     if categoria not in permiso:

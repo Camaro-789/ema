@@ -14,8 +14,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from sqlalchemy.orm import Session
 
 from app.api.ftth_elementos import feature_from_elemento
+from app.auth import usuario_actual
 from app.database import get_db
 from app.models.ftth_models import FtthElemento, FtthTipo
+from app.tenant import proyecto_del_tenant
 
 router = APIRouter(prefix="/api/export", tags=["export"])
 
@@ -100,7 +102,9 @@ def exportar_red(
     proyecto_id: int,
     formato: str = Query(default="geojson"),
     db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
 ):
+    proyecto_del_tenant(db, proyecto_id, usuario)
     formato = (formato or "geojson").strip().lower()
     features = _features(db, proyecto_id)
     if formato == "geojson":

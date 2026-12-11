@@ -5,6 +5,8 @@ from sqlalchemy.orm import Session
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel
 from app.database import get_db
+from app.auth import usuario_actual
+from app.tenant import proyecto_del_tenant, tipo_del_tenant
 import app.models.ftth_models as models
 import app.models.ftth_logica as logica
 from app.models.ftth_logica import MAX_SPLITTER_ENTRADAS, MAX_SPLITTER_SALIDAS
@@ -225,14 +227,18 @@ def _normalizar_propiedades(categoria: str, propiedades: Dict[str, Any]) -> Dict
 
 
 @router.get("/{categoria}", response_model=List[TipoResponse])
-def listar_tipos(categoria: str, proyecto_id: int, db: Session = Depends(get_db)):
+def listar_tipos(categoria: str, proyecto_id: int, db: Session = Depends(get_db),
+                 usuario=Depends(usuario_actual)):
+    proyecto_del_tenant(db, proyecto_id, usuario)
     return db.query(models.FtthTipo).filter(
         models.FtthTipo.categoria == categoria,
         models.FtthTipo.proyecto_id == proyecto_id
     ).all()
 
 @router.post("/", response_model=TipoResponse)
-def crear_tipo(payload: TipoCreate, db: Session = Depends(get_db)):
+def crear_tipo(payload: TipoCreate, db: Session = Depends(get_db),
+               usuario=Depends(usuario_actual)):
+    proyecto_del_tenant(db, payload.proyecto_id, usuario)
     propiedades = _normalizar_propiedades(payload.categoria, payload.propiedades)
     nuevo = models.FtthTipo(**{**payload.dict(), "propiedades": propiedades})
     db.add(nuevo)
@@ -241,10 +247,10 @@ def crear_tipo(payload: TipoCreate, db: Session = Depends(get_db)):
     return nuevo
 
 @router.put("/{tipo_id}", response_model=TipoResponse)
-def actualizar_tipo(tipo_id: int, payload: TipoCreate, db: Session = Depends(get_db)):
-    db_tipo = db.query(models.FtthTipo).filter(models.FtthTipo.id == tipo_id).first()
-    if not db_tipo:
-        raise HTTPException(status_code=404, detail="Tipo no encontrado")
+def actualizar_tipo(tipo_id: int, payload: TipoCreate, db: Session = Depends(get_db),
+                    usuario=Depends(usuario_actual)):
+    db_tipo = tipo_del_tenant(db, tipo_id, usuario)
+    proyecto_del_tenant(db, payload.proyecto_id, usuario)
 
     propiedades = _normalizar_propiedades(payload.categoria, payload.propiedades)
 
@@ -287,10 +293,9 @@ def actualizar_tipo(tipo_id: int, payload: TipoCreate, db: Session = Depends(get
     return db_tipo
 
 @router.delete("/{tipo_id}")
-def eliminar_tipo(tipo_id: int, db: Session = Depends(get_db)):
-    db_tipo = db.query(models.FtthTipo).filter(models.FtthTipo.id == tipo_id).first()
-    if not db_tipo:
-        raise HTTPException(status_code=404, detail="Tipo no encontrado")
+def eliminar_tipo(tipo_id: int, db: Session = Depends(get_db),
+                  usuario=Depends(usuario_actual)):
+    db_tipo = tipo_del_tenant(db, tipo_id, usuario)
 
     # Regla OZmap / Integridad Referencial:
     # No se puede eliminar una plantilla si hay elementos implantados en el mapa usándola.

@@ -3,6 +3,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.spatial import MapProject, MapLayer
+from app.auth import usuario_actual
+from app.tenant import proyecto_del_tenant, tenant_de
 from pydantic import BaseModel
 from typing import Optional
 
@@ -18,37 +20,41 @@ class MapProjectCreate(BaseModel):
 
 class MapProjectResponse(BaseModel):
     id: int
+    tenant_id: int = 1
     name: str
     description: Optional[str]
-    center_lat: float
-    center_lon: float
-    zoom: int
+    center_lat: Optional[float] = None
+    center_lon: Optional[float] = None
+    zoom: int = 10
     layers: Optional[list]
     class Config:
         from_attributes = True
 
 @router.post("/projects", response_model=MapProjectResponse)
-async def create_project(project: MapProjectCreate, db: Session = Depends(get_db)):
-    db_project = MapProject(**project.dict())
+async def create_project(project: MapProjectCreate, db: Session = Depends(get_db),
+                         usuario=Depends(usuario_actual)):
+    db_project = MapProject(tenant_id=tenant_de(usuario), **project.dict())
     db.add(db_project)
     db.commit()
     db.refresh(db_project)
     return db_project
 
+
 @router.get("/projects", response_model=list[MapProjectResponse])
-async def list_projects(db: Session = Depends(get_db)):
-    return db.query(MapProject).all()
+async def list_projects(db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    return db.query(MapProject).filter(MapProject.tenant_id == tenant_de(usuario)).all()
+
 
 @router.get("/projects/{project_id}", response_model=MapProjectResponse)
-async def get_project(project_id: int, db: Session = Depends(get_db)):
-    project = db.query(MapProject).filter(MapProject.id == project_id).first()
-    if not project:
-        raise HTTPException(status_code=404, detail="Project not found")
-    return project
+async def get_project(project_id: int, db: Session = Depends(get_db),
+                      usuario=Depends(usuario_actual)):
+    return proyecto_del_tenant(db, project_id, usuario)
+
 
 @router.delete("/projects/{project_id}")
-async def delete_project(project_id: int, db: Session = Depends(get_db)):
-    project = db.query(MapProject).filter(MapProject.id == project_id).first()
+async def delete_project(project_id: int, db: Session = Depends(get_db),
+                         usuario=Depends(usuario_actual)):
+    project = proyecto_del_tenant(db, project_id, usuario)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
     # El contenido FTTH (elementos, tubos, hilos, extremos, tipos, carpetas...) se

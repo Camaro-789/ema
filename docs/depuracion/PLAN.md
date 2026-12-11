@@ -240,3 +240,11 @@ iframe dentro de ftth-pop-papel.js, a retirar en Fase F.
 - Tenant_id en reportes programados (migracion 0013).
 - PostGIS: docker-compose.postgis.yml + docs/arquitectura/postgis/ listos para
   levantar PostgreSQL/PostGIS; migracion de coordenadas pendiente.
+
+### Tenant en la raiz (2026-12-11)
+
+- tenant_id en map_projects y ftth_elementos (migracion 0014).
+- Helpers app/tenant.py y filtros en proyectos, elementos, tipos, carpetas,
+  exportacion, importacion, clientes y reportes.
+- Test test_tenant.py: tenant 1 no ve proyecto/elemento de tenant 2.
+- Pendiente: defensa en profundidad en tablas hijas y panel de empresas.

@@ -35,6 +35,7 @@ from app.models.ftth_logica import FtthDispositivo, FtthPuerto
 from app.models.ftth_models import FtthElemento, FtthTipo
 from app.models.reportes import ReporteProgramado
 from app.database import SessionLocal
+from app.tenant import proyecto_del_tenant
 
 router = APIRouter(prefix="/api/reportes", tags=["reportes"])
 
@@ -89,8 +90,14 @@ def _puertos_proyecto(db: Session, proyecto_id: int):
     )
 
 
+def proyecto_permitido(proyecto_id: int, db: Session = Depends(get_db),
+                       usuario=Depends(usuario_actual)) -> None:
+    proyecto_del_tenant(db, proyecto_id, usuario)
+
+
 @router.get("/resumen", summary="Resumen general del proyecto")
-def resumen(proyecto_id: int, db: Session = Depends(get_db)):
+def resumen(proyecto_id: int, db: Session = Depends(get_db),
+            _proyecto=Depends(proyecto_permitido)):
     elementos = (
         db.query(FtthElemento.categoria, func.count(FtthElemento.id))
         .filter(FtthElemento.proyecto_id == proyecto_id)
@@ -170,7 +177,8 @@ def resumen(proyecto_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/ocupacion", summary="Ocupación de puertos por CTO/contenedor")
-def ocupacion(proyecto_id: int, db: Session = Depends(get_db)):
+def ocupacion(proyecto_id: int, db: Session = Depends(get_db),
+              _proyecto=Depends(proyecto_permitido)):
     elementos = (
         db.query(FtthElemento)
         .filter(
@@ -223,7 +231,8 @@ def ocupacion(proyecto_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/capacidad", summary="Capacidad por splitter")
-def capacidad(proyecto_id: int, db: Session = Depends(get_db)):
+def capacidad(proyecto_id: int, db: Session = Depends(get_db),
+              _proyecto=Depends(proyecto_permitido)):
     dispositivos = (
         db.query(FtthDispositivo)
         .join(FtthElemento, FtthDispositivo.elemento_id == FtthElemento.id)
@@ -264,7 +273,8 @@ def capacidad(proyecto_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/cobertura", summary="Cobertura de clientes")
-def cobertura(proyecto_id: int, db: Session = Depends(get_db)):
+def cobertura(proyecto_id: int, db: Session = Depends(get_db),
+              _proyecto=Depends(proyecto_permitido)):
     clientes = db.query(Cliente).filter(Cliente.proyecto_id == proyecto_id).all()
     por_estado = Counter((c.estado or "sin_estado") for c in clientes)
     ids = [c.id for c in clientes]
@@ -314,7 +324,8 @@ def cobertura(proyecto_id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/salud", summary="Salud de red (validación de integridad)")
-def salud(proyecto_id: int, db: Session = Depends(get_db)):
+def salud(proyecto_id: int, db: Session = Depends(get_db),
+          _proyecto=Depends(proyecto_permitido)):
     return _validacion_red(proyecto_id, db)
 
 
@@ -419,6 +430,8 @@ def exportar_red(
     proyecto_id: int,
     formato: str = Query(default="geojson"),
     db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+    _proyecto=Depends(proyecto_permitido),
 ):
     formato = (formato or "geojson").strip().lower()
     features = _features_red(db, proyecto_id)
@@ -461,6 +474,7 @@ def exportar_clientes(
     proyecto_id: int,
     formato: str = Query(default="csv"),
     db: Session = Depends(get_db),
+    _proyecto=Depends(proyecto_permitido),
 ):
     formato = (formato or "csv").strip().lower()
     clientes = (
@@ -522,6 +536,7 @@ def exportar_ocupacion(
     proyecto_id: int,
     formato: str = Query(default="csv"),
     db: Session = Depends(get_db),
+    _proyecto=Depends(proyecto_permitido),
 ):
     formato = (formato or "csv").strip().lower()
     filas = ocupacion(proyecto_id, db)
@@ -620,6 +635,7 @@ def _ejecutar_programado(db: Session, prog: ReporteProgramado) -> dict:
 
 @router.get("/programados", summary="Listar reportes programados")
 def listar_programados(proyecto_id: int, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    proyecto_del_tenant(db, proyecto_id, usuario)
     tenant_id = _tenant(usuario)
     filas = (
         db.query(ReporteProgramado)
@@ -633,6 +649,7 @@ def listar_programados(proyecto_id: int, db: Session = Depends(get_db), usuario=
 
 @router.post("/programados", summary="Crear un reporte programado")
 def crear_programado(datos: ProgramadoCreate, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    proyecto_del_tenant(db, datos.proyecto_id, usuario)
     tenant_id = _tenant(usuario)
     formato = (datos.formato or "xlsx").lower()
     frecuencia = (datos.frecuencia or "diaria").lower()

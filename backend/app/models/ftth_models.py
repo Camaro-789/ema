@@ -29,6 +29,7 @@ class FtthElemento(Base):
     __tablename__ = "ftth_elementos"
 
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, nullable=False, default=1, server_default="1", index=True)
     proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=False)
     tipo_id = Column(Integer, ForeignKey("ftth_tipos.id", ondelete="CASCADE"), nullable=False)
     categoria = Column(String(50), nullable=False, index=True)

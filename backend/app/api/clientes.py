@@ -17,6 +17,7 @@ from app.models.auth import Auditoria
 from app.models.crm import Cliente, ClientePuerto, Contrato, Ont
 from app.models.ftth_logica import FtthPuerto
 from app.models.ftth_models import FtthElemento
+from app.tenant import elemento_del_tenant, proyecto_del_tenant, tenant_de
 
 router = APIRouter(prefix="/api/clientes", tags=["clientes"])
 
@@ -348,7 +349,10 @@ def listar_clientes(
     _usuario=Depends(usuario_actual),
     db: Session = Depends(get_db),
 ):
-    consulta = db.query(Cliente).filter(Cliente.proyecto_id == proyecto_id)
+    consulta = db.query(Cliente).filter(
+        Cliente.proyecto_id == proyecto_id,
+        Cliente.tenant_id == tenant_de(_usuario),
+    )
     if estado:
         consulta = consulta.filter(Cliente.estado == _estado(estado, ESTADOS_CLIENTE))
     if q:
@@ -378,11 +382,13 @@ def listar_ctos(
     _usuario=Depends(usuario_actual),
     db: Session = Depends(get_db),
 ):
+    proyecto_del_tenant(db, proyecto_id, _usuario)
     categorias = ("cajanap", "armario", "manga", "splitter")
     elementos = (
         db.query(FtthElemento)
         .filter(
             FtthElemento.proyecto_id == proyecto_id,
+            FtthElemento.tenant_id == tenant_de(_usuario),
             FtthElemento.categoria.in_(categorias),
         )
         .order_by(FtthElemento.id.asc())
@@ -423,9 +429,7 @@ def listar_puertos_cto(
     _usuario=Depends(usuario_actual),
     db: Session = Depends(get_db),
 ):
-    elemento = db.query(FtthElemento).filter(FtthElemento.id == elemento_id).first()
-    if not elemento:
-        raise HTTPException(status_code=404, detail="CTO/contenedor no encontrado.")
+    elemento = elemento_del_tenant(db, elemento_id, _usuario)
 
     consulta = db.query(FtthPuerto).filter(
         FtthPuerto.elemento_id == elemento_id,
@@ -468,11 +472,13 @@ def viabilidad(
     _usuario=Depends(usuario_actual),
     db: Session = Depends(get_db),
 ):
+    proyecto_del_tenant(db, proyecto_id, _usuario)
     categorias = ("cajanap", "armario", "manga", "splitter")
     elementos = (
         db.query(FtthElemento)
         .filter(
             FtthElemento.proyecto_id == proyecto_id,
+            FtthElemento.tenant_id == tenant_de(_usuario),
             FtthElemento.categoria.in_(categorias),
             FtthElemento.lat.isnot(None),
             FtthElemento.lon.isnot(None),

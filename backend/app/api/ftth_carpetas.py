@@ -3,9 +3,19 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.auth import usuario_actual
+from app.tenant import elemento_del_tenant, proyecto_del_tenant
 from app.models.ftth_models import Carpeta, CarpetaElemento, FtthElemento
 
 router = APIRouter(prefix="/api/carpetas", tags=["ftth-carpetas"])
+
+
+def _carpeta_del_tenant(db: Session, carpeta_id: int, usuario) -> Carpeta:
+    c = db.query(Carpeta).filter(Carpeta.id == carpeta_id).first()
+    if not c:
+        raise HTTPException(404)
+    proyecto_del_tenant(db, c.proyecto_id, usuario)
+    return c
 
 class CarpetaCreate(BaseModel):
     proyecto_id: int
@@ -50,7 +60,9 @@ def _serialize_carpeta(c: Carpeta, db: Session) -> dict:
     }
 
 @router.get("")
-def listar_carpetas(proyecto_id: int, db: Session = Depends(get_db)):
+def listar_carpetas(proyecto_id: int, db: Session = Depends(get_db),
+                    usuario=Depends(usuario_actual)):
+    proyecto_del_tenant(db, proyecto_id, usuario)
     carpetas_raiz = db.query(Carpeta).filter(
         Carpeta.proyecto_id == proyecto_id, 
         Carpeta.carpeta_padre_id == None
@@ -58,7 +70,9 @@ def listar_carpetas(proyecto_id: int, db: Session = Depends(get_db)):
     return [_serialize_carpeta(c, db) for c in carpetas_raiz]
 
 @router.post("")
-def crear_carpeta(payload: CarpetaCreate, db: Session = Depends(get_db)):
+def crear_carpeta(payload: CarpetaCreate, db: Session = Depends(get_db),
+                  usuario=Depends(usuario_actual)):
+    proyecto_del_tenant(db, payload.proyecto_id, usuario)
     c = Carpeta(**payload.dict())
     db.add(c)
     db.commit()
@@ -66,10 +80,9 @@ def crear_carpeta(payload: CarpetaCreate, db: Session = Depends(get_db)):
     return _serialize_carpeta(c, db)
 
 @router.put("/{carpeta_id}")
-def actualizar_carpeta(carpeta_id: int, payload: CarpetaUpdate, db: Session = Depends(get_db)):
-    c = db.query(Carpeta).filter(Carpeta.id == carpeta_id).first()
-    if not c:
-        raise HTTPException(404)
+def actualizar_carpeta(carpeta_id: int, payload: CarpetaUpdate, db: Session = Depends(get_db),
+                       usuario=Depends(usuario_actual)):
+    c = _carpeta_del_tenant(db, carpeta_id, usuario)
     if payload.nombre is not None: c.nombre = payload.nombre
     if payload.carpeta_padre_id is not None: c.carpeta_padre_id = payload.carpeta_padre_id
     if payload.visible is not None: c.visible = payload.visible
@@ -78,10 +91,9 @@ def actualizar_carpeta(carpeta_id: int, payload: CarpetaUpdate, db: Session = De
     return _serialize_carpeta(c, db)
 
 @router.delete("/{carpeta_id}")
-def eliminar_carpeta(carpeta_id: int, db: Session = Depends(get_db)):
-    c = db.query(Carpeta).filter(Carpeta.id == carpeta_id).first()
-    if not c:
-        raise HTTPException(404)
+def eliminar_carpeta(carpeta_id: int, db: Session = Depends(get_db),
+                     usuario=Depends(usuario_actual)):
+    c = _carpeta_del_tenant(db, carpeta_id, usuario)
     
     # Subcarpetas al padre
     subs = db.query(Carpeta).filter(Carpeta.carpeta_padre_id == c.id).all()
@@ -99,7 +111,10 @@ def eliminar_carpeta(carpeta_id: int, db: Session = Depends(get_db)):
 # Ahora que el tipo ya no es clave primaria compuesta, solo necesitamos elem_id, 
 # pero mantendremos la firma URL igual para que el frontend no rompa
 @router.put("/elementos/{tipo}/{elem_id}")
-def mover_elemento(tipo: str, elem_id: int, payload: ElementoMover, db: Session = Depends(get_db)):
+def mover_elemento(tipo: str, elem_id: int, payload: ElementoMover, db: Session = Depends(get_db),
+                   usuario=Depends(usuario_actual)):
+    _carpeta_del_tenant(db, payload.carpeta_destino_id, usuario)
+    elemento_del_tenant(db, elem_id, usuario)
     rel = db.query(CarpetaElemento).filter(CarpetaElemento.elemento_id == elem_id).first()
     if rel:
         rel.carpeta_id = payload.carpeta_destino_id
@@ -110,7 +125,10 @@ def mover_elemento(tipo: str, elem_id: int, payload: ElementoMover, db: Session 
     return {"status": "ok"}
 
 @router.delete("/{carpeta_id}/elementos/{tipo}/{elem_id}")
-def quitar_elemento(carpeta_id: int, tipo: str, elem_id: int, db: Session = Depends(get_db)):
+def quitar_elemento(carpeta_id: int, tipo: str, elem_id: int, db: Session = Depends(get_db),
+                    usuario=Depends(usuario_actual)):
+    _carpeta_del_tenant(db, carpeta_id, usuario)
+    elemento_del_tenant(db, elem_id, usuario)
     rel = db.query(CarpetaElemento).filter(
         CarpetaElemento.carpeta_id == carpeta_id,
         CarpetaElemento.elemento_id == elem_id
