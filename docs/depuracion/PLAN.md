@@ -248,3 +248,12 @@ iframe dentro de ftth-pop-papel.js, a retirar en Fase F.
   exportacion, importacion, clientes y reportes.
 - Test test_tenant.py: tenant 1 no ve proyecto/elemento de tenant 2.
 - Pendiente: defensa en profundidad en tablas hijas y panel de empresas.
+
+### CSS armario consolidado (2026-12-11)
+
+- Retirados frontend/css/armario-props.css (13.4 KB) y
+  frontend/js/pop/ftth-armario-props.js (44 KB).
+- La isla React ArmarioPropsIsland es la unica ruta; smoke y captura
+  antes/despues identicos.
+- Evidencia: docs/depuracion/armario_css/RESULTADO.md
+- CSS total: 309,532 -> 296,090 bytes.

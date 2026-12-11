@@ -481,8 +481,12 @@ def test_contrato_migracion_isla_armario_props():
     assert "openArmarioProps" in entry_content
 
     props_js_file = raiz / "frontend" / "js" / "pop" / "ftth-armario-props.js"
-    props_js_content = props_js_file.read_text(encoding="utf-8")
-    assert "openArmarioProps" in props_js_content
+    assert not props_js_file.exists(), "El JS legacy del armario debe estar retirado"
+
+    index_file = raiz / "frontend" / "index.html"
+    index_content = index_file.read_text(encoding="utf-8")
+    assert "ftth-armario-props.js" not in index_content
+    assert "armario-props.css" not in index_content
 
 
 def test_contrato_migracion_isla_cable_extremos_y_picker():
