@@ -324,6 +324,7 @@ Tareas:
 - [ ] Migrar el host legacy a islas y tokens de diseño.
 - [x] `pop_gestor_v25.html`, puente iframe y código muerto retirados.
 - [x] Armario: CSS/JS legacy de propiedades retirados (13.4 KB CSS + 44 KB JS) sin cambio visual.
+- [x] Personalización: CSS/JS legacy retirados (10.7 KB CSS + 742 líneas JS) sin cambio visual.
 - [ ] Eliminar el resto de CSS/JS muerto y `onclick` del HTML.
 - [ ] Regla permanente: cero UI nueva con `innerHTML`.
 - [ ] Documentar la arquitectura final.

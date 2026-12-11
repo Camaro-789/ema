@@ -257,3 +257,11 @@ iframe dentro de ftth-pop-papel.js, a retirar en Fase F.
   antes/despues identicos.
 - Evidencia: docs/depuracion/armario_css/RESULTADO.md
 - CSS total: 309,532 -> 296,090 bytes.
+
+### CSS personalizacion consolidado (2026-12-11)
+
+- Retirados frontend/css/personalizacion-pro.css (10.7 KB) y
+  frontend/js/catalogo/ftth-personalizacion.js (742 lineas).
+- PersonalizacionIsland es la unica ruta; smoke y captura antes/despues identicos.
+- CSS acumulado: 309,532 -> 285,434 bytes (-7.8%).
+- Evidencia: docs/depuracion/personalizacion_css/RESULTADO.md

@@ -21,7 +21,6 @@
     <link rel="stylesheet" href="css/lienzo-diagrama.css?v=v1791246558753">
     <link rel="stylesheet" href="css/tipos-pro.css?v=202611192235">
     <link rel="stylesheet" href="css/plantillas-visuales.css?v=202611192235">
-    <link rel="stylesheet" href="css/personalizacion-pro.css">
     <link rel="stylesheet" href="css/capas-minimal.css?v=v1791246558753">
     <style>
       /* --- Variables y Reset Global --------------------------- */
@@ -1746,7 +1745,6 @@
 <script src="js/ftth-plantillas.js?v=202611230030"></script>
 <script src="js/ftth-cable-reglas.js?v=202611230030"></script>
 <script src="js/catalogo/ftth-tipos.js?v=202611271900"></script>
-<script src="js/catalogo/ftth-personalizacion.js?v=202611230030"></script>
 <script src="js/ftth-flags.js?v=202611230030"></script>
 <script src="js/trazabilidad/ftth-luz-global.js?v=202611291305"></script>
 <script src="js/mapa/ftth-mapa.js?v=202611291235"></script>
@@ -2126,7 +2124,7 @@ function toggleSubmenuTipos() {
   document.addEventListener('DOMContentLoaded', () => {
     FTTHTipos.init();
     FTTHCarpetas.init();
-    FTTHPersonalizacion.init();
+    if (window.FTTHPersonalizacion && typeof FTTHPersonalizacion.init === 'function') FTTHPersonalizacion.init();
 
     const tryInitMapa = () => {
       if (window.map && typeof window.map.isStyleLoaded === 'function' && window.map.isStyleLoaded()) {
