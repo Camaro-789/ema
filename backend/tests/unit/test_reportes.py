@@ -116,3 +116,13 @@ def test_reporte_programado_frecuencia_invalida():
         "proyecto_id": 1, "nombre": "Malo", "formato": "csv", "frecuencia": "cada_rato",
     })
     assert res.status_code == 400
+
+def test_exportacion_excel_xlsx():
+    res = peticion("GET", "/api/reportes/export/red?proyecto_id=1&formato=xlsx")
+    assert res.status_code == 200, res.text
+    assert "spreadsheetml" in res.headers.get("content-type", "")
+    assert res.content[:2] == b"PK"  # archivo ZIP/XLSX
+
+    res = peticion("GET", "/api/reportes/export/ocupacion?proyecto_id=1&formato=xlsx")
+    assert res.status_code == 200, res.text
+    assert res.content[:2] == b"PK"
