@@ -2,8 +2,9 @@
 
 > **Fecha:** 2026-12-11
 > **Rama de trabajo:** `depuracion` (mergeada a `main`)
-> **Último commit:** `e52ae9a feat(odf): bandejas plegables en panel dinamico y matriz`
-> **Estado:** catálogo híbrido OLT/ODF y bandejas ODF cerrados y verificados.
+> **Último commit:** `78d18f3 feat(catalogo): presets de cable, splitter y switch en la isla`
+> **Estado:** catálogo híbrido OLT/ODF/Cable/Splitter/Switch y bandejas ODF
+> cerrados y verificados. Siguiente bloque: Fase F (limpieza) o Fase E (escala).
 
 Este documento es la lista de relevo. Está pensado para que **otro agente**
 continúe sin re-descubrir el contexto. Leer también:
@@ -24,6 +25,8 @@ continúe sin re-descubrir el contexto. Leer también:
 - Catálogo híbrido **OLT**: presets Huawei/ZTE/V-SOL/HSGQ/C-Data, ZTE C600
   modular, modo manual y editor de slots.
 - Catálogo híbrido **ODF**: presets 12–144 y 48×8, conector y caras.
+- Catálogo híbrido **Cable/Splitter/Switch**: presets de cable (drop/ASU/ADSS),
+  splitters 1x2–1x64 con atenuación canónica y switches 8/16/24/48.
 - **Bandejas ODF plegables** en panel dinámico y matriz (flechitas + botón
   “Bandejas ▸/▾”, estado por armario, 48×8 = 6×8 verificado).
 - CSS legacy de Tipos/Personalización/Armario retirado en su mayoría.
@@ -80,7 +83,18 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8040
 
 ## 4. Pendientes priorizados
 
-### PRIORIDAD 1 — Terminar el catálogo híbrido (siguiente bloque)
+### PRIORIDAD 1 — Catálogo híbrido (COMPLETADO 2026-12-11)
+
+Ya están cableados `PRESETS_CABLE`, `PRESETS_SPLITTER` y `PRESETS_SWITCH` en la
+isla, con sus marcadores `preset_cable` / `preset_splitter` / `preset_switch`.
+También se alineó la atenuación del splitter con el backend (1x8 = 10.7 dB) y se
+añadió la guardia ODF `bandejas × puertos_bandeja`. Ver
+`docs/depuracion/presets_olt_odf/RESULTADO.md`.
+
+**Nota:** la vista rack está retirada en este motor: `switchView('rack')` redirige
+a `dyn`. No hace falta probar un plegado separado en rack.
+
+Lo que sigue se conserva como referencia de cómo se hizo; no hay que repetirlo.
 
 Objetivo: que Cable, Splitter y Switch usen el mismo patrón preset + manual
 que OLT/ODF. Hoy la isla solo cablea `PRESETS_OLT` y `PRESETS_ODF`.
@@ -124,13 +138,12 @@ que OLT/ODF. Hoy la isla solo cablea `PRESETS_OLT` y `PRESETS_ODF`.
   `bandejas × puertos_bandeja != puertos` (el backend manda).
 - Evitar que la isla pueda guardar un total distinto al calculado.
 
-#### 1.4 Verificar plegado ODF en vista RACK
+#### 1.4 Verificar plegado ODF en vista RACK (no aplica)
 
-- `toggleDynBandejaOdf` ya re-renderiza `rack`, pero solo se probó dinámico y matriz.
-- Ampliar `verificar_odf_bandejas.py` para abrir vista rack y comprobar que las
-  bandejas pliegan igual. Si el rack no tiene cabeceras, documentarlo y ajustar.
+- `switchView('rack')` redirige a `dyn`; la vista rack está retirada.
+- El plegado se verifica en dinámico y matriz (`verificar_odf_bandejas.py`).
 
-**Aceptación de la prioridad 1**
+**Aceptación de la prioridad 1 (cumplida)**
 
 - Crear/editar Cable, Splitter y Switch en modo preset y manual.
 - Al reabrir el tipo se conservan las propiedades.

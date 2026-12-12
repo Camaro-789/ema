@@ -812,6 +812,48 @@ const FTTHTipos = (() => {
     '2x2': 3.6, '2x4': 7.3, '2x8': 10.7, '2x16': 13.7, '2x32': 16.9,
   });
 
+  // Presets de splitter PLC balanceados. La atenuación sale de NOMINAL_SPLITTER
+  // (la misma tabla que el motor y el backend), no de una copia aparte.
+  const PRESETS_SPLITTER = [
+    {
+      id: 'custom',
+      nombre: 'Personalizado / Manual',
+      division: '1x8', clase: 'AF', atenuacion: NOMINAL_SPLITTER['1x8'],
+      marca: '', modelo: '', codigo: '', descripcion: ''
+    },
+    ...[2, 4, 8, 16, 32, 64].map((n) => ({
+      id: `spl_1x${n}`,
+      nombre: `Splitter PLC 1x${n} (SC/APC, balanceado)`,
+      division: `1x${n}`,
+      clase: 'AF',
+      atenuacion: NOMINAL_SPLITTER[`1x${n}`],
+      marca: 'Genérico',
+      modelo: `PLC-1x${n}-SC/APC`,
+      codigo: `SPL-1X${n}`,
+      descripcion: `Splitter óptico PLC balanceado 1x${n} con conectores SC/APC; pérdida nominal ${NOMINAL_SPLITTER[`1x${n}`]} dB.`
+    }))
+  ];
+  OP.presetsSplitter = PRESETS_SPLITTER.map(p => ({ v: p.id, t: p.nombre }));
+
+  // Presets de switch de acceso. El campo editable sigue siendo "puertos".
+  const PRESETS_SWITCH = [
+    {
+      id: 'custom',
+      nombre: 'Personalizado / Manual',
+      puertos: 24, marca: '', modelo: '', codigo: '', descripcion: ''
+    },
+    ...[8, 16, 24, 48].map((n) => ({
+      id: `sw_${n}`,
+      nombre: `Switch ${n} puertos (1U)`,
+      puertos: n,
+      marca: 'Genérico',
+      modelo: `SW-${n}P`,
+      codigo: `SW-${n}P`,
+      descripcion: `Switch de acceso de ${n} puertos para rack de 1U.`
+    }))
+  ];
+  OP.presetsSwitch = PRESETS_SWITCH.map(p => ({ v: p.id, t: p.nombre }));
+
   // ── Tipos de objeto (clave en BD) + formulario de cada uno ───────────────
   // w: 'full' | 'half' | 'third'  ·  fieldset: agrupador con leyenda
   // La tabla genera sus columnas desde estos campos.
@@ -2371,6 +2413,8 @@ const FTTHTipos = (() => {
     cargarPresetOdf,
     cargarPresetCable,
     PRESETS_CABLE,
+    PRESETS_SPLITTER,
+    PRESETS_SWITCH,
     actualizarTotalOdf,
     cambiarFormatoOlt,
     PRESETS_OLT,

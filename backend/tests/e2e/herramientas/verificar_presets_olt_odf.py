@@ -1,4 +1,4 @@
-"""Verificación de presets híbridos OLT/ODF en la isla de Tipos."""
+"""Verificación de presets híbridos del catálogo (OLT/ODF/Cable/Splitter/Switch)."""
 from __future__ import annotations
 
 import argparse
@@ -143,6 +143,130 @@ def main() -> int:
                 fallos.append(f"preset_odf no guardado: {props.get('preset_odf')}")
             notas.append(f"ODF #{odf['id']} guardado con {props.get('puertos')} puertos y conector {props.get('conector')}")
 
+        # ── Cable: preset ADSS 48 hilos ─────────────────────────────────
+        pagina.evaluate("() => { try { window.FTTHTipos.closeModal(); } catch(_) {} }")
+        pagina.wait_for_timeout(600)
+        abrir_categoria("cables")
+        pagina.get_by_role("button", name="Nuevo Cable").click()
+        pagina.wait_for_timeout(700)
+        pagina.locator("form").get_by_role("combobox").first.click()
+        pagina.wait_for_timeout(350)
+        pagina.get_by_role("option", name="ADSS 48 Hilos (4 Buffers × 12)").click()
+        pagina.wait_for_timeout(700)
+        nombre_cable = f"ADSS48-E2E-{sufijo}"
+        pagina.locator('form input[required]').fill(nombre_cable)
+        pagina.screenshot(path=str(salida / "04_cable_adss48.png"), full_page=True)
+        pagina.get_by_role("button", name="Guardar Plantilla").click()
+        pagina.wait_for_timeout(1500)
+
+        tipos_cable = api("GET", f"/api/tipos/cables?proyecto_id={args.proyecto}").get("data") or []
+        cable = next((t for t in tipos_cable if t.get("nombre_id") == nombre_cable), None)
+        if not cable:
+            fallos.append("No se guardó el cable ADSS 48")
+        else:
+            creados.append(cable["id"])
+            props = cable.get("propiedades") or {}
+            if props.get("estructura") != "con_buffer":
+                fallos.append(f"Cable estructura esperada con_buffer, hay {props.get('estructura')}")
+            if int(props.get("fibras") or 0) != 48 or int(props.get("looses") or 0) != 4:
+                fallos.append(f"Cable fibras/looses incorrectos: {props.get('fibras')} / {props.get('looses')}")
+            if props.get("preset_cable") != "adss_48h":
+                fallos.append(f"preset_cable no guardado: {props.get('preset_cable')}")
+            notas.append(f"Cable ADSS #{cable['id']} guardado con {props.get('fibras')} fibras / {props.get('looses')} looses")
+
+        # ── Cable: preset drop 8 hilos (sin buffer) ─────────────────────
+        pagina.evaluate("() => { try { window.FTTHTipos.closeModal(); } catch(_) {} }")
+        pagina.wait_for_timeout(600)
+        abrir_categoria("cables")
+        pagina.get_by_role("button", name="Nuevo Cable").click()
+        pagina.wait_for_timeout(700)
+        pagina.locator("form").get_by_role("combobox").first.click()
+        pagina.wait_for_timeout(350)
+        pagina.get_by_role("option", name="Drop 8 Hilos (Compacto)").click()
+        pagina.wait_for_timeout(700)
+        nombre_drop = f"DROP8-E2E-{sufijo}"
+        pagina.locator('form input[required]').fill(nombre_drop)
+        pagina.screenshot(path=str(salida / "04b_cable_drop8.png"), full_page=True)
+        pagina.get_by_role("button", name="Guardar Plantilla").click()
+        pagina.wait_for_timeout(1500)
+
+        tipos_cable = api("GET", f"/api/tipos/cables?proyecto_id={args.proyecto}").get("data") or []
+        drop = next((t for t in tipos_cable if t.get("nombre_id") == nombre_drop), None)
+        if not drop:
+            fallos.append("No se guardó el cable drop 8")
+        else:
+            creados.append(drop["id"])
+            props = drop.get("propiedades") or {}
+            if props.get("estructura") != "drop":
+                fallos.append(f"Drop estructura esperada drop, hay {props.get('estructura')}")
+            if int(props.get("fibras") or 0) != 8 or int(props.get("looses") or 0) != 1:
+                fallos.append(f"Drop fibras/looses incorrectos: {props.get('fibras')} / {props.get('looses')}")
+            if props.get("perfil"):
+                fallos.append(f"Un drop no debe conservar perfil: {props.get('perfil')}")
+            if props.get("preset_cable") != "drop_8h":
+                fallos.append(f"preset_cable del drop no guardado: {props.get('preset_cable')}")
+            notas.append(f"Cable drop #{drop['id']} guardado con {props.get('fibras')} hilos")
+
+        # ── Splitter: preset 1x16 ──────────────────────────────────────
+        pagina.evaluate("() => { try { window.FTTHTipos.closeModal(); } catch(_) {} }")
+        pagina.wait_for_timeout(600)
+        abrir_categoria("splitter")
+        pagina.get_by_role("button", name="Nuevo Splitter").click()
+        pagina.wait_for_timeout(700)
+        pagina.locator("form").get_by_role("combobox").first.click()
+        pagina.wait_for_timeout(350)
+        pagina.get_by_role("option", name="Splitter PLC 1x16 (SC/APC, balanceado)").click()
+        pagina.wait_for_timeout(700)
+        nombre_splitter = f"SPL16-E2E-{sufijo}"
+        pagina.locator('form input[required]').fill(nombre_splitter)
+        pagina.screenshot(path=str(salida / "05_splitter_1x16.png"), full_page=True)
+        pagina.get_by_role("button", name="Guardar Plantilla").click()
+        pagina.wait_for_timeout(1500)
+
+        tipos_spl = api("GET", f"/api/tipos/splitter?proyecto_id={args.proyecto}").get("data") or []
+        splitter = next((t for t in tipos_spl if t.get("nombre_id") == nombre_splitter), None)
+        if not splitter:
+            fallos.append("No se guardó el splitter 1x16")
+        else:
+            creados.append(splitter["id"])
+            props = splitter.get("propiedades") or {}
+            if props.get("division") != "1x16":
+                fallos.append(f"Splitter división esperada 1x16, hay {props.get('division')}")
+            if abs(float(props.get("atenuacion") or 0) - 13.7) > 0.01:
+                fallos.append(f"Splitter atenuación esperada 13.7, hay {props.get('atenuacion')}")
+            if props.get("preset_splitter") != "spl_1x16":
+                fallos.append(f"preset_splitter no guardado: {props.get('preset_splitter')}")
+            notas.append(f"Splitter #{splitter['id']} guardado {props.get('division')} a {props.get('atenuacion')} dB")
+
+        # ── Switch: preset 24 puertos ──────────────────────────────────
+        pagina.evaluate("() => { try { window.FTTHTipos.closeModal(); } catch(_) {} }")
+        pagina.wait_for_timeout(600)
+        abrir_categoria("switches")
+        pagina.get_by_role("button", name="Nuevo Switch").click()
+        pagina.wait_for_timeout(700)
+        pagina.locator("form").get_by_role("combobox").first.click()
+        pagina.wait_for_timeout(350)
+        pagina.get_by_role("option", name="Switch 24 puertos (1U)").click()
+        pagina.wait_for_timeout(700)
+        nombre_switch = f"SW24-E2E-{sufijo}"
+        pagina.locator('form input[required]').fill(nombre_switch)
+        pagina.screenshot(path=str(salida / "06_switch_24.png"), full_page=True)
+        pagina.get_by_role("button", name="Guardar Plantilla").click()
+        pagina.wait_for_timeout(1500)
+
+        tipos_sw = api("GET", f"/api/tipos/switches?proyecto_id={args.proyecto}").get("data") or []
+        switch = next((t for t in tipos_sw if t.get("nombre_id") == nombre_switch), None)
+        if not switch:
+            fallos.append("No se guardó el switch 24")
+        else:
+            creados.append(switch["id"])
+            props = switch.get("propiedades") or {}
+            if int(props.get("puertos") or 0) != 24:
+                fallos.append(f"Switch puertos esperados 24, hay {props.get('puertos')}")
+            if props.get("preset_switch") != "sw_24":
+                fallos.append(f"preset_switch no guardado: {props.get('preset_switch')}")
+            notas.append(f"Switch #{switch['id']} guardado con {props.get('puertos')} puertos")
+
         # ── OLT manual (sin preset) ────────────────────────────────────
         pagina.evaluate("() => { try { window.FTTHTipos.closeModal(); } catch(_) {} }")
         pagina.wait_for_timeout(600)
@@ -181,7 +305,7 @@ def main() -> int:
         for e in fallos:
             print(" -", e)
         return 1
-    print(f"\nOK: presets OLT/ODF verificados. Capturas en {salida}")
+    print(f"\nOK: presets OLT/ODF/Cable/Splitter/Switch verificados. Capturas en {salida}")
     return 0
 
 

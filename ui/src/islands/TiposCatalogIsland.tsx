@@ -288,11 +288,11 @@ export const FTTH_CATEGORIAS: CategoryDef[] = [
         type: "select",
         defaultValue: "1x8",
         options: [
-          { value: "1x2", label: "1x2 (3.7 dB)" },
-          { value: "1x4", label: "1x4 (7.2 dB)" },
-          { value: "1x8", label: "1x8 (10.5 dB)" },
-          { value: "1x16", label: "1x16 (13.8 dB)" },
-          { value: "1x32", label: "1x32 (17.1 dB)" },
+          { value: "1x2", label: "1x2 (3.6 dB)" },
+          { value: "1x4", label: "1x4 (7.3 dB)" },
+          { value: "1x8", label: "1x8 (10.7 dB)" },
+          { value: "1x16", label: "1x16 (13.7 dB)" },
+          { value: "1x32", label: "1x32 (16.9 dB)" },
           { value: "1x64", label: "1x64 (20.5 dB)" },
         ],
       },
@@ -306,7 +306,7 @@ export const FTTH_CATEGORIAS: CategoryDef[] = [
           { value: "AC", label: "AC — Atención al Cliente (NAP)" },
         ],
       },
-      { key: "atenuacion", label: "Atenuación (dB)", type: "number", defaultValue: 10.5 },
+      { key: "atenuacion", label: "Atenuación (dB)", type: "number", defaultValue: 10.7 },
     ],
     summaryCols: [
       { key: "division", label: "División" },
@@ -377,13 +377,28 @@ export const FTTH_CATEGORIAS: CategoryDef[] = [
   },
 ]
 
+// Respaldo local solo si la isla se monta antes que ftth-tipos.js.
+// Debe coincidir con ATENUACION_SPLITTER del backend; hay un test que lo verifica.
 const SPLITTER_LOSS_MAP: Record<string, number> = {
-  "1x2": 3.7,
-  "1x4": 7.2,
-  "1x8": 10.5,
-  "1x16": 13.8,
-  "1x32": 17.1,
+  "1x2": 3.6,
+  "1x4": 7.3,
+  "1x8": 10.7,
+  "1x16": 13.7,
+  "1x32": 16.9,
   "1x64": 20.5,
+  "2x2": 3.6,
+  "2x4": 7.3,
+  "2x8": 10.7,
+  "2x16": 13.7,
+  "2x32": 16.9,
+}
+
+const nominalSplitter = (division: string): number | undefined => {
+  if (typeof window !== "undefined") {
+    const tabla = (window as any).FTTHTipos?.NOMINAL_SPLITTER
+    if (tabla && typeof tabla[division] === "number") return tabla[division]
+  }
+  return SPLITTER_LOSS_MAP[division]
 }
 
 interface TiposCatalogIslandProps {
@@ -423,7 +438,14 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
   const presetsDisponibles = useMemo(() => {
     if (typeof window === "undefined") return [] as any[]
     const t = (window as any).FTTHTipos
-    const lista = activeCat === "olt" ? t?.PRESETS_OLT : activeCat === "odf" ? t?.PRESETS_ODF : null
+    const porCategoria: Record<string, any> = {
+      olt: t?.PRESETS_OLT,
+      odf: t?.PRESETS_ODF,
+      cables: t?.PRESETS_CABLE,
+      splitter: t?.PRESETS_SPLITTER,
+      switches: t?.PRESETS_SWITCH,
+    }
+    const lista = porCategoria[activeCat] || null
     return Array.isArray(lista) ? lista : []
   }, [activeCat])
 
@@ -490,7 +512,14 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
     setNombreId(item.nombre_id)
     setColorMapa(item.color_mapa || catDef.defaultColor)
     setObservaciones(item.observaciones || "")
-    setPresetId(item.propiedades?.preset_olt || item.propiedades?.preset_odf || "custom")
+    setPresetId(
+      item.propiedades?.preset_olt ||
+        item.propiedades?.preset_odf ||
+        item.propiedades?.preset_cable ||
+        item.propiedades?.preset_splitter ||
+        item.propiedades?.preset_switch ||
+        "custom",
+    )
     setPropsForm({ ...(item.propiedades || {}) })
     setFormOpen(true)
   }
@@ -547,18 +576,47 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
       props.caras = props.caras ?? 2
       props.preset_odf = id
     }
+    if (activeCat === "cables") {
+      const total = Number(props.fibras ?? props.total_hilos) || 24
+      props.fibras = total
+      delete props.total_hilos
+      props.estructura = props.estructura === "drop" ? "drop" : "con_buffer"
+      if (props.estructura === "drop") {
+        props.looses = 1
+        delete props.perfil
+      } else {
+        props.looses = Number(props.looses) || 1
+        props.perfil = props.perfil || "eia598a"
+      }
+      props.atenuacion = Number(props.atenuacion) || 0.35
+      props.preset_cable = id
+    }
+    if (activeCat === "splitter") {
+      props.division = props.division || "1x8"
+      props.relacion_division = props.division
+      props.clase = props.clase === "AC" ? "AC" : "AF"
+      props.atenuacion = Number(props.atenuacion) || nominalSplitter(props.division) || 10.7
+      props.preset_splitter = id
+    }
+    if (activeCat === "switches") {
+      props.puertos = Number(props.puertos) || 24
+      props.preset_switch = id
+    }
     setPropsForm(props)
     setNombreId(preset.codigo || preset.nombre)
-    setObservaciones(preset.descripcion || "")
+    setObservaciones(preset.descripcion || preset.desc || "")
     setColorMapa(preset.colorImp || catDef.defaultColor)
   }
 
   const handlePropChange = (key: string, value: any) => {
     const next = { ...propsForm, [key]: value }
-    // Sugerir atenuación automática en splitters
-    if (activeCat === "splitter" && key === "division" && SPLITTER_LOSS_MAP[value]) {
-      next.atenuacion = SPLITTER_LOSS_MAP[value]
-      next.relacion_division = value
+    // Sugerir atenuación automática en splitters (tabla única del catálogo/backend)
+    if (activeCat === "splitter" && key === "division") {
+      const perdida = nominalSplitter(value)
+      if (perdida !== undefined) {
+        next.atenuacion = perdida
+        next.relacion_division = value
+      }
     }
     // Si es cable drop, fijar looses=1
     if (activeCat === "cables" && key === "estructura" && value === "drop") {
