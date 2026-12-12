@@ -1,0 +1,33 @@
+"""El rol se refleja en la UI (Fase C)."""
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[3]
+
+
+def test_auth_client_expone_rol_y_permiso():
+    texto = (RAIZ / "frontend" / "js" / "auth-client.js").read_text(encoding="utf-8")
+    assert "canWrite" in texto
+    assert "getRol" in texto
+    assert "getUser" in texto
+    assert "ftth:auth-user" in texto
+    assert 'document.documentElement.dataset.rol' in texto
+    assert "ROLES_ESCRITURA" in texto
+
+
+def test_acciones_bloquean_escritura():
+    texto = (RAIZ / "frontend" / "js" / "ui-acciones.js").read_text(encoding="utf-8")
+    assert "SOLO_ESCRITURA" in texto
+    assert "puedeEscribir" in texto
+    assert "avisarSoloLectura" in texto
+
+
+def test_isla_tipos_oculta_acciones_sin_permiso():
+    texto = (RAIZ / "ui" / "src" / "islands" / "TiposCatalogIsland.tsx").read_text(encoding="utf-8")
+    assert "puedeEscribir" in texto
+    assert "Solo lectura" in texto
+    assert 'window.addEventListener("ftth:auth-user", sincronizar)' in texto
+
+
+def test_dock_de_objetos_oculto_en_lectura():
+    texto = (RAIZ / "frontend" / "css" / "style.css").read_text(encoding="utf-8")
+    assert 'html[data-rol="lectura"] #techDock' in texto

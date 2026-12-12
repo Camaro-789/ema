@@ -19,7 +19,29 @@
     checking: true,
     required: false,
     authEnabled: true,
+    usuario: null,
   };
+
+  const ROLES_ESCRITURA = ['admin', 'ingeniero', 'supervisor', 'tecnico'];
+
+  function rolActual() {
+    if (!estado.authEnabled) return 'admin';
+    return String((estado.usuario && estado.usuario.rol) || '').toLowerCase() || 'anon';
+  }
+
+  function aplicarRol() {
+    const rol = rolActual();
+    try {
+      document.documentElement.dataset.rol = rol;
+    } catch (_) {
+      /* documento aún no listo */
+    }
+    emitir('ftth:auth-user', {
+      usuario: estado.usuario,
+      rol: rol,
+      canWrite: ROLES_ESCRITURA.indexOf(rol) !== -1,
+    });
+  }
 
   function getToken() {
     try {
@@ -49,7 +71,9 @@
   function avisarLogin() {
     estado.checking = false;
     estado.required = true;
+    estado.usuario = null;
     window.__FTTH_AUTH_REQUIRED = true;
+    aplicarRol();
     emitir('ftth:auth-required', { required: true });
     emitir('ftth:auth-checked', { required: true, auth_enabled: estado.authEnabled });
   }
@@ -57,7 +81,11 @@
   function avisarListo() {
     estado.checking = false;
     estado.required = false;
+    if (!estado.authEnabled && !estado.usuario) {
+      estado.usuario = { username: 'desarrollo', rol: 'admin', nombre: 'Modo desarrollo' };
+    }
     window.__FTTH_AUTH_REQUIRED = false;
+    aplicarRol();
     emitir('ftth:auth-checked', { required: false, auth_enabled: estado.authEnabled });
   }
 
@@ -120,6 +148,11 @@
         headers: { Authorization: 'Bearer ' + getToken() },
       });
       if (respuesta.ok) {
+        try {
+          estado.usuario = await respuesta.json();
+        } catch (_) {
+          estado.usuario = null;
+        }
         avisarListo();
         return;
       }
@@ -135,10 +168,14 @@
     getToken,
     setToken,
     clearToken,
+    getUser: () => estado.usuario,
+    getRol: rolActual,
+    canWrite: () => ROLES_ESCRITURA.indexOf(rolActual()) !== -1,
     isChecking: () => estado.checking,
     isRequired: () => estado.required,
     isEnabled: () => estado.authEnabled,
     logout: function () {
+      estado.usuario = null;
       clearToken();
       window.location.reload();
     },

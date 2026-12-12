@@ -65,7 +65,8 @@ Consumen el estado del motor y no duplican reglas ópticas.
 - `backend/app/tenant.py` aplica el aislamiento multiempresa.
 - `backend/app/auth.py` aplica autenticación y permisos: lectura para cualquier
   usuario autenticado; escritura solo `admin`, `ingeniero`, `supervisor` o
-  `tecnico` (`usuario_o_escritura`, aplicado en `main.py`).
+  `tecnico` (`usuario_o_escritura`, aplicado en `main.py`). El frontend refleja
+  el rol con `FTTHAuth.canWrite()`, `data-rol` y el aviso “Solo lectura”.
 
 Regla: si una validación existe en el backend, el frontend **no** la reimplementa;
 solo la refleja para comodidad (p. ej. sugerir atenuación).

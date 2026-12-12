@@ -2771,3 +2771,8 @@ select {
 #tipos-form-section {
   display: none !important;
 }
+
+/* Rol de solo lectura: oculta el dock de creación/edición de objetos del mapa. */
+html[data-rol="lectura"] #techDock {
+  display: none !important;
+}

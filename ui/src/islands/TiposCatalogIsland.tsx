@@ -432,6 +432,23 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
   const [presetId, setPresetId] = useState("custom")
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null)
+  const [puedeEscribir, setPuedeEscribir] = useState(true)
+
+  useEffect(() => {
+    const sincronizar = () => {
+      const auth = (window as any).FTTHAuth
+      setPuedeEscribir(
+        typeof auth?.canWrite === "function" ? Boolean(auth.canWrite()) : true,
+      )
+    }
+    sincronizar()
+    window.addEventListener("ftth:auth-user", sincronizar)
+    window.addEventListener("ftth:auth-checked", sincronizar)
+    return () => {
+      window.removeEventListener("ftth:auth-user", sincronizar)
+      window.removeEventListener("ftth:auth-checked", sincronizar)
+    }
+  }, [])
 
   const catDef = FTTH_CATEGORIAS.find((c) => c.id === activeCat) || FTTH_CATEGORIAS[0]
 
@@ -484,6 +501,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
   }, [open, activeCat, loadItems])
 
   const openCreate = () => {
+    if (!puedeEscribir) return
     setEditingId(null)
     setNombreId("")
     setColorMapa(catDef.defaultColor)
@@ -508,6 +526,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
   }
 
   const openEdit = (item: FtthTipoItem) => {
+    if (!puedeEscribir) return
     setEditingId(item.id)
     setNombreId(item.nombre_id)
     setColorMapa(item.color_mapa || catDef.defaultColor)
@@ -688,6 +707,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!puedeEscribir) return
     if (!nombreId.trim()) return
     setSaving(true)
     try {
@@ -750,6 +770,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
   }
 
   const handleDelete = async (item: FtthTipoItem) => {
+    if (!puedeEscribir) return
     if (!confirm(`¿Eliminar la plantilla "${item.nombre_id}"?`)) return
     try {
       await api.deleteTipo(item.id)
@@ -834,15 +855,25 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
                 </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={openCreate}
-                  className="rounded-none h-8 text-xs bg-[#141414] hover:bg-black text-white gap-1"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Nuevo {catDef.label}</span>
-                </Button>
+                {!puedeEscribir && (
+                  <span
+                    className="h-8 inline-flex items-center px-2 text-[10px] font-bold uppercase tracking-wide text-[#64748b] border border-[#e3e3e3] bg-[#f8fafc]"
+                    title="Tu rol solo permite consultar el catálogo"
+                  >
+                    Solo lectura
+                  </span>
+                )}
+                {puedeEscribir && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={openCreate}
+                    className="rounded-none h-8 text-xs bg-[#141414] hover:bg-black text-white gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Nuevo {catDef.label}</span>
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -1092,22 +1123,26 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
                         ))}
                         <td className="py-2 px-3 text-right">
                           <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              onClick={() => openEdit(item)}
-                              className="p-1 text-[#64748b] hover:text-[#0085c8] bg-transparent border-0 cursor-pointer"
-                              title="Editar plantilla"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDelete(item)}
-                              className="p-1 text-[#64748b] hover:text-red-600 bg-transparent border-0 cursor-pointer"
-                              title="Eliminar plantilla"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
+                            {puedeEscribir && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => openEdit(item)}
+                                  className="p-1 text-[#64748b] hover:text-[#0085c8] bg-transparent border-0 cursor-pointer"
+                                  title="Editar plantilla"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleDelete(item)}
+                                  className="p-1 text-[#64748b] hover:text-red-600 bg-transparent border-0 cursor-pointer"
+                                  title="Eliminar plantilla"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            )}
                           </div>
                         </td>
                       </tr>
@@ -1118,8 +1153,12 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
                           colSpan={catDef.summaryCols.length + 3}
                           className="py-8 text-center text-[#64748b]"
                         >
-                          No hay plantillas registradas en <strong>{catDef.label}</strong>. Pulsa{" "}
-                          <strong>+ Nuevo {catDef.label}</strong> para crear una.
+                          No hay plantillas registradas en <strong>{catDef.label}</strong>.
+                          {puedeEscribir ? (
+                            <> Pulsa <strong>+ Nuevo {catDef.label}</strong> para crear una.</>
+                          ) : (
+                            <> Tu rol solo permite consultar.</>
+                          )}
                         </td>
                       </tr>
                     )}

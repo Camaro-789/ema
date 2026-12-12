@@ -29,6 +29,28 @@
 Como la dependencia corre después de `usuario_actual`, el middleware de
 auditoría sigue registrando los intentos (incluidos los 403).
 
+## Reflejo en la UI
+
+- `frontend/js/auth-client.js` guarda el usuario de `/api/auth/me` y expone
+  `FTTHAuth.getRol()/canWrite()`. Escribe `data-rol` en `<html>` y emite
+  `ftth:auth-user`.
+- `frontend/js/ui-acciones.js` bloquea `guardar-objetos`, `tipos-crear` y
+  `tipos-guardar` para roles sin escritura (con aviso).
+- `frontend/css/style.css` oculta `#techDock` cuando `data-rol="lectura"`.
+- `TiposCatalogIsland` oculta “Nuevo”, editar y eliminar, y muestra el aviso
+  **Solo lectura**.
+
+Verificación en navegador (`verificar_rol_ui.py`):
+
+```text
+Lectura: rol=lectura canWrite=False dock=none
+Catálogo lectura: Nuevo OLT=0, aviso Solo lectura=2
+Admin: rol=admin canWrite=True
+OK: rol reflejado en la UI.
+```
+
+Captura: `docs/depuracion/permisos_faseC/01_catalogo_solo_lectura.png`
+
 ## Verificación
 
 `backend/tests/unit/test_permisos_escritura.py`:
@@ -52,6 +74,6 @@ python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caj
 
 ## Pendiente / siguiente
 
-- Reflejar el rol en la UI para ocultar acciones de escritura a `lectura`
-  (hoy el backend responde 403 y la UI muestra el error).
 - Granularidad por acción (p. ej. borrar solo supervisores) si el negocio la pide.
+- Replicar el ocultamiento de acciones de escritura en las demás islas
+  (Clientes, Operaciones, OLT, Reportes); el backend ya las bloquea en todas.

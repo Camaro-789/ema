@@ -225,9 +225,9 @@ lectura autenticada para todos; escritura solo para admin/ingeniero/supervisor/
 técnico. Está en todos los routers de negocio (`main.py`). Ver
 `docs/depuracion/permisos_faseC/`.
 
-**Pendiente menor:** reflejar el rol en la UI para ocultar acciones de escritura
-a `lectura` y, si el negocio lo pide, granularidad por acción (p. ej. borrar solo
-supervisores).
+**Pendiente menor:** replicar el ocultamiento de acciones de escritura en las
+demás islas (Clientes, Operaciones, OLT, Reportes); el backend ya las bloquea.
+Si el negocio lo pide, granularidad por acción (p. ej. borrar solo supervisores).
 
 El texto siguiente queda como contexto histórico de la verificación inicial.
 

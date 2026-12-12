@@ -45,6 +45,17 @@
     "tipos-guardar": () => window.FTTHTipos?.handleSave?.(),
   };
 
+  // Acciones que modifican datos: bloqueadas para el rol de solo lectura.
+  const SOLO_ESCRITURA = new Set(["guardar-objetos", "tipos-crear", "tipos-guardar"]);
+
+  const puedeEscribir = () =>
+    typeof window.FTTHAuth?.canWrite === "function" ? window.FTTHAuth.canWrite() : true;
+
+  const avisarSoloLectura = () => {
+    const toast = window.FTTHTipos?.showToast;
+    if (typeof toast === "function") toast("Tu rol es de solo lectura.", "info");
+  };
+
   document.addEventListener("click", (event) => {
     const objetivo = event.target instanceof Element ? event.target : null;
     if (!objetivo) return;
@@ -54,6 +65,10 @@
       const accion = acciones[accionEl.dataset.action];
       if (accion) {
         event.preventDefault();
+        if (SOLO_ESCRITURA.has(accionEl.dataset.action) && !puedeEscribir()) {
+          avisarSoloLectura();
+          return;
+        }
         accion();
       }
       return;
