@@ -317,6 +317,8 @@ Tareas:
       `tenant_id` en 11 tablas del motor + asignación automática y panel de
       empresas (`docs/depuracion/tenant_hijas/`, `tenant_panel/`).
 - [ ] API pública documentada, webhooks e integraciones.
+      Avance 2026-12-12: contrato documentado en `docs/arquitectura/API_PUBLICA.md`
+      (auth, roles, multiempresa, endpoints, errores). Faltan webhooks y claves API.
 - [x] Backups reales y restauración: `scripts/backup_db.py` + `scripts/restore_db.py` con verificación SQLite y soporte PostgreSQL.
 
 **Aceptación:** un proyecto con miles de elementos carga con fluidez; un usuario
