@@ -396,15 +396,22 @@ def listar_ctos(
         .all()
     )
     salida = []
-    for el in elementos:
-        puertos = (
+    ids = [el.id for el in elementos]
+    puertos_por_elemento: dict[int, list] = {}
+    if ids:
+        filas = (
             db.query(FtthPuerto)
             .filter(
-                FtthPuerto.elemento_id == el.id,
+                FtthPuerto.elemento_id.in_(ids),
                 FtthPuerto.direccion.in_(("OUT", "BIDI")),
             )
             .all()
         )
+        for p in filas:
+            puertos_por_elemento.setdefault(p.elemento_id, []).append(p)
+
+    for el in elementos:
+        puertos = puertos_por_elemento.get(el.id, [])
         libres = sum(1 for p in puertos if p.estado == "libre")
         if solo_con_libres and libres == 0:
             continue
@@ -486,18 +493,25 @@ def viabilidad(
         .all()
     )
     resultados = []
-    for el in elementos:
-        distancia = _distancia_m(lat, lon, float(el.lat), float(el.lon))
-        if distancia > radio_m:
-            continue
-        puertos = (
+    ids = [el.id for el in elementos]
+    puertos_por_elemento: dict[int, list] = {}
+    if ids:
+        filas = (
             db.query(FtthPuerto)
             .filter(
-                FtthPuerto.elemento_id == el.id,
+                FtthPuerto.elemento_id.in_(ids),
                 FtthPuerto.direccion.in_(("OUT", "BIDI")),
             )
             .all()
         )
+        for p in filas:
+            puertos_por_elemento.setdefault(p.elemento_id, []).append(p)
+
+    for el in elementos:
+        distancia = _distancia_m(lat, lon, float(el.lat), float(el.lon))
+        if distancia > radio_m:
+            continue
+        puertos = puertos_por_elemento.get(el.id, [])
         libres = sum(1 for p in puertos if p.estado == "libre")
         if libres == 0:
             continue

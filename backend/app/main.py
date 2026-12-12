@@ -8,8 +8,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 import logging
+
+from app import metricas
 
 from app.middleware_auditoria import AuditoriaMiddleware
 from app.middleware_contexto import ContextoMiddleware
@@ -216,6 +218,16 @@ def readiness():
     finally:
         db.close()
     return {"status": "ready"}
+
+
+@app.get("/api/metrics", tags=["config"], summary="Métricas básicas del proceso")
+def metrics(formato: str = "json"):
+    if (formato or "").strip().lower() == "prometheus":
+        return Response(
+            content=metricas.prometheus(),
+            media_type="text/plain; version=0.0.4",
+        )
+    return metricas.snapshot()
 
 
 @app.get("/api/config/flags", tags=["config"],

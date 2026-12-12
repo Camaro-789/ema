@@ -86,8 +86,12 @@
 ### Salud y configuración
 - `GET /api/health`
 - `GET /api/ready` (comprueba la base de datos)
+- `GET /api/metrics` (`?formato=prometheus`)
 - `GET /api/config/flags`
 - `GET /api/config/reglas`
+
+Las respuestas incluyen `X-Request-ID`; los errores lo repiten en el cuerpo.
+`RATE_LIMIT_RPM` (opcional) limita peticiones por minuto y responde 429.
 
 ## 5. Errores
 

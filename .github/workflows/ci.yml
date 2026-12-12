@@ -30,6 +30,9 @@ jobs:
       - name: Type-check & Build Islands Bundle
         run: npm run build
 
+      - name: Lint Islands
+        run: npm run lint
+
   backend-and-contracts:
     name: "Gate 2 & 3: Backend Domain, Golden Vectors & OpenAPI Contracts"
     runs-on: ubuntu-latest

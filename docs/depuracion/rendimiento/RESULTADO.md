@@ -47,12 +47,24 @@ desde la UI o con respaldo previo.
 `.env.example` documenta las variables obligatorias: `DATABASE_URL`,
 `AUTH_ENABLED`, `AUTH_SECRET`, `CORS_ORIGINS`, auditoría y webhooks.
 
+## Métricas, rate limit y paginación
+
+- `GET /api/metrics` (JSON) y `?formato=prometheus` para scraping.
+- `RATE_LIMIT_RPM` opcional: ventana fija de 60 s por usuario/API key/IP; 429 con
+  `Retry-After`. En varios workers es por proceso (para global, Redis).
+- `GET /api/elementos/todos` acepta `limite` y `offset` opcionales; la respuesta
+  incluye `total`, `limite` y `offset`. Sin límite conserva el comportamiento
+  anterior (mapa completo).
+- Listados de CTO y cobertura de clientes ya no consultan puertos por elemento
+  (prefetch en una sola consulta).
+
 ## Verificación
 
 ```text
-pytest backend/tests/unit/test_robustez.py   → cabeceras + request_id + ready
-pytest backend/tests/unit/test_indices.py    → índices compuestos
+pytest backend/tests/unit/test_robustez.py   → cabeceras + request_id + ready + métricas + 429
+pytest backend/tests/unit/test_paginacion.py → límite/offset/total
 pytest suite completa                        → exit 0
+npm run lint                                 → exit 0 (solo warnings)
 ```
 
 ## Pendiente

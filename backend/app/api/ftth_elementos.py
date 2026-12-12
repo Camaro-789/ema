@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any, Optional
@@ -102,21 +102,38 @@ def crear_elemento(
     return feature_from_elemento(nuevo, db_tipo)
 
 @router.get("/todos", summary="Obtener todos los elementos en GeoJSON")
-def obtener_todos(proyecto_id: int, db: Session = Depends(get_db),
-                  usuario=Depends(usuario_actual)):
+def obtener_todos(
+    proyecto_id: int,
+    limite: Optional[int] = Query(default=None, ge=1, le=5000),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+):
     proyecto_del_tenant(db, proyecto_id, usuario)
-    elementos = db.query(models.FtthElemento).filter(models.FtthElemento.proyecto_id == proyecto_id).all()
-    
+    consulta = db.query(models.FtthElemento).filter(
+        models.FtthElemento.proyecto_id == proyecto_id
+    )
+    total = consulta.count()
+    if limite is not None:
+        consulta = consulta.offset(offset).limit(limite)
+    elementos = consulta.all()
+
     # Pre-cargar tipos para armar features ricas
     tipos_dict = {t.id: t for t in db.query(models.FtthTipo).filter(models.FtthTipo.proyecto_id == proyecto_id).all()}
-    
+
     features = []
     # IMPORTANTE: se incluyen tambien los elementos cuya plantilla fue eliminada.
     # Antes se omitian (if t:) y quedaban invisibles en el mapa para siempre.
     for el in elementos:
         features.append(feature_from_elemento(el, tipos_dict.get(el.tipo_id)))
 
-    return {"type": "FeatureCollection", "features": features}
+    return {
+        "type": "FeatureCollection",
+        "features": features,
+        "total": total,
+        "limite": limite,
+        "offset": offset,
+    }
 
 
 @router.get("/{elem_id}", summary="Obtener UN elemento como Feature GeoJSON")
