@@ -129,6 +129,24 @@ def main() -> int:
         notas.append(f"Operaciones lectura: Nueva orden={nueva_orden}")
         lectura.screenshot(path=str(salida / "02_islas_solo_lectura.png"), full_page=True)
 
+        # ── Admin: panel de empresas (solo plataforma) ─────────────────────
+        admin.locator("#auth-user-mount button").first.click()
+        admin.wait_for_timeout(400)
+        admin.get_by_text("Usuarios y roles", exact=True).click()
+        admin.wait_for_timeout(900)
+        panel_empresas = admin.get_by_text("Empresas (multiempresa)", exact=False).count()
+        if not panel_empresas:
+            fallos.append("El admin de plataforma no ve el panel de empresas")
+        nombre_empresa = f"E2E Empresa {sufijo}"
+        admin.get_by_placeholder("Nombre de la nueva empresa").fill(nombre_empresa)
+        admin.get_by_role("button", name="Crear empresa").click()
+        admin.wait_for_timeout(1200)
+        creada_visible = admin.get_by_text(nombre_empresa, exact=False).count()
+        if not creada_visible:
+            fallos.append("La empresa creada no aparece en el panel")
+        notas.append(f"Panel de empresas: visible={panel_empresas}, creada={creada_visible}")
+        admin.screenshot(path=str(salida / "03_panel_empresas.png"), full_page=True)
+
         # ── Admin: control y limpieza ──────────────────────────────────────
         admin_estado = admin.evaluate(
             """() => ({

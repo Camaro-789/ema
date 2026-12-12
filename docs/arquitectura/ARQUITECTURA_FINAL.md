@@ -66,6 +66,8 @@ Consumen el estado del motor y no duplican reglas ópticas.
 - Los catálogos `ftth_etiquetas` y `ftth_colores` tienen `tenant_id` directo y
   filtran por tenant en la API; el catálogo base (tenant 1 / proyecto 1) se
   comparte en solo lectura.
+- La tabla `tenants` y `/api/tenants` (solo admin de la empresa base) permiten
+  crear/activar/renombrar empresas; se gestionan desde Usuarios y roles.
 - `backend/app/auth.py` aplica autenticación y permisos: lectura para cualquier
   usuario autenticado; escritura solo `admin`, `ingeniero`, `supervisor` o
   `tecnico` (`usuario_o_escritura`, aplicado en `main.py`). El frontend refleja

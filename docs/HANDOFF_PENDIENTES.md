@@ -190,8 +190,8 @@ Abiertas:
 - [ ] Migrar a PostgreSQL/PostGIS (guía y `docker-compose` en
       `docs/arquitectura/postgis/README.md`).
 - [ ] Defensa en profundidad: `tenant_id` directo en tablas hijas + panel de empresas.
-      Avance 2026-12-12: etiquetas y colores con `tenant_id` y aislamiento probado
-      (`docs/depuracion/tenant_catalogos/`); falta el resto del motor y el panel.
+      Hecho: etiquetas/colores aislados y panel de empresas en Usuarios
+      (`docs/depuracion/tenant_catalogos/`, `tenant_panel/`). Falta el resto del motor.
 - [ ] API pública documentada, webhooks e integraciones.
 - [x] Backups reales y restauración probada (`backend/scripts/backup_db.py`, `restore_db.py`, `docs/arquitectura/BACKUPS.md`).
 

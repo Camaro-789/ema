@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Check, KeyRound, Loader2, RefreshCw, Trash2, UserPlus, Users } from "lucide-react"
+import { Check, KeyRound, Loader2, RefreshCw, Trash2, UserPlus, Users, Building2 } from "lucide-react"
 
 export interface UsuarioAdmin {
   id: number
@@ -67,6 +67,13 @@ export interface UserAdminIslandProps {
   currentUserId?: number
 }
 
+interface Empresa {
+  id: number
+  nombre: string
+  activo: boolean
+  creado_en?: string | null
+}
+
 export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
   open,
   onClose,
@@ -89,6 +96,11 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
   const [resetPass, setResetPass] = useState("")
   const [borrarUser, setBorrarUser] = useState<UsuarioAdmin | null>(null)
 
+  const [empresas, setEmpresas] = useState<Empresa[]>([])
+  const [puedeEmpresas, setPuedeEmpresas] = useState(false)
+  const [nuevaEmpresa, setNuevaEmpresa] = useState("")
+  const [empresaSaving, setEmpresaSaving] = useState(false)
+
   const cargar = useCallback(async () => {
     setLoading(true)
     setFeedback(null)
@@ -105,6 +117,63 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
   useEffect(() => {
     if (open) cargar()
   }, [open, cargar])
+
+  const cargarEmpresas = useCallback(async () => {
+    try {
+      const res = await fetch("/api/tenants", { cache: "no-store" })
+      if (res.status === 403) {
+        setPuedeEmpresas(false)
+        return
+      }
+      const data = await res.json().catch(() => [])
+      if (!res.ok) throw new Error((data as any).detail || `Error ${res.status}`)
+      setEmpresas(Array.isArray(data) ? data : [])
+      setPuedeEmpresas(true)
+    } catch {
+      setPuedeEmpresas(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (open) cargarEmpresas()
+  }, [open, cargarEmpresas])
+
+  const crearEmpresa = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const nombre = nuevaEmpresa.trim()
+    if (!nombre) return
+    setEmpresaSaving(true)
+    setFeedback(null)
+    try {
+      await jsonFetch<Empresa>("/api/tenants", {
+        method: "POST",
+        body: JSON.stringify({ nombre }),
+      })
+      setNuevaEmpresa("")
+      setFeedback({ type: "ok", msg: "Empresa creada." })
+      await cargarEmpresas()
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    } finally {
+      setEmpresaSaving(false)
+    }
+  }
+
+  const alternarEmpresa = async (empresa: Empresa) => {
+    setEmpresaSaving(true)
+    setFeedback(null)
+    try {
+      await jsonFetch<Empresa>(`/api/tenants/${empresa.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ activo: !empresa.activo }),
+      })
+      await cargarEmpresas()
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    } finally {
+      setEmpresaSaving(false)
+    }
+  }
 
   const crear = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -183,7 +252,7 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
         open={open}
         onClose={onClose}
         title="Usuarios y roles"
-        subtitle="Administración de accesos al sistema"
+        subtitle="Usuarios, roles y empresas"
         icon={<Users className="w-4 h-4 text-[#38bdf8] shrink-0" />}
         backdrop
         defaultWidth="760px"
@@ -365,6 +434,82 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
               </tbody>
             </table>
           </div>
+
+          {puedeEmpresas && (
+            <div className="space-y-2 pt-2 border-t border-[#e3e3e3]">
+              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[#0085c8]">
+                <Building2 className="w-3.5 h-3.5" /> Empresas (multiempresa)
+              </div>
+              <form onSubmit={crearEmpresa} className="flex gap-2">
+                <Input
+                  value={nuevaEmpresa}
+                  onChange={(e) => setNuevaEmpresa(e.target.value)}
+                  placeholder="Nombre de la nueva empresa"
+                  className="h-8 text-xs rounded-none border-[#cbd5e1]"
+                  maxLength={120}
+                />
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={empresaSaving || !nuevaEmpresa.trim()}
+                  className="h-8 px-3 text-xs rounded-none bg-[#0f172a] hover:bg-slate-800 text-white"
+                >
+                  {empresaSaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Building2 className="w-3.5 h-3.5" />}
+                  Crear empresa
+                </Button>
+              </form>
+              <div className="border border-[#e3e3e3] overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#f1f5f9] text-[#475569]">
+                    <tr>
+                      <th className="px-3 py-2 font-bold">#</th>
+                      <th className="px-3 py-2 font-bold">Empresa</th>
+                      <th className="px-3 py-2 font-bold">Estado</th>
+                      <th className="px-3 py-2 font-bold text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {empresas.map((empresa) => (
+                      <tr key={empresa.id} className="border-t border-[#e3e3e3] hover:bg-[#f8fafc]">
+                        <td className="px-3 py-2 font-mono text-[10px] text-[#64748b]">{empresa.id}</td>
+                        <td className="px-3 py-2 font-bold text-[#0f172a]">{empresa.nombre}</td>
+                        <td className="px-3 py-2">
+                          <Badge
+                            className={`rounded-none text-[10px] font-bold ${
+                              empresa.activo
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-slate-100 text-slate-600 border border-slate-200"
+                            }`}
+                          >
+                            {empresa.activo ? "Activa" : "Inactiva"}
+                          </Badge>
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={empresaSaving || empresa.id === 1}
+                            onClick={() => alternarEmpresa(empresa)}
+                            className="rounded-none h-7 text-[11px]"
+                            title={empresa.id === 1 ? "La empresa principal no puede desactivarse" : ""}
+                          >
+                            {empresa.activo ? "Desactivar" : "Activar"}
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                    {empresas.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="px-3 py-6 text-center text-[#64748b]">
+                          No hay empresas registradas.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       </WindowShell>
 
