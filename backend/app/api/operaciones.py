@@ -14,6 +14,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.auth import require_roles, usuario_actual
+from app import config
 from app.database import get_db
 from app.domain.webhooks import encolar_evento
 from app.models.operaciones import Cuadrilla, OrdenTrabajo
@@ -460,7 +461,12 @@ def eliminar_orden(orden_id: int, db: Session = Depends(get_db), _usuario=Depend
 # ── Evidencias ─────────────────────────────────────────────────────────────
 
 def _carpeta_evidencias(orden_id: int) -> Path:
-    carpeta = Path(__file__).resolve().parents[3] / "data" / "evidencias" / str(orden_id)
+    base = (
+        Path(config.EVIDENCIAS_DIR)
+        if config.EVIDENCIAS_DIR
+        else Path(__file__).resolve().parents[3] / "data" / "evidencias"
+    )
+    carpeta = base / str(orden_id)
     carpeta.mkdir(parents=True, exist_ok=True)
     return carpeta
 

@@ -18,6 +18,10 @@ shapely==2.1.2
 psycopg2-binary==2.9.13
 xlsxwriter==3.3.4
 
+# --- Produccion --------------------------------------------------------------
+gunicorn==23.0.0
+redis==5.2.1
+
 # --- Instalados en el equipo pero NO importados por app/ ---
 numpy==2.4.3
 pandas==3.0.1

@@ -17,12 +17,13 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
-# Dependencias del backend.
+# Dependencias del backend (incluye gunicorn y redis).
 COPY backend/requirements.txt ./requirements.txt
 RUN pip install --upgrade pip && pip install -r requirements.txt
 
-# Codigo del backend.
+# Codigo del backend + entrypoint.
 COPY backend/ ./
+RUN chmod +x /app/docker-entrypoint.sh
 
 # Frontend clasico (mapa, diagramas, CSS legado).
 COPY frontend/ /frontend/
@@ -32,4 +33,4 @@ COPY --from=ui-build /ui/dist /ui/dist
 
 EXPOSE 8000
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["/app/docker-entrypoint.sh"]

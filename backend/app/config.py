@@ -54,6 +54,20 @@ AUTH_TOKEN_TTL_MIN = int((os.getenv("AUTH_TOKEN_TTL_MIN") or "720").strip() or "
 # Auditoria de peticiones de escritura.
 AUDITORIA_ENABLED = bandera("AUDITORIA_ENABLED", True)
 
+# --- Despliegue ---------------------------------------------------------------
+# development | production. En produccion se cachean estaticos y se espera HTTPS.
+ENTORNO = (os.getenv("ENTORNO") or "development").strip().lower()
+ES_PRODUCCION = ENTORNO in ("production", "prod", "produccion", "producción")
+
+# En produccion el entrypoint corre las migraciones UNA vez antes de los workers.
+MIGRAR_AL_ARRANCAR = bandera("MIGRAR_AL_ARRANCAR", True)
+ASEGURAR_ADMIN_AL_ARRANCAR = bandera("ASEGURAR_ADMIN_AL_ARRANCAR", True)
+# El programador de reportes debe correr en un solo proceso (worker dedicado).
+REPORTES_SCHEDULER_ENABLED = bandera("REPORTES_SCHEDULER_ENABLED", True)
+
+# Carpeta persistente para evidencias fotograficas (volumen en produccion).
+EVIDENCIAS_DIR = (os.getenv("EVIDENCIAS_DIR") or "").strip()
+
 
 POP_V25_ENABLED = bandera("POP_V25_ENABLED", True)
 

@@ -1,0 +1,118 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fibermap}
+      POSTGRES_USER: ${POSTGRES_USER:-fibermap}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fibermap} -d ${POSTGRES_DB:-fibermap}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      ENTORNO: production
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-fibermap}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-fibermap}
+      REDIS_URL: redis://redis:6379/0
+      EVIDENCIAS_DIR: /data/evidencias
+      MIGRAR_AL_ARRANCAR: "0"
+      ASEGURAR_ADMIN_AL_ARRANCAR: "0"
+      REPORTES_SCHEDULER_ENABLED: "0"
+    volumes:
+      - evidencias:/data/evidencias
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  worker-webhooks:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      ENTORNO: production
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-fibermap}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-fibermap}
+      EVIDENCIAS_DIR: /data/evidencias
+      MIGRAR_AL_ARRANCAR: "0"
+      ASEGURAR_ADMIN_AL_ARRANCAR: "0"
+      REPORTES_SCHEDULER_ENABLED: "0"
+    command: ["python", "scripts/procesar_webhooks.py", "--loop", "--intervalo", "60", "--reintentar"]
+    volumes:
+      - evidencias:/data/evidencias
+    depends_on:
+      api:
+        condition: service_healthy
+
+  worker-reportes:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file: .env.prod
+    environment:
+      ENTORNO: production
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-fibermap}:${POSTGRES_PASSWORD:?define POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-fibermap}
+      EVIDENCIAS_DIR: /data/evidencias
+      MIGRAR_AL_ARRANCAR: "0"
+      ASEGURAR_ADMIN_AL_ARRANCAR: "0"
+      REPORTES_SCHEDULER_ENABLED: "0"
+    command: ["python", "scripts/worker_reportes.py"]
+    volumes:
+      - evidencias:/data/evidencias
+    depends_on:
+      api:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?define DOMAIN}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
+  evidencias:
+  caddy_data:
+  caddy_config:

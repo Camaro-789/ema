@@ -18,8 +18,12 @@ from app.middleware_contexto import ContextoMiddleware
 from app.config import (
     AUTH_ENABLED,
     CORS_ORIGINS,
+    ES_PRODUCCION,
+    MIGRAR_AL_ARRANCAR,
+    ASEGURAR_ADMIN_AL_ARRANCAR,
     POP_V25_ENABLED,
     POP_NATIVO_EN_ARMARIO,
+    REPORTES_SCHEDULER_ENABLED,
     VERSION_CONTRATO_DIAGRAMA,
 )
 
@@ -37,10 +41,16 @@ class NoCacheStaticMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
         response = await call_next(request)
         path = request.url.path
-        if path == '/' or path.endswith(('.html', '.js', '.css', '.json')):
+        if path == '/' or path.endswith('.html'):
             response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate, max-age=0'
             response.headers['Pragma'] = 'no-cache'
             response.headers['Expires'] = '0'
+        elif ES_PRODUCCION and path.endswith(
+            ('.js', '.css', '.svg', '.png', '.jpg', '.jpeg', '.webp', '.woff', '.woff2')
+        ):
+            response.headers['Cache-Control'] = 'public, max-age=3600'
+        elif not ES_PRODUCCION and path.endswith(('.js', '.css', '.json')):
+            response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate, max-age=0'
         return response
 
 app.add_middleware(NoCacheStaticMiddleware)
@@ -102,7 +112,8 @@ def _migrar_al_arranque() -> None:
     command.upgrade(configuracion, "head")
 
 
-_migrar_al_arranque()
+if MIGRAR_AL_ARRANCAR:
+    _migrar_al_arranque()
 
 
 def _asegurar_admin_al_arranque() -> None:
@@ -115,7 +126,8 @@ def _asegurar_admin_al_arranque() -> None:
         db.close()
 
 
-_asegurar_admin_al_arranque()
+if ASEGURAR_ADMIN_AL_ARRANCAR:
+    _asegurar_admin_al_arranque()
 
 
 # Rutas de negocio protegidas. Auth, health, flags y reglas quedan abiertas.
@@ -151,6 +163,10 @@ app.include_router(ftth_validacion.router, dependencies=_PROTEGIDO)
 async def _iniciar_programador_reportes() -> None:
     import asyncio
 
+    if not REPORTES_SCHEDULER_ENABLED:
+        app.state.reportes_task = None
+        print("[reportes] programador desactivado en este proceso", flush=True)
+        return
     app.state.reportes_task = asyncio.create_task(reportes_api.bucle_reportes())
 
 

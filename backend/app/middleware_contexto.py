@@ -18,10 +18,45 @@ logger = logging.getLogger("fibermap.http")
 _lock = threading.Lock()
 _ventanas: dict[str, tuple[float, int]] = {}
 _VENTANA_S = 60.0
+_redis_client = None
+_redis_next_try = 0.0
+
+
+def _cliente_redis():
+    global _redis_client, _redis_next_try
+    if _redis_client is not None:
+        return _redis_client
+    ahora = time.time()
+    if ahora < _redis_next_try:
+        return None
+    _redis_next_try = ahora + 30.0
+    url = (os.getenv("REDIS_URL") or "").strip()
+    if not url:
+        return None
+    try:
+        import redis  # dependencia opcional de produccion
+
+        cliente = redis.Redis.from_url(url, decode_responses=True, socket_timeout=1)
+        cliente.ping()
+        _redis_client = cliente
+    except Exception:
+        _redis_client = None
+    return _redis_client
 
 
 def _permitir(identidad: str, limite: int) -> bool:
-    """Ventana fija de 60 s por identidad. Solo si RATE_LIMIT_RPM > 0."""
+    """Ventana fija de 60 s por identidad. Redis si existe; si no, memoria."""
+    cliente = _cliente_redis()
+    if cliente is not None:
+        try:
+            clave = f"fibermap:rl:{identidad}:{int(time.time() // _VENTANA_S)}"
+            cuenta = int(cliente.incr(clave))
+            if cuenta == 1:
+                cliente.expire(clave, int(_VENTANA_S))
+            return cuenta <= limite
+        except Exception:
+            pass
+
     ahora = time.time()
     with _lock:
         inicio, cuenta = _ventanas.get(identidad, (ahora, 0))

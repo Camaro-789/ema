@@ -144,6 +144,9 @@ Implementado de este plan:
 - Prefetch de puertos en CTO/cobertura (menos consultas N+1).
 - Code splitting del bundle de islas (entry ~344 KB) y rutas del inspector de
   fibra corregidas (sin 404 silenciosos).
+- Kit de despliegue: Docker Compose con PostGIS, Redis, API (Gunicorn), workers
+  de webhooks/reportes y Caddy con TLS automático; evidencias en volumen.
+- Guía completa en `docs/arquitectura/DESPLIEGUE.md`.
 - Auditoría no destructiva de datos de prueba (`auditar_datos_prueba.py`).
 - `.env.example` con las variables de producción.
 - CI existente con build de islas + suite backend + contratos OpenAPI.

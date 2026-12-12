@@ -107,8 +107,14 @@ en backend → `ftth:tipos-updated`.
 ### Caja / manga / cable
 Motor `ftth-pop-papel.js` + inspectores de diagrama; sin reglas duplicadas.
 
-## 5. Convenciones de extensión
+## 5. Despliegue
 
+El despliegue de producción está documentado en
+[`DESPLIEGUE.md`](./DESPLIEGUE.md): Docker Compose con PostGIS, Redis, API con
+Gunicorn, workers dedicados de webhooks/reportes, Caddy con TLS y volúmenes
+persistentes para Postgres y evidencias.
+
+## 6. Convenciones de extensión
 1. Auditar referencias antes de editar (`grep`/`Select-String` en `backend/`,
    `frontend/` y `ui/`).
 2. UI nueva: isla React en `ui/src/islands/` con shadcn/ui.
