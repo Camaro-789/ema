@@ -191,7 +191,7 @@ Abiertas:
       `docs/arquitectura/postgis/README.md`).
 - [ ] Defensa en profundidad: `tenant_id` directo en tablas hijas + panel de empresas.
 - [ ] API pública documentada, webhooks e integraciones.
-- [ ] Backups reales y restauración probada.
+- [x] Backups reales y restauración probada (`backend/scripts/backup_db.py`, `restore_db.py`, `docs/arquitectura/BACKUPS.md`).
 
 **Cómo:**
 
@@ -201,7 +201,7 @@ Abiertas:
    Alembic + tests de aislamiento (usuario A no ve datos de B).
 3. API pública: documentar en OpenAPI, sin romper las rutas existentes
    (`backend/tests/unit/test_frontend_llama_rutas_existentes.py`).
-4. Backups: script de dump/restore + prueba de restauración en BD temporal.
+4. Backups: hecho en SQLite y con soporte PostgreSQL; falta probar contra una instancia real.
 
 ---
 

@@ -315,10 +315,15 @@ Tareas:
 - [x] Aislamiento por proyecto (map_projects + ftth_elementos) y módulos con tenant_id.
 - [ ] Defensa en profundidad: tenant_id directo en tablas hijas y panel de empresas.
 - [ ] API pública documentada, webhooks e integraciones.
-- [ ] Backups reales y restauración.
+- [x] Backups reales y restauración: `scripts/backup_db.py` + `scripts/restore_db.py` con verificación SQLite y soporte PostgreSQL.
 
 **Aceptación:** un proyecto con miles de elementos carga con fluidez; un usuario
 solo ve y modifica lo que le corresponde; un backup se restaura sin pérdida.
+
+**Avance 2026-12-11:** respaldos y restauración implementados y probados en
+SQLite (`backend/scripts/backup_db.py`, `restore_db.py`,
+`backend/tests/unit/test_backups.py`); soporte PostgreSQL vía `pg_dump`/`pg_restore`.
+Ver `docs/arquitectura/BACKUPS.md`.
 
 ### Fase F — Limpieza visual y técnica definitiva
 
