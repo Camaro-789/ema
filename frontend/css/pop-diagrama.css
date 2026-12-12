@@ -181,10 +181,11 @@ body.no-animations .splice i.on{box-shadow:none!important}
 .dbar .r{display:flex;align-items:center;gap:0}
 .dbar .r .btn{border-right:none}.dbar .r .btn:last-child{border-right:1px solid #000}
 .dbar .zl{border:1px solid #000;border-right:none;padding:6px 10px;font-weight:700;min-width:48px;text-align:center;background:#fff}
-#dynScroll{flex:1;overflow:auto;background-color:#eef1f5;background-image:linear-gradient(rgba(0,0,0,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.05) 1px,transparent 1px);background-size:26px 26px}
+#dynScroll{flex:1;overflow:auto;scroll-padding-top:56px;background-color:#eef1f5;background-image:linear-gradient(rgba(0,0,0,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.05) 1px,transparent 1px);background-size:26px 26px}
 #dynSizer{position:relative}
 #dynWorld{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none}
-.dnode{position:absolute;background:#fff;border:1px solid #cbd5e1;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);border-radius:6px}
+.dnode{position:absolute;background:#fff;border:1px solid #cbd5e1;box-shadow:0 4px 6px -1px rgba(0,0,0,0.1);border-radius:6px;scroll-margin-top:64px}
+.dnode .oz-dyn-slot-hit{scroll-margin-top:64px}
 .dhead{display:flex;align-items:center;gap:8px;padding:7px 10px;background:#09192d;color:#fff;cursor:grab;border-bottom:1px solid #1e293b;border-top-left-radius:5px;border-top-right-radius:5px}
 .dhead:active{cursor:grabbing}
 .dhead .dt{width:8px;align-self:stretch;background:var(--nc);flex-shrink:0;margin:-7px 0 -7px -10px;width:6px}

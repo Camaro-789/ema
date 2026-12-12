@@ -1507,9 +1507,13 @@ function chassis(item,lbl,over){
    el reparto (tipos viejos) se deduce para no dejar puertos sin bandeja. */
 
 function repartoOdf(item){
-  const total=Math.max(1,Number(item.puertos)||12);
-  const por=Math.min(12,total);
-  const n=Math.max(1,Math.ceil(total/12));
+  const props=(item&&item.propiedades)||{};
+  let total=Math.max(1,Number(item.puertos)||Number(props.puertos)||12);
+  let n=Math.max(0,Number(item.bandejas)||Number(props.bandejas)||0);
+  let por=Math.max(0,Number(item.puertosBandeja)||Number(item.puertos_bandeja)||Number(props.puertos_bandeja)||0);
+  if(n&&por){ total=n*por; }
+  else if(n){ por=Math.max(1,Math.ceil(total/n)); total=n*por; }
+  else { por=Math.min(12,total); n=Math.max(1,Math.ceil(total/por)); total=n*por; }
   return{total,por,n};
 }
 
@@ -1522,6 +1526,8 @@ function odfChassis(item,lbl,tag,over){
   for(let t=1;t<=rep.n;t++){
 
     const desde=hechos+1;
+
+    const cerrada=dyn.bandejasCerradas.has(item.id+':'+t);
 
     let cT='',sT='';
 
@@ -1547,9 +1553,9 @@ function odfChassis(item,lbl,tag,over){
 
     if(!cT)break;
 
-    colsB+=`<div class="odf-tray"><div class="odf-tray-h">B${t} · P${desde}–P${hechos}</div><div class="grid16">${cT}</div></div>`;
+    colsB+=`<div class="odf-tray"><div class="odf-tray-h" style="cursor:pointer" onclick="event.stopPropagation();toggleDynBandejaOdf(${item.id},${t})">${cerrada?'▸':'▾'} B${t} · P${desde}-P${hechos}</div>${cerrada?'':`<div class="grid16">${cT}</div>`}</div>`;
 
-    strip+=`<div class="odf-tr"><span class="lb">B${t}</span>${sT}</div>`;
+    strip+=`<div class="odf-tr"><span class="lb" style="cursor:pointer" onclick="event.stopPropagation();toggleDynBandejaOdf(${item.id},${t})">${cerrada?'▸':'▾'} B${t}</span>${cerrada?'':sT}</div>`;
 
   }
 
@@ -1731,7 +1737,25 @@ function toggleDynBandejaOdf(id,t){
 
   if(dyn.bandejasCerradas.has(k))dyn.bandejasCerradas.delete(k);else dyn.bandejasCerradas.add(k);
 
-  saveBandejas();renderDyn();
+  saveBandejas();
+  if(currentView==='tree'&&typeof renderTreeView==='function')renderTreeView();
+  else if(currentView==='rack'&&typeof renderRackView==='function')renderRackView();
+  else renderDyn();
+
+}
+
+function toggleAllOdfTrays(id,n){
+
+  const claves=[];
+  let todasCerradas=true;
+  for(let t=1;t<=n;t++){
+    const k=id+':'+t;claves.push(k);
+    if(!dyn.bandejasCerradas.has(k))todasCerradas=false;
+  }
+  claves.forEach(k=>{if(todasCerradas)dyn.bandejasCerradas.delete(k);else dyn.bandejasCerradas.add(k);});
+  saveBandejas();
+  if(currentView==='tree'&&typeof renderTreeView==='function')renderTreeView();
+  else renderDyn();
 
 }
 
@@ -1923,6 +1947,7 @@ function renderOzDynOdf(eq){
     }
   });
   const odfTip=`<b>${escapeMatrixText(eq.nombre)}</b> (ODF ${rep.total}P · ${rep.n} Slot${rep.n>1?'s':''}) · ${fused}/${rep.total} enlazados`;
+  const todasCerradas=Array.from({length:rep.n},(_,i)=>dyn.bandejasCerradas.has(eq.id+':'+(i+1))).every(Boolean);
   return `<div class="dnode oz-dyn-odf" data-node="${eq.id}">
     <div style="position:relative;width:${ODF_W}px;height:${ODF_H}px" data-oz-tip="${escapeMatrixText(odfTip)}">
       <svg width="${ODF_W}" height="${ODF_H}" viewBox="0 0 ${ODF_W} ${ODF_H}" style="overflow:visible;display:block">${svgInner}</svg>
@@ -1932,7 +1957,7 @@ function renderOzDynOdf(eq){
       <b>${escapeMatrixText(eq.nombre)}</b>
       <small>(ODF ${rep.total}P · ${rep.n} Slot${rep.n>1?'s':''})</small>
       <div class="oz-dyn-tags-row" style="display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin-top:2px;">${eqTagsHtml(eq)}</div>
-      <span class="dacts oz-dyn-acts">${eqActions(eq)}</span>
+      <span class="dacts oz-dyn-acts">${eqActions(eq)}<button type="button" class="btn sm" onclick="event.stopPropagation();toggleAllOdfTrays(${eq.id},${rep.n})" title="Plegar o desplegar todas las bandejas">Bandejas ${todasCerradas?'▸':'▾'}</button></span>
     </div>
   </div>`;
 }
@@ -3814,19 +3839,24 @@ function matrixEquipmentCard(eq){
 
       const desde=hechos+1;
 
-      const rot=`<span class="mx-tray">B${t} · P${desde}–P${Math.min(rep.total,hechos+rep.por)}</span>`;
+      const cerrada=dyn.bandejasCerradas.has(eq.id+':'+t);
 
-      a+=rot;b+=rot;
+      const rot=`<span class="mx-tray" style="cursor:pointer" onclick="event.stopPropagation();toggleDynBandejaOdf(${eq.id},${t})">${cerrada?'▸':'▾'} B${t} · P${desde}–P${Math.min(rep.total,hechos+rep.por)}</span>`;
+
+      let ca='',cb='';
 
       for(let k=0;k<rep.por&&hechos<rep.total;k++){
 
         const n=++hechos;
 
-        a+=matrixPort(mkEp(eq.id,'ODF',n,'A',{name:eq.nombre}),`Cara A · Puerto ${n}`);
+        ca+=matrixPort(mkEp(eq.id,'ODF',n,'A',{name:eq.nombre}),`Cara A · Puerto ${n}`);
 
-        b+=matrixPort(mkEp(eq.id,'ODF',n,'B',{name:eq.nombre}),`Cara B · Puerto ${n}`);
+        cb+=matrixPort(mkEp(eq.id,'ODF',n,'B',{name:eq.nombre}),`Cara B · Puerto ${n}`);
 
       }
+
+      a+=rot+`<div class="mx-tray-ports" style="${cerrada?'display:none':''}">${ca}</div>`;
+      b+=rot+`<div class="mx-tray-ports" style="${cerrada?'display:none':''}">${cb}</div>`;
 
     }
 
