@@ -74,6 +74,7 @@ from app.api import operaciones as operaciones_api
 from app.api import olt as olt_api
 from app.api import exports as exports_api
 from app.api import tenants as tenants_api
+from app.api import api_keys as api_keys_api
 from app.auth import advertencia_secreto, asegurar_admin, usuario_o_escritura
 from app.domain.errores import ErrorDominio
 
@@ -114,6 +115,7 @@ _PROTEGIDO = [Depends(usuario_o_escritura)]
 
 app.include_router(auth_api.router)
 app.include_router(tenants_api.router)
+app.include_router(api_keys_api.router)
 app.include_router(auditoria_api.router, dependencies=_PROTEGIDO)
 app.include_router(clientes_api.router, dependencies=_PROTEGIDO)
 app.include_router(reportes_api.router, dependencies=_PROTEGIDO)

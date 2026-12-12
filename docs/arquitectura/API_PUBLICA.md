@@ -126,7 +126,17 @@ curl -s "http://127.0.0.1:8000/api/elementos/todos?proyecto_id=1" \
   -H "Authorization: Bearer $TOKEN"
 ```
 
-## 9. Pendiente
+## 9. Claves de API (sin sesión)
 
-- Webhooks salientes (eventos de elementos/órdenes) y claves de API por empresa.
+- Crear/listar/revocar: `GET|POST /api/api-keys`, `DELETE /api/api-keys/{id}` (admin).
+- Cada clave pertenece a una empresa (`tenant_id`) y tiene un rol (`lectura` por defecto).
+- Se envía en `X-API-Key: fmk_<prefijo>_<secreto>`.
+- El texto completo se muestra **una sola vez**; en BD solo queda el hash.
+- Una clave de lectura recibe 403 en escrituras; las de otra empresa no ven
+  proyectos ajenos (404).
+- Administración en **Usuarios y roles → Claves de API**.
+
+## 10. Pendiente
+
+- Webhooks salientes (eventos de elementos/órdenes).
 - Documentar ejemplos de cada endpoint en OpenAPI (response models ya existen).

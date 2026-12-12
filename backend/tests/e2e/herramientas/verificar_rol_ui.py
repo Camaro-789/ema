@@ -147,6 +147,23 @@ def main() -> int:
         notas.append(f"Panel de empresas: visible={panel_empresas}, creada={creada_visible}")
         admin.screenshot(path=str(salida / "03_panel_empresas.png"), full_page=True)
 
+        # Claves de API (API pública)
+        panel_keys = admin.get_by_text("Claves de API", exact=False).count()
+        if not panel_keys:
+            fallos.append("El admin no ve la sección Claves de API")
+        admin.get_by_placeholder("Nombre de la integración").fill(f"E2E Key {sufijo}")
+        admin.get_by_role("button", name="Crear clave").click()
+        admin.wait_for_timeout(1200)
+        clave_visible = admin.locator("code", has_text="fmk_").count()
+        if not clave_visible:
+            fallos.append("No se mostró la clave de API recién creada")
+        fila_key = admin.locator("tr", has_text=f"E2E Key {sufijo}").first
+        if fila_key.count():
+            fila_key.get_by_role("button", name="Revocar").click()
+            admin.wait_for_timeout(900)
+        notas.append(f"Claves de API: visible={panel_keys}, creada={clave_visible}")
+        admin.screenshot(path=str(salida / "04_claves_api.png"), full_page=True)
+
         # ── Admin: control y limpieza ──────────────────────────────────────
         admin_estado = admin.evaluate(
             """() => ({

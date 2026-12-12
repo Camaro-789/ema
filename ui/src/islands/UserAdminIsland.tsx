@@ -74,6 +74,17 @@ interface Empresa {
   creado_en?: string | null
 }
 
+interface ApiKey {
+  id: number
+  tenant_id: number
+  nombre: string
+  prefijo: string
+  rol: string
+  activo: boolean
+  creado_en?: string | null
+  ultimo_uso?: string | null
+}
+
 export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
   open,
   onClose,
@@ -100,6 +111,13 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
   const [puedeEmpresas, setPuedeEmpresas] = useState(false)
   const [nuevaEmpresa, setNuevaEmpresa] = useState("")
   const [empresaSaving, setEmpresaSaving] = useState(false)
+
+  const [apiKeys, setApiKeys] = useState<ApiKey[]>([])
+  const [puedeApiKeys, setPuedeApiKeys] = useState(false)
+  const [keyNombre, setKeyNombre] = useState("Integración")
+  const [keyRol, setKeyRol] = useState("lectura")
+  const [claveNueva, setClaveNueva] = useState("")
+  const [keySaving, setKeySaving] = useState(false)
 
   const cargar = useCallback(async () => {
     setLoading(true)
@@ -172,6 +190,61 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
       setFeedback({ type: "err", msg: (err as Error).message })
     } finally {
       setEmpresaSaving(false)
+    }
+  }
+
+  const cargarApiKeys = useCallback(async () => {
+    try {
+      const res = await fetch("/api/api-keys", { cache: "no-store" })
+      if (res.status === 403) {
+        setPuedeApiKeys(false)
+        return
+      }
+      const data = await res.json().catch(() => [])
+      if (!res.ok) throw new Error((data as any).detail || `Error ${res.status}`)
+      setApiKeys(Array.isArray(data) ? data : [])
+      setPuedeApiKeys(true)
+    } catch {
+      setPuedeApiKeys(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (open) cargarApiKeys()
+  }, [open, cargarApiKeys])
+
+  const crearApiKey = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!keyNombre.trim()) return
+    setKeySaving(true)
+    setFeedback(null)
+    setClaveNueva("")
+    try {
+      const data = await jsonFetch<ApiKey & { clave: string }>("/api/api-keys", {
+        method: "POST",
+        body: JSON.stringify({ nombre: keyNombre.trim(), rol: keyRol }),
+      })
+      setClaveNueva(data.clave)
+      setFeedback({ type: "ok", msg: "Clave creada. Cópiala ahora: no se volverá a mostrar." })
+      await cargarApiKeys()
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    } finally {
+      setKeySaving(false)
+    }
+  }
+
+  const revocarApiKey = async (key: ApiKey) => {
+    setKeySaving(true)
+    setFeedback(null)
+    try {
+      await jsonFetch(`/api/api-keys/${key.id}`, { method: "DELETE" })
+      setFeedback({ type: "ok", msg: "Clave revocada." })
+      await cargarApiKeys()
+    } catch (err) {
+      setFeedback({ type: "err", msg: (err as Error).message })
+    } finally {
+      setKeySaving(false)
     }
   }
 
@@ -252,7 +325,7 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
         open={open}
         onClose={onClose}
         title="Usuarios y roles"
-        subtitle="Usuarios, roles y empresas"
+        subtitle="Usuarios, roles, empresas y claves de API"
         icon={<Users className="w-4 h-4 text-[#38bdf8] shrink-0" />}
         backdrop
         defaultWidth="760px"
@@ -502,6 +575,95 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
                       <tr>
                         <td colSpan={4} className="px-3 py-6 text-center text-[#64748b]">
                           No hay empresas registradas.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {puedeApiKeys && (
+            <div className="space-y-2 pt-2 border-t border-[#e3e3e3]">
+              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[#0085c8]">
+                <KeyRound className="w-3.5 h-3.5" /> Claves de API
+              </div>
+              <form onSubmit={crearApiKey} className="flex flex-wrap gap-2">
+                <Input
+                  value={keyNombre}
+                  onChange={(e) => setKeyNombre(e.target.value)}
+                  placeholder="Nombre de la integración"
+                  className="h-8 text-xs rounded-none border-[#cbd5e1] flex-1 min-w-[180px]"
+                  maxLength={120}
+                />
+                <Select value={keyRol} onValueChange={setKeyRol}>
+                  <SelectTrigger className="h-8 text-xs rounded-none w-[150px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ROLES.map((r) => (
+                      <SelectItem key={r.value} value={r.value}>
+                        {r.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Button
+                  type="submit"
+                  size="sm"
+                  disabled={keySaving || !keyNombre.trim()}
+                  className="h-8 px-3 text-xs rounded-none bg-[#0f172a] hover:bg-slate-800 text-white"
+                >
+                  {keySaving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
+                  Crear clave
+                </Button>
+              </form>
+              {claveNueva && (
+                <div className="border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-900">
+                  <div className="font-bold mb-1">Cópiala ahora; no se volverá a mostrar:</div>
+                  <code className="block break-all font-mono text-[10px] bg-white border border-amber-200 p-1.5">
+                    {claveNueva}
+                  </code>
+                </div>
+              )}
+              <div className="border border-[#e3e3e3] overflow-hidden">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#f1f5f9] text-[#475569]">
+                    <tr>
+                      <th className="px-3 py-2 font-bold">Prefijo</th>
+                      <th className="px-3 py-2 font-bold">Nombre</th>
+                      <th className="px-3 py-2 font-bold">Rol</th>
+                      <th className="px-3 py-2 font-bold">Último uso</th>
+                      <th className="px-3 py-2 font-bold text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {apiKeys.map((key) => (
+                      <tr key={key.id} className="border-t border-[#e3e3e3] hover:bg-[#f8fafc]">
+                        <td className="px-3 py-2 font-mono text-[10px] text-[#64748b]">{key.prefijo}</td>
+                        <td className="px-3 py-2 font-bold text-[#0f172a]">{key.nombre}</td>
+                        <td className="px-3 py-2">{rolLabel(key.rol)}</td>
+                        <td className="px-3 py-2 text-[10px] text-[#64748b] font-mono">
+                          {fecha(key.ultimo_uso)}
+                        </td>
+                        <td className="px-3 py-2 text-right">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={keySaving}
+                            onClick={() => revocarApiKey(key)}
+                            className="rounded-none h-7 text-[11px] text-red-600"
+                          >
+                            Revocar
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                    {apiKeys.length === 0 && (
+                      <tr>
+                        <td colSpan={5} className="px-3 py-6 text-center text-[#64748b]">
+                          No hay claves de API.
                         </td>
                       </tr>
                     )}

@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from app import config
 from app.database import get_db
 from app.models.auth import Auditoria, Usuario
+from app.models.tenant import ApiKey
 
 # Parámetros de scrypt (16 MB de memoria por hash; suficiente para login).
 _SCRYPT_N = 2 ** 14
@@ -131,15 +132,53 @@ def _usuario_desarrollo() -> SimpleNamespace:
                            rol="admin", tenant_id=1, activo=True)
 
 
+def _usuario_api(request: Request, clave: str, db: Session):
+    """Autentica por `X-API-Key` (hash en BD, rol y empresa de la clave)."""
+    digest = hashlib.sha256(clave.encode("utf-8")).hexdigest()
+    fila = (
+        db.query(ApiKey)
+        .filter(ApiKey.hash == digest, ApiKey.activo.is_(True))
+        .first()
+    )
+    if not fila:
+        raise HTTPException(status_code=401, detail="API key inválida o desactivada.")
+
+    import datetime as _dt
+
+    fila.ultimo_uso = _dt.datetime.utcnow()
+    db.commit()
+
+    usuario = SimpleNamespace(
+        id=0,
+        username=f"api:{fila.prefijo}",
+        nombre=fila.nombre,
+        rol=fila.rol,
+        tenant_id=int(fila.tenant_id or 1),
+        activo=True,
+    )
+    request.state.usuario = usuario
+    request.state.auditoria_usuario = {
+        "id": 0,
+        "username": usuario.username,
+        "tenant_id": usuario.tenant_id,
+    }
+    return usuario
+
+
 def usuario_actual(
     request: Request,
     db: Session = Depends(get_db),
 ):
     """Devuelve el usuario autenticado o 401.
 
+    Acepta `X-API-Key` (API pública) o `Authorization: Bearer`.
     Con `AUTH_ENABLED=0` devuelve un usuario sintético de desarrollo para que
     las pruebas y el trabajo local sigan funcionando sin login.
     """
+    clave_api = (request.headers.get("X-API-Key") or "").strip()
+    if clave_api:
+        return _usuario_api(request, clave_api, db)
+
     if not config.AUTH_ENABLED:
         usuario = _usuario_desarrollo()
         request.state.usuario = usuario

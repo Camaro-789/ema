@@ -68,6 +68,8 @@ Consumen el estado del motor y no duplican reglas ópticas.
   comparte en solo lectura.
 - La tabla `tenants` y `/api/tenants` (solo admin de la empresa base) permiten
   crear/activar/renombrar empresas; se gestionan desde Usuarios y roles.
+- `api_keys` permite autenticar integraciones con `X-API-Key` por empresa y rol;
+  el texto se muestra una sola vez (solo se guarda el hash).
 - Las tablas hijas del motor (`tipos`, `carpetas`, `bandejas`, `dispositivos`,
   `puertos`, cables/fibras, empalmes, diagrama y secuencias) guardan `tenant_id`.
   `app/tenant_auto.py` lo hereda del proyecto en cada alta, sin repetir lógica.

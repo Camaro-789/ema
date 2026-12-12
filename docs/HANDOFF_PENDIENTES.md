@@ -194,7 +194,8 @@ Abiertas:
       proyecto, etiquetas/colores aislados y panel de empresas
       (`docs/depuracion/tenant_hijas/`, `tenant_catalogos/`, `tenant_panel/`).
 - [ ] API pública documentada, webhooks e integraciones.
-      Documentación base hecha (`docs/arquitectura/API_PUBLICA.md`); faltan webhooks y claves API.
+      Hecho: contrato y claves de API por empresa (`docs/arquitectura/API_PUBLICA.md`).
+      Faltan webhooks.
 - [x] Backups reales y restauración probada (`backend/scripts/backup_db.py`, `restore_db.py`, `docs/arquitectura/BACKUPS.md`).
 
 **Cómo:**
