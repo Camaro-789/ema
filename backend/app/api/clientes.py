@@ -5,7 +5,7 @@ import math
 from datetime import date, datetime, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
@@ -342,6 +342,7 @@ def _serializar_cliente(c: Cliente, incluir_relaciones: bool = False) -> dict:
 @router.get("", summary="Listar/buscar clientes del proyecto")
 def listar_clientes(
     proyecto_id: int,
+    response: Response,
     q: Optional[str] = None,
     estado: Optional[str] = None,
     limite: int = Query(default=100, ge=1, le=500),
@@ -365,12 +366,14 @@ def listar_clientes(
             Cliente.email.ilike(patron),
             Cliente.direccion.ilike(patron),
         ))
+    total = consulta.count()
     filas = (
         consulta.order_by(Cliente.nombre.asc(), Cliente.id.asc())
         .offset(offset)
         .limit(limite)
         .all()
     )
+    response.headers["X-Total-Count"] = str(total)
     return [_serializar_cliente(c) for c in filas]
 
 

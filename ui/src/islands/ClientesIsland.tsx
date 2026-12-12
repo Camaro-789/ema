@@ -274,6 +274,9 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
 }) => {
   const puedeEscribir = useCanWrite()
   const [clientes, setClientes] = useState<ClienteItem[]>([])
+  const [pagina, setPagina] = useState(0)
+  const [totalClientes, setTotalClientes] = useState(0)
+  const TAMANO_PAGINA = 100
   const [cliente, setCliente] = useState<ClienteItem | null>(null)
   const [modoNuevo, setModoNuevo] = useState(false)
   const [q, setQ] = useState("")
@@ -314,14 +317,24 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
       const params = new URLSearchParams({ proyecto_id: String(projectId) })
       if (q.trim()) params.set("q", q.trim())
       if (filtroEstado !== "todos") params.set("estado", filtroEstado)
-      const data = await jsonFetch<ClienteItem[]>(`/api/clientes?${params.toString()}`)
+      params.set("limite", String(TAMANO_PAGINA))
+      params.set("offset", String(pagina * TAMANO_PAGINA))
+      const res = await fetch(`/api/clientes?${params.toString()}`, { cache: "no-store" })
+      const data = await res.json().catch(() => ([]))
+      if (!res.ok) throw new Error((data as any).detail || `Error ${res.status}`)
       setClientes(Array.isArray(data) ? data : [])
+      const total = Number(res.headers.get("X-Total-Count") || (Array.isArray(data) ? data.length : 0))
+      setTotalClientes(Number.isFinite(total) ? total : 0)
     } catch (err) {
       setFeedback({ type: "err", msg: (err as Error).message })
     } finally {
       setLoading(false)
     }
-  }, [projectId, q, filtroEstado])
+  }, [projectId, q, filtroEstado, pagina])
+
+  useEffect(() => {
+    setPagina(0)
+  }, [q, filtroEstado])
 
   useEffect(() => {
     if (!open) return
@@ -749,6 +762,38 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
                   </button>
                 ))
               )}
+            </div>
+            <div className="shrink-0 border-t border-[#e2e8f0] px-3 py-1.5 flex items-center justify-between text-[10px] text-[#64748b]">
+              <span>
+                {totalClientes === 0
+                  ? "0 clientes"
+                  : `${pagina * TAMANO_PAGINA + 1}–${Math.min(
+                      (pagina + 1) * TAMANO_PAGINA,
+                      totalClientes,
+                    )} de ${totalClientes}`}
+              </span>
+              <div className="flex gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={pagina === 0 || loading}
+                  onClick={() => setPagina((p) => Math.max(0, p - 1))}
+                  className="h-6 px-2 rounded-none text-[10px]"
+                >
+                  Anterior
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={(pagina + 1) * TAMANO_PAGINA >= totalClientes || loading}
+                  onClick={() => setPagina((p) => p + 1)}
+                  className="h-6 px-2 rounded-none text-[10px]"
+                >
+                  Siguiente
+                </Button>
+              </div>
             </div>
           </aside>
 

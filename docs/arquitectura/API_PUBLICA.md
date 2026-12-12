@@ -55,9 +55,10 @@
 - `PUT /api/logica/fibras/{fibra_id}`
 - `POST /api/logica/elementos/{id}/empalmes`
 
-### Clientes / CRM
-- `GET/POST /api/clientes?proyecto_id=`
-- `PATCH/DELETE /api/clientes/{cliente_id}`
+- Clientes / CRM
+  - `GET/POST /api/clientes?proyecto_id=`
+  - `GET /api/clientes` devuelve `X-Total-Count` para paginar (`limite`/`offset`).
+  - `PATCH/DELETE /api/clientes/{cliente_id}`
 - Contratos, ONT y puertos: subrutas de `/api/clientes/{id}/...`.
 
 ### Operaciones de campo

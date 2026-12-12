@@ -192,6 +192,40 @@ export const DashboardIsland: React.FC<DashboardIslandProps> = ({
               })}
             </div>
 
+            <div className="border border-[#e3e3e3] bg-white p-3 space-y-2">
+              <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#475569]">
+                <span>Distribución de la red</span>
+                <span className="font-mono text-[#64748b]">{features.length} elementos</span>
+              </div>
+              {cards.filter((c) => c.value > 0).length === 0 ? (
+                <div className="text-[11px] text-[#64748b] py-2 text-center">
+                  El proyecto aún no tiene elementos.
+                </div>
+              ) : (
+                cards
+                  .filter((c) => c.value > 0)
+                  .map((c) => {
+                    const pct = features.length ? (c.value / features.length) * 100 : 0
+                    return (
+                      <div key={c.label}>
+                        <div className="flex items-center justify-between text-[10px] text-[#475569]">
+                          <span>{c.label}</span>
+                          <span className="font-mono">
+                            {c.value} · {pct.toFixed(1)}%
+                          </span>
+                        </div>
+                        <div className="h-1.5 bg-[#f1f5f9] mt-0.5">
+                          <div
+                            className="h-1.5 bg-[#0085c8]"
+                            style={{ width: `${Math.max(2, pct)}%` }}
+                          />
+                        </div>
+                      </div>
+                    )
+                  })
+              )}
+            </div>
+
             {resumen && (
               <div className="grid grid-cols-4 gap-2.5">
                 {[

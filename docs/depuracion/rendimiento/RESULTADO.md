@@ -57,6 +57,10 @@ desde la UI o con respaldo previo.
   anterior (mapa completo).
 - Listados de CTO y cobertura de clientes ya no consultan puertos por elemento
   (prefetch en una sola consulta).
+- **Clientes paginado**: `X-Total-Count` en `/api/clientes` y controles
+  Anterior/Siguiente en la isla (100 por página); la búsqueda reinicia la página.
+- **Dashboard visual**: barras de distribución por categoría con cantidad y
+  porcentaje, además de las tarjetas y el resumen de puertos/clientes/fibra/salud.
 
 ## Bundle de islas
 

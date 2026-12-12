@@ -31,3 +31,10 @@ def test_elementos_con_limite_y_offset():
     assert datos["offset"] == 0
     assert len(datos["features"]) <= 1
     assert datos["total"] >= len(datos["features"])
+
+
+def test_clientes_devuelve_total_para_paginar():
+    res = peticion("GET", "/api/clientes?proyecto_id=1&limite=1")
+    assert res.status_code == 200
+    assert res.headers.get("X-Total-Count") is not None
+    assert int(res.headers["X-Total-Count"]) >= len(res.json())
