@@ -136,7 +136,18 @@ curl -s "http://127.0.0.1:8000/api/elementos/todos?proyecto_id=1" \
   proyectos ajenos (404).
 - Administración en **Usuarios y roles → Claves de API**.
 
-## 10. Pendiente
+## 10. Webhooks salientes
 
-- Webhooks salientes (eventos de elementos/órdenes).
-- Documentar ejemplos de cada endpoint en OpenAPI (response models ya existen).
+- CRUD: `GET|POST /api/webhooks`, `DELETE /api/webhooks/{id}` (admin).
+- Eventos: `elemento.creado`, `elemento.actualizado`, `elemento.eliminado`,
+  `orden.estado`.
+- Cada entrega se firma con HMAC-SHA256 en `X-FiberMap-Signature` usando el
+  secreto devuelto al crear el webhook.
+- Cola persistente (`webhook_eventos`); el envío lo hace el cron/CLI:
+  `python scripts/procesar_webhooks.py --reintentar`.
+- `GET /api/webhooks/entregas` y `POST /api/webhooks/procesar` para operación.
+
+## 11. Pendiente
+
+- Encolar el evento `orden.estado` al cambiar el estado de una orden.
+- Backoff y alertas de entregas fallidas.

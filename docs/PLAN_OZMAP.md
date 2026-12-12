@@ -316,9 +316,9 @@ Tareas:
 - [x] Defensa en profundidad: `tenant_id` directo en tablas hijas y panel de empresas.
       `tenant_id` en 11 tablas del motor + asignación automática y panel de
       empresas (`docs/depuracion/tenant_hijas/`, `tenant_panel/`).
-- [ ] API pública documentada, webhooks e integraciones.
-      Avance 2026-12-12: contrato en `docs/arquitectura/API_PUBLICA.md` y claves
-      de API por empresa (`/api/api-keys` + panel en Usuarios). Faltan webhooks.
+- [x] API pública documentada, webhooks e integraciones.
+      Contrato en `docs/arquitectura/API_PUBLICA.md`, claves de API por empresa
+      y webhooks con outbox/firma (`docs/depuracion/webhooks/`).
 - [x] Backups reales y restauración: `scripts/backup_db.py` + `scripts/restore_db.py` con verificación SQLite y soporte PostgreSQL.
 
 **Aceptación:** un proyecto con miles de elementos carga con fluidez; un usuario

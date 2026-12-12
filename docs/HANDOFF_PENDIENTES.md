@@ -193,9 +193,9 @@ Abiertas:
       Hecho: 11 tablas del motor con `tenant_id` y herencia automática del
       proyecto, etiquetas/colores aislados y panel de empresas
       (`docs/depuracion/tenant_hijas/`, `tenant_catalogos/`, `tenant_panel/`).
-- [ ] API pública documentada, webhooks e integraciones.
-      Hecho: contrato y claves de API por empresa (`docs/arquitectura/API_PUBLICA.md`).
-      Faltan webhooks.
+- [x] API pública documentada, webhooks e integraciones.
+      Hecho: contrato, claves de API y webhooks con outbox/firma
+      (`docs/arquitectura/API_PUBLICA.md`, `docs/depuracion/webhooks/`).
 - [x] Backups reales y restauración probada (`backend/scripts/backup_db.py`, `restore_db.py`, `docs/arquitectura/BACKUPS.md`).
 
 **Cómo:**

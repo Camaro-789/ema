@@ -70,6 +70,8 @@ Consumen el estado del motor y no duplican reglas ópticas.
   crear/activar/renombrar empresas; se gestionan desde Usuarios y roles.
 - `api_keys` permite autenticar integraciones con `X-API-Key` por empresa y rol;
   el texto se muestra una sola vez (solo se guarda el hash).
+- `webhooks` + `webhook_eventos` implementan notificaciones salientes con outbox
+  y firma HMAC; el envío corre por cron (`scripts/procesar_webhooks.py`).
 - Las tablas hijas del motor (`tipos`, `carpetas`, `bandejas`, `dispositivos`,
   `puertos`, cables/fibras, empalmes, diagrama y secuencias) guardan `tenant_id`.
   `app/tenant_auto.py` lo hereda del proyecto en cada alta, sin repetir lógica.

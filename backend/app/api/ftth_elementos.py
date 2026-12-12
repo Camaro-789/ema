@@ -9,6 +9,7 @@ import app.models.ftth_logica as logica
 from app.auth import ip_de, registrar_auditoria, usuario_actual
 from app.models.auth import Auditoria
 from app.tenant import elemento_del_tenant, proyecto_del_tenant, tenant_de
+from app.domain.webhooks import encolar_evento
 import json
 
 router = APIRouter(prefix="/api/elementos", tags=["ftth-elementos"])
@@ -73,6 +74,13 @@ def crear_elemento(
     nuevo.tenant_id = tenant_de(usuario)
     db.commit()
     db.refresh(nuevo)
+
+    encolar_evento(db, tenant_de(usuario), "elemento.creado", {
+        "id": nuevo.id,
+        "proyecto_id": payload.proyecto_id,
+        "categoria": payload.categoria,
+    })
+    db.commit()
 
     # La creación no lleva id en la URL, así que el middleware no puede
     # asociarla al elemento. Se registra aquí para que el historial la muestre.
@@ -313,6 +321,11 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
             "postes_intermedios": nuevo_propiedades.get("postes_intermedios") or [],
         })
 
+    encolar_evento(db, tenant_de(usuario), "elemento.actualizado", {
+        "id": el.id,
+        "proyecto_id": el.proyecto_id,
+        "categoria": el.categoria,
+    })
     db.commit()
     db.refresh(el)
     return {"status": "ok", "cables_recalculados": recalculados, "coords": el.coords_json if es_lineal else None}
@@ -325,6 +338,11 @@ def eliminar_elemento(elem_id: int, db: Session = Depends(get_db),
     # en SQLite los `ON DELETE CASCADE` de los modelos no se aplican solos, y sus
     # huérfanos los heredaba un elemento NUEVO al reutilizarse el id.
     hijos = logica.borrar_hijos_del_elemento(db, elem_id)
+    encolar_evento(db, tenant_de(usuario), "elemento.eliminado", {
+        "id": el.id,
+        "proyecto_id": el.proyecto_id,
+        "categoria": el.categoria,
+    })
     db.delete(el)
     db.commit()
     print(f"[limpieza] elemento #{elem_id} borrado · filas hijas eliminadas={hijos}", flush=True)

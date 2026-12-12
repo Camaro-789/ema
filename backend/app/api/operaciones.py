@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import require_roles, usuario_actual
 from app.database import get_db
+from app.domain.webhooks import encolar_evento
 from app.models.operaciones import Cuadrilla, OrdenTrabajo
 
 router = APIRouter(prefix="/api/operaciones", tags=["operaciones"])
@@ -386,6 +387,7 @@ def cambiar_estado(orden_id: int, datos: EstadoCambio, db: Session = Depends(get
         )
     if nuevo in ("asignada", "en_curso") and not o.cuadrilla_id:
         raise HTTPException(status_code=400, detail="Asigna una cuadrilla antes de iniciar.")
+    anterior = o.estado
     o.estado = nuevo
     if nuevo == "en_curso" and not o.fecha_inicio:
         o.fecha_inicio = datetime.now()
@@ -393,6 +395,12 @@ def cambiar_estado(orden_id: int, datos: EstadoCambio, db: Session = Depends(get
         o.fecha_cierre = datetime.now()
     if datos.notas:
         o.notas = datos.notas.strip()
+    encolar_evento(db, _tenant(_usuario), "orden.estado", {
+        "id": o.id,
+        "proyecto_id": o.proyecto_id,
+        "estado_anterior": anterior,
+        "estado_nuevo": nuevo,
+    })
     db.commit()
     db.refresh(o)
     return _serializar_orden(o)
