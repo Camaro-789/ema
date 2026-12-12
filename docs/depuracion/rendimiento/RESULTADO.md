@@ -58,6 +58,15 @@ desde la UI o con respaldo previo.
 - Listados de CTO y cobertura de clientes ya no consultan puertos por elemento
   (prefetch en una sola consulta).
 
+## Bundle de islas
+
+`vite.config.ts` separa vendors:
+- `islands.js` bajó de ~731 KB a ~344 KB;
+- chunks cacheables: `vendor-react`, `vendor-radix`, `vendor-icons`, `vendor`.
+- El inspector de fibra ahora llama a las rutas correctas
+  (`/api/tipos/cables`, `/api/cables/{id}/hilos`, `/api/elementos/todos`),
+  eliminando 404 silenciosos.
+
 ## Verificación
 
 ```text

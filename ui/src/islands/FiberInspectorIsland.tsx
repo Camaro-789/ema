@@ -138,7 +138,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
         const proyId = props.proyecto_id || win.currentProjectId
         if (proyId) {
           try {
-            const resTipos = await fetch(`/api/tipos?proyecto_id=${proyId}`)
+            const resTipos = await fetch(`/api/tipos/cables?proyecto_id=${proyId}`)
             if (resTipos.ok) {
               const tipos = await resTipos.json()
               const cablesTipos = (Array.isArray(tipos) ? tipos : [])
@@ -154,7 +154,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
           }
 
           try {
-            const resTags = await fetch(`/api/etiquetas?proyecto_id=${proyId}&categoria=cables`)
+            const resTags = await fetch(`/api/etiquetas?proyecto_id=${proyId}&grupo=cables`)
             if (resTags.ok) {
               const tags = await resTags.json()
               setEtiquetasCatalogo(Array.isArray(tags) ? tags : [])
@@ -166,7 +166,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
 
         // Cargar ocupación de hilos y tubos
         try {
-          const resHilos = await fetch(`/api/elementos/${cableId}/hilos`)
+          const resHilos = await fetch(`/api/cables/${cableId}/hilos`)
           if (resHilos.ok) {
             const hData = await resHilos.json()
             const tubos = hData.tubos || []
@@ -187,7 +187,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
         let features: any[] = []
         if (proyId) {
           try {
-            const resFeat = await fetch(`/api/elementos?proyecto_id=${proyId}`)
+            const resFeat = await fetch(`/api/elementos/todos?proyecto_id=${proyId}`)
             if (resFeat.ok) {
               const geojson = await resFeat.json()
               features = geojson.features || []
@@ -198,7 +198,9 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
         }
 
         // Recuperar geometría canónica del cable
-        const enInventario = features.find((f: any) => Number(f.id) === Number(cableId))
+        const enInventario = features.find(
+          (f: any) => Number(f.id ?? f.properties?.id) === Number(cableId),
+        )
         const geom = (enInventario && enInventario.geometry) || cableData.geometry || null
 
         if (win.FTTHFibraInspector && typeof win.FTTHFibraInspector.resolverRecorridoFibra === "function") {

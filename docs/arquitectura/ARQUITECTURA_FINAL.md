@@ -33,7 +33,8 @@ resuelven por delegación en `frontend/js/ui-acciones.js`.
 ### 2.2 Islas React + shadcn/ui (destino)
 
 - Código en `ui/src/islands/`, entrada en `ui/src/islands-entry.tsx`.
-- Build a `/ui-islands/islands.js` + `islands.css`.
+- Build a `/ui-islands/islands.js` + `islands.css` con vendors separados en
+  `chunks/` (React, Radix, iconos) para cachear y reducir el entry.
 - CSS aislado bajo `.shadcn-island`; estilos globales solo para el host.
 - El puente preserva contratos globales (`...prev`): `FTTHTipos`, `FTTHPersonalizacion`,
   `FTTHFibraInspector`, `ShadcnIslands`, etc.

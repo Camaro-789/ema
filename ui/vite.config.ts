@@ -28,6 +28,15 @@ export default defineConfig({
       output: {
         entryFileNames: 'islands.js',
         chunkFileNames: 'chunks/[name].js',
+        manualChunks(id: string) {
+          if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) {
+            return 'vendor-react'
+          }
+          if (id.includes('node_modules/@radix-ui')) return 'vendor-radix'
+          if (id.includes('node_modules/lucide-react')) return 'vendor-icons'
+          if (id.includes('node_modules')) return 'vendor'
+          return undefined
+        },
         assetFileNames: (assetInfo) => {
           if (assetInfo.names?.some((n) => n.endsWith('.css'))) {
             return 'islands.css'

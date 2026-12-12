@@ -142,6 +142,8 @@ Implementado de este plan:
 - Índices compuestos de rendimiento (migración `0020`) y cabeceras de seguridad.
 - `/api/metrics` (JSON/Prometheus), rate limit opcional y paginación de elementos.
 - Prefetch de puertos en CTO/cobertura (menos consultas N+1).
+- Code splitting del bundle de islas (entry ~344 KB) y rutas del inspector de
+  fibra corregidas (sin 404 silenciosos).
 - Auditoría no destructiva de datos de prueba (`auditar_datos_prueba.py`).
 - `.env.example` con las variables de producción.
 - CI existente con build de islas + suite backend + contratos OpenAPI.
