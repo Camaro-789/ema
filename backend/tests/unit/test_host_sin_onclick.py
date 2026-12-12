@@ -11,6 +11,15 @@ def test_index_sin_onclick_inline():
     assert "onclick=" not in texto, "Quedó un onclick inline en index.html"
 
 
+def test_index_sin_script_inline():
+    texto = INDEX.read_text(encoding="utf-8")
+    assert "<script>\r\n" not in texto and "<script>\n" not in texto, (
+        "Quedó un bloque <script> inline en index.html"
+    )
+    assert "js/host-legacy.js" in texto, "El host legacy debe cargarse como archivo"
+    assert (RAIZ / "frontend" / "js" / "host-legacy.js").exists()
+
+
 def test_index_declara_acciones_delegadas():
     texto = INDEX.read_text(encoding="utf-8")
     for accion in (

@@ -16,6 +16,11 @@
   - tabla de etiquetas: eliminar (antes se generaba con `onclick` en un template).
 - Los contratos globales se conservan (`window.FTTHTipos`, `FTTHMapa`,
   `FTTHCarpetas`, `ShadcnIslands`, `FTTHPersonalizacion`); no se duplica lógica.
+- El `<script>` inline del host (≈ 22 KB) se movió a `frontend/js/host-legacy.js`.
+  `index.html` quedó sin bloques `<script>` inline y sin `onclick`.
+- Auditoría de código muerto: no hay archivos CSS/JS huérfanos; se eliminó la
+  única función sin referencias (`toggleSubmenuTipos`).
+- Documentación: `docs/arquitectura/ARQUITECTURA_FINAL.md`.
 
 ## Verificación
 
@@ -38,7 +43,7 @@ OK: delegación del host verificada.
 Captura: `docs/depuracion/fase_f/01_delegacion_host.png`
 
 Guardias unitarias: `backend/tests/unit/test_host_sin_onclick.py`
-(estático: no queda `onclick=` y existen las acciones/contratos).
+(estático: no queda `onclick=` ni `<script>` inline y existen las acciones/contratos).
 
 ## Gate
 
@@ -53,6 +58,7 @@ verificar_odf_bandejas.py → OK
 
 ## Pendiente de la Fase F
 
-1. Auditar y retirar CSS/JS muerto restante (por módulo, con capturas y smoke).
-2. Migrar el resto del `<script>` inline del host a módulos/islas.
-3. Documentar la arquitectura final en `docs/arquitectura/`.
+1. Migrar el resto de `host-legacy.js` a módulos/islas y tokens de diseño.
+2. Retirar CSS/JS intra-archivo sin uso (la auditoría no encontró archivos
+   huérfanos; la limpieza fina requiere revisión manual por módulo).
+3. Mantener la arquitectura documentada al día.

@@ -327,17 +327,19 @@ Tareas:
 - [x] Personalización: CSS/JS legacy retirados (10.7 KB CSS + 742 líneas JS) sin cambio visual.
 - [x] Tipos de Objetos: `tipos-pro.css` retirado (37 KB), toast movido a `style.css` y archivo limpiado de una mezcla UTF-16.
 - [x] Eliminar `onclick` inline del HTML: delegación en `frontend/js/ui-acciones.js`.
-- [ ] Eliminar el resto de CSS/JS muerto.
+- [x] Mover el `<script>` inline del host a `frontend/js/host-legacy.js`.
+- [x] Eliminar el resto de CSS/JS muerto: auditoría sin archivos huérfanos; retirada `toggleSubmenuTipos`.
 - [ ] Regla permanente: cero UI nueva con `innerHTML`.
-- [ ] Documentar la arquitectura final.
+- [x] Documentar la arquitectura final (`docs/arquitectura/ARQUITECTURA_FINAL.md`).
 
 **Aceptación:** una sola implementación por pantalla, sin fallback iframe, con
 comparación visual y pruebas aprobadas.
 
 **Avance 2026-12-11:** `onclick` inline eliminado del HTML y reemplazado por un
-único listener de delegación (`frontend/js/ui-acciones.js`), verificado con
-`verificar_host_sin_onclick.py` (`docs/depuracion/fase_f/`). Falta retirar el
-CSS/JS muerto restante y documentar la arquitectura final.
+único listener de delegación (`frontend/js/ui-acciones.js`); el `<script>` inline
+del host se movió a `frontend/js/host-legacy.js`. Auditoría de código muerto sin
+archivos huérfanos. Arquitectura documentada en
+`docs/arquitectura/ARQUITECTURA_FINAL.md`. Ver `docs/depuracion/fase_f/`.
 
 ---
 
