@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { FolderGit2, Plus, X, Globe, Save } from "lucide-react"
+import { useCanWrite } from "./useCanWrite"
 
 export interface ProjectItem {
   id: number
@@ -21,6 +22,7 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
   currentProjectId,
   onProjectChange,
 }) => {
+  const puedeEscribir = useCanWrite()
   const [projects, setProjects] = useState<ProjectItem[]>([])
   const [activeId, setActiveId] = useState<number | null>(currentProjectId)
   const [loading, setLoading] = useState(false)
@@ -157,15 +159,17 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
             )}
           </select>
 
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => setCreateOpen(true)}
-            className="h-7 px-2 text-xs font-bold rounded-none bg-[#09192d] hover:bg-slate-800 text-white shadow-sm flex items-center gap-1"
-            title="Crear nuevo proyecto"
-          >
-            <Plus className="w-3.5 h-3.5" />
-          </Button>
+          {puedeEscribir && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => setCreateOpen(true)}
+              className="h-7 px-2 text-xs font-bold rounded-none bg-[#09192d] hover:bg-slate-800 text-white shadow-sm flex items-center gap-1"
+              title="Crear nuevo proyecto"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </Button>
+          )}
         </div>
       </div>
 

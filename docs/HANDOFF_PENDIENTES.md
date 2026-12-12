@@ -227,9 +227,9 @@ lectura autenticada para todos; escritura solo para admin/ingeniero/supervisor/
 técnico. Está en todos los routers de negocio (`main.py`). Ver
 `docs/depuracion/permisos_faseC/`.
 
-**Pendiente menor:** ocultar escritura en las islas de importación/proyectos
-(Clientes, Operaciones, OLT, Reportes y Tipos ya lo hacen con `useCanWrite`).
-El backend bloquea la escritura en todas.
+**Pendiente menor:** granularidad por acción (p. ej. borrar solo supervisores) si
+el negocio lo pide. El ocultamiento de escritura ya cubre Tipos, Clientes,
+Operaciones, OLT, Reportes, Importar red y Proyectos.
 
 El texto siguiente queda como contexto histórico de la verificación inicial.
 

@@ -40,7 +40,8 @@ auditoría sigue registrando los intentos (incluidos los 403).
 - `TiposCatalogIsland` oculta “Nuevo”, editar y eliminar, y muestra el aviso
   **Solo lectura**.
 - Hook compartido `ui/src/islands/useCanWrite.ts`; aplicado a Tipos, Clientes,
-  Operaciones, OLT y Reportes (altas, guardados, sincronización y borrados).
+  Operaciones, OLT, Reportes, Importar red y Proyectos (altas, guardados,
+  sincronización y borrados).
 
 Verificación en navegador (`verificar_rol_ui.py`):
 
@@ -79,5 +80,5 @@ python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caj
 ## Pendiente / siguiente
 
 - Granularidad por acción (p. ej. borrar solo supervisores) si el negocio la pide.
-- Replicar el ocultamiento en las islas restantes de importación/proyectos;
-  el backend ya bloquea la escritura en todas.
+- Replicar el ocultamiento en cualquier isla nueva que agregue escritura
+  (usar `useCanWrite`); el backend ya bloquea la escritura en todas.

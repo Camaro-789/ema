@@ -17,6 +17,7 @@ import {
   MapPin,
   Upload,
 } from "lucide-react"
+import { useCanWrite } from "./useCanWrite"
 
 interface ImportarRedIslandProps {
   open: boolean
@@ -69,6 +70,7 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
   projectId,
   projectName,
 }) => {
+  const puedeEscribir = useCanWrite()
   const fileRef = useRef<HTMLInputElement | null>(null)
   const [categoria, setCategoria] = useState("poste")
   const [tipos, setTipos] = useState<Tipo[]>([])
@@ -483,7 +485,7 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
           <Button
             type="button"
             className="h-8 text-xs rounded-none bg-[#0f172a] hover:bg-[#1e293b]"
-            disabled={!puedeImportar}
+            disabled={!puedeEscribir || !puedeImportar}
             onClick={importar}
           >
             {importando ? (
