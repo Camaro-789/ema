@@ -80,7 +80,9 @@ Consumen el estado del motor y no duplican reglas ópticas.
   `tecnico` (`usuario_o_escritura`, aplicado en `main.py`). El frontend refleja
   el rol con `FTTHAuth.canWrite()`, `data-rol` y el aviso “Solo lectura”.
 - `ContextoMiddleware` añade `X-Request-ID` y logs; los errores incluyen
-  `request_id`; `/api/ready` verifica la base de datos.
+  `request_id`; `/api/ready` verifica la base de datos. Añade cabeceras de
+  seguridad (`nosniff`, `SAMEORIGIN`, `Referrer-Policy`, HSTS en HTTPS).
+- La migración `0020` crea índices compuestos por tenant/proyecto/estado.
 
 Regla: si una validación existe en el backend, el frontend **no** la reimplementa;
 solo la refleja para comodidad (p. ej. sugerir atenuación).

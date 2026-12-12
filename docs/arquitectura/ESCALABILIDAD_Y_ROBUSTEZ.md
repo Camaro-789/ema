@@ -139,6 +139,9 @@ Implementado de este plan:
 - `/api/ready` con chequeo de base de datos.
 - 404 real para rutas `/api/...` desconocidas.
 - Anti-SSRF en webhooks, límite de reintentos y estado `muerto`.
+- Índices compuestos de rendimiento (migración `0020`) y cabeceras de seguridad.
+- Auditoría no destructiva de datos de prueba (`auditar_datos_prueba.py`).
+- `.env.example` con las variables de producción.
 - CI existente con build de islas + suite backend + contratos OpenAPI.
 
 Siguiente: PostGIS/índices/paginación, rate limiting, métricas y limpieza de

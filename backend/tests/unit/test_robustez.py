@@ -18,6 +18,8 @@ def test_request_id_en_todas_las_respuestas():
     res = peticion("GET", "/api/health")
     assert res.status_code == 200
     assert res.headers.get("X-Request-ID")
+    assert res.headers.get("X-Content-Type-Options") == "nosniff"
+    assert res.headers.get("X-Frame-Options") == "SAMEORIGIN"
 
     res = peticion("GET", "/api/health", headers={"X-Request-ID": "prueba-123"})
     assert res.headers.get("X-Request-ID") == "prueba-123"
