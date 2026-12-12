@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { useCanWrite } from "./useCanWrite"
 import {
   AlertTriangle,
   BarChart3,
@@ -158,6 +159,7 @@ export const ReportesIsland: React.FC<ReportesIslandProps> = ({
   projectId,
   projectName,
 }) => {
+  const puedeEscribir = useCanWrite()
   const [resumen, setResumen] = useState<Resumen | null>(null)
   const [ocupacion, setOcupacion] = useState<OcupacionItem[]>([])
   const [capacidad, setCapacidad] = useState<CapacidadItem[]>([])
@@ -658,7 +660,7 @@ export const ReportesIsland: React.FC<ReportesIslandProps> = ({
                   <Button
                     type="button"
                     className="h-8 text-xs rounded-none bg-[#0f172a] hover:bg-[#1e293b]"
-                    disabled={guardandoProg}
+                    disabled={!puedeEscribir || guardandoProg}
                     onClick={crearProgramado}
                   >
                     {guardandoProg ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1.5" /> : <CalendarClock className="w-3.5 h-3.5 mr-1.5" />}
@@ -692,10 +694,10 @@ export const ReportesIsland: React.FC<ReportesIslandProps> = ({
                           {p.ultimo_archivo || "Sin archivo generado todavía"}
                         </div>
                       </div>
-                      <Button variant="outline" size="sm" className="rounded-none h-7 text-[11px]" onClick={() => ejecutarProgramado(p.id)}>
+                      <Button variant="outline" size="sm" className="rounded-none h-7 text-[11px]" disabled={!puedeEscribir} onClick={() => ejecutarProgramado(p.id)}>
                         <Play className="w-3 h-3 mr-1" /> Ejecutar
                       </Button>
-                      <Button variant="outline" size="sm" className="rounded-none h-7 text-[11px] text-red-600" onClick={() => eliminarProgramado(p.id)}>
+                      <Button variant="outline" size="sm" className="rounded-none h-7 text-[11px] text-red-600" disabled={!puedeEscribir} onClick={() => eliminarProgramado(p.id)}>
                         <Trash2 className="w-3 h-3" />
                       </Button>
                     </div>

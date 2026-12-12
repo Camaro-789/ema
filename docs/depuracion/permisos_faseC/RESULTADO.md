@@ -39,12 +39,16 @@ auditoría sigue registrando los intentos (incluidos los 403).
 - `frontend/css/style.css` oculta `#techDock` cuando `data-rol="lectura"`.
 - `TiposCatalogIsland` oculta “Nuevo”, editar y eliminar, y muestra el aviso
   **Solo lectura**.
+- Hook compartido `ui/src/islands/useCanWrite.ts`; aplicado a Tipos, Clientes,
+  Operaciones, OLT y Reportes (altas, guardados, sincronización y borrados).
 
 Verificación en navegador (`verificar_rol_ui.py`):
 
 ```text
 Lectura: rol=lectura canWrite=False dock=none
 Catálogo lectura: Nuevo OLT=0, aviso Solo lectura=2
+Clientes lectura: Nuevo cliente=0
+Operaciones lectura: Nueva orden=0
 Admin: rol=admin canWrite=True
 OK: rol reflejado en la UI.
 ```
@@ -75,5 +79,5 @@ python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caj
 ## Pendiente / siguiente
 
 - Granularidad por acción (p. ej. borrar solo supervisores) si el negocio la pide.
-- Replicar el ocultamiento de acciones de escritura en las demás islas
-  (Clientes, Operaciones, OLT, Reportes); el backend ya las bloquea en todas.
+- Replicar el ocultamiento en las islas restantes de importación/proyectos;
+  el backend ya bloquea la escritura en todas.

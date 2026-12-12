@@ -25,7 +25,16 @@ def test_isla_tipos_oculta_acciones_sin_permiso():
     texto = (RAIZ / "ui" / "src" / "islands" / "TiposCatalogIsland.tsx").read_text(encoding="utf-8")
     assert "puedeEscribir" in texto
     assert "Solo lectura" in texto
-    assert 'window.addEventListener("ftth:auth-user", sincronizar)' in texto
+    assert "useCanWrite" in texto
+
+
+def test_islas_principales_usan_el_hook():
+    for nombre in ("TiposCatalogIsland", "ClientesIsland", "OperacionesIsland",
+                   "OltIsland", "ReportesIsland"):
+        texto = (RAIZ / "ui" / "src" / "islands" / f"{nombre}.tsx").read_text(encoding="utf-8")
+        assert "useCanWrite" in texto, f"{nombre} no usa useCanWrite"
+    hook = (RAIZ / "ui" / "src" / "islands" / "useCanWrite.ts").read_text(encoding="utf-8")
+    assert "FTTHAuth" in hook and "ftth:auth-user" in hook
 
 
 def test_dock_de_objetos_oculto_en_lectura():

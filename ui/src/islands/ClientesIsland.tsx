@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { useCanWrite } from "./useCanWrite"
 import { Badge } from "@/components/ui/badge"
 import {
   Dialog,
@@ -271,6 +272,7 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
   projectName,
   initialClientId,
 }) => {
+  const puedeEscribir = useCanWrite()
   const [clientes, setClientes] = useState<ClienteItem[]>([])
   const [cliente, setCliente] = useState<ClienteItem | null>(null)
   const [modoNuevo, setModoNuevo] = useState(false)
@@ -759,9 +761,11 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
                 <div className="text-xs text-[#64748b] mt-1 max-w-[320px]">
                   Consulta su ficha, contratos, ONT e historial. O crea un cliente nuevo.
                 </div>
-                <Button onClick={nuevo} size="sm" className="mt-4 rounded-none bg-[#0f172a] text-white text-xs h-8">
-                  <Plus className="w-3.5 h-3.5" /> Nuevo cliente
-                </Button>
+                {puedeEscribir && (
+                  <Button onClick={nuevo} size="sm" className="mt-4 rounded-none bg-[#0f172a] text-white text-xs h-8">
+                    <Plus className="w-3.5 h-3.5" /> Nuevo cliente
+                  </Button>
+                )}
               </div>
             ) : (
               <>
@@ -795,14 +799,16 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
                           <MapPin className="w-4 h-4" />
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => setBorrar({ tipo: "cliente", id: cliente.id, nombre: cliente.nombre })}
-                        className="p-1.5 text-[#64748b] hover:text-red-600"
-                        title="Eliminar cliente"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {puedeEscribir && (
+                        <button
+                          type="button"
+                          onClick={() => setBorrar({ tipo: "cliente", id: cliente.id, nombre: cliente.nombre })}
+                          className="p-1.5 text-[#64748b] hover:text-red-600"
+                          title="Eliminar cliente"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>
@@ -887,7 +893,7 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
                         </div>
                       </div>
                       <div className="flex justify-end mt-4">
-                        <Button onClick={guardarCliente} disabled={saving || !form.nombre.trim()}
+                        <Button onClick={guardarCliente} disabled={!puedeEscribir || saving || !form.nombre.trim()}
                                 className="rounded-none h-8 px-4 text-xs bg-[#0085c8] hover:bg-[#006fa8] text-white font-semibold">
                           {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                           Guardar cliente
@@ -936,7 +942,7 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
                             <Button variant="outline" size="sm" onClick={() => setContratoForm({ ...FORM_CONTRATO })}
                                     className="rounded-none h-8 text-xs">Cancelar</Button>
                           ) : null}
-                          <Button onClick={guardarContrato} disabled={saving}
+                          <Button onClick={guardarContrato} disabled={!puedeEscribir || saving}
                                   className="rounded-none h-8 px-3 text-xs bg-[#0f172a] text-white">
                             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                             Guardar
@@ -1017,7 +1023,7 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
                             <Button variant="outline" size="sm" onClick={() => setOntForm({ ...FORM_ONT })}
                                     className="rounded-none h-8 text-xs">Cancelar</Button>
                           ) : null}
-                          <Button onClick={guardarOnt} disabled={saving}
+                          <Button onClick={guardarOnt} disabled={!puedeEscribir || saving}
                                   className="rounded-none h-8 px-3 text-xs bg-[#0f172a] text-white">
                             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
                             Guardar

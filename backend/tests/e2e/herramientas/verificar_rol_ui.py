@@ -8,6 +8,7 @@ Admin ve acciones de escritura. Un usuario `lectura`:
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 import uuid
 from pathlib import Path
@@ -110,6 +111,23 @@ def main() -> int:
             fallos.append("No aparece el aviso Solo lectura en el catálogo")
         notas.append(f"Catálogo lectura: Nuevo OLT={nuevo}, aviso Solo lectura={solo_lectura}")
         lectura.screenshot(path=str(salida / "01_catalogo_solo_lectura.png"), full_page=True)
+
+        # Clientes: sin botón de alta.
+        lectura.evaluate("() => window.ShadcnIslands?.openClientes?.()")
+        lectura.wait_for_timeout(1500)
+        nuevo_cliente = lectura.get_by_role("button", name=re.compile("Nuevo cliente")).count()
+        if nuevo_cliente:
+            fallos.append(f"El rol lectura ve {nuevo_cliente} botón(es) Nuevo cliente")
+        notas.append(f"Clientes lectura: Nuevo cliente={nuevo_cliente}")
+
+        # Operaciones: sin botón de nueva orden.
+        lectura.evaluate("() => window.ShadcnIslands?.openOperaciones?.()")
+        lectura.wait_for_timeout(1500)
+        nueva_orden = lectura.get_by_role("button", name=re.compile("Nueva orden")).count()
+        if nueva_orden:
+            fallos.append(f"El rol lectura ve {nueva_orden} botón(es) Nueva orden")
+        notas.append(f"Operaciones lectura: Nueva orden={nueva_orden}")
+        lectura.screenshot(path=str(salida / "02_islas_solo_lectura.png"), full_page=True)
 
         # ── Admin: control y limpieza ──────────────────────────────────────
         admin_estado = admin.evaluate(

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
+import { useCanWrite } from "./useCanWrite"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Select,
@@ -236,6 +237,7 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
   projectId,
   projectName,
 }) => {
+  const puedeEscribir = useCanWrite()
   const [tab, setTab] = useState("ordenes")
   const [ordenes, setOrdenes] = useState<Orden[]>([])
   const [cuadrillas, setCuadrillas] = useState<Cuadrilla[]>([])
@@ -545,14 +547,16 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
         </span>
       }
       headerActions={
-        <Button
-          type="button"
-          size="sm"
-          className="h-7 text-xs rounded-none bg-white/10 hover:bg-white/20"
-          onClick={() => setCrearOpen(true)}
-        >
-          <Plus className="w-3.5 h-3.5 mr-1" /> Nueva orden
-        </Button>
+        puedeEscribir ? (
+          <Button
+            type="button"
+            size="sm"
+            className="h-7 text-xs rounded-none bg-white/10 hover:bg-white/20"
+            onClick={() => setCrearOpen(true)}
+          >
+            <Plus className="w-3.5 h-3.5 mr-1" /> Nueva orden
+          </Button>
+        ) : null
       }
     >
       {loading && ordenes.length === 0 ? (
@@ -654,9 +658,11 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
                 <Input placeholder="Teléfono" value={nuevaCuadrilla.telefono}
                   onChange={(e) => setNuevaCuadrilla({ ...nuevaCuadrilla, telefono: e.target.value })}
                   className="h-8 text-xs rounded-none" />
-                <Button className="h-8 text-xs rounded-none bg-[#0f172a] hover:bg-[#1e293b]" onClick={crearCuadrilla}>
-                  <Users className="w-3.5 h-3.5 mr-1" /> Crear cuadrilla
-                </Button>
+                {puedeEscribir && (
+                  <Button className="h-8 text-xs rounded-none bg-[#0f172a] hover:bg-[#1e293b]" onClick={crearCuadrilla}>
+                    <Users className="w-3.5 h-3.5 mr-1" /> Crear cuadrilla
+                  </Button>
+                )}
               </div>
               <div className="border border-[#e2e8f0] divide-y divide-[#f1f5f9]">
                 {cuadrillas.map((c) => (
@@ -668,9 +674,11 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
                         {c.lider || "Sin líder"} · {c.integrantes.length} integrantes · {c.telefono || "sin teléfono"}
                       </div>
                     </div>
-                    <Button variant="outline" size="sm" className="rounded-none h-7 text-[11px] text-red-600" onClick={() => eliminarCuadrilla(c)}>
-                      <Trash2 className="w-3 h-3" />
-                    </Button>
+                    {puedeEscribir && (
+                      <Button variant="outline" size="sm" className="rounded-none h-7 text-[11px] text-red-600" onClick={() => eliminarCuadrilla(c)}>
+                        <Trash2 className="w-3 h-3" />
+                      </Button>
+                    )}
                   </div>
                 ))}
                 {cuadrillas.length === 0 && (
@@ -768,7 +776,7 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
           </div>
           <DialogFooter>
             <Button variant="outline" className="rounded-none h-8 text-xs" onClick={() => setCrearOpen(false)}>Cancelar</Button>
-            <Button className="rounded-none h-8 text-xs bg-[#0f172a] hover:bg-[#1e293b]" disabled={guardando} onClick={crearOrden}>
+            <Button className="rounded-none h-8 text-xs bg-[#0f172a] hover:bg-[#1e293b]" disabled={!puedeEscribir || guardando} onClick={crearOrden}>
               {guardando ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : <Plus className="w-3.5 h-3.5 mr-1" />}
               Crear orden
             </Button>
@@ -815,10 +823,12 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
                     Orden cerrada{seleccionada.fecha_cierre ? ` el ${new Date(seleccionada.fecha_cierre).toLocaleString()}` : ""}.
                   </span>
                 )}
-                <Button variant="outline" size="sm" className="rounded-none h-7 text-[11px] text-red-600 ml-auto"
-                  onClick={() => eliminarOrden(seleccionada)}>
-                  <Trash2 className="w-3 h-3 mr-1" /> Eliminar
-                </Button>
+                {puedeEscribir && (
+                  <Button variant="outline" size="sm" className="rounded-none h-7 text-[11px] text-red-600 ml-auto"
+                    onClick={() => eliminarOrden(seleccionada)}>
+                    <Trash2 className="w-3 h-3 mr-1" /> Eliminar
+                  </Button>
+                )}
               </div>
 
               <div className="border border-[#e2e8f0]">

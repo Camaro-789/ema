@@ -11,6 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { api, type FtthTipoItem } from "@/lib/api"
+import { useCanWrite } from "./useCanWrite"
 import {
   Plus,
   Pencil,
@@ -434,23 +435,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
   const [presetId, setPresetId] = useState("custom")
   const [saving, setSaving] = useState(false)
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null)
-  const [puedeEscribir, setPuedeEscribir] = useState(true)
-
-  useEffect(() => {
-    const sincronizar = () => {
-      const auth = (window as any).FTTHAuth
-      setPuedeEscribir(
-        typeof auth?.canWrite === "function" ? Boolean(auth.canWrite()) : true,
-      )
-    }
-    sincronizar()
-    window.addEventListener("ftth:auth-user", sincronizar)
-    window.addEventListener("ftth:auth-checked", sincronizar)
-    return () => {
-      window.removeEventListener("ftth:auth-user", sincronizar)
-      window.removeEventListener("ftth:auth-checked", sincronizar)
-    }
-  }, [])
+  const puedeEscribir = useCanWrite()
 
   const catDef = FTTH_CATEGORIAS.find((c) => c.id === activeCat) || FTTH_CATEGORIAS[0]
 

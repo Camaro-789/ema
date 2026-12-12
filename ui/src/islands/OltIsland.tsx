@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { useCanWrite } from "./useCanWrite"
 import { Input } from "@/components/ui/input"
 import {
   Select,
@@ -79,6 +80,7 @@ export const OltIsland: React.FC<OltIslandProps> = ({
   projectId,
   projectName,
 }) => {
+  const puedeEscribir = useCanWrite()
   const [olts, setOlts] = useState<Elemento[]>([])
   const [oltId, setOltId] = useState("")
   const [onus, setOnus] = useState<Onu[]>([])
@@ -221,7 +223,7 @@ export const OltIsland: React.FC<OltIslandProps> = ({
           size="sm"
           className="h-7 text-xs rounded-none bg-white/10 hover:bg-white/20"
           onClick={sincronizar}
-          disabled={!oltId || sincronizando}
+          disabled={!puedeEscribir || !oltId || sincronizando}
         >
           {sincronizando ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5 mr-1" />}
           Sincronizar
@@ -341,7 +343,7 @@ export const OltIsland: React.FC<OltIslandProps> = ({
                         <Input placeholder="Modelo" value={nueva.modelo} onChange={(e) => setNueva({ ...nueva, modelo: e.target.value })} className="h-7 text-xs rounded-none" />
                         <Input placeholder="PON" value={nueva.puerto_pon} onChange={(e) => setNueva({ ...nueva, puerto_pon: e.target.value })} className="h-7 text-xs rounded-none" />
                       </div>
-                      <Button className="h-7 text-[11px] rounded-none bg-[#0f172a] hover:bg-[#1e293b]" onClick={aprovisionar}>
+                      <Button className="h-7 text-[11px] rounded-none bg-[#0f172a] hover:bg-[#1e293b]" disabled={!puedeEscribir} onClick={aprovisionar}>
                         Aprovisionar
                       </Button>
                     </div>
@@ -357,7 +359,7 @@ export const OltIsland: React.FC<OltIslandProps> = ({
                           </Badge>
                           <span className={`flex-1 ${a.activa ? "text-[#0f172a]" : "text-[#94a3b8] line-through"}`}>{a.mensaje}</span>
                           {a.activa && (
-                            <Button variant="outline" size="sm" className="rounded-none h-6 text-[10px]" onClick={() => reconocer(a.id)}>
+                            <Button variant="outline" size="sm" className="rounded-none h-6 text-[10px]" disabled={!puedeEscribir} onClick={() => reconocer(a.id)}>
                               Reconocer
                             </Button>
                           )}
