@@ -43,6 +43,14 @@ fallo de red → error; reintentar → pendiente; intentos agotados → muerto
 
 Gate completo: `pytest ... -k "not test_etapa5_ui and not test_flujo_luz_caja_armario"` → exit 0.
 
+## Bug corregido 2026-12-12
+
+- El **Dashboard** reventaba (`number is not iterable`) si un cable tenía
+  geometría plana o un tipo distinto de `LineString`. Ahora solo procesa
+  `LineString` con coordenadas anidadas y verifica cada par.
+- El inspector de fibra llamaba endpoints inexistentes; corregido a
+  `/api/tipos/cables`, `/api/cables/{id}/hilos` y `/api/elementos/todos`.
+
 ## Pendiente
 
 - Rate limiting y cuotas por empresa (requiere Redis o almacén compartido).

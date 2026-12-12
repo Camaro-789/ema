@@ -47,13 +47,17 @@ function calcCableMeters(features: GeoJsonFeature[]): number {
   for (const f of features) {
     if (f.properties?.categoria !== "cables") continue
     const coords = f.geometry?.coordinates
-    if (Array.isArray(coords) && coords.length >= 2) {
-      for (let i = 1; i < coords.length; i++) {
-        const [lon1, lat1] = coords[i - 1]
-        const [lon2, lat2] = coords[i]
-        if (typeof lon1 === "number" && typeof lat1 === "number" && typeof lon2 === "number" && typeof lat2 === "number") {
-          total += haversineMeters(lon1, lat1, lon2, lat2)
-        }
+    if (f.geometry?.type !== "LineString" || !Array.isArray(coords) || coords.length < 2) {
+      continue
+    }
+    for (let i = 1; i < coords.length; i++) {
+      const a = coords[i - 1]
+      const b = coords[i]
+      if (!Array.isArray(a) || !Array.isArray(b)) continue
+      const [lon1, lat1] = a
+      const [lon2, lat2] = b
+      if (typeof lon1 === "number" && typeof lat1 === "number" && typeof lon2 === "number" && typeof lat2 === "number") {
+        total += haversineMeters(lon1, lat1, lon2, lat2)
       }
     }
     const inst = f.properties?.propiedades_instancia || {}
