@@ -35,6 +35,12 @@ _SCRYPT_DKLEN = 32
 
 ROLES = ("admin", "ingeniero", "tecnico", "supervisor", "lectura")
 
+# Roles con permiso de escritura. `lectura` solo puede consultar.
+ROLES_ESCRITURA = ("admin", "ingeniero", "tecnico", "supervisor")
+
+# POST que en realidad son lecturas (exportaciones sin efecto en BD).
+POST_LECTURA = ("/api/v1/formats/export/",)
+
 
 # ── Contraseñas ───────────────────────────────────────────────────────────────
 
@@ -182,6 +188,23 @@ def require_roles(*roles: str):
         return usuario
 
     return _dep
+
+
+def usuario_o_escritura(request: Request, usuario=Depends(usuario_actual)):
+    """Autentica siempre; en escrituras exige un rol con permiso.
+
+    Se aplica a nivel de router para no repetir la regla en cada endpoint:
+    - GET/HEAD/OPTIONS: cualquier usuario autenticado (incluido `lectura`).
+    - POST/PUT/PATCH/DELETE: `admin`, `ingeniero`, `supervisor` o `tecnico`.
+    - Los POST de exportación (`POST_LECTURA`) se tratan como lectura.
+    """
+    metodo = (request.method or "").upper()
+    ruta = request.url.path or ""
+    if metodo in {"POST", "PUT", "PATCH", "DELETE"} and not ruta.startswith(POST_LECTURA):
+        rol = str(getattr(usuario, "rol", "") or "").lower()
+        if rol not in ROLES_ESCRITURA:
+            raise HTTPException(status_code=403, detail="No tienes permisos para esta acción.")
+    return usuario
 
 
 # ── Auditoría ─────────────────────────────────────────────────────────────────

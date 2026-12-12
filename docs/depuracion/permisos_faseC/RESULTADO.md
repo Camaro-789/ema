@@ -1,0 +1,57 @@
+# Permisos de escritura por rol (Fase C)
+
+> **Fecha:** 2026-12-11
+> **Objetivo:** cerrar la brecha “hoy `require_user`, falta granularidad”:
+> cualquier usuario autenticado podía escribir en la red.
+
+## Regla implementada
+
+- **Lectura** (`GET`/`HEAD`/`OPTIONS`): cualquier usuario autenticado, incluido
+  el rol `lectura`.
+- **Escritura** (`POST`/`PUT`/`PATCH`/`DELETE`): solo `admin`, `ingeniero`,
+  `supervisor` o `tecnico`.
+- **Excepción**: `POST /api/v1/formats/export/{format}` es una exportación sin
+  efecto en BD y se trata como lectura.
+- Los endpoints de `/api/auth/` mantienen sus guardas propias (login abierto,
+  administración de usuarios solo `admin`).
+
+## Implementación
+
+- `backend/app/auth.py`:
+  - `ROLES_ESCRITURA`.
+  - `POST_LECTURA` (exportaciones).
+  - `usuario_o_escritura(request, usuario)`: dependencia consciente del método.
+- `backend/app/main.py`: los routers de negocio usan
+  `_PROTEGIDO = [Depends(usuario_o_escritura)]` en lugar de `require_user`.
+- Las guardas más estrictas (`require_roles("admin")`) siguen apilándose donde
+  ya existían (auditoría, usuarios, etc.).
+
+Como la dependencia corre después de `usuario_actual`, el middleware de
+auditoría sigue registrando los intentos (incluidos los 403).
+
+## Verificación
+
+`backend/tests/unit/test_permisos_escritura.py`:
+
+```text
+lectura:
+  GET /api/tipos/olt              → 200
+  POST /api/tipos/                → 403
+  POST /api/etiquetas             → 403
+  POST /api/v1/formats/export/... → no 403 (lectura)
+tecnico:
+  POST /api/etiquetas             → 200/201
+```
+
+Gate completo:
+
+```text
+python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario"
+→ exit 0
+```
+
+## Pendiente / siguiente
+
+- Reflejar el rol en la UI para ocultar acciones de escritura a `lectura`
+  (hoy el backend responde 403 y la UI muestra el error).
+- Granularidad por acción (p. ej. borrar solo supervisores) si el negocio la pide.

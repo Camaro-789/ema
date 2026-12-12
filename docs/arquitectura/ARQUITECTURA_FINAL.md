@@ -63,6 +63,9 @@ Consumen el estado del motor y no duplican reglas ópticas.
   compatibilidad de puertos, pérdidas y presupuesto óptico.
 - `backend/app/models/ftth_logica.py` define límites (splitters, ODF, cables).
 - `backend/app/tenant.py` aplica el aislamiento multiempresa.
+- `backend/app/auth.py` aplica autenticación y permisos: lectura para cualquier
+  usuario autenticado; escritura solo `admin`, `ingeniero`, `supervisor` o
+  `tecnico` (`usuario_o_escritura`, aplicado en `main.py`).
 
 Regla: si una validación existe en el backend, el frontend **no** la reimplementa;
 solo la refleja para comodidad (p. ej. sugerir atenuación).

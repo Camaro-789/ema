@@ -269,7 +269,7 @@ Tareas:
 - [x] Evidencias: fotos, checklist y firma digital.
 - [x] PWA: shell offline, caché de API y cola de estado/checklist (evidencias requieren red).
 - [x] Tablero de cumplimiento y vencimientos.
-- [ ] Permisos por rol (hoy `require_user`; falta granularidad).
+- [x] Permisos por rol: lectura vs escritura global en todos los routers de negocio.
 
 **Aceptación:** una OS se crea, se asigna, se ejecuta desde el móvil, guarda
 evidencias y queda auditada; funciona sin conexión y sincroniza al volver.
@@ -280,6 +280,10 @@ y verificados en `docs/depuracion/pwa_offline/`.
 **Avance 2026-12-11:** Fase C completa: órdenes, cuadrillas, agenda, estados,
 SLA, checklist, evidencias, firma, roles y PWA offline. Verificado en
 `docs/depuracion/operaciones_faseC/` y `docs/depuracion/pwa_offline/`.
+
+**Avance 2026-12-11:** permisos de escritura por rol aplicados a todos los
+routers de negocio (`lectura` solo consulta; admin/ingeniero/supervisor/técnico
+escriben). Ver `docs/depuracion/permisos_faseC/`.
 
 ### Fase D — Integración OLT/ONT (Fase 6)
 

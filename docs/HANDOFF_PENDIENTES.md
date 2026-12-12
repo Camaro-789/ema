@@ -218,11 +218,18 @@ credenciales. No inventar APIs: validar con el manual del equipo.
 
 ---
 
-### PRIORIDAD 5 — Fase C: permisos por rol
+### PRIORIDAD 5 — Fase C: permisos por rol (COMPLETADO 2026-12-11)
 
-El plan marca `[ ] Permisos por rol`, pero el avance dice “roles implementados”.
-**Primero verificar** si es solo granularidad fina. Si falta: matriz rol→acción,
-middleware `require_role`, tests por endpoint y UI que oculte acciones no permitidas.
+Se aplicó una regla global en `backend/app/auth.py` (`usuario_o_escritura`):
+lectura autenticada para todos; escritura solo para admin/ingeniero/supervisor/
+técnico. Está en todos los routers de negocio (`main.py`). Ver
+`docs/depuracion/permisos_faseC/`.
+
+**Pendiente menor:** reflejar el rol en la UI para ocultar acciones de escritura
+a `lectura` y, si el negocio lo pide, granularidad por acción (p. ej. borrar solo
+supervisores).
+
+El texto siguiente queda como contexto histórico de la verificación inicial.
 
 ---
 

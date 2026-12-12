@@ -71,7 +71,7 @@ from app.api import reportes as reportes_api
 from app.api import operaciones as operaciones_api
 from app.api import olt as olt_api
 from app.api import exports as exports_api
-from app.auth import advertencia_secreto, asegurar_admin, require_user
+from app.auth import advertencia_secreto, asegurar_admin, usuario_o_escritura
 from app.domain.errores import ErrorDominio
 
 Base.metadata.create_all(bind=engine)
@@ -106,7 +106,8 @@ _asegurar_admin_al_arranque()
 
 
 # Rutas de negocio protegidas. Auth, health, flags y reglas quedan abiertas.
-_PROTEGIDO = [Depends(require_user)]
+# El router exige lectura autenticada y, en métodos de escritura, rol con permiso.
+_PROTEGIDO = [Depends(usuario_o_escritura)]
 
 app.include_router(auth_api.router)
 app.include_router(auditoria_api.router, dependencies=_PROTEGIDO)
