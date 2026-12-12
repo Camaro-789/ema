@@ -8,6 +8,7 @@ class FtthTipo(Base):
     Almacena las plantillas (Poste, Manga, Ducto, etc.) con sus campos dinámicos.
     """
     __tablename__ = "ftth_tipos"
+    tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
 
     id = Column(Integer, primary_key=True, index=True)
     proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=False)
@@ -64,6 +65,7 @@ class FtthElemento(Base):
 
 class Carpeta(Base):
     __tablename__ = "ftth_carpetas"
+    tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
     id = Column(Integer, primary_key=True, index=True)
     proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=True)
     nombre = Column(String, index=True)

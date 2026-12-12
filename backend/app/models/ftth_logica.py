@@ -268,6 +268,7 @@ class FtthSecuencia(Base):
     """
 
     __tablename__ = "ftth_secuencias"
+    tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
 
     id = Column(Integer, primary_key=True, index=True)
     proyecto_id = Column(
@@ -954,6 +955,7 @@ class FtthCableTubo(Base):
     """Tubo holgado (loose tube) dentro de un cable."""
 
     __tablename__ = "ftth_cable_tubos"
+    tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
 
     id = Column(Integer, primary_key=True, index=True)
     proyecto_id = Column(
@@ -977,6 +979,7 @@ class FtthCableFibra(Base):
     """Hilo (fibra individual) dentro de un tubo de un cable."""
 
     __tablename__ = "ftth_cable_fibras"
+    tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
 
     id = Column(Integer, primary_key=True, index=True)
     proyecto_id = Column(
@@ -1015,6 +1018,7 @@ class FtthFibraExtremo(Base):
     """
 
     __tablename__ = "ftth_fibra_extremos"
+    tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
 
     id = Column(Integer, primary_key=True, index=True)
     proyecto_id = Column(
@@ -1042,6 +1046,7 @@ class FtthBandeja(Base):
     """Bandeja de empalme dentro de un nodo (caja, manga, ODF, armario)."""
 
     __tablename__ = "ftth_bandejas"
+    tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
 
     id = Column(Integer, primary_key=True, index=True)
     proyecto_id = Column(
@@ -1069,6 +1074,7 @@ class FtthDispositivo(Base):
     """
 
     __tablename__ = "ftth_dispositivos"
+    tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
 
     id = Column(Integer, primary_key=True, index=True)
     proyecto_id = Column(
@@ -1100,6 +1106,7 @@ class FtthPuerto(Base):
     """Puerto direccionable de un dispositivo (IN / OUT / BIDI)."""
 
     __tablename__ = "ftth_puertos"
+    tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
 
     id = Column(Integer, primary_key=True, index=True)
     proyecto_id = Column(
@@ -1143,6 +1150,7 @@ class FtthEmpalme(Base):
     """
 
     __tablename__ = "ftth_empalmes"
+    tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
 
     id = Column(Integer, primary_key=True, index=True)
     proyecto_id = Column(
@@ -1192,6 +1200,7 @@ class FtthDiagramaPosicion(Base):
     """
 
     __tablename__ = "ftth_diagrama_posiciones"
+    tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
 
     id = Column(Integer, primary_key=True, index=True)
     proyecto_id = Column(

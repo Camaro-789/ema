@@ -313,9 +313,9 @@ Tareas:
 - [ ] Migrar a PostgreSQL/PostGIS (docker-compose y guía listos en `docs/arquitectura/postgis/`; falta ejecutar la migración).
 - [x] Paginación en listados grandes (operaciones); tiles vectoriales pendientes.
 - [x] Aislamiento por proyecto (map_projects + ftth_elementos) y módulos con tenant_id.
-- [ ] Defensa en profundidad: tenant_id directo en tablas hijas y panel de empresas.
-      Avance 2026-12-12: etiquetas/colores con `tenant_id` y panel de empresas
-      (`/api/tenants` + sección en Usuarios); falta el resto de tablas hijas.
+- [x] Defensa en profundidad: `tenant_id` directo en tablas hijas y panel de empresas.
+      `tenant_id` en 11 tablas del motor + asignación automática y panel de
+      empresas (`docs/depuracion/tenant_hijas/`, `tenant_panel/`).
 - [ ] API pública documentada, webhooks e integraciones.
 - [x] Backups reales y restauración: `scripts/backup_db.py` + `scripts/restore_db.py` con verificación SQLite y soporte PostgreSQL.
 

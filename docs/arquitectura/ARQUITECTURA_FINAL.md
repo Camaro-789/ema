@@ -68,6 +68,9 @@ Consumen el estado del motor y no duplican reglas ópticas.
   comparte en solo lectura.
 - La tabla `tenants` y `/api/tenants` (solo admin de la empresa base) permiten
   crear/activar/renombrar empresas; se gestionan desde Usuarios y roles.
+- Las tablas hijas del motor (`tipos`, `carpetas`, `bandejas`, `dispositivos`,
+  `puertos`, cables/fibras, empalmes, diagrama y secuencias) guardan `tenant_id`.
+  `app/tenant_auto.py` lo hereda del proyecto en cada alta, sin repetir lógica.
 - `backend/app/auth.py` aplica autenticación y permisos: lectura para cualquier
   usuario autenticado; escritura solo `admin`, `ingeniero`, `supervisor` o
   `tecnico` (`usuario_o_escritura`, aplicado en `main.py`). El frontend refleja
@@ -123,6 +126,6 @@ Capturas y evidencia en `docs/depuracion/`.
 - Migrar el resto de `host-legacy.js` a islas/tokens.
 - Retirar CSS/JS intra-archivo sin uso (la auditoría actual no encontró archivos
   huérfanos ni funciones muertas fuera de `toggleSubmenuTipos`, ya eliminada).
-- Fase E: PostgreSQL/PostGIS, tenant en tablas hijas, API pública y backups.
+- Fase E: PostgreSQL/PostGIS, API pública, webhooks y backups.
 - Fase D real: adaptadores de fabricante (requiere equipo/credenciales).
 - Fase C: granularidad fina de permisos por rol.

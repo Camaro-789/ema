@@ -61,6 +61,7 @@ import app.models.reportes as _reportes_models  # noqa: F401 — reportes progra
 import app.models.operaciones as _operaciones_models  # noqa: F401 — cuadrillas/órdenes
 import app.models.olt as _olt_models  # noqa: F401 - ONUs y alarmas OLT
 import app.models.tenant as _tenant_models  # noqa: F401 - empresas (tenants)
+from app import tenant_auto as _tenant_auto  # noqa: F401 - asigna tenant_id en tablas hijas
 from app.api import maps, formats
 from app.api import ftth_tipos, ftth_elementos, ftth_carpetas
 from app.api import ftth_logica, ftth_etiquetas, ftth_colores
