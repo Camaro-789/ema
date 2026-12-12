@@ -113,6 +113,21 @@ def normalizar_cable(props: dict) -> dict:
     Lanza ValueError con el motivo exacto: el catálogo lo convierte en HTTP 400.
     """
     datos = dict(props or {})
+    for clave, extremo in (("reserva_A_m", "A"), ("reserva_B_m", "B")):
+        if clave not in datos:
+            continue
+        valor = datos.get(clave)
+        if valor in (None, ""):
+            datos[clave] = 0.0
+            continue
+        try:
+            numero = float(valor)
+        except (TypeError, ValueError):
+            raise ValueError(f"La reserva del extremo {extremo} debe ser un número en metros.")
+        if numero < 0:
+            raise ValueError(f"La reserva del extremo {extremo} no puede ser negativa.")
+        datos[clave] = round(numero, 2)
+
     estructura = str(datos.get("estructura") or ESTRUCTURA_CON_BUFFER).strip().lower()
     if estructura not in ESTRUCTURAS_CABLE:
         raise ValueError(

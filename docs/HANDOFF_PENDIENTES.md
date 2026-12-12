@@ -237,7 +237,7 @@ El texto siguiente queda como contexto histórico de la verificación inicial.
 
 - Exportación KMZ: **hecha** (`/api/export/red?formato=kmz`).
 - Capacidad/ocupación de ductos y obra civil.
-- UI de reservas/holguras de cable (`reserva_A_m`/`reserva_B_m`).
+- UI de reservas/holguras de cable (`reserva_A_m`/`reserva_B_m`): tipo ya tiene campos; falta edición por elemento.
 - Tiles vectoriales para mapas grandes.
 - Exponer mejor la validación de red en la UI.
 

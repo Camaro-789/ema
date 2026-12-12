@@ -153,6 +153,8 @@ export const FTTH_CATEGORIAS: CategoryDef[] = [
       { key: "looses", label: "Tubos (Looses)", type: "number", defaultValue: 2 },
       { key: "fibras", label: "Total Fibras", type: "number", defaultValue: 24 },
       { key: "atenuacion", label: "Atenuación (dB/km)", type: "number", defaultValue: 0.35 },
+      { key: "reserva_A_m", label: "Reserva extremo A (m)", type: "number", defaultValue: 0 },
+      { key: "reserva_B_m", label: "Reserva extremo B (m)", type: "number", defaultValue: 0 },
       { key: "marca", label: "Marca / Modelo", type: "text", placeholder: "Ej: Prysmian ADSS-24" },
     ],
     summaryCols: [
@@ -608,6 +610,8 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
         props.perfil = props.perfil || "eia598a"
       }
       props.atenuacion = Number(props.atenuacion) || 0.35
+      props.reserva_A_m = Number(props.reserva_A_m) || 0
+      props.reserva_B_m = Number(props.reserva_B_m) || 0
       props.preset_cable = id
     }
     if (activeCat === "splitter") {

@@ -140,7 +140,7 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ falta.
 | Trazabilidad de cadena y continuidad | ✅ | `trazabilidad_optica.py`, `/continuidad-hilo` |
 | Cálculo de energía y umbrales dBm | ✅ | `reglas.py`, DTO de diagrama |
 | Linterna / flujo de luz | ✅ | `ftth-luz-global.js`, `/api/traza-luz` |
-| Reservas y holguras de cable | 🟡 | Campos `reserva_A_m`/`reserva_B_m`; falta UI/validación completa |
+| Reservas y holguras de cable | 🟡 | `reserva_A_m`/`reserva_B_m` en tipo (UI) y validación backend; falta edición por elemento |
 | Validación de red | ✅ | `/api/proyectos/{id}/validacion-red` (falta exponerla mejor en UI) |
 
 ### 3.3 Clientes y comercial
