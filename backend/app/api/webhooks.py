@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import require_roles
 from app.database import get_db
-from app.domain.webhooks import EVENTOS, procesar_pendientes
+from app.domain.webhooks import EVENTOS, procesar_pendientes, validar_url_webhook
 from app.models.webhooks import Webhook, WebhookEvento
 
 router = APIRouter(prefix="/api/webhooks", tags=["webhooks"])
@@ -61,8 +61,9 @@ def crear_webhook(
     usuario=Depends(require_roles("admin")),
 ):
     url = payload.url.strip()
-    if not (url.startswith("http://") or url.startswith("https://")):
-        raise HTTPException(400, "La URL debe empezar por http:// o https://.")
+    permitida, motivo = validar_url_webhook(url)
+    if not permitida:
+        raise HTTPException(400, motivo)
     eventos = [e for e in (payload.eventos or []) if e]
     invalidos = [e for e in eventos if e not in EVENTOS]
     if invalidos:

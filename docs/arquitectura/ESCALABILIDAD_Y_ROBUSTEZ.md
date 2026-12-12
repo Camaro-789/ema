@@ -129,3 +129,17 @@
 
 Lo anterior es la base; lo de arriba es lo que convierte el sistema en producto
 escalable y operable.
+
+## Avance 2026-12-12
+
+Implementado de este plan:
+
+- `X-Request-ID` en todas las respuestas + logs de API con duración.
+- Manejadores globales de error con `request_id` (400/401/403/404/422/500).
+- `/api/ready` con chequeo de base de datos.
+- 404 real para rutas `/api/...` desconocidas.
+- Anti-SSRF en webhooks, límite de reintentos y estado `muerto`.
+- CI existente con build de islas + suite backend + contratos OpenAPI.
+
+Siguiente: PostGIS/índices/paginación, rate limiting, métricas y limpieza de
+datos/scripts de prueba.

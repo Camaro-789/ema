@@ -85,12 +85,14 @@
 
 ### Salud y configuración
 - `GET /api/health`
+- `GET /api/ready` (comprueba la base de datos)
 - `GET /api/config/flags`
 - `GET /api/config/reglas`
 
 ## 5. Errores
 
-Formato de FastAPI: `{"detail": "mensaje"}`.
+Formato de FastAPI: `{"detail": "mensaje"}`. Si la petición pasó por el
+middleware de contexto, incluye `request_id` para correlacionar logs.
 
 | Código | Significado |
 |---|---|
@@ -100,6 +102,7 @@ Formato de FastAPI: `{"detail": "mensaje"}`.
 | 404 | Recurso inexistente o de otra empresa |
 | 409 | Conflicto (nombre duplicado, revisión desactualizada) |
 | 422 | Payload inválido (Pydantic) |
+| 500 | Error interno (mensaje genérico + request_id) |
 
 ## 6. Paginación y filtros
 
@@ -143,8 +146,10 @@ curl -s "http://127.0.0.1:8000/api/elementos/todos?proyecto_id=1" \
   `orden.estado`.
 - Cada entrega se firma con HMAC-SHA256 en `X-FiberMap-Signature` usando el
   secreto devuelto al crear el webhook.
-- Cola persistente (`webhook_eventos`); el envío lo hace el cron/CLI:
-  `python scripts/procesar_webhooks.py --reintentar`.
+- Protección SSRF: solo http/https, sin credenciales y sin IPs privadas,
+  loopback o reservadas (se revalida antes de cada envío).
+- Reintentos con `WEBHOOK_MAX_INTENTOS` (5 por defecto); al agotarse la entrega
+  pasa a `muerto`.
 - `GET /api/webhooks/entregas` y `POST /api/webhooks/procesar` para operación.
 
 ## 11. Pendiente

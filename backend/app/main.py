@@ -2,13 +2,17 @@
 import os
 import sys
 from fastapi import Depends, FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+import logging
 
 from app.middleware_auditoria import AuditoriaMiddleware
+from app.middleware_contexto import ContextoMiddleware
 from app.config import (
     AUTH_ENABLED,
     CORS_ORIGINS,
@@ -50,6 +54,7 @@ app.add_middleware(
 )
 
 app.add_middleware(AuditoriaMiddleware)
+app.add_middleware(ContextoMiddleware)
 
 # Import routers
 from app.database import Base, engine, SessionLocal
@@ -160,6 +165,59 @@ async def _error_dominio(request, exc: ErrorDominio):
     return JSONResponse(status_code=exc.status, content=exc.a_dict())
 
 
+logger = logging.getLogger("fibermap")
+
+
+def _request_id(request) -> str:
+    return str(getattr(request.state, "request_id", "") or "")
+
+
+@app.exception_handler(StarletteHTTPException)
+async def _error_http(request: Request, exc: StarletteHTTPException):
+    contenido = {"detail": exc.detail}
+    rid = _request_id(request)
+    if rid:
+        contenido["request_id"] = rid
+    return JSONResponse(
+        status_code=exc.status_code,
+        content=contenido,
+        headers=getattr(exc, "headers", None),
+    )
+
+
+@app.exception_handler(RequestValidationError)
+async def _error_validacion(request: Request, exc: RequestValidationError):
+    contenido = {"detail": exc.errors()}
+    rid = _request_id(request)
+    if rid:
+        contenido["request_id"] = rid
+    return JSONResponse(status_code=422, content=contenido)
+
+
+@app.exception_handler(Exception)
+async def _error_no_controlado(request: Request, exc: Exception):
+    rid = _request_id(request)
+    logger.exception("Error no controlado en %s %s rid=%s", request.method, request.url.path, rid)
+    contenido = {"detail": "Error interno del servidor."}
+    if rid:
+        contenido["request_id"] = rid
+    return JSONResponse(status_code=500, content=contenido)
+
+
+@app.get("/api/ready", tags=["config"], summary="Readiness: base de datos disponible")
+def readiness():
+    from sqlalchemy import text
+
+    db = SessionLocal()
+    try:
+        db.execute(text("SELECT 1"))
+    except Exception:
+        return JSONResponse(status_code=503, content={"status": "not_ready"})
+    finally:
+        db.close()
+    return {"status": "ready"}
+
+
 @app.get("/api/config/flags", tags=["config"],
          summary="Interruptores de la integración del diagrama POP")
 async def config_flags():
@@ -225,9 +283,12 @@ if frontend_path:
         return FileResponse(os.path.join(frontend_path, "index.html"))
 
     @app.get("/{full_path:path}", response_class=HTMLResponse)
-    async def serve_spa(full_path: str):
+    async def serve_spa(full_path: str, request: Request):
         if full_path.startswith("api/") or full_path.startswith("docs") or full_path.startswith("openapi.json") or full_path.startswith("redoc"):
-            return JSONResponse({"error": "Not found"})
+            return JSONResponse(
+                {"error": "Not found", "request_id": _request_id(request)},
+                status_code=404,
+            )
         file_path = os.path.join(frontend_path, full_path)
         if os.path.exists(file_path) and os.path.isfile(file_path):
             return FileResponse(file_path)

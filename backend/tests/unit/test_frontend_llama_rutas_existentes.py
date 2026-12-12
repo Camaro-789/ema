@@ -42,7 +42,7 @@ def ruta_coincide_con_openapi(norm_path: str, openapi_paths: set) -> bool:
 
 def test_rutas_frontend_coinciden_con_openapi():
     openapi_paths = set(app.openapi().get("paths", {}).keys())
-    assert len(openapi_paths) == 119, f"Se esperaban 119 rutas OpenAPI, se encontraron {len(openapi_paths)}"
+    assert len(openapi_paths) == 120, f"Se esperaban 120 rutas OpenAPI, se encontraron {len(openapi_paths)}"
 
     api_pattern = re.compile(r'[`\'"](/api(?:/|\b)[^`\'"<\s\)]*)[`\'"]')
     

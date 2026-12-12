@@ -114,6 +114,62 @@ def test_webhook_outbox_filtra_firma_y_envia(monkeypatch):
             db.commit()
 
 
+def test_validacion_antissrf_de_webhooks():
+    from app.domain.webhooks import validar_url_webhook
+
+    assert validar_url_webhook("http://127.0.0.1/hook")[0] is False
+    assert validar_url_webhook("http://localhost/hook")[0] is False
+    assert validar_url_webhook("http://10.0.0.5/hook")[0] is False
+    assert validar_url_webhook("ftp://example.com/hook")[0] is False
+    assert validar_url_webhook("http://user:pass@example.com/hook")[0] is False
+    assert validar_url_webhook("https://example.com/hook")[0] is True
+
+
+def test_reintentos_y_dead_letter(monkeypatch):
+    import uuid as _uuid
+
+    from app.models.webhooks import Webhook, WebhookEvento
+
+    nombre = f"Hook retry {_uuid.uuid4().hex[:6]}"
+    with SessionLocal() as db:
+        hook = Webhook(
+            tenant_id=1, nombre=nombre, url="https://example.test/hook",
+            secreto="s3creto", eventos='["elemento.creado"]', activo=True,
+        )
+        db.add(hook)
+        db.commit()
+        db.refresh(hook)
+        entrega = WebhookEvento(
+            tenant_id=1, webhook_id=hook.id, evento="elemento.creado",
+            payload={"id": 1}, estado="pendiente",
+        )
+        db.add(entrega)
+        db.commit()
+        entrega_id = int(entrega.id)
+
+        def falla(*args, **kwargs):
+            raise RuntimeError("sin red")
+
+        monkeypatch.setattr(dominio.httpx, "post", falla)
+        resumen = dominio.procesar_pendientes(db)
+        assert resumen["errores"] == 1
+
+        assert dominio.reintentar_errores(db) == 1
+        db.refresh(entrega)
+        assert entrega.estado == "pendiente"
+
+        entrega.estado = "error"
+        entrega.intentos = dominio.MAX_INTENTOS
+        db.commit()
+        assert dominio.reintentar_errores(db) == 0
+        db.refresh(entrega)
+        assert entrega.estado == "muerto"
+
+        db.query(WebhookEvento).filter(WebhookEvento.id == entrega_id).delete()
+        db.query(Webhook).filter(Webhook.id == hook.id).delete()
+        db.commit()
+
+
 def test_elementos_encolan_webhooks():
     from pathlib import Path
 

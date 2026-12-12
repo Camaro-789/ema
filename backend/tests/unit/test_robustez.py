@@ -1,0 +1,37 @@
+"""Robustez HTTP: request_id, readiness y 404 de API (Fase E)."""
+import asyncio
+
+import httpx
+
+from app.main import app
+
+
+def peticion(metodo: str, ruta: str, **kwargs):
+    async def _hacer():
+        transporte = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transporte, base_url="http://prueba") as cliente:
+            return await cliente.request(metodo, ruta, **kwargs)
+    return asyncio.run(_hacer())
+
+
+def test_request_id_en_todas_las_respuestas():
+    res = peticion("GET", "/api/health")
+    assert res.status_code == 200
+    assert res.headers.get("X-Request-ID")
+
+    res = peticion("GET", "/api/health", headers={"X-Request-ID": "prueba-123"})
+    assert res.headers.get("X-Request-ID") == "prueba-123"
+
+
+def test_readiness_consulta_la_base():
+    res = peticion("GET", "/api/ready")
+    assert res.status_code == 200
+    assert res.json()["status"] == "ready"
+
+
+def test_api_desconocida_devuelve_404_con_request_id():
+    res = peticion("GET", "/api/no-existe")
+    assert res.status_code == 404
+    datos = res.json()
+    assert datos.get("request_id")
+    assert res.headers.get("X-Request-ID")

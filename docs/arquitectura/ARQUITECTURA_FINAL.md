@@ -79,6 +79,8 @@ Consumen el estado del motor y no duplican reglas ópticas.
   usuario autenticado; escritura solo `admin`, `ingeniero`, `supervisor` o
   `tecnico` (`usuario_o_escritura`, aplicado en `main.py`). El frontend refleja
   el rol con `FTTHAuth.canWrite()`, `data-rol` y el aviso “Solo lectura”.
+- `ContextoMiddleware` añade `X-Request-ID` y logs; los errores incluyen
+  `request_id`; `/api/ready` verifica la base de datos.
 
 Regla: si una validación existe en el backend, el frontend **no** la reimplementa;
 solo la refleja para comodidad (p. ej. sugerir atenuación).

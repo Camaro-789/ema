@@ -10,8 +10,12 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import hmac
+import ipaddress
 import json
+import os
+import socket
 from typing import Any
+from urllib.parse import urlparse
 
 import httpx
 from sqlalchemy.orm import Session
@@ -24,6 +28,51 @@ EVENTOS = (
     "elemento.eliminado",
     "orden.estado",
 )
+
+MAX_INTENTOS = int((os.getenv("WEBHOOK_MAX_INTENTOS") or "5").strip() or 5)
+
+
+def _ip_privada(ip) -> bool:
+    return bool(
+        ip.is_private or ip.is_loopback or ip.is_link_local
+        or ip.is_reserved or ip.is_multicast or ip.is_unspecified
+    )
+
+
+def validar_url_webhook(url: str) -> tuple[bool, str]:
+    """Evita SSRF: solo http/https sin credenciales y sin IPs privadas/reservadas.
+
+    Si el host no resuelve, se permite (no hay conexión posible); el envío
+    fallará y quedará registrado en la entrega.
+    """
+    try:
+        parsed = urlparse((url or "").strip())
+    except ValueError:
+        return False, "URL inválida."
+    if parsed.scheme not in ("http", "https"):
+        return False, "La URL debe usar http:// o https://."
+    if parsed.username or parsed.password:
+        return False, "La URL no debe incluir credenciales."
+    host = parsed.hostname
+    if not host:
+        return False, "La URL no tiene host."
+
+    if (os.getenv("WEBHOOKS_PERMITIR_PRIVADAS") or "0").strip() == "1":
+        return True, ""
+
+    puerto = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        infos = socket.getaddrinfo(host, puerto, type=socket.SOCK_STREAM)
+    except OSError:
+        return True, ""
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            continue
+        if _ip_privada(ip):
+            return False, f"La URL apunta a una IP privada o reservada ({ip})."
+    return True, ""
 
 
 def _suscripciones(db: Session, tenant_id: int, evento: str):
@@ -87,6 +136,12 @@ def procesar_pendientes(db: Session, limite: int = 20, timeout: float = 5.0) -> 
             cancelados += 1
             continue
 
+        permitida, motivo = validar_url_webhook(hook.url)
+        if not permitida:
+            _fallo(entrega, motivo)
+            errores += 1
+            continue
+
         cuerpo = json.dumps(entrega.payload or {}, ensure_ascii=False, default=str).encode("utf-8")
         cabeceras = {
             "Content-Type": "application/json",
@@ -122,9 +177,14 @@ def procesar_pendientes(db: Session, limite: int = 20, timeout: float = 5.0) -> 
 
 
 def reintentar_errores(db: Session) -> int:
-    """Devuelve a `pendiente` las entregas fallidas (para el cron con reintentos)."""
+    """Reencola errores con intentos disponibles; los agotados pasan a 'muerto'."""
     filas = db.query(WebhookEvento).filter(WebhookEvento.estado == "error").all()
+    reencoladas = 0
     for fila in filas:
-        fila.estado = "pendiente"
+        if int(fila.intentos or 0) >= MAX_INTENTOS:
+            fila.estado = "muerto"
+        else:
+            fila.estado = "pendiente"
+            reencoladas += 1
     db.commit()
-    return len(filas)
+    return reencoladas
