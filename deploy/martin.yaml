@@ -1,0 +1,11 @@
+# Configuración de Martin (teselas vectoriales desde PostGIS).
+# Se usa en local con docker-compose.dev.yml.
+postgres:
+  connection_string: postgresql://fibermap:fibermap_dev@db:5432/fibermap
+  tables:
+    ftth_elementos:
+      schema: public
+      table: ftth_elementos
+      srid: 4326
+      geometry_column: geom
+      id_column: id

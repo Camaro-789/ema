@@ -77,3 +77,6 @@ POP_NATIVO_EN_ARMARIO = bandera("POP_NATIVO_EN_ARMARIO", True)
 
 # Version del contrato de lectura del diagrama (GET /api/contenedores/{id}/diagrama).
 VERSION_CONTRATO_DIAGRAMA = 1
+
+# URL del servidor de teselas vectoriales (Martin/pg_tileserv). Vacío = sin tiles.
+TILES_URL = (os.getenv("TILES_URL") or "").strip()

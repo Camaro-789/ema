@@ -31,5 +31,9 @@ def test_archivos_de_despliegue_existen():
         "backend/docker-entrypoint.sh",
         "backend/scripts/init_prod.py",
         "backend/scripts/worker_reportes.py",
+        "docker-compose.dev.yml",
+        "deploy/martin.yaml",
+        "backend/migrations/versions/0021_postgis_geom.py",
+        "docs/arquitectura/POSTGIS_Y_TILES.md",
     ):
         assert (raiz / relativo).exists(), f"Falta {relativo}"

@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: fibermap
+      POSTGRES_USER: fibermap
+      POSTGRES_PASSWORD: fibermap_dev
+    ports:
+      - "5433:5432"   # 5433 para no chocar con un PostgreSQL local
+    volumes:
+      - pgdata_dev:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U fibermap -d fibermap"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    ports:
+      - "6380:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata_dev:/data
+
+  martin:
+    image: ghcr.io/maplibre/martin:latest
+    restart: unless-stopped
+    command: ["--config", "/config/martin.yaml"]
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./deploy/martin.yaml:/config/martin.yaml:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata_dev:
+  redisdata_dev:
