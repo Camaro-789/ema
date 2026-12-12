@@ -244,11 +244,11 @@ async function exportData() {
         return;
     }
 
-    const format = prompt('Formato (geojson, kml, csv):', 'geojson');
+    const format = prompt('Formato (geojson, kml, kmz, csv):', 'geojson');
     if (!format) return;
     const formato = String(format).trim().toLowerCase();
-    if (!['geojson', 'kml', 'csv'].includes(formato)) {
-        alert('Formato no soportado. Usa geojson, kml o csv.');
+    if (!['geojson', 'kml', 'kmz', 'csv'].includes(formato)) {
+        alert('Formato no soportado. Usa geojson, kml, kmz o csv.');
         return;
     }
 

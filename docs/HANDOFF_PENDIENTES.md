@@ -235,7 +235,7 @@ El texto siguiente queda como contexto histórico de la verificación inicial.
 
 ### Backlog menor
 
-- Exportación KMZ (hoy hay KML/CSV/Excel/PDF).
+- Exportación KMZ: **hecha** (`/api/export/red?formato=kmz`).
 - Capacidad/ocupación de ductos y obra civil.
 - UI de reservas/holguras de cable (`reserva_A_m`/`reserva_B_m`).
 - Tiles vectoriales para mapas grandes.

@@ -8,6 +8,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import zipfile
 from xml.sax.saxutils import escape as xml_escape
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -89,7 +90,15 @@ def _csv(features: list[dict]) -> str:
     return salida.getvalue()
 
 
-def _archivo(contenido: str, media_type: str, nombre: str) -> Response:
+def _kmz(kml: str) -> bytes:
+    """Empaqueta el KML como KMZ (ZIP con doc.kml) para Google Earth."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as paquete:
+        paquete.writestr("doc.kml", kml.encode("utf-8"))
+    return buffer.getvalue()
+
+
+def _archivo(contenido: str | bytes, media_type: str, nombre: str) -> Response:
     return Response(
         content=contenido,
         media_type=media_type,
@@ -115,6 +124,12 @@ def exportar_red(
         )
     if formato == "kml":
         return _archivo(_kml(features), "application/vnd.google-earth.kml+xml", f"red_{proyecto_id}.kml")
+    if formato == "kmz":
+        return _archivo(
+            _kmz(_kml(features)),
+            "application/vnd.google-earth.kmz",
+            f"red_{proyecto_id}.kmz",
+        )
     if formato == "csv":
         return _archivo(_csv(features), "text/csv", f"red_{proyecto_id}.csv")
-    raise HTTPException(status_code=400, detail="Formato no soportado. Usa geojson, kml o csv.")
+    raise HTTPException(status_code=400, detail="Formato no soportado. Usa geojson, kml, kmz o csv.")

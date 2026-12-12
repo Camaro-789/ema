@@ -168,7 +168,7 @@ Leyenda: ✅ implementado y probado · 🟡 parcial · ❌ falta.
 | Evidencias/fotos, checklist y firma | ✅ | Fotos de orden, checklist y firma |
 | PWA / modo offline | ❌ | No existe |
 | Reportes y dashboards avanzados | ✅ | Reportes, Excel/CSV/PDF y KPIs en Dashboard |
-| Exportación PDF/Excel/KMZ y programada | 🟡 | PDF, Excel, CSV, KML y programados; falta KMZ |
+| Exportación PDF/Excel/KMZ y programada | ✅ | PDF, Excel, CSV, KML, KMZ y programados |
 | Importación con mapeo y persistencia | ✅ | Persistencia, mapeo CSV y deduplicación |
 | Integración OLT/ONT y alarmas | 🟡 | Adaptador simulado + inventario/alarmas; falta adaptador real |
 | Aprovisionamiento y baja automática | 🟡 | Alta de ONU; falta baja y aprovisionamiento real |

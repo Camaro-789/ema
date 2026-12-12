@@ -32,6 +32,18 @@ def test_exportar_red_geojson_csv_kml():
     assert "<kml" in res.text
 
 
+def test_exportar_red_kmz_es_zip_con_doc_kml():
+    import io
+    import zipfile
+
+    res = peticion("GET", "/api/export/red?proyecto_id=1&formato=kmz")
+    assert res.status_code == 200
+    assert "kmz" in res.headers.get("content-type", "")
+    with zipfile.ZipFile(io.BytesIO(res.content)) as paquete:
+        assert "doc.kml" in paquete.namelist()
+        assert b"<kml" in paquete.read("doc.kml")
+
+
 def test_exportar_formato_invalido():
     res = peticion("GET", "/api/export/red?proyecto_id=1&formato=shapefile")
     assert res.status_code == 400
