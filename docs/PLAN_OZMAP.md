@@ -314,6 +314,8 @@ Tareas:
 - [x] Paginación en listados grandes (operaciones); tiles vectoriales pendientes.
 - [x] Aislamiento por proyecto (map_projects + ftth_elementos) y módulos con tenant_id.
 - [ ] Defensa en profundidad: tenant_id directo en tablas hijas y panel de empresas.
+      Avance 2026-12-12: `ftth_etiquetas` y `ftth_colores` con `tenant_id`,
+      backfill y aislamiento probado (`docs/depuracion/tenant_catalogos/`).
 - [ ] API pública documentada, webhooks e integraciones.
 - [x] Backups reales y restauración: `scripts/backup_db.py` + `scripts/restore_db.py` con verificación SQLite y soporte PostgreSQL.
 

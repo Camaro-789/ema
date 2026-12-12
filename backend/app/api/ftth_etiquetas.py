@@ -2,13 +2,20 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from app.auth import usuario_actual
 from app.database import get_db
 from sqlalchemy.orm.attributes import flag_modified
 import app.models.spatial  # Asegurar registro de MapProject para claves foraneas
+from app.models.spatial import MapProject
 from app.models.ftth_models import FtthEtiqueta, FtthElemento
 from app.models.ftth_logica import FtthDispositivo
+from app.tenant import proyecto_del_tenant
 
 router = APIRouter(prefix="/api/etiquetas", tags=["ftth-etiquetas"])
+
+
+def _tenant(usuario) -> int:
+    return int(getattr(usuario, "tenant_id", 1) or 1)
 
 DEFAULTS_ETIQUETAS = [
     # Cables
@@ -59,10 +66,10 @@ DEFAULTS_ETIQUETAS = [
     ("Cliente Corporativo", "#8b5cf6", "clientes"),
 ]
 
-def _sembrar_defaults(db: Session, proyecto_id: int, grupo: Optional[str] = None):
+def _sembrar_defaults(db: Session, proyecto_id: int, tenant_id: int, grupo: Optional[str] = None):
     existentes = {
         e.nombre.strip().lower()
-        for e in db.query(FtthEtiqueta).all()
+        for e in db.query(FtthEtiqueta).filter(FtthEtiqueta.tenant_id == tenant_id).all()
     }
     agregados = False
     for nom, col, grp in DEFAULTS_ETIQUETAS:
@@ -70,7 +77,13 @@ def _sembrar_defaults(db: Session, proyecto_id: int, grupo: Optional[str] = None
             continue
         if nom.strip().lower() not in existentes:
             try:
-                db.add(FtthEtiqueta(proyecto_id=proyecto_id, nombre=nom, color=col, grupo=grp))
+                db.add(FtthEtiqueta(
+                    proyecto_id=proyecto_id,
+                    tenant_id=tenant_id,
+                    nombre=nom,
+                    color=col,
+                    grupo=grp,
+                ))
                 db.flush()
                 existentes.add(nom.strip().lower())
                 agregados = True
@@ -108,16 +121,32 @@ class EtiquetaResponse(BaseModel):
 def listar_etiquetas(
     proyecto_id: Optional[int] = 1,
     grupo: Optional[str] = Query(None, description="Filtrar por grupo: cables, splitters, cajas, armarios, postes, ductos, etc."),
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
 ):
     pid = proyecto_id or 1
-    total = db.query(FtthEtiqueta).count()
-    if total == 0:
-        _sembrar_defaults(db, pid)
+    proyecto_del_tenant(db, pid, usuario)
+    tid = _tenant(usuario)
 
-    # Consulta etiquetas del proyecto O catálogo base (proyecto_id == 1 o null)
-    query = db.query(FtthEtiqueta).filter(
-        (FtthEtiqueta.proyecto_id == pid) | (FtthEtiqueta.proyecto_id == 1) | (FtthEtiqueta.proyecto_id.is_(None))
+    total = db.query(FtthEtiqueta).filter(FtthEtiqueta.tenant_id == tid).count()
+    if total == 0:
+        _sembrar_defaults(db, pid, tid)
+
+    # Etiquetas propias del tenant + catálogo base compartido (tenant 1, proyecto 1).
+    if tid == 1:
+        query = db.query(FtthEtiqueta).filter(FtthEtiqueta.tenant_id == 1)
+    else:
+        query = db.query(FtthEtiqueta).filter(
+            (FtthEtiqueta.tenant_id == tid)
+            | (
+                (FtthEtiqueta.tenant_id == 1)
+                & (FtthEtiqueta.proyecto_id == 1)
+            )
+        )
+    query = query.filter(
+        (FtthEtiqueta.proyecto_id == pid)
+        | (FtthEtiqueta.proyecto_id == 1)
+        | (FtthEtiqueta.proyecto_id.is_(None))
     )
     if grupo:
         grupos_lista = [g.strip().lower() for g in grupo.split(",") if g.strip()]
@@ -149,18 +178,23 @@ def listar_etiquetas(
     ]
 
 @router.post("", response_model=dict)
-def crear_etiqueta(payload: EtiquetaCreate, db: Session = Depends(get_db)):
+def crear_etiqueta(payload: EtiquetaCreate, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
     nombre_limpio = payload.nombre.strip()
     if not nombre_limpio:
         raise HTTPException(400, "El nombre de la etiqueta no puede estar vacío.")
-    
+
+    pid = payload.proyecto_id or 1
+    proyecto_del_tenant(db, pid, usuario)
+    tid = _tenant(usuario)
+
     grupo_limpio = (payload.grupo or "cables").lower().strip()
-    
-    # Buscar si ya existe por nombre
+
+    # Buscar si ya existe por nombre dentro del tenant.
     existente = (
         db.query(FtthEtiqueta)
         .filter(
-            FtthEtiqueta.nombre.ilike(nombre_limpio)
+            FtthEtiqueta.tenant_id == tid,
+            FtthEtiqueta.nombre.ilike(nombre_limpio),
         )
         .first()
     )
@@ -186,7 +220,8 @@ def crear_etiqueta(payload: EtiquetaCreate, db: Session = Depends(get_db)):
         
     color_val = payload.color or "#0284c7"
     nueva = FtthEtiqueta(
-        proyecto_id=payload.proyecto_id or 1,
+        proyecto_id=pid,
+        tenant_id=tid,
         grupo=grupo_limpio,
         nombre=nombre_limpio,
         color=color_val
@@ -197,7 +232,11 @@ def crear_etiqueta(payload: EtiquetaCreate, db: Session = Depends(get_db)):
         db.refresh(nueva)
     except Exception:
         db.rollback()
-        existente = db.query(FtthEtiqueta).filter(FtthEtiqueta.nombre.ilike(nombre_limpio)).first()
+        existente = (
+            db.query(FtthEtiqueta)
+            .filter(FtthEtiqueta.tenant_id == tid, FtthEtiqueta.nombre.ilike(nombre_limpio))
+            .first()
+        )
         if existente:
             return {
                 "id": existente.id,
@@ -218,8 +257,13 @@ def crear_etiqueta(payload: EtiquetaCreate, db: Session = Depends(get_db)):
     }
 
 @router.patch("/{etiqueta_id}", response_model=dict)
-def actualizar_etiqueta(etiqueta_id: int, payload: EtiquetaUpdate, db: Session = Depends(get_db)):
-    e = db.query(FtthEtiqueta).filter(FtthEtiqueta.id == etiqueta_id).first()
+def actualizar_etiqueta(etiqueta_id: int, payload: EtiquetaUpdate, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    tid = _tenant(usuario)
+    e = (
+        db.query(FtthEtiqueta)
+        .filter(FtthEtiqueta.id == etiqueta_id, FtthEtiqueta.tenant_id == tid)
+        .first()
+    )
     if not e:
         raise HTTPException(404, "Etiqueta no encontrada")
     
@@ -250,8 +294,12 @@ def actualizar_etiqueta(etiqueta_id: int, payload: EtiquetaUpdate, db: Session =
     dispositivos_afectados = 0
 
     if nombre_cambio or color_cambio:
-        # 1. Propagación en cascada en FtthElemento (cables, cajas, armarios, etc.)
-        elementos = db.query(FtthElemento).all()
+        # 1. Propagación en cascada SOLO en los elementos del tenant.
+        elementos = (
+            db.query(FtthElemento)
+            .filter(FtthElemento.tenant_id == tid)
+            .all()
+        )
         for elem in elementos:
             props = dict(elem.propiedades_instancia or {})
             modificado = False
@@ -282,8 +330,13 @@ def actualizar_etiqueta(etiqueta_id: int, payload: EtiquetaUpdate, db: Session =
                 flag_modified(elem, "propiedades_instancia")
                 elementos_afectados += 1
 
-        # 2. Propagación en cascada en FtthDispositivo (splitters, ODFs, OLTs, etc.)
-        dispositivos = db.query(FtthDispositivo).all()
+        # 2. Propagación en cascada en dispositivos de los proyectos del tenant.
+        proyectos_tenant = db.query(MapProject.id).filter(MapProject.tenant_id == tid)
+        dispositivos = (
+            db.query(FtthDispositivo)
+            .filter(FtthDispositivo.proyecto_id.in_(proyectos_tenant))
+            .all()
+        )
         for disp in dispositivos:
             props = dict(disp.propiedades or {})
             modificado = False
@@ -328,8 +381,12 @@ def actualizar_etiqueta(etiqueta_id: int, payload: EtiquetaUpdate, db: Session =
     }
 
 @router.delete("/{etiqueta_id}")
-def eliminar_etiqueta(etiqueta_id: int, db: Session = Depends(get_db)):
-    e = db.query(FtthEtiqueta).filter(FtthEtiqueta.id == etiqueta_id).first()
+def eliminar_etiqueta(etiqueta_id: int, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    e = (
+        db.query(FtthEtiqueta)
+        .filter(FtthEtiqueta.id == etiqueta_id, FtthEtiqueta.tenant_id == _tenant(usuario))
+        .first()
+    )
     if not e:
         raise HTTPException(404, "Etiqueta no encontrada")
     db.delete(e)

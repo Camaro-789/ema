@@ -21,7 +21,7 @@ continúe sin re-descubrir el contexto. Leer también:
 - Fases A, B, C base: reportes/importación, operaciones de campo, PWA offline.
 - Fase D base: contrato `OltAdapter`, adaptador simulado y HTTP genérico,
   inventario/alarmas, alta y baja de ONU.
-- Fase E base: `tenant_id` en proyectos/elementos y módulos; paginación.
+- Fase E base: `tenant_id` en proyectos/elementos y módulos; etiquetas/colores aislados por tenant; paginación.
 - Catálogo híbrido **OLT**: presets Huawei/ZTE/V-SOL/HSGQ/C-Data, ZTE C600
   modular, modo manual y editor de slots.
 - Catálogo híbrido **ODF**: presets 12–144 y 48×8, conector y caras.
@@ -190,6 +190,8 @@ Abiertas:
 - [ ] Migrar a PostgreSQL/PostGIS (guía y `docker-compose` en
       `docs/arquitectura/postgis/README.md`).
 - [ ] Defensa en profundidad: `tenant_id` directo en tablas hijas + panel de empresas.
+      Avance 2026-12-12: etiquetas y colores con `tenant_id` y aislamiento probado
+      (`docs/depuracion/tenant_catalogos/`); falta el resto del motor y el panel.
 - [ ] API pública documentada, webhooks e integraciones.
 - [x] Backups reales y restauración probada (`backend/scripts/backup_db.py`, `restore_db.py`, `docs/arquitectura/BACKUPS.md`).
 

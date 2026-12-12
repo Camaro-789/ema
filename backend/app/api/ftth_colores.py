@@ -2,8 +2,10 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
+from app.auth import usuario_actual
 from app.database import get_db
 from app.models.ftth_models import FtthColor
+from app.tenant import proyecto_del_tenant
 
 router = APIRouter(prefix="/api/colores", tags=["ftth-colores"])
 
@@ -32,50 +34,83 @@ OZMAP_COLORES_DEFAULTS = [
     ("Verde", "#008000"),
 ]
 
-def _sembrar_colores(db: Session, proyecto_id: int):
+
+def _tenant(usuario) -> int:
+    return int(getattr(usuario, "tenant_id", 1) or 1)
+
+
+def _sembrar_colores(db: Session, proyecto_id: int, tenant_id: int):
     for nom, hx in OZMAP_COLORES_DEFAULTS:
-        db.add(FtthColor(proyecto_id=proyecto_id, nombre=nom, hex=hx))
+        db.add(FtthColor(proyecto_id=proyecto_id, tenant_id=tenant_id, nombre=nom, hex=hx))
     db.commit()
+
 
 class ColorCreate(BaseModel):
     nombre: str = Field(..., min_length=1, max_length=100)
     hex: str = Field(..., max_length=20)
     proyecto_id: Optional[int] = 1
 
+
 class ColorUpdate(BaseModel):
     nombre: Optional[str] = None
     hex: Optional[str] = None
 
+
 @router.get("", response_model=List[dict])
-def listar_colores(proyecto_id: Optional[int] = 1, db: Session = Depends(get_db)):
+def listar_colores(
+    proyecto_id: Optional[int] = 1,
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+):
     pid = proyecto_id or 1
-    total = db.query(FtthColor).filter(FtthColor.proyecto_id == pid).count()
+    proyecto_del_tenant(db, pid, usuario)
+    tid = _tenant(usuario)
+
+    total = (
+        db.query(FtthColor)
+        .filter(FtthColor.proyecto_id == pid, FtthColor.tenant_id == tid)
+        .count()
+    )
     if total == 0:
-        _sembrar_colores(db, pid)
-    
-    colores = db.query(FtthColor).filter(FtthColor.proyecto_id == pid).order_by(FtthColor.nombre).all()
+        _sembrar_colores(db, pid, tid)
+
+    colores = (
+        db.query(FtthColor)
+        .filter(FtthColor.proyecto_id == pid, FtthColor.tenant_id == tid)
+        .order_by(FtthColor.nombre)
+        .all()
+    )
     return [
         {
             "id": c.id,
             "proyecto_id": c.proyecto_id,
             "nombre": c.nombre,
             "hex": c.hex,
-            "creado_en": str(c.creado_en) if c.creado_en else None
+            "creado_en": str(c.creado_en) if c.creado_en else None,
         }
         for c in colores
     ]
 
+
 @router.post("", response_model=dict)
-def crear_color(payload: ColorCreate, db: Session = Depends(get_db)):
+def crear_color(payload: ColorCreate, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
     nombre_limpio = payload.nombre.strip()
     if not nombre_limpio:
         raise HTTPException(400, "El nombre del color no puede estar vacío.")
-    
+
     pid = payload.proyecto_id or 1
-    existente = db.query(FtthColor).filter(
-        FtthColor.proyecto_id == pid,
-        FtthColor.nombre.ilike(nombre_limpio)
-    ).first()
+    proyecto_del_tenant(db, pid, usuario)
+    tid = _tenant(usuario)
+
+    existente = (
+        db.query(FtthColor)
+        .filter(
+            FtthColor.proyecto_id == pid,
+            FtthColor.tenant_id == tid,
+            FtthColor.nombre.ilike(nombre_limpio),
+        )
+        .first()
+    )
     if existente:
         existente.hex = payload.hex
         db.commit()
@@ -85,10 +120,10 @@ def crear_color(payload: ColorCreate, db: Session = Depends(get_db)):
             "proyecto_id": existente.proyecto_id,
             "nombre": existente.nombre,
             "hex": existente.hex,
-            "creado_en": str(existente.creado_en) if existente.creado_en else None
+            "creado_en": str(existente.creado_en) if existente.creado_en else None,
         }
-    
-    nuevo = FtthColor(proyecto_id=pid, nombre=nombre_limpio, hex=payload.hex)
+
+    nuevo = FtthColor(proyecto_id=pid, tenant_id=tid, nombre=nombre_limpio, hex=payload.hex)
     db.add(nuevo)
     db.commit()
     db.refresh(nuevo)
@@ -97,12 +132,22 @@ def crear_color(payload: ColorCreate, db: Session = Depends(get_db)):
         "proyecto_id": nuevo.proyecto_id,
         "nombre": nuevo.nombre,
         "hex": nuevo.hex,
-        "creado_en": str(nuevo.creado_en) if nuevo.creado_en else None
+        "creado_en": str(nuevo.creado_en) if nuevo.creado_en else None,
     }
 
+
 @router.patch("/{color_id}", response_model=dict)
-def actualizar_color(color_id: int, payload: ColorUpdate, db: Session = Depends(get_db)):
-    c = db.query(FtthColor).filter(FtthColor.id == color_id).first()
+def actualizar_color(
+    color_id: int,
+    payload: ColorUpdate,
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+):
+    c = (
+        db.query(FtthColor)
+        .filter(FtthColor.id == color_id, FtthColor.tenant_id == _tenant(usuario))
+        .first()
+    )
     if not c:
         raise HTTPException(404, "Color no encontrado")
     if payload.nombre is not None:
@@ -118,12 +163,17 @@ def actualizar_color(color_id: int, payload: ColorUpdate, db: Session = Depends(
         "proyecto_id": c.proyecto_id,
         "nombre": c.nombre,
         "hex": c.hex,
-        "creado_en": str(c.creado_en) if c.creado_en else None
+        "creado_en": str(c.creado_en) if c.creado_en else None,
     }
 
+
 @router.delete("/{color_id}")
-def eliminar_color(color_id: int, db: Session = Depends(get_db)):
-    c = db.query(FtthColor).filter(FtthColor.id == color_id).first()
+def eliminar_color(color_id: int, db: Session = Depends(get_db), usuario=Depends(usuario_actual)):
+    c = (
+        db.query(FtthColor)
+        .filter(FtthColor.id == color_id, FtthColor.tenant_id == _tenant(usuario))
+        .first()
+    )
     if not c:
         raise HTTPException(404, "Color no encontrado")
     db.delete(c)

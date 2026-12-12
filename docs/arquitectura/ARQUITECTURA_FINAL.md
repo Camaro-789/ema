@@ -63,6 +63,9 @@ Consumen el estado del motor y no duplican reglas ópticas.
   compatibilidad de puertos, pérdidas y presupuesto óptico.
 - `backend/app/models/ftth_logica.py` define límites (splitters, ODF, cables).
 - `backend/app/tenant.py` aplica el aislamiento multiempresa.
+- Los catálogos `ftth_etiquetas` y `ftth_colores` tienen `tenant_id` directo y
+  filtran por tenant en la API; el catálogo base (tenant 1 / proyecto 1) se
+  comparte en solo lectura.
 - `backend/app/auth.py` aplica autenticación y permisos: lectura para cualquier
   usuario autenticado; escritura solo `admin`, `ingeniero`, `supervisor` o
   `tecnico` (`usuario_o_escritura`, aplicado en `main.py`). El frontend refleja

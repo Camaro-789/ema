@@ -90,6 +90,7 @@ class CarpetaElemento(Base):
 class FtthEtiqueta(Base):
     __tablename__ = "ftth_etiquetas"
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, nullable=False, default=1, server_default="1", index=True)
     proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=False, default=1)
     grupo = Column(String(50), nullable=False, default="general", index=True)
     nombre = Column(String(100), nullable=False, index=True)
@@ -100,6 +101,7 @@ class FtthEtiqueta(Base):
 class FtthColor(Base):
     __tablename__ = "ftth_colores"
     id = Column(Integer, primary_key=True, index=True)
+    tenant_id = Column(Integer, nullable=False, default=1, server_default="1", index=True)
     proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=False, default=1)
     nombre = Column(String(100), nullable=False, index=True)
     hex = Column(String(20), nullable=False, default="#000000")
