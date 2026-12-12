@@ -157,11 +157,16 @@ que OLT/ODF. Hoy la isla solo cablea `PRESETS_OLT` y `PRESETS_ODF`.
 Tareas abiertas en `docs/PLAN_OZMAP.md`:
 
 - [ ] Migrar el host legacy a islas y tokens de diseño.
-- [ ] Eliminar el resto de CSS/JS muerto y `onclick` inline del HTML.
+- [x] Eliminar `onclick` inline del HTML (delegación en `frontend/js/ui-acciones.js`).
+- [ ] Eliminar el resto de CSS/JS muerto.
 - [ ] Regla permanente: cero UI nueva con `innerHTML`.
 - [ ] Documentar la arquitectura final.
 
-**Cómo hacerlo (sin romper motores):**
+**Hecho 2026-12-11:** el HTML ya no tiene `onclick`; un único listener resuelve
+`data-action`/`data-cat`. Verificado con `verificar_host_sin_onclick.py`
+(`onclick en DOM: 0`). Ver `docs/depuracion/fase_f/RESULTADO.md`.
+
+**Cómo seguir con el CSS/JS muerto (pendiente):**
 
 1. Inventariar con `Select-String -Pattern 'onclick=' frontend/...` y buscar CSS/JS
    sin referencias (`grep` del nombre del archivo/clase).

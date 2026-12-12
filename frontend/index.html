@@ -1067,19 +1067,19 @@
         <aside id="sidebar-navy">
             <nav class="oz-rail-items">
                 <!-- 1. Dashboard -->
-                <div class="oz-rail-item no-flyout" onclick="openDashboardModal()" title="Dashboard">
+                <div class="oz-rail-item no-flyout" data-action="dashboard" title="Dashboard">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
                     <div class="oz-simple-tooltip">Dashboard</div>
                 </div>
 
                 <!-- 1b. Clientes / Abonados -->
-                <div class="oz-rail-item no-flyout" onclick="document.getElementById('folders-panel')?.classList.add('hidden'); if(window.FTTHCarpetas&&window.FTTHCarpetas.close){window.FTTHCarpetas.close();} if(window.ShadcnIslands&&window.ShadcnIslands.openClientes){window.ShadcnIslands.openClientes();}" title="Clientes">
+                <div class="oz-rail-item no-flyout" data-action="clientes" title="Clientes">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                     <div class="oz-simple-tooltip">Clientes</div>
                 </div>
 
                 <!-- 1c. Reportes de Red -->
-                <div class="oz-rail-item no-flyout" onclick="document.getElementById('folders-panel')?.classList.add('hidden'); if(window.ShadcnIslands&&window.ShadcnIslands.openReportes){window.ShadcnIslands.openReportes();}" title="Reportes">
+                <div class="oz-rail-item no-flyout" data-action="reportes" title="Reportes">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
                     <div class="oz-simple-tooltip">Reportes</div>
                 </div>
@@ -1160,11 +1160,11 @@
                     <div class="oz-flyout-panel">
                         <div class="oz-flyout-header">Personalización</div>
                         <div class="oz-flyout-list">
-                            <button type="button" class="oz-flyout-link" onclick="FTTHPersonalizacion.open('colores')">
+                            <button type="button" class="oz-flyout-link" data-action="personalizacion-colores">
                                 <span class="oz-icon"><i class="fa-solid fa-palette" style="color:#ec4899;"></i></span>
                                 <span class="oz-label">Colores de Cables</span>
                             </button>
-                            <button type="button" class="oz-flyout-link" onclick="FTTHPersonalizacion.open('etiquetas')">
+                            <button type="button" class="oz-flyout-link" data-action="personalizacion-etiquetas">
                                 <span class="oz-icon"><i class="fa-solid fa-tags" style="color:#0284c7;"></i></span>
                                 <span class="oz-label">Etiquetas</span>
                             </button>
@@ -1180,7 +1180,7 @@
                     <div class="oz-flyout-panel">
                         <div class="oz-flyout-header">Capas & Red</div>
                         <div class="oz-flyout-list">
-                            <button type="button" class="oz-flyout-link" onclick="if(window.FTTHCarpetas&&typeof window.FTTHCarpetas.togglePanel==='function'){window.FTTHCarpetas.togglePanel();}else{document.getElementById('folders-panel')?.classList.toggle('hidden');}">
+                            <button type="button" class="oz-flyout-link" data-action="carpetas">
                                 <span class="oz-icon"><i class="fa-solid fa-folder-tree" style="color:#0284c7;"></i></span>
                                 <span class="oz-label">Carpetas y Capas</span>
                             </button>
@@ -1198,7 +1198,7 @@
             <!-- --- Panel tecnico de agregar objetos (arranca recogido en el (+)) --- -->
             <div class="tech-dock" id="techDock">
                 <div class="tech-panel min" id="techPanel">
-                    <div class="cell toggle" id="techToggle" onclick="togglePanelObjetos()" title="Agregar objetos al mapa">
+                    <div class="cell toggle" id="techToggle" data-action="toggle-panel-objetos" title="Agregar objetos al mapa">
                         <i class="fa-solid fa-plus"></i>
                         <span class="badge-count" id="techBadgeMin">0</span>
                     </div>
@@ -1206,30 +1206,30 @@
                     <div class="section-gap"></div>
 
                     <div class="group" id="modeGroup">
-                        <div class="cell modo" id="techIlimitado" onclick="toggleIlimitado()" title="Ilimitados: sigue colocando el mismo tipo. Pulsa para colocar uno solo."><i class="fa-solid fa-infinity"></i></div>
+                        <div class="cell modo" id="techIlimitado" data-action="toggle-ilimitado" title="Ilimitados: sigue colocando el mismo tipo. Pulsa para colocar uno solo."><i class="fa-solid fa-infinity"></i></div>
                     </div>
 
                     <div class="section-gap"></div>
 
                     <div class="group" id="objectGroup">
-                        <div class="cell" data-cat="poste" onclick="elegirObjetoPanel('poste')"><img src="assets/icons/poste.svg" alt=""><span>POSTE</span></div>
-                        <div class="cell" data-cat="cajanap" onclick="elegirObjetoPanel('cajanap')"><img src="assets/icons/cajanap.svg" alt=""><span>CAJA</span></div>
-                        <div class="cell" data-cat="manga" onclick="elegirObjetoPanel('manga')"><img src="assets/icons/manga.svg" alt=""><span>MANGA</span></div>
-                        <div class="cell" data-cat="ducto" onclick="elegirObjetoPanel('ducto')"><img src="assets/icons/ducto.svg" alt=""><span>DUCTO</span></div>
-                        <div class="cell" data-cat="splitter" onclick="elegirObjetoPanel('splitter')"><img src="assets/icons/splitter.svg" alt=""><span>SPLIT</span></div>
-                        <div class="cell" data-cat="switches" onclick="elegirObjetoPanel('switches')"><img src="assets/icons/switches.svg" alt=""><span>SWITCH</span></div>
-                        <div class="cell" data-cat="odf" onclick="elegirObjetoPanel('odf')"><img src="assets/icons/odf.svg" alt=""><span>ODF</span></div>
-                        <div class="cell" data-cat="fusion" onclick="elegirObjetoPanel('fusion')"><img src="assets/icons/fusion.svg" alt=""><span>FUSION</span></div>
-                        <div class="cell" data-cat="luminaria" onclick="elegirObjetoPanel('luminaria')"><img src="assets/icons/luminaria.svg" alt=""><span>LUMIN.</span></div>
-                        <div class="cell" data-cat="armario" onclick="elegirObjetoPanel('armario')" title="Armario"><img src="assets/icons/armario.svg" alt=""><span>ARM.</span></div>
-                        <div class="cell" data-cat="olt" onclick="elegirObjetoPanel('olt')"><img src="assets/icons/olt.svg" alt=""><span>OLT</span></div>
-                        <div class="cell" data-cat="cables" onclick="elegirObjetoPanel('cables')"><img src="assets/icons/cables.svg" alt=""><span>CABLE</span></div>
-                        <div class="cell" data-cat="cliente" onclick="elegirObjetoPanel('cliente')" title="Cliente / Inmueble"><img src="assets/icons/cliente.svg" alt=""><span>CLIENTE</span></div>
+                        <div class="cell" data-cat="poste"><img src="assets/icons/poste.svg" alt=""><span>POSTE</span></div>
+                        <div class="cell" data-cat="cajanap"><img src="assets/icons/cajanap.svg" alt=""><span>CAJA</span></div>
+                        <div class="cell" data-cat="manga"><img src="assets/icons/manga.svg" alt=""><span>MANGA</span></div>
+                        <div class="cell" data-cat="ducto"><img src="assets/icons/ducto.svg" alt=""><span>DUCTO</span></div>
+                        <div class="cell" data-cat="splitter"><img src="assets/icons/splitter.svg" alt=""><span>SPLIT</span></div>
+                        <div class="cell" data-cat="switches"><img src="assets/icons/switches.svg" alt=""><span>SWITCH</span></div>
+                        <div class="cell" data-cat="odf"><img src="assets/icons/odf.svg" alt=""><span>ODF</span></div>
+                        <div class="cell" data-cat="fusion"><img src="assets/icons/fusion.svg" alt=""><span>FUSION</span></div>
+                        <div class="cell" data-cat="luminaria"><img src="assets/icons/luminaria.svg" alt=""><span>LUMIN.</span></div>
+                        <div class="cell" data-cat="armario" title="Armario"><img src="assets/icons/armario.svg" alt=""><span>ARM.</span></div>
+                        <div class="cell" data-cat="olt"><img src="assets/icons/olt.svg" alt=""><span>OLT</span></div>
+                        <div class="cell" data-cat="cables"><img src="assets/icons/cables.svg" alt=""><span>CABLE</span></div>
+                        <div class="cell" data-cat="cliente" title="Cliente / Inmueble"><img src="assets/icons/cliente.svg" alt=""><span>CLIENTE</span></div>
                     </div>
 
                     <div class="section-gap"></div>
 
-                    <div class="cell guardar disabled" id="techGuardar" onclick="guardarObjetosDock()">
+                    <div class="cell guardar disabled" id="techGuardar" data-action="guardar-objetos">
                         <i class="fa-solid fa-floppy-disk"></i>
                         <span>GUARDAR</span>
                         <span class="badge-count" id="techBadge" style="display:none;">0</span>
@@ -1291,8 +1291,8 @@
                     </div>
                 </div>
                 <div class="tipos-modal-header-actions">
-                    <button type="button" class="tipos-win-btn" id="btn-maximize-shell" title="Maximizar / Restaurar" onclick="FTTHTipos.toggleShellMaximize()">&#9633;</button>
-                    <button type="button" class="tipos-win-btn tipos-win-btn-close" title="Cerrar panel" onclick="FTTHTipos.closeModal()">&times;</button>
+                    <button type="button" class="tipos-win-btn" id="btn-maximize-shell" title="Maximizar / Restaurar" data-action="tipos-maximizar-shell">&#9633;</button>
+                    <button type="button" class="tipos-win-btn tipos-win-btn-close" title="Cerrar panel" data-action="tipos-cerrar">&times;</button>
                 </div>
             </div>
 
@@ -1330,9 +1330,9 @@
                         <span class="page-info">P�gina <input type="number" class="page-input" value="1" min="1"> de 1</span>
                         <button type="button" class="page-btn" title="P�gina siguiente">&rsaquo;</button>
                         <button type="button" class="page-btn" title="�ltima p�gina">&raquo;</button>
-                        <button type="button" class="page-btn" title="Refrescar" onclick="FTTHTipos.refrescar()">&#10227;</button>
+                        <button type="button" class="page-btn" title="Refrescar" data-action="tipos-refrescar">&#10227;</button>
 
-                        <div class="create-object-card" onclick="FTTHTipos.showCreateForm()">
+                        <div class="create-object-card" data-action="tipos-crear">
                             <span>+</span> <span id="tipos-create-label">Nuevo objeto</span>
                         </div>
 
@@ -1361,8 +1361,8 @@
                             <span class="form-section-title" id="tipos-form-title">Crear Nuevo Tipo</span>
                         </div>
                         <div class="tipos-header-actions">
-                            <button type="button" class="tipos-win-btn" id="btn-maximize-tipos" title="Maximizar / Restaurar" onclick="FTTHTipos.toggleMaximize()">&#9633;</button>
-                            <button type="button" class="tipos-win-btn tipos-win-btn-close" title="Cancelar / Ocultar" onclick="FTTHTipos.hideForm()">&times;</button>
+                            <button type="button" class="tipos-win-btn" id="btn-maximize-tipos" title="Maximizar / Restaurar" data-action="tipos-maximizar">&#9633;</button>
+                            <button type="button" class="tipos-win-btn tipos-win-btn-close" title="Cancelar / Ocultar" data-action="tipos-ocultar-form">&times;</button>
                         </div>
                     </div>
 
@@ -1370,8 +1370,8 @@
 
                     <!-- Footer unificado tipo OLT con botones Cancelar y Guardar -->
                     <div class="tipos-form-footer">
-                        <button type="button" class="btn-tipo-cancel" onclick="FTTHTipos.hideForm()">CANCELAR / OCULTAR</button>
-                        <button type="button" class="btn-tipo-save" onclick="FTTHTipos.handleSave()">GUARDAR</button>
+                        <button type="button" class="btn-tipo-cancel" data-action="tipos-ocultar-form">CANCELAR / OCULTAR</button>
+                        <button type="button" class="btn-tipo-save" data-action="tipos-guardar">GUARDAR</button>
                     </div>
                 </div>
             </div>
@@ -1391,7 +1391,7 @@
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
                     <h3 style="margin:0;font-size:15px;">Dashboard de Infraestructura</h3>
                 </div>
-                <button type="button" class="ftth-modal-close" onclick="closeDashboardModal()">?</button>
+                <button type="button" class="ftth-modal-close" data-action="dashboard-cerrar">?</button>
             </div>
             <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px;">
                 <div style="background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:12px;text-align:center;"><div style="font-size:22px;font-weight:700;color:#141414;" id="stat-postes">0</div><div style="font-size:11.5px;color:#8f8f8f;">Postes</div></div>
@@ -1739,6 +1739,7 @@
 <script src="js/auth-client.js?v=202612060001"></script>
 <script src="js/pwa.js?v=202612110001"></script>
 <script src="js/app.js?v=202611230030"></script>
+<script src="js/ui-acciones.js?v=202612110001"></script>
 <script src="js/ftth-iconos.js?v=202611230030"></script>
 <script src="js/ftth-colores.js?v=202611230030"></script>
 <script src="js/ftth-plantillas.js?v=202611230030"></script>
@@ -1992,7 +1993,7 @@
             <span style="font-family:monospace;font-size:11px;color:#475569;">${e.color || '#0284c7'}</span>
           </td>
           <td style="text-align:right;">
-            <button type="button" onclick="eliminarEtiquetaModal(${e.id}, '${escapeHtml(e.nombre)}')" title="Eliminar etiqueta" style="background:transparent;border:none;color:#ef4444;cursor:pointer;padding:4px 8px;border-radius:4px;">
+            <button type="button" data-etiqueta-id="${e.id}" data-etiqueta-nombre="${escapeHtml(e.nombre)}" title="Eliminar etiqueta" style="background:transparent;border:none;color:#ef4444;cursor:pointer;padding:4px 8px;border-radius:4px;">
               <i class="fa-solid fa-trash-can"></i>
             </button>
           </td>

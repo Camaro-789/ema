@@ -326,12 +326,18 @@ Tareas:
 - [x] Armario: CSS/JS legacy de propiedades retirados (13.4 KB CSS + 44 KB JS) sin cambio visual.
 - [x] Personalización: CSS/JS legacy retirados (10.7 KB CSS + 742 líneas JS) sin cambio visual.
 - [x] Tipos de Objetos: `tipos-pro.css` retirado (37 KB), toast movido a `style.css` y archivo limpiado de una mezcla UTF-16.
-- [ ] Eliminar el resto de CSS/JS muerto y `onclick` del HTML.
+- [x] Eliminar `onclick` inline del HTML: delegación en `frontend/js/ui-acciones.js`.
+- [ ] Eliminar el resto de CSS/JS muerto.
 - [ ] Regla permanente: cero UI nueva con `innerHTML`.
 - [ ] Documentar la arquitectura final.
 
 **Aceptación:** una sola implementación por pantalla, sin fallback iframe, con
 comparación visual y pruebas aprobadas.
+
+**Avance 2026-12-11:** `onclick` inline eliminado del HTML y reemplazado por un
+único listener de delegación (`frontend/js/ui-acciones.js`), verificado con
+`verificar_host_sin_onclick.py` (`docs/depuracion/fase_f/`). Falta retirar el
+CSS/JS muerto restante y documentar la arquitectura final.
 
 ---
 
