@@ -2,7 +2,7 @@
 
 > **Fecha:** 2026-12-11
 > **Rama de trabajo:** `depuracion` (mergeada a `main`)
-> **Último commit:** `78d18f3 feat(catalogo): presets de cable, splitter y switch en la isla`
+> **Último commit de catálogo:** `a912c5c feat(catalogo): presets de cable, splitter y switch en la isla`
 > **Estado:** catálogo híbrido OLT/ODF/Cable/Splitter/Switch y bandejas ODF
 > cerrados y verificados. Siguiente bloque: Fase F (limpieza) o Fase E (escala).
 
