@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comparar imágenes Esri — FiberMap</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; font-family: Inter, system-ui, sans-serif; color: #0f172a; }
+    header {
+      height: 64px; display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; padding: 8px 16px; background: #09192d; color: white;
+    }
+    header h1 { font-size: 15px; margin: 0; }
+    header p { color: #cbd5e1; font-size: 11px; margin: 3px 0 0; }
+    .status { font-size: 11px; color: #bfdbfe; text-align: right; }
+    main { height: calc(100% - 64px); display: grid; grid-template-columns: 1fr 1fr; }
+    section { position: relative; min-width: 0; min-height: 0; }
+    section + section { border-left: 2px solid white; }
+    .label {
+      position: absolute; z-index: 700; top: 12px; left: 50%; transform: translateX(-50%);
+      background: rgba(9,25,45,.92); color: white; padding: 7px 10px;
+      font-size: 11px; font-weight: 700; white-space: nowrap;
+      border: 1px solid rgba(255,255,255,.25); pointer-events: none;
+    }
+    .meta {
+      position: absolute; z-index: 700; bottom: 28px; left: 10px; right: 10px;
+      padding: 7px 9px; color: #334155; background: rgba(255,255,255,.93);
+      border: 1px solid #cbd5e1; font-size: 10px; line-height: 1.4;
+      pointer-events: none;
+    }
+    .leaflet-container { height: 100%; width: 100%; background: #dbeafe; }
+    .leaflet-control-attribution { font-size: 9px !important; }
+    @media (max-width: 430px) {
+      header { height: 74px; }
+      main { height: calc(100% - 74px); grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+      section + section { border-left: 0; border-top: 2px solid white; }
+      .label { top: 8px; }
+      .meta { bottom: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Comparación de nitidez · Esri World Imagery</h1>
+      <p>Mismo sector. En Wayback encontramos imagen de 0,6 m/píxel hasta z18; más zoom amplía píxeles, no añade detalle.</p>
+    </div>
+    <div class="status" id="status">Cargando comparación…</div>
+  </header>
+  <main>
+    <section>
+      <div class="label">Actual · Esri World Imagery</div>
+      <div id="map-current" class="leaflet-container"></div>
+      <div class="meta">Fuente actual del mapa FiberMap · satélite Esri · ajuste de color del software.</div>
+    </section>
+    <section>
+      <div class="label">Archivo histórico · Esri Wayback</div>
+      <div id="map-wayback" class="leaflet-container"></div>
+      <div class="meta" id="wayback-meta">Los nombres muestran la publicación del mosaico, no necesariamente la fecha de captura local.</div>
+    </section>
+  </main>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const centro = [7.7660, -72.2250];
+    // Wayback tiene imágenes disponibles aquí a z18; z19 devolvía 404 en esta
+    // zona aunque el servidor reporte metadatos de alta resolución.
+    const zoomInicial = 18;
+    const atribucionActual = 'Imagery © Esri, Vantor, Earthstar Geographics and GIS User Community';
+    const urlActual = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+
+    const actual = L.map('map-current', {
+      zoomControl: true, preferCanvas: true, maxZoom: 21
+    }).setView(centro, zoomInicial);
+    const historico = L.map('map-wayback', {
+      zoomControl: false, preferCanvas: true, maxZoom: 21
+    }).setView(centro, zoomInicial);
+
+    L.tileLayer(urlActual, {
+      maxNativeZoom: 18, maxZoom: 21, tileSize: 256, attribution: atribucionActual
+    }).addTo(actual);
+
+    const versiones = {
+      '2026-11-18 · reciente': {
+        url: 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/3692/{z}/{y}/{x}',
+        metadata: 'Metadatos consultados a zoom 18 en esta ubicación: Vantor LG05 · 0,6 m/píxel · fuente fechada 2025.'
+      },
+      '2026-05-28': {
+        url: 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/10842/{z}/{y}/{x}',
+        metadata: 'Metadatos consultados a zoom 18: Vantor WV03 · 0,6 m/píxel · fuente fechada 2022.'
+      },
+      '2024-12-12': {
+        url: 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/16453/{z}/{y}/{x}',
+        metadata: 'Versión publicada 2024-12-12. La captura local puede ser anterior; comparar visualmente.'
+      }
+    };
+
+    const capasWayback = {};
+    for (const [nombre, version] of Object.entries(versiones)) {
+      capasWayback[nombre] = L.tileLayer(version.url, {
+        maxNativeZoom: 18, maxZoom: 21, tileSize: 256,
+        attribution: 'World Imagery Wayback © Esri, Vantor and contributors'
+      });
+    }
+    capasWayback['2026-11-18 · reciente'].addTo(historico);
+    L.control.layers(capasWayback, {}, { position: 'topright', collapsed: false })
+      .addTo(historico);
+    document.getElementById('wayback-meta').textContent =
+      versiones['2026-11-18 · reciente'].metadata;
+    document.getElementById('status').textContent = 'Comparando: 2026-11-18 · reciente';
+
+    historico.on('baselayerchange', (event) => {
+      const nombre = event.name;
+      const version = versiones[nombre];
+      if (!version) return;
+      document.getElementById('wayback-meta').textContent = version.metadata;
+      document.getElementById('status').textContent = `Comparando: ${nombre}`;
+    });
+
+    let sync = false;
+    const sincronizarCentro = (origen, destino) => {
+      origen.on('moveend zoomend', () => {
+        if (sync) return;
+        sync = true;
+        // Mantener el mismo centro, pero permitir zoom independiente para
+        // demostrar que el Wayback llega a z18 y Esri actual puede pasar a z19.
+        destino.panTo(origen.getCenter(), { animate: false });
+        sync = false;
+      });
+    };
+    sincronizarCentro(actual, historico);
+    sincronizarCentro(historico, actual);
+    window.__waybackCompare = { actual, historico };
+    L.control.scale({ imperial: false }).addTo(actual);
+    L.control.scale({ imperial: false }).addTo(historico);
+
+    setTimeout(() => {
+      actual.invalidateSize();
+      historico.invalidateSize();
+    }, 250);
+  </script>
+</body>
+</html>

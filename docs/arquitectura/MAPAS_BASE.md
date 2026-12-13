@@ -113,3 +113,18 @@ Capturas:
 
 Mantén el texto de atribución del proveedor (Esri/OSM) en el mapa. Es parte de
 las condiciones de uso y ya está configurado.
+
+## 8. Resultado Wayback en el sector probado
+
+Se preparó `frontend/wayback-compare.html` para comparar el Esri actual y
+Wayback en el mismo centro. Metadatos de Esri Wayback a nivel z18:
+
+- Release `2026-11-18`: Vantor LG05, fuente fechada `2025-11-01`, GSD `0.6 m`.
+- Release `2026-05-28`: Vantor WV03, fuente fechada `2022-11-11`, GSD `0.6 m`.
+- Esri Wayback devolvió tesela a z18 y 404 a z19 en el tile consultado. El límite
+  es disponibilidad/resolución de la imagen, no Leaflet.
+
+La versión `2026-05-28` puede verse con otro tono/contraste, pero no trae más
+resolución que la actual en este punto y su imagen es más antigua. Para la
+comparación visual, inicia el servidor local de vista previa y abre
+`http://127.0.0.1:8061/wayback-compare.html`.

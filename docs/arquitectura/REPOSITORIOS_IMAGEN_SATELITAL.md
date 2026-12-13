@@ -79,3 +79,35 @@ licencia permita mostrar la imagen en un producto y digitalizar datos propios.
 La vista previa Leaflet está en `frontend/leaflet-preview.html`. Usa Leaflet +
 Esri, tiene selector Satélite/Calles y datos de muestra; no toca el mapa de la
 aplicación. El mapa real continúa en MapLibre con Esri satélite al abrir.
+
+## Comparación Wayback (muestra local)
+
+Vista preparada: `frontend/wayback-compare.html` (servida localmente en
+`http://127.0.0.1:8061/wayback-compare.html` mientras corre el servidor de vista
+previa). Compara el mapa actual a la izquierda con fechas Wayback a la derecha,
+en el mismo centro. El selector permite elegir `2026-11-18`, `2026-05-28` y
+`2024-12-12`.
+
+Consulta de metadatos de Wayback a z18 en el punto probado:
+
+- Publicación Wayback `2026-11-18`: fuente Vantor LG05, fecha de fuente
+  `2025-11-01`, GSD `0.6 m/pixel`.
+- Publicación Wayback `2026-05-28`: fuente Vantor WV03, fecha de fuente
+  `2022-11-11`, GSD `0.6 m/pixel`.
+- La etiqueta `2026-05-28` es la publicación del mosaico, **no** el día de la
+  captura local. Su fuente de imagen es de 2022.
+- En las teselas probadas, estas versiones devolvieron imagen a z18 y 404 a z19.
+  Por eso el prototipo las limita a z18; se puede ampliar el zoom visualmente,
+  pero no habría detalle nativo adicional.
+
+La comparación muestra variación de color/fecha entre releases, pero no una
+mejora clara de resolución frente al Esri actual: ambos metadatos son de
+`0.6 m/pixel`. La captura `Google` del usuario aparenta tener más detalle (posible
+fuente de ~0.3 m/pixel o aerofoto). La versión `2026-05-28` es además más antigua.
+
+El servidor de vista previa es solo para local. Para abrirlo:
+
+```powershell
+cd frontend
+python -m http.server 8061 --bind 127.0.0.1
+```
