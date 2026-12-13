@@ -36,6 +36,12 @@ function initMap() {
         if (window.FTTHMapa && window.FTTHMapa.init) {
             window.FTTHMapa.init();
         }
+        // El mapa abre en satélite (lo que pidió el usuario) y recuerda la última vista.
+        try {
+            setBasemap(localStorage.getItem('fibermap-basemap') || 'satellite');
+        } catch (_) {
+            setBasemap('satellite');
+        }
     };
     map.on('load', initializeMapLayers);
     map.on('style.load', initializeMapLayers);
@@ -45,6 +51,7 @@ function initMap() {
 
 function setBasemap(type) {
     if (!map) return;
+    try { localStorage.setItem('fibermap-basemap', type); } catch (_) { /* sin storage */ }
     ['osm', 'satellite', 'terrain'].forEach(layer => {
         if (map.getLayer(`${layer}-tiles`)) {
             map.setLayoutProperty(`${layer}-tiles`, 'visibility',

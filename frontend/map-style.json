@@ -27,18 +27,19 @@
       "id": "osm-tiles",
       "type": "raster",
       "source": "osm",
+      "layout": { "visibility": "none" },
       "paint": { "raster-opacity": 1, "raster-fade-duration": 0 }
     },
     {
       "id": "satellite-tiles",
       "type": "raster",
       "source": "satellite",
-      "layout": { "visibility": "none" },
+      "layout": { "visibility": "visible" },
       "paint": {
         "raster-opacity": 1,
         "raster-fade-duration": 0,
-        "raster-saturation": 0.32,
-        "raster-contrast": 0.14,
+        "raster-saturation": 0.42,
+        "raster-contrast": 0.18,
         "raster-brightness-min": 0.04,
         "raster-brightness-max": 1
       }

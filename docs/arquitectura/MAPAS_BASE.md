@@ -76,7 +76,23 @@ En la capa `satellite-tiles` puedes probar:
 - `raster-brightness-max`: `0.95–1.0`.
 - `raster-hue-rotate`: grados, para corregir tono.
 
-## 6. Recomendación
+## 6. Vista previa con Leaflet (prototipo)
+
+Para comparar sin tocar el mapa actual:
+
+1. Arranca la app normalmente.
+2. Abre `http://127.0.0.1:8000/leaflet-preview.html`.
+
+Ese archivo (`frontend/leaflet-preview.html`) usa **Leaflet 1.9**, la misma imagen
+satelital de Esri, capas Calles/Satélite, zoom, escala y datos de ejemplo.
+El filtro CSS de saturación/contraste simula el look “vivo”.
+El mapa real sigue siendo MapLibre; la vista previa no reemplaza nada.
+
+Capturas:
+- Mapa actual: `docs/depuracion/permisos_faseC/08_mapa_default_satelite.png`
+- Vista previa Leaflet: `docs/depuracion/permisos_faseC/09_leaflet_preview.png`
+
+## 7. Recomendación
 
 - **Ahora:** quedarnos con Esri + ajuste de color (ya aplicado).
 - **Si más adelante** quieres imágenes más recientes: contratar MapTiler/Mapbox
