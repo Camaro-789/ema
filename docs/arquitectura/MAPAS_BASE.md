@@ -1,0 +1,90 @@
+# Mapas base: satélite vivo, Google y alternativas
+
+> **Fecha:** 2026-12-13
+> **Estado:** el mapa usa MapLibre GL y el satélite de **Esri World Imagery**,
+> ahora con ajuste de color para un look más vivo.
+
+## 1. Qué usa hoy el software
+
+`frontend/map-style.json`:
+
+- **Calles:** OpenStreetMap.
+- **Satélite:** Esri World Imagery (`server.arcgisonline.com`).
+- **Relieve:** Esri World Topo.
+- Se puede cambiar desde el botón de capas del mapa.
+
+El satélite lleva ajuste de color en MapLibre:
+
+```json
+"raster-saturation": 0.32,
+"raster-contrast": 0.14,
+"raster-brightness-min": 0.04
+```
+
+Eso da el aspecto más brillante/vivo, sin cambiar de proveedor ni usar claves.
+
+## 2. ¿Se puede usar Google Maps directamente?
+
+**No es recomendable ni legal** “tomar” los tiles de Google
+(`mt1.google.com/vt/...`) y meterlos en MapLibre/Leaflet. Va contra los términos
+de Google y pueden bloquearlo.
+
+Formas legales de usar Google:
+
+1. **Google Maps JavaScript API** (con clave y facturación). Es otro motor
+   (Leaflet/Google), no MapLibre; implicaría reescribir el mapa y aceptar costos.
+2. **Google Map Tiles API** (2D/3D) con clave, sesión y facturación. Se puede
+   consumir como raster, pero la integración con MapLibre no es oficial y el
+   costo/terminos son los de Google.
+
+Para tu caso (ISP local), **no vale la pena**: el satélite de Esri ya se ve muy
+parecido y no tiene costo por clave.
+
+## 3. Alternativas si quieres imágenes más nuevas o vivas
+
+| Proveedor | Costo | Cómo se usa |
+|---|---|---|
+| **Esri World Imagery** (actual) | Sin clave para este uso, con atribución | Ya está |
+| **MapTiler Satellite** | Plan gratis con límite / pago | Pegar URL con tu clave en `map-style.json` |
+| **Mapbox Satellite** | Pago (crédito gratis) | Pegar URL con token |
+| **Bing/Microsoft** | Clave + pago | Requiere integración |
+| **Google** | Clave + facturación | API oficial; otro motor o Map Tiles API |
+| **Sentinel-2 cloudless** | Gratis | Menos detalle urbano |
+
+## 4. Cómo cambiar de proveedor (cuando tengas clave)
+
+En `frontend/map-style.json`, cambia solo la URL del source `satellite`:
+
+```json
+"satellite": {
+  "type": "raster",
+  "tiles": ["https://TU_PROVEEDOR/{z}/{x}/{y}?key=TU_CLAVE"],
+  "tileSize": 256,
+  "maxzoom": 21
+}
+```
+
+No hace falta tocar el resto del software. Si el proveedor usa otro esquema de
+URL (`{z}/{y}/{x}` como Esri), respeta ese orden.
+
+## 5. Cómo ajustar el look sin cambiar de proveedor
+
+En la capa `satellite-tiles` puedes probar:
+
+- `raster-saturation`: `0` normal, `0.3–0.6` más vivo.
+- `raster-contrast`: `0.1–0.3` más definido.
+- `raster-brightness-max`: `0.95–1.0`.
+- `raster-hue-rotate`: grados, para corregir tono.
+
+## 6. Recomendación
+
+- **Ahora:** quedarnos con Esri + ajuste de color (ya aplicado).
+- **Si más adelante** quieres imágenes más recientes: contratar MapTiler/Mapbox
+  (planes gratis pequeños) y cambiar solo la URL.
+- **Google:** solo si aceptas clave, facturación y otro motor; no es necesario
+  para el resultado visual que buscas.
+
+## 7. Atribución
+
+Mantén el texto de atribución del proveedor (Esri/OSM) en el mapa. Es parte de
+las condiciones de uso y ya está configurado.

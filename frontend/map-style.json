@@ -34,7 +34,14 @@
       "type": "raster",
       "source": "satellite",
       "layout": { "visibility": "none" },
-      "paint": { "raster-opacity": 1, "raster-fade-duration": 0 }
+      "paint": {
+        "raster-opacity": 1,
+        "raster-fade-duration": 0,
+        "raster-saturation": 0.32,
+        "raster-contrast": 0.14,
+        "raster-brightness-min": 0.04,
+        "raster-brightness-max": 1
+      }
     },
     {
       "id": "terrain-tiles",
