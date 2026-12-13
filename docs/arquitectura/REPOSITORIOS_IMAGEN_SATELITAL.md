@@ -28,11 +28,36 @@ licencia permita mostrar la imagen en un producto y digitalizar datos propios.
 | [`yuiseki/planetarble`](https://github.com/yuiseki/planetarble) | Fondo global abierto basado en Landsat/Sentinel, con overlays por área. | Datos globales de decenas de metros, no detalle de barrio. | No es alternativa visual al Google de la captura. |
 | [`Leaflet.GridLayer.GoogleMutant`](https://gitlab.com/IvanSanchez/Leaflet.GridLayer.GoogleMutant) | Plugin que muestra Google Maps JS API dentro de Leaflet. | Podría permitir una **comparación visual** con API key/billing; no se ha integrado. | No elude términos. Google restringe trazar/digitalizar elementos basados en sus imágenes; no lo usaría en producción para dibujar FTTH sin autorización explícita. |
 
+## Fuentes locales de Venezuela/Táchira encontradas
+
+- **[Geoportal del estado Táchira](http://geoportal.tachira.gob.ve/)**: portal
+  oficial con vialidad, centros poblados, hidrografía y capas/obras. No confirma
+  públicamente que haya ortofoto urbana de alta resolución ni ofrece una licencia
+  clara para usar sus capas en un producto. El portal no respondió en la prueba
+  automatizada; hay que consultarlo manualmente.
+- **[IGVSB – ortofotos 1:25.000 (WMS)](http://data.amerigeoss.org/dataset/servicio-wms-venezuela-instituto-geografico-de-venezuela-simon-bolivar-servicio-de-mosai-25-000)**:
+  el catálogo de AmeriGEOSS anuncia un servicio WMS de mosaicos de ortofotos del
+  Instituto Geográfico de Venezuela Simón Bolívar. La ficha no declara licencia
+  abierta y el endpoint GetCapabilities no respondió durante la consulta. Es el
+  candidato oficial local más interesante: confirmar cobertura Táchira, GSD y
+  autorización de uso antes de integrarlo.
+- **OpenAerialMap / STAC**: la consulta bbox para el barrio de la captura
+  (`-72.23,7.76,-72.22,7.77`) devolvió un DEM Copernicus de 30 m, no una ortofoto
+  de ese barrio. El catálogo contiene imágenes en otras zonas de Venezuela,
+  pero eso no significa que cubra San Cristóbal.
+- **Vantor Open Data / Venezuela**: se encontraron escenas de ~34–49 cm/pixel
+  para algunas zonas y eventos de Venezuela. No se debe asumir que cubren Táchira:
+  revisar el polígono/metadata de cada escena. Algunas colecciones de evento son
+  CC-BY-NC y no se pueden usar en el software comercial; verificar licencia de
+  cada item.
+
 ## Fuentes
 
 - [FAQ oficial de Leaflet: proveedores de tiles](https://github.com/Leaflet/Leaflet/blob/main/FAQ.md): Leaflet es agnóstico respecto al proveedor y exige respetar sus términos.
 - [Google Map Tiles API policies](https://developers.google.com/maps/documentation/tile/policies): clave, sesión, atribución, restricciones de almacenamiento y contenido derivado; las condiciones prohíben trazar/digitalizar elementos de la imagen.
 - [OpenAerialMap](https://imagery.hotosm.org/browse): catálogo y buscador.
+- [Geoportal Táchira](http://geoportal.tachira.gob.ve/).
+- [Ficha AmeriGEOSS del WMS IGVSB 1:25.000](http://data.amerigeoss.org/dataset/servicio-wms-venezuela-instituto-geografico-de-venezuela-simon-bolivar-servicio-de-mosai-25-000).
 - Consulta STAC usada para probar cobertura del área:  
   `https://api.imagery.hotosm.org/stac/search?bbox=-72.23,7.76,-72.22,7.77&limit=20`
 - [Esri World Imagery Wayback](https://livingatlas.arcgis.com/wayback/): revisar fechas y metadatos de la imagen en el área.
