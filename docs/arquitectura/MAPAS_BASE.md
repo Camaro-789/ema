@@ -25,11 +25,17 @@ Eso da el aspecto más brillante/vivo, sin cambiar de proveedor ni usar claves.
 
 ## 2. ¿Se puede usar Google Maps directamente?
 
-**No es recomendable ni legal** “tomar” los tiles de Google
-(`mt1.google.com/vt/...`) y meterlos en MapLibre/Leaflet. Va contra los términos
-de Google y pueden bloquearlo.
+No se deben copiar los tiles no documentados de Google
+(`mt1.google.com/vt/...`) en MapLibre/Leaflet: no es el acceso oficial y puede
+incumplir sus términos.
 
-Formas legales de usar Google:
+Leaflet documenta el plugin GoogleMutant, que carga Google Maps mediante la API
+oficial. Eso permite una prueba visual con clave, sesión y facturación, sujeto a
+los términos de Google. Pero Google restringe trazar o digitalizar elementos
+basándose en sus imágenes. Como este sistema dibuja la red FTTH sobre el mapa,
+no lo usaría en producción sin autorización explícita para ese uso.
+
+Opciones oficiales:
 
 1. **Google Maps JavaScript API** (con clave y facturación). Es otro motor
    (Leaflet/Google), no MapLibre; implicaría reescribir el mapa y aceptar costos.
@@ -37,8 +43,11 @@ Formas legales de usar Google:
    consumir como raster, pero la integración con MapLibre no es oficial y el
    costo/terminos son los de Google.
 
-Para tu caso (ISP local), **no vale la pena**: el satélite de Esri ya se ve muy
-parecido y no tiene costo por clave.
+La nitidez depende de la cobertura/resolución local, no de Leaflet. Nuestro
+satélite actual es Esri; se puede revisar Esri Wayback para encontrar si una
+versión previa está más clara. El análisis de proveedores/repositorios y la
+consulta de cobertura OAM están en
+[`REPOSITORIOS_IMAGEN_SATELITAL.md`](./REPOSITORIOS_IMAGEN_SATELITAL.md).
 
 ## 3. Alternativas si quieres imágenes más nuevas o vivas
 
