@@ -69,6 +69,23 @@ def test_pulso_azul_doble_en_trazado_de_cables():
     assert "_detenerPulsosTrazado()" in desactivar
 
 
+def test_pulso_azul_en_ruta_de_fibra_desde_propiedades():
+    mapa = _texto("frontend/js/mapa/ftth-mapa.js")
+    resaltar = mapa.split("async function resaltarElemento", 1)[1].split("const DEFAULT_DEFS", 1)[0]
+    assert "_lanzarPulsoEnCoordenada(`ruta:${numId}`, coord, 1500)" in resaltar
+    # Ya no se usa el marcador DOM con clases CSS inexistentes (.radar-wave).
+    assert "_dispararRadarEnPunto" not in mapa
+    assert "ftth-radar-beacon" not in mapa
+    assert "radar-wave" not in mapa
+    # Compensa el panel lateral real (PanelShell React) y el legacy.
+    assert "function _anchoPanelDerechoMapa" in mapa
+    assert '[data-shell="panel"]' in mapa
+    assert "panelAbierto" not in resaltar
+    fiber = _texto("ui/src/islands/FiberInspectorIsland.tsx")
+    assert "data-route-node-id={node.id}" in fiber
+    assert "resaltarElemento(nodeId)" in fiber
+
+
 def test_dialogo_otdr_armario_por_encima_del_modal_nativo():
     for rel in ("frontend/css/pop-diagrama.css", "frontend/css/pop-papel-dinamico.css"):
         css = _texto(rel)

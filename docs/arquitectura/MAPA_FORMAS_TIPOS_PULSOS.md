@@ -68,6 +68,13 @@
   - `desactivarModoColocacion()` / cancelar / finalizar llaman a
     `_detenerPulsosTrazado()` y ocultan la capa.
   - Independiente del pulso rojo del OTDR.
+- **Ruta de fibra en Propiedades:** el clic en un poste del timeline
+  (`FiberInspectorIsland`, `[data-route-node-id]`) llama a
+  `FTTHMapa.resaltarElemento(id)`, que centra el mapa compensando el ancho real
+  del `PanelShell` lateral derecho (`_anchoPanelDerechoMapa`) y lanza
+  `_lanzarPulsoEnCoordenada("ruta:<id>", coord, 1500)` sobre el motor azul.
+  Se retiró el marcador DOM legado `.ftth-radar-beacon` cuyas clases
+  `.radar-wave`/`.radar-core` no tenían CSS (por eso no se veía el pulso).
 
 ## 4. OTDR del armario sobre el papel dinámico
 

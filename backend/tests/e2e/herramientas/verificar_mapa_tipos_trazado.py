@@ -267,6 +267,117 @@ def main() -> int:
                 fallos.append(f"El pulso azul no se limpió al salir del trazado: {limpio}")
             notas.append(f"Pulso azul doble en poste al trazar cable OK (máx. {max_n} ondas simultáneas)")
 
+        # 3b. Clic en un poste de la "Ruta de fibra" (Propiedades de Fibra):
+        #     debe centrar el mapa sin quedar tapado por el panel y pulsar azul.
+        cable_ruta_id = None
+        try:
+            cable_ruta_id = pagina.evaluate(
+                """async () => {
+                  const ts = await (await fetch('/api/tipos/cables?proyecto_id=1')).json();
+                  const f1 = window.FTTHMapa.obtenerFeature(1);
+                  const f2 = window.FTTHMapa.obtenerFeature(2);
+                  const coords = [f1.geometry.coordinates, f2.geometry.coordinates];
+                  const r = await fetch('/api/elementos/', {
+                    method: 'POST', headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                      proyecto_id: 1, tipo_id: ts[0].id, categoria: 'cables',
+                      coords_json: coords,
+                      propiedades_instancia: {
+                        nombre: 'CABLE RUTA PULSO E2E',
+                        postes_intermedios: [1, 2],
+                        trazado_ruta: [{poste: 1}, {poste: 2}],
+                        extremo_A_id: 1, extremo_B_id: 2,
+                      },
+                    }),
+                  });
+                  const d = await r.json();
+                  return (d.properties && d.properties.id) || null;
+                }"""
+            )
+            if not cable_ruta_id:
+                fallos.append("No se pudo crear el cable temporal para la ruta de fibra")
+            else:
+                pagina.evaluate("async () => { await window.FTTHMapa.cargarTodosElementos(); }")
+                pagina.wait_for_timeout(700)
+                pagina.evaluate(
+                    "(id) => window.ShadcnIslands.openFiberInspector(id)", cable_ruta_id
+                )
+                pagina.wait_for_selector('[data-shell="panel"]', timeout=8000)
+                pagina.wait_for_selector('[data-route-node-id]', timeout=10000)
+                pagina.wait_for_timeout(400)
+                nodos = pagina.evaluate(
+                    """() => [...document.querySelectorAll('[data-route-node-id]')].map(n => ({
+                      id: Number(n.dataset.routeNodeId), texto: (n.innerText || '').slice(0, 80),
+                    }))"""
+                )
+                if not any(n.get("id") == 1 for n in nodos):
+                    fallos.append(f"La ruta de fibra no listó el poste 1: {nodos}")
+                else:
+                    pagina.locator('[data-route-node-id="1"]').click()
+                    pagina.wait_for_timeout(80)
+                    muestras_ruta = pagina.evaluate(
+                        """async () => {
+                          const m = window.map; const out = [];
+                          for (let i = 0; i < 6; i++) {
+                            const src = m.getSource('ftth-trazado-pulso-source');
+                            const feats = (src && src._data && src._data.features) || [];
+                            out.push({
+                              n: feats.length,
+                              latidos: feats.map(f => f.properties.latido),
+                              radios: feats.map(f => f.properties.radio),
+                            });
+                            await new Promise(r => setTimeout(r, 140));
+                          }
+                          return out;
+                        }"""
+                    )
+                    max_n_ruta = max((m.get("n") or 0) for m in muestras_ruta or [])
+                    latidos_ruta = {
+                        l for m in muestras_ruta or [] for l in (m.get("latidos") or [])
+                    }
+                    if max_n_ruta < 2 or latidos_ruta != {0, 1}:
+                        fallos.append(
+                            f"El clic en poste de la ruta no mostró pulso azul doble: {muestras_ruta}"
+                        )
+                    pagina.wait_for_timeout(850)  # termina el easeTo de centrado
+                    geo = pagina.evaluate(
+                        """() => {
+                          const panel = document.querySelector('[data-shell="panel"]');
+                          const canvas = window.map.getCanvas().getBoundingClientRect();
+                          const f = window.FTTHMapa.obtenerFeature(1);
+                          const p = window.map.project(f.geometry.coordinates);
+                          const r = panel ? panel.getBoundingClientRect() : null;
+                          return {
+                            x: canvas.left + p.x, y: canvas.top + p.y,
+                            panelLeft: r ? r.left : null,
+                            canvasLeft: canvas.left, canvasRight: canvas.right,
+                          };
+                        }"""
+                    )
+                    if geo.get("panelLeft") is not None and geo["x"] > geo["panelLeft"] - 10:
+                        fallos.append(f"El poste quedó tapado por el panel derecho tras centrar: {geo}")
+                    if not (geo.get("canvasLeft", 0) <= geo["x"] <= geo.get("canvasRight", 0)):
+                        fallos.append(f"El poste quedó fuera del área visible del mapa: {geo}")
+                    notas.append(
+                        f"Ruta de fibra: clic en poste {nodos[0]} → pulso azul doble y centrado visible OK"
+                    )
+                pagina.evaluate("() => window.ShadcnIslands.closeFiberInspector()")
+                pagina.wait_for_timeout(250)
+        except Exception as exc:
+            fallos.append(f"Ruta de fibra (pulso/centrado): {exc}")
+        finally:
+            try:
+                pagina.evaluate("() => window.ShadcnIslands?.closeFiberInspector?.()")
+            except Exception:
+                pass
+            if cable_ruta_id:
+                try:
+                    pagina.evaluate(
+                        "(id) => fetch('/api/elementos/' + id, {method:'DELETE'})", cable_ruta_id
+                    )
+                except Exception:
+                    pass
+
         # 4. OTDR del armario: el diálogo debe verse ENCIMA del papel dinámico.
         cable_id = None
         try:

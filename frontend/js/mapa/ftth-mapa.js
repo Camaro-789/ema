@@ -199,13 +199,35 @@ const FTTHMapa = (() => {
   }
 
   /**
+   * Lanza el pulso azul doble (dos ondas) en una coordenada [lon, lat].
+   * `clave` identifica el pulso (id del elemento o "ruta:<id>") para que un
+   * segundo clic sobre el mismo objeto reinicie su latido sin duplicarlo.
+   */
+  function _lanzarPulsoEnCoordenada(clave, coord, duracion = 1150) {
+    const map = getMap();
+    if (!map || !Array.isArray(coord) || coord.length < 2) return;
+    const lon = Number(coord[0]);
+    const lat = Number(coord[1]);
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
+    _asegurarCapaPulsoTrazado(map);
+    _pulsosTrazado.set(String(clave), {
+      coord: [lon, lat],
+      inicio: (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(),
+      duracion,
+    });
+    _buclePulsosTrazado(map);
+  }
+
+  /**
    * Confirmación visual al seleccionar un poste/nodo durante el trazado de cable:
    * pulso azul doble (dos ondas) en la posición exacta del elemento.
+   * Acepta coordenadas explícitas para flujos que cargan la feature desde la API
+   * (p. ej. clic en un poste de la ruta en Propiedades de Fibra).
    */
-  function _pulsarElemento(id) {
+  function _pulsarElemento(id, coordOverride = null) {
     const map = getMap();
     if (!map || id == null) return;
-    const coord = _coordsElementoEnMapa(id);
+    const coord = coordOverride || _coordsElementoEnMapa(id);
     if (!coord) return;
     try {
       map.setFeatureState({ source: 'ftth-elementos', id }, { pulsado: true });
@@ -215,13 +237,7 @@ const FTTHMapa = (() => {
         } catch (e) { /* el objeto pudo desaparecer: se ignora */ }
       }, 260);
     } catch (e) { /* fuente aún no creada */ }
-    _asegurarCapaPulsoTrazado(map);
-    _pulsosTrazado.set(String(id), {
-      coord,
-      inicio: (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(),
-      duracion: 1150,
-    });
-    _buclePulsosTrazado(map);
+    _lanzarPulsoEnCoordenada(String(id), coord, 1250);
   }
 
   // ── Tooltip de hover sobre elementos del mapa ─────────────────────────────
@@ -264,41 +280,30 @@ const FTTHMapa = (() => {
     el.classList.remove('visible');
   }
 
-  let _activeRadarMarker = null;
-  let _radarTimer = null;
-
-  function _dispararRadarEnPunto(map, coords) {
-    if (_activeRadarMarker) {
-      try { _activeRadarMarker.remove(); } catch (e) {}
-      _activeRadarMarker = null;
+  /**
+   * Ancho del panel lateral derecho visible que el mapa debe compensar al
+   * centrar un elemento. Soporta el PanelShell React actual (`data-shell="panel"`)
+   * y el inspector legacy (`.inspector-root.active .inspector`).
+   */
+  function _anchoPanelDerechoMapa() {
+    const panel = document.querySelector('[data-shell="panel"]')
+      || document.querySelector('.inspector-root.active .inspector');
+    if (!panel || !panel.getBoundingClientRect) return 0;
+    try {
+      const rect = panel.getBoundingClientRect();
+      const w = Number(rect.width) || 0;
+      if (w <= 0 || rect.right < window.innerWidth - 40) return 0;
+      return Math.min(Math.round(w) + 16, Math.round(window.innerWidth * 0.55));
+    } catch (_) {
+      return 0;
     }
-    clearTimeout(_radarTimer);
-
-    const el = document.createElement('div');
-    el.className = 'ftth-radar-beacon';
-    el.innerHTML = `
-      <div class="radar-core"></div>
-      <div class="radar-wave"></div>
-      <div class="radar-wave"></div>
-      <div class="radar-wave"></div>
-    `;
-
-    _activeRadarMarker = new maplibregl.Marker({ element: el, anchor: 'center' })
-      .setLngLat(coords)
-      .addTo(map);
-
-    _radarTimer = setTimeout(() => {
-      if (_activeRadarMarker) {
-        try { _activeRadarMarker.remove(); } catch (e) {}
-        _activeRadarMarker = null;
-      }
-    }, 3800);
   }
 
   // ── Resaltar un elemento desde el inspector (clic en lista de postes) ──────
   /**
    * Centra el mapa suavemente en el elemento con ese ID (compensando el ancho
-   * del panel lateral derecho para que no quede tapado) y dispara una sonda radar.
+   * del panel lateral derecho para que no quede tapado) y dispara el pulso azul
+   * doble del motor de pulsos (el mismo que usa el trazado de cables).
    *
    * @param {number|string} id  ID del elemento a resaltar
    */
@@ -335,19 +340,20 @@ const FTTHMapa = (() => {
     }
 
     if (!center || center.length < 2) return;
+    const coord = [Number(center[0]), Number(center[1])];
+    if (!Number.isFinite(coord[0]) || !Number.isFinite(coord[1])) return;
 
-    // 4. Centrar suavemente en el mapa compensando el panel lateral derecho
-    const panelAbierto = Boolean(document.querySelector('.inspector-root.active'));
-    const padRight = panelAbierto ? Math.min(window.innerWidth * 0.45, 450) : 0;
+    // 4. Centrar suavemente en el mapa compensando el panel lateral derecho real
+    const padRight = _anchoPanelDerechoMapa();
     map.easeTo({
-      center: [center[0], center[1]],
+      center: coord,
       duration: 650,
       padding: { top: 40, bottom: 40, left: 40, right: padRight },
       essential: true,
     });
 
-    // 5. Emitir ondas concéntricas de sonda/radar sobre el punto del poste
-    _dispararRadarEnPunto(map, [center[0], center[1]]);
+    // 5. Pulso azul doble (dos ondas) colocado en el punto exacto del poste/nodo
+    _lanzarPulsoEnCoordenada(`ruta:${numId}`, coord, 1500);
   }
 
   const DEFAULT_DEFS = {

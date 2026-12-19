@@ -770,6 +770,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
                   return (
                     <div
                       key={node.id}
+                      data-route-node-id={node.id}
                       onClick={() => handleNodeClick(node.id)}
                       className="relative group cursor-pointer"
                     >
