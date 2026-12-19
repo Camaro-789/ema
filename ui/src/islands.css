@@ -222,6 +222,7 @@
 .shadcn-island .window-shell-header button:hover {
   background-color: rgba(255, 255, 255, 0.22) !important;
 }
-.shadcn-island .window-shell-header button[title="Cerrar ventana"]:hover {
+.shadcn-island .window-shell-header button[title="Cerrar ventana"]:hover,
+.shadcn-island .window-shell-header button[data-shell-close]:hover {
   background-color: #dc2626 !important;
 }

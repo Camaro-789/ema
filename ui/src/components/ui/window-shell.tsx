@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
+import { ShellHeader } from "@/components/ui/shell-header"
 import {
   GripHorizontal,
   Minus,
@@ -184,66 +185,57 @@ export const WindowShell: React.FC<WindowShellProps> = ({
         style={windowStyle}
         className="z-[250001] pointer-events-auto bg-white border border-[#cbd5e1] shadow-2xl flex flex-col overflow-hidden text-[#141414]"
       >
-        {/* Cabecera Estándar Navy OZMap */}
-        <header
+        {/* Cabecera Estándar Navy OZMap (misma cabecera que PanelShell / ModalShell) */}
+        <ShellHeader
+          className="px-4 cursor-move border-[#1e293b]"
+          icon={icon || <GripHorizontal className="w-4 h-4 text-[#38bdf8] shrink-0" />}
+          iconVariant="plain"
+          title={title}
+          titleClassName="text-xs font-bold uppercase tracking-wide truncate text-white m-0"
+          statusBadge={
+            statusBadge ? (
+              <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0">
+                {statusBadge}
+              </span>
+            ) : null
+          }
+          subtitle={subtitle}
+          headerActions={headerActions}
           onPointerDown={onHeaderPointerDown}
           onDoubleClick={() => setMaximized((m) => !m)}
-          className="window-shell-header bg-[#09192d] text-white px-4 py-2.5 flex items-center justify-between gap-3 cursor-move select-none shrink-0 border-b border-[#1e293b]"
-        >
-          <div className="flex items-center gap-2.5 min-w-0">
-            {icon || <GripHorizontal className="w-4 h-4 text-[#38bdf8] shrink-0" />}
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="text-xs font-bold uppercase tracking-wide truncate text-white m-0">
-                  {title}
-                </h2>
-                {statusBadge && (
-                  <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0">
-                    {statusBadge}
-                  </span>
+          controls={
+            <>
+              <button
+                type="button"
+                onClick={() => setMinimized(true)}
+                className="w-7 h-7 flex items-center justify-center bg-white/10 text-white/85 hover:bg-white/20 hover:text-white transition-colors"
+                title="Minimizar ventana"
+              >
+                <Minus className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMaximized((m) => !m)}
+                className="w-7 h-7 flex items-center justify-center bg-white/10 text-white/85 hover:bg-white/20 hover:text-white transition-colors"
+                title={maximized ? "Restaurar tamaño" : "Maximizar ventana"}
+              >
+                {maximized ? (
+                  <Minimize2 className="w-3.5 h-3.5" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5" />
                 )}
-              </div>
-              {subtitle && (
-                <div className="text-[10.5px] text-slate-300 font-mono truncate mt-0.5">
-                  {subtitle}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Controles de Ventana Estándar: Minimizar, Maximizar/Restaurar, Cerrar */}
-          <div className="flex items-center gap-1 shrink-0">
-            {headerActions}
-            <button
-              type="button"
-              onClick={() => setMinimized(true)}
-              className="w-7 h-7 flex items-center justify-center bg-white/10 text-white/85 hover:bg-white/20 hover:text-white transition-colors"
-              title="Minimizar ventana"
-            >
-              <Minus className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setMaximized((m) => !m)}
-              className="w-7 h-7 flex items-center justify-center bg-white/10 text-white/85 hover:bg-white/20 hover:text-white transition-colors"
-              title={maximized ? "Restaurar tamaño" : "Maximizar ventana"}
-            >
-              {maximized ? (
-                <Minimize2 className="w-3.5 h-3.5" />
-              ) : (
-                <Maximize2 className="w-3.5 h-3.5" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-7 h-7 flex items-center justify-center bg-white/10 text-white/85 hover:bg-red-600 hover:text-white transition-colors"
-              title="Cerrar ventana (Esc)"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </header>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-7 h-7 flex items-center justify-center bg-white/10 text-white/85 hover:bg-red-600 hover:text-white transition-colors"
+                title="Cerrar ventana (Esc)"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </>
+          }
+        />
 
         {/* Barra de notificación opcional */}
         {feedback && (

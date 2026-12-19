@@ -3,6 +3,16 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Textarea } from "@/components/ui/textarea"
+import { PanelShell } from "@/components/ui/panel-shell"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Cable,
@@ -70,6 +80,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
   const [implantado, setImplantado] = useState(false)
   const [observaciones, setObservaciones] = useState("")
   const [etiquetas, setEtiquetas] = useState<string[]>([])
+  const [tagPickerValue, setTagPickerValue] = useState("")
 
   // --- Catalogs ---
   const [tiposList, setTiposList] = useState<Array<{ id: number; nombre: string }>>([])
@@ -375,59 +386,60 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
   if (!open || !cableId) return null
 
   return (
-    <div
-      className="fixed top-0 right-0 bottom-0 z-[550000] w-[420px] sm:w-[460px] bg-white border-l border-slate-300 shadow-2xl flex flex-col pointer-events-auto select-none"
-      style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif" }}
-    >
-      {/* Header Navy OZMap */}
-      <div className="bg-[#09192d] text-white p-3.5 flex items-center justify-between border-b border-slate-800 flex-shrink-0">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="flex items-center justify-center w-8 h-8 rounded-none bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 flex-shrink-0">
-            <Cable className="w-4 h-4" />
-          </span>
-          <div className="flex flex-col min-w-0">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400">
-              Propiedades de Fibra
-            </span>
-            <span className="text-sm font-bold text-white truncate">
-              {loading ? "Cargando..." : nombre || `Cable #${cableId}`}
-            </span>
-          </div>
+    <PanelShell
+      open={open}
+      onClose={onClose}
+      eyebrow="Propiedades de Fibra"
+      title={loading ? "Cargando..." : nombre || `Cable #${cableId}`}
+      icon={<Cable className="w-4 h-4" />}
+      zIndexClassName="z-[550000]"
+      closeTitle="Cerrar inspector"
+      subHeader={
+        <div className="px-3 pt-2.5 bg-slate-100 border-b border-slate-200">
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "info" | "ruta")}>
+            <TabsList className="grid grid-cols-2 w-full h-8 bg-slate-200/80 p-0.5 rounded-none">
+              <TabsTrigger
+                value="info"
+                className="text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+              >
+                <FileText className="w-3.5 h-3.5" /> Información
+              </TabsTrigger>
+              <TabsTrigger
+                value="ruta"
+                className="text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
+              >
+                <Route className="w-3.5 h-3.5" /> Ruta de fibra
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         </div>
-
-        <button
-          type="button"
-          onClick={onClose}
-          className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded-none transition-colors"
-          title="Cerrar inspector"
-        >
-          <X className="w-4 h-4" />
-        </button>
-      </div>
-
-      {/* Tabs Segmented */}
-      <div className="px-3 pt-2.5 bg-slate-100 border-b border-slate-200 flex-shrink-0">
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "info" | "ruta")}>
-          <TabsList className="grid grid-cols-2 w-full h-8 bg-slate-200/80 p-0.5 rounded-none">
-            <TabsTrigger
-              value="info"
-              className="text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
-            >
-              <FileText className="w-3.5 h-3.5" /> Información
-            </TabsTrigger>
-            <TabsTrigger
-              value="ruta"
-              className="text-xs font-semibold data-[state=active]:bg-white data-[state=active]:text-slate-900 data-[state=active]:shadow-sm flex items-center gap-1.5"
-            >
-              <Route className="w-3.5 h-3.5" /> Ruta de fibra
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
-
-      {/* Body Scrollable */}
-      <div className="flex-1 overflow-y-auto p-4 text-xs">
-        {activeTab === "info" && (
+      }
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={onClose}
+            disabled={saving}
+            className="text-xs"
+          >
+            Cancelar
+          </Button>
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            onClick={handleSave}
+            disabled={saving || loading}
+            className="text-xs bg-[#0085c8] hover:bg-[#006fa8]"
+          >
+            {saving ? "Guardando..." : "Guardar Cambios"}
+          </Button>
+        </>
+      }
+    >
+      {activeTab === "info" && (
           <div className="flex flex-col gap-4">
             {/* 1. Identificación */}
             <div className="flex flex-col gap-2.5">
@@ -460,32 +472,37 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="flex flex-col gap-1">
                   <Label className="text-[11px] font-semibold text-slate-700">Tipo de cable:</Label>
-                  <select
-                    value={tipoId ? String(tipoId) : ""}
-                    onChange={(e) => setTipoId(e.target.value ? Number(e.target.value) : null)}
-                    className="h-8 text-xs border border-slate-300 rounded-none px-2 bg-white text-slate-900"
+                  <Select
+                    value={tipoId ? String(tipoId) : "none"}
+                    onValueChange={(value) => setTipoId(value === "none" ? null : Number(value))}
                   >
-                    <option value="">Seleccionar tipo...</option>
-                    {tiposList.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.nombre}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue placeholder="Seleccionar tipo..." />
+                    </SelectTrigger>
+                    <SelectContent className="z-[560000]">
+                      <SelectItem value="none">Seleccionar tipo...</SelectItem>
+                      {tiposList.map((t) => (
+                        <SelectItem key={t.id} value={String(t.id)}>
+                          {t.nombre}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
 
                 <div className="flex flex-col gap-1">
                   <Label className="text-[11px] font-semibold text-slate-700">Nivel:</Label>
-                  <select
-                    value={nivel}
-                    onChange={(e) => setNivel(e.target.value)}
-                    className="h-8 text-xs border border-slate-300 rounded-none px-2 bg-white text-slate-900"
-                  >
-                    <option value="Distribución">Distribución</option>
-                    <option value="Alimentación">Alimentación</option>
-                    <option value="Acceso (Drop)">Acceso (Drop)</option>
-                    <option value="Terciario">Terciario</option>
-                  </select>
+                  <Select value={nivel} onValueChange={setNivel}>
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue placeholder="Nivel" />
+                    </SelectTrigger>
+                    <SelectContent className="z-[560000]">
+                      <SelectItem value="Distribución">Distribución</SelectItem>
+                      <SelectItem value="Alimentación">Alimentación</SelectItem>
+                      <SelectItem value="Acceso (Drop)">Acceso (Drop)</SelectItem>
+                      <SelectItem value="Terciario">Terciario</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
 
@@ -515,23 +532,28 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
                 </div>
 
                 <div className="flex gap-1.5 mt-0.5">
-                  <select
-                    onChange={(e) => {
-                      const val = e.target.value
+                  <Select
+                    value={tagPickerValue}
+                    onValueChange={(val) => {
                       if (val && !etiquetas.includes(val)) {
                         setEtiquetas([...etiquetas, val])
                       }
-                      e.target.value = ""
+                      setTagPickerValue("")
                     }}
-                    className="h-7 text-xs border border-slate-300 rounded-none px-2 bg-white flex-1"
                   >
-                    <option value="">+ Seleccionar etiqueta existente...</option>
-                    {etiquetasCatalogo.map((catTag) => (
-                      <option key={catTag.id} value={catTag.nombre}>
-                        {catTag.nombre}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger className="h-7 text-xs flex-1">
+                      <SelectValue placeholder="+ Seleccionar etiqueta existente..." />
+                    </SelectTrigger>
+                    <SelectContent className="z-[560000]">
+                      {etiquetasCatalogo
+                        .filter((catTag) => !etiquetas.includes(catTag.nombre))
+                        .map((catTag) => (
+                          <SelectItem key={catTag.id} value={catTag.nombre}>
+                            {catTag.nombre}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
                   <Button
                     type="button"
                     variant="outline"
@@ -590,14 +612,18 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
 
                 <div className="flex flex-col gap-1">
                   <Label className="text-[11px] font-semibold text-slate-700">Estilo:</Label>
-                  <select
+                  <Select
                     value={estiloLinea}
-                    onChange={(e) => setEstiloLinea(e.target.value as "solido" | "rayado")}
-                    className="h-8 text-xs border border-slate-300 rounded-none px-2 bg-white text-slate-900"
+                    onValueChange={(value) => setEstiloLinea(value as "solido" | "rayado")}
                   >
-                    <option value="solido">Línea sólida</option>
-                    <option value="rayado">Línea rayada (Troncal)</option>
-                  </select>
+                    <SelectTrigger className="h-8 text-xs">
+                      <SelectValue placeholder="Estilo de línea" />
+                    </SelectTrigger>
+                    <SelectContent className="z-[560000]">
+                      <SelectItem value="solido">Línea sólida</SelectItem>
+                      <SelectItem value="rayado">Línea rayada (Troncal)</SelectItem>
+                    </SelectContent>
+                  </Select>
                 </div>
               </div>
             </div>
@@ -674,12 +700,14 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
                   <span className="text-[9.5px] font-bold text-slate-500 uppercase">
                     Implantación
                   </span>
-                  <label className="flex items-center gap-1.5 cursor-pointer mt-0.5">
-                    <input
-                      type="checkbox"
+                  <label
+                    htmlFor="fiber-implantado"
+                    className="flex items-center gap-1.5 cursor-pointer mt-0.5"
+                  >
+                    <Checkbox
+                      id="fiber-implantado"
                       checked={implantado}
-                      onChange={(e) => setImplantado(e.target.checked)}
-                      className="accent-[#0085c8] w-3.5 h-3.5"
+                      onCheckedChange={(checked) => setImplantado(checked === true)}
                     />
                     <span className="text-xs font-semibold text-slate-800">
                       {implantado ? "Implantado" : "No implantado"}
@@ -692,12 +720,12 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
             {/* 3. Observaciones */}
             <div className="flex flex-col gap-1">
               <Label className="text-[11px] font-semibold text-slate-700">Observaciones:</Label>
-              <textarea
+              <Textarea
                 rows={3}
                 value={observaciones}
                 onChange={(e) => setObservaciones(e.target.value)}
                 placeholder="Notas sobre este cable de fibra óptica..."
-                className="text-xs border border-slate-300 rounded-none p-2 bg-white text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#0085c8]"
+                className="text-xs"
               />
             </div>
           </div>
@@ -819,31 +847,6 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
             )}
           </div>
         )}
-      </div>
-
-      {/* Footer Actions */}
-      <div className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2 flex-shrink-0">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={onClose}
-          disabled={saving}
-          className="text-xs"
-        >
-          Cancelar
-        </Button>
-        <Button
-          type="button"
-          variant="default"
-          size="sm"
-          onClick={handleSave}
-          disabled={saving || loading}
-          className="text-xs bg-[#0085c8] hover:bg-[#006fa8]"
-        >
-          {saving ? "Guardando..." : "Guardar Cambios"}
-        </Button>
-      </div>
-    </div>
+    </PanelShell>
   )
 }
