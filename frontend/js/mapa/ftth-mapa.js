@@ -533,185 +533,15 @@ const FTTHMapa = (() => {
     }
   }
 
-  // Crea las capas de etiquetas e íconos:
-  // 1) ftth-postes-layer: capa de símbolos SDF para los postes (cuadrados coloreados dinámicamente)
-  // 2) ftth-labels-layer: capa de símbolos no-SDF para cajas, mangas, etc. (SVGs a color)
-  // Al estar separadas en dos capas distintas, WebGL no mezcla SDF y no-SDF en un mismo buffer.
-  function _sufijoEstadoExpr() {
-    return ['case',
-      ['==', ['get', 'estado'], 'en_proyecto'], ' · EN PROYECTO',
-      ['==', ['get', 'estado'], 'certificado'], ' · ✓ CERTIFICADO',
-      ['==', ['get', 'estado'], 'no_implantado'], ' · NO IMPLANTADO',
-      ['==', ['get', 'estado'], 'no_usable'], ' · NO USABLE',
-      ['==', ['get', 'licensing_status'], 1], ' · LIC. EN REVISIÓN',
-      ['==', ['get', 'licensing_status'], 2], ' · LICENCIADO',
-      ''
-    ];
-  }
-
-  function _campoTextoEtiquetaExpr() {
-    return ['concat', ['case',
-      ['has', 'pendiente'], ['get', 'tipo_nombre'],
-      ['!=', ['coalesce', ['get', 'etiqueta'], ''], ''],
-      ['concat', ['get', 'tipo_nombre'], ' #',
-        ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]],
-        '\n[', ['get', 'etiqueta'], ']'],
-      ['concat', ['get', 'tipo_nombre'], ' #',
-        ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]]]], _sufijoEstadoExpr()];
-  }
-
-  function _opacidadEstadoExpr() {
-    return ['case',
-      ['==', ['get', 'estado'], 'no_implantado'], 0.5,
-      ['==', ['get', 'estado'], 'no_usable'], 0.55,
-      1
-    ];
-  }
-
-  function _addLabelsLayerWhenReady(map, srcId) {
-    const crear = () => {
-      // 1. Capa de Postes (SDF - cuadrado redondeado coloreable por tipo)
-      if (!map.getLayer('ftth-postes-layer')) {
-        try {
-          map.addLayer({
-            id: 'ftth-postes-layer',
-            type: 'symbol',
-            source: srcId,
-            filter: _filtroCategoriaEn(CATS_POSTE),
-            layout: {
-              'icon-image': 'ftth-shape-square',
-              'icon-size': 0.75,
-              'icon-allow-overlap': true,
-              'icon-ignore-placement': true,
-              'icon-offset': [0, 0],
-              'icon-anchor': 'center',
-              'text-field': _campoTextoEtiquetaExpr(),
-              'text-size': 12,
-              'text-offset': [0, 0.9],
-              'text-anchor': 'top',
-              'text-allow-overlap': true,
-              'text-ignore-placement': true,
-            },
-            paint: {
-              'icon-color': ['coalesce', ['get', 'color'], '#64748b'],
-              'icon-halo-color': '#ffffff',
-              'icon-halo-width': 2,
-              'icon-halo-blur': 0,
-              'text-color': '#0f172a',
-              'text-halo-color': '#ffffff',
-              'text-halo-width': 2,
-              'icon-opacity': _opacidadEstadoExpr(),
-              'text-opacity': _opacidadEstadoExpr(),
-            },
-          });
-        } catch (e) {
-          console.warn('[mapa] la capa ftth-postes-layer no se pudo crear:', e && e.message);
-        }
+  function _aplicarFiltrosCarpetasMapa() {
+    try {
+      if (window.FTTHCarpetas && typeof window.FTTHCarpetas.updateMapFilter === 'function') {
+        window.FTTHCarpetas.updateMapFilter();
       }
-
-      // 2. Capa de Nodos e Infraestructura (no-SDF - Armarios, ODF, OLT, etc. con sus SVGs oficiales)
-      // Cajas NAP/CTO y mangas ya NO usan SVG/emoji: se dibujan como círculo nativo en
-      // ftth-cajas-mangas-layer y su etiqueta vive en ftth-cajas-mangas-labels-layer.
-      if (!map.getLayer('ftth-labels-layer')) {
-        try {
-          map.addLayer({
-            id: 'ftth-labels-layer',
-            type: 'symbol',
-            source: srcId,
-            filter: [
-              'all',
-              ['!=', ['get', 'categoria'], 'ducto'],
-              ['!=', ['get', 'categoria'], 'cables'],
-              _filtroCategoriaFuera(CATS_POSTE),
-              _filtroCategoriaFuera(CATS_CAJA_MANGA),
-            ],
-            layout: {
-              'icon-image': [
-                'concat',
-                'ftth-ico-',
-                ['match', ['downcase', ['get', 'categoria']],
-                  'caja', 'cajanap',
-                  'nap', 'cajanap',
-                  'caja-nap', 'cajanap',
-                  'caja_nap', 'cajanap',
-                  ['downcase', ['get', 'categoria']]
-                ]
-              ],
-              'icon-size': 0.34,
-              'icon-allow-overlap': true,
-              'icon-ignore-placement': true,
-              'icon-offset': [0, -10],
-              'icon-anchor': 'bottom',
-              'text-field': _campoTextoEtiquetaExpr(),
-              'text-size': 12,
-              'text-offset': [0, 1.1],
-              'text-anchor': 'top',
-              'text-allow-overlap': true,
-              'text-ignore-placement': true,
-            },
-            paint: {
-              'text-color': '#0f172a',
-              'text-halo-color': '#ffffff',
-              'text-halo-width': 2,
-              'icon-opacity': _opacidadEstadoExpr(),
-              'text-opacity': _opacidadEstadoExpr(),
-            },
-          });
-        } catch (e) {
-          console.warn('[mapa] la capa ftth-labels-layer no se pudo crear:', e && e.message);
-        }
-      }
-
-      // 3. Etiquetas de Cajas NAP/CTO y Mangas (solo texto; el marcador es el círculo)
-      if (!map.getLayer('ftth-cajas-mangas-labels-layer')) {
-        try {
-          map.addLayer({
-            id: 'ftth-cajas-mangas-labels-layer',
-            type: 'symbol',
-            source: srcId,
-            filter: _filtroCategoriaEn(CATS_CAJA_MANGA),
-            layout: {
-              'text-field': _campoTextoEtiquetaExpr(),
-              'text-size': 12,
-              'text-offset': [0, 1.15],
-              'text-anchor': 'top',
-              'text-allow-overlap': true,
-              'text-ignore-placement': true,
-            },
-            paint: {
-              'text-color': '#0f172a',
-              'text-halo-color': '#ffffff',
-              'text-halo-width': 2,
-              'text-opacity': _opacidadEstadoExpr(),
-            },
-          });
-        } catch (e) {
-          console.warn('[mapa] la capa ftth-cajas-mangas-labels-layer no se pudo crear:', e && e.message);
-        }
-      }
-
-      // Los íconos y postes reciben el cursor y las interacciones de clic
-      _bindLayerInteractions(map, [
-        'ftth-postes-layer',
-        'ftth-labels-layer',
-        'ftth-cajas-mangas-labels-layer',
-      ]);
-      // Aplicar el estado actual de Carpetas/Capas a las capas recién creadas
-      // (pueden haberse creado después de que Carpetas aplicara sus filtros).
-      try {
-        if (window.FTTHCarpetas && typeof window.FTTHCarpetas.updateMapFilter === 'function') {
-          window.FTTHCarpetas.updateMapFilter();
-        }
-      } catch (_) { /* filtros de carpetas aún no disponibles */ }
-    };
-
-    if (window.FTTHIconos) {
-      FTTHIconos.registrarEnMapa(map, crear);
-    } else {
-      crear();
-    }
+    } catch (_) { /* filtros de carpetas aún no disponibles */ }
   }
 
+  // Las definiciones de capas/estilos viven en js/mapa/ftth-capas.js.
   function _ensureFTTHLayers(map, geojson) {
     const srcId = 'ftth-elementos';
     let src = map.getSource(srcId);
@@ -721,125 +551,7 @@ const FTTHMapa = (() => {
       map.addSource(srcId, { type: 'geojson', data: geojson });
     }
 
-    // 1. Capa Ductos (Líneas punteadas)
-    if (!map.getLayer('ftth-ductos-layer')) {
-      map.addLayer({
-        id: 'ftth-ductos-layer',
-        type: 'line',
-        source: srcId,
-        filter: ['==', ['get', 'categoria'], 'ducto'],
-        paint: {
-          'line-color': ['coalesce', ['get', 'color'], '#ff5722'],
-          'line-width': 4,
-          'line-dasharray': [2, 1],
-          'line-opacity': 1,
-        },
-      });
-    }
-
-    // 1b. Capa Cables Implantados (Líneas sólidas)
-    if (!map.getLayer('ftth-cables-layer')) {
-      map.addLayer({
-        id: 'ftth-cables-layer',
-        type: 'line',
-        source: srcId,
-        filter: ['all', ['==', ['get', 'categoria'], 'cables'], ['!=', ['get', 'implantado'], false]],
-        paint: {
-          'line-color': ['coalesce', ['get', 'color'], '#0284c7'],
-          'line-width': ['coalesce', ['get', 'grosor'], 4],
-          'line-opacity': 1,
-        },
-      });
-    }
-
-    // 1c. Capa Cables No Implantados / En Proyecto (Líneas punteadas estilo OzMap)
-    if (!map.getLayer('ftth-cables-no-imp-layer')) {
-      map.addLayer({
-        id: 'ftth-cables-no-imp-layer',
-        type: 'line',
-        source: srcId,
-        filter: ['all', ['==', ['get', 'categoria'], 'cables'], ['==', ['get', 'implantado'], false]],
-        paint: {
-          'line-color': ['coalesce', ['get', 'color'], '#4b5563'],
-          'line-width': ['coalesce', ['get', 'grosor'], 3.5],
-          'line-dasharray': [3, 2],
-          'line-opacity': 0.9,
-        },
-      });
-    }
-
-    // 2. Capa Puntos Vectoriales Circulares (nodos que conservan icono SVG encima:
-    // armario, ODF, OLT, etc. — cajas/mangas tienen su propio círculo nativo).
-    if (!map.getLayer('ftth-puntos-layer')) {
-      map.addLayer({
-        id: 'ftth-puntos-layer',
-        type: 'circle',
-        source: srcId,
-        filter: [
-          'all',
-          ['!=', ['get', 'categoria'], 'ducto'],
-          ['!=', ['get', 'categoria'], 'cables'],
-          _filtroCategoriaFuera(CATS_POSTE),
-          _filtroCategoriaFuera(CATS_CAJA_MANGA),
-        ],
-        paint: {
-          'circle-color': ['coalesce', ['get', 'color'], '#64748b'],
-          'circle-radius': 7,
-          'circle-stroke-width': 2,
-          'circle-stroke-color': '#ffffff',
-          'circle-opacity': 0.95,
-        },
-      });
-    }
-
-    // 2b. Halo de color de estado OZMap detrás de cajas/mangas/POP y demás nodos.
-    // Los postes quedan fuera: se dibujan como cuadrado SDF con su propio halo
-    // blanco y ya comunican estado por color + sufijo de etiqueta.
-    if (!map.getLayer('ftth-estado-halo-layer')) {
-      map.addLayer({
-        id: 'ftth-estado-halo-layer',
-        type: 'circle',
-        source: srcId,
-        filter: [
-          'all',
-          ['!=', ['get', 'categoria'], 'ducto'],
-          ['!=', ['get', 'categoria'], 'cables'],
-          _filtroCategoriaFuera(CATS_POSTE),
-        ],
-        paint: {
-          'circle-color': ['coalesce', ['get', 'estado_color'], ['get', 'color'], '#64748b'],
-          'circle-radius': 11,
-          'circle-opacity': 0.16,
-          'circle-stroke-width': 1.5,
-          'circle-stroke-color': ['coalesce', ['get', 'estado_color'], ['get', 'color'], '#64748b'],
-          'circle-stroke-opacity': 0.9,
-        },
-      });
-    }
-
-    // 2c. Cajas NAP/CTO y Mangas: círculo nativo del mapa (sin emoji/SVG).
-    // Radio 8.4 = 20 % mayor que el círculo base anterior (7). El color sigue
-    // el estado OZMap y el borde blanco mantiene la misma textura que los postes.
-    if (!map.getLayer('ftth-cajas-mangas-layer')) {
-      map.addLayer({
-        id: 'ftth-cajas-mangas-layer',
-        type: 'circle',
-        source: srcId,
-        filter: _filtroCategoriaEn(CATS_CAJA_MANGA),
-        paint: {
-          'circle-color': ['coalesce', ['get', 'estado_color'], ['get', 'color'], '#64748b'],
-          'circle-radius': 8.4,
-          'circle-stroke-width': 2.5,
-          'circle-stroke-color': '#ffffff',
-          'circle-opacity': 0.97,
-        },
-      });
-    }
-
-    // 3. Íconos SVG, postes SDF y etiquetas (separados por tipo de símbolo)
-    _addLabelsLayerWhenReady(map, srcId);
-
-    // Cursor y menú contextual de todas las capas
+    window.FTTHCapasMapa.asegurarCapasBase(map, srcId);
     try {
       _bindLayerInteractions(map, [
         'ftth-ductos-layer',
@@ -847,18 +559,24 @@ const FTTHMapa = (() => {
         'ftth-cables-no-imp-layer',
         'ftth-puntos-layer',
         'ftth-cajas-mangas-layer',
-        'ftth-cajas-mangas-labels-layer',
-        'ftth-postes-layer',
-        'ftth-labels-layer',
       ]);
     } catch (e) {
-      console.warn('[mapa] interacciones parciales en las capas FTTH:', e && e.message);
+      console.warn('[mapa] interacciones base FTTH:', e && e.message);
     }
-    try {
-      if (window.FTTHCarpetas && typeof window.FTTHCarpetas.updateMapFilter === 'function') {
-        window.FTTHCarpetas.updateMapFilter();
+
+    window.FTTHCapasMapa.asegurarCapasEtiquetas(map, srcId, () => {
+      try {
+        _bindLayerInteractions(map, [
+          'ftth-postes-layer',
+          'ftth-labels-layer',
+          'ftth-cajas-mangas-labels-layer',
+        ]);
+      } catch (e) {
+        console.warn('[mapa] interacciones de etiquetas FTTH:', e && e.message);
       }
-    } catch (_) { /* filtros de carpetas aún no disponibles */ }
+      _aplicarFiltrosCarpetasMapa();
+    });
+    _aplicarFiltrosCarpetasMapa();
   }
 
   // ── Prompt para finalizar cable ───────────────────────────────────────────
@@ -880,467 +598,37 @@ const FTTHMapa = (() => {
   }
 
   // ── Diagnóstico y Localización de Eventos / Fallas OTDR ───────────────────
-  let _otdrPopup = null;
-  let _otdrPulseFrame = null;
-
-  function _refNodoOtdr(nodoId) {
-    if (nodoId == null || nodoId === '') return null;
-    const id = Number(nodoId);
-    if (!Number.isFinite(id)) return null;
-    const feat = _currentFeatures.find(f => Number(f.id || (f.properties && f.properties.id)) === id);
-    if (!feat || !feat.properties) {
-      return { id, categoria: '', etiqueta: `Nodo #${id}`, numero: id };
-    }
-    const p = feat.properties;
-    const inst = parseInstProps(p.propiedades_instancia);
-    const categoria = String(p.categoria || '').toLowerCase();
-    const etiqueta = String(inst.name || inst.nombre || p.tipo_nombre || categoria || 'Nodo');
-    const numero = p.numero != null ? p.numero : (feat.id != null ? feat.id : p.id);
-    return { id: Number(feat.id || p.id || id), categoria, etiqueta, numero };
-  }
-
-  function _detenerPulsoOtdr() {
-    if (_otdrPulseFrame != null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(_otdrPulseFrame);
-    }
-    _otdrPulseFrame = null;
-  }
-
-  function _iniciarPulsoOtdr(map, layerId) {
-    _detenerPulsoOtdr();
-    if (!map || !map.getLayer(layerId)) return;
-    const pulseId = layerId;
-    const pointId = 'ftth-otdr-point-layer';
-    const glowId = 'ftth-otdr-glow-layer';
-    const pintar = (capa, propiedad, valor) => {
-      try {
-        if (map.getLayer(capa)) map.setPaintProperty(capa, propiedad, valor);
-      } catch (_) { /* capa retirada durante el cambio de estilo */ }
-    };
-    const duracion = 1300;
-    const inicio = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
-    const paso = (ahora) => {
-      if (!map.getLayer(pulseId)) { _otdrPulseFrame = null; return; }
-      const transcurrido = Math.max(0, ahora - inicio);
-      const t = (transcurrido % duracion) / duracion;
-      // 1) Onda expansiva tipo latido: crece durante todo el ciclo y se
-      //    desvanece lentamente para que sea visible de forma continua.
-      const opacidad = Math.pow(1 - t, 0.75);
-      pintar(pulseId, 'circle-radius', 10 + 34 * t);
-      pintar(pulseId, 'circle-opacity', 0.28 * opacidad);
-      pintar(pulseId, 'circle-stroke-opacity', 0.95 * opacidad);
-      // 2) El punto central "respira" (escala 8 -> 11.5 -> 8 px) y su halo
-      //    acompaña el latido para que la marca se perciba de inmediato.
-      const latido = 0.5 - 0.5 * Math.cos(2 * Math.PI * t);
-      pintar(pointId, 'circle-radius', 8 + 3.5 * latido);
-      pintar(glowId, 'circle-radius', 16 + 8 * latido);
-      pintar(glowId, 'circle-opacity', 0.28 + 0.16 * latido);
-      if (typeof map.triggerRepaint === 'function') map.triggerRepaint();
-      _otdrPulseFrame = requestAnimationFrame(paso);
-    };
-    _otdrPulseFrame = requestAnimationFrame(paso);
-  }
-
-  function _distanciaGeoMetros(p1, p2) {
-    if (!p1 || !p2) return 0;
-    const rad = Math.PI / 180;
-    const R = 6371000;
-    const dLat = (p2[1] - p1[1]) * rad;
-    const dLon = (p2[0] - p1[0]) * rad;
-    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-              Math.cos(p1[1] * rad) * Math.cos(p2[1] * rad) *
-              Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-  }
-
-  function obtenerCablesDeNodo(nodoId) {
-    const nid = Number(nodoId);
-    const nodoFeat = _currentFeatures.find(f => Number(f.id || (f.properties && f.properties.id)) === nid);
-    const posteRefId = nodoFeat && nodoFeat.properties ? Number(nodoFeat.properties.poste_ref_id) : null;
-
-    return _currentFeatures.filter(f => {
-      if (!f || !f.properties || f.properties.categoria !== 'cables') return false;
-      const p = f.properties;
-      const inst = (typeof p.propiedades_instancia === 'string')
-        ? JSON.parse(p.propiedades_instancia || '{}')
-        : (p.propiedades_instancia || {});
-      const extA = Number(p.extremo_A_id || inst.extremo_A_id);
-      const extB = Number(p.extremo_B_id || inst.extremo_B_id);
-      if (extA === nid || extB === nid) return true;
-      if (posteRefId && (extA === posteRefId || extB === posteRefId)) return true;
-      if (posteRefId && Array.isArray(inst.postes_intermedios) && inst.postes_intermedios.map(Number).includes(posteRefId)) return true;
-      return false;
-    }).map(f => {
-      const p = f.properties;
-      const inst = (typeof p.propiedades_instancia === 'string')
-        ? JSON.parse(p.propiedades_instancia || '{}')
-        : (p.propiedades_instancia || {});
-      const extA = Number(p.extremo_A_id || inst.extremo_A_id);
-      const extB = Number(p.extremo_B_id || inst.extremo_B_id);
-      let lado = 'entrada';
-      if (extA === nid || (posteRefId && extA === posteRefId)) lado = 'salida';
-      return {
-        id: Number(f.id || p.id),
-        nombre: inst.name || inst.nombre || p.tipo_nombre || `Cable #${f.id || p.id}`,
-        lado,
-        extremo_A_id: extA,
-        extremo_B_id: extB
-      };
-    });
-  }
-
-  function abrirHerramientaOTDRGlobal() {
-    const cables = _currentFeatures.filter(f => f.properties && f.properties.categoria === 'cables');
-    if (!cables.length) {
-      if (window.FTTHTipos) FTTHTipos.showToast('No hay cables de fibra óptica registrados en el proyecto activo', 'warning');
-      return;
-    }
-    const cableOpts = cables.map(c => {
-      const p = c.properties;
-      const inst = parseInstProps(p.propiedades_instancia);
-      const cNom = inst.name || inst.nombre || p.tipo_nombre || `Cable #${c.id || p.id}`;
-      let distAprox = 0;
-      if (c.geometry && Array.isArray(c.geometry.coordinates)) {
-        for (let i = 1; i < c.geometry.coordinates.length; i++) {
-          distAprox += _distanciaGeoMetros(c.geometry.coordinates[i - 1], c.geometry.coordinates[i]);
-        }
-      }
-      return { id: Number(c.id || p.id), nombre: cNom, distanciaAprox: distAprox };
-    });
-    const islands = window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands);
-    if (islands && typeof islands.openOtdrModal === 'function') {
-      islands.openOtdrModal({ mode: 'global', cables: cableOpts, cableId: cableOpts[0] && cableOpts[0].id });
-    }
-  }
+  // Motor extraido a js/mapa/ftth-otdr.js; aqui solo queda el contrato de
+  // dependencias y los wrappers que usa window.FTTHMapa.
+  const _otdrMapa = window.FTTHOtdrMapa.crear({
+    getMap: () => getMap(),
+    getFeatures: () => _currentFeatures,
+    parseInstProps: (raw) => parseInstProps(raw),
+    getIslands: () => window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands),
+  });
 
   function calcularEventoOTDR(cableId, distanciaM, desdeNodoId = null, dirHint = null) {
-    const feat = _currentFeatures.find(f => Number(f.id || (f.properties && f.properties.id)) === Number(cableId));
-    if (!feat || !feat.geometry || feat.geometry.type !== 'LineString' || !Array.isArray(feat.geometry.coordinates)) {
-      return null;
-    }
-    const coords = feat.geometry.coordinates;
-    if (coords.length < 2 || !Array.isArray(coords[0]) || coords[0].length < 2) return null;
-
-    const props = feat.properties || {};
-    const inst = (typeof props.propiedades_instancia === 'string')
-      ? JSON.parse(props.propiedades_instancia || '{}')
-      : (props.propiedades_instancia || {});
-
-    let revertir = false;
-    if (desdeNodoId != null) {
-      const extB = Number(props.extremo_B_id || inst.extremo_B_id);
-      if (extB === Number(desdeNodoId)) {
-        revertir = true;
-      } else {
-        const nodoFeat = _currentFeatures.find(f => Number(f.id || (f.properties && f.properties.id)) === Number(desdeNodoId));
-        if (nodoFeat && nodoFeat.geometry && nodoFeat.geometry.coordinates) {
-          const dInicio = _distanciaGeoMetros(nodoFeat.geometry.coordinates, coords[0]);
-          const dFin = _distanciaGeoMetros(nodoFeat.geometry.coordinates, coords[coords.length - 1]);
-          if (dFin < dInicio) revertir = true;
-        }
-      }
-    } else if (dirHint === 'right' || dirHint === 'salida') {
-      revertir = false;
-    } else if (dirHint === 'left' || dirHint === 'entrada') {
-      revertir = true;
-    }
-
-    const ruta = revertir ? [...coords].reverse() : [...coords];
-
-    let totalM = 0;
-    const segDists = [];
-    for (let i = 1; i < ruta.length; i++) {
-      const d = _distanciaGeoMetros(ruta[i - 1], ruta[i]);
-      segDists.push(d);
-      totalM += d;
-    }
-
-    const distObjetivo = Math.max(0, Number(distanciaM) || 0);
-    let acumulado = 0;
-    let coordFalla = ruta[ruta.length - 1];
-    let segIdx = Math.max(0, ruta.length - 2);
-
-    for (let i = 0; i < segDists.length; i++) {
-      const segLen = segDists[i];
-      if (acumulado + segLen >= distObjetivo) {
-        segIdx = i;
-        const distEnSeg = distObjetivo - acumulado;
-        const ratio = segLen > 0 ? (distEnSeg / segLen) : 0;
-        coordFalla = [
-          ruta[i][0] + ratio * (ruta[i + 1][0] - ruta[i][0]),
-          ruta[i][1] + ratio * (ruta[i + 1][1] - ruta[i][1])
-        ];
-        break;
-      }
-      acumulado += segLen;
-    }
-
-    const postes = _currentFeatures.filter(f => f.properties && esCategoriaPoste(f.properties.categoria));
-    let postePrev = null;
-    let posteNext = null;
-    let minDPrev = Infinity;
-    let minDNext = Infinity;
-
-    postes.forEach(p => {
-      const pCoords = p.geometry && p.geometry.coordinates;
-      if (!pCoords) return;
-      const dAlPunto = _distanciaGeoMetros(coordFalla, pCoords);
-      const dAlInicio = _distanciaGeoMetros(ruta[0], pCoords);
-      if (dAlInicio <= distObjetivo && dAlPunto < minDPrev) {
-        minDPrev = dAlPunto;
-        postePrev = p;
-      }
-      if (dAlInicio > distObjetivo && dAlPunto < minDNext) {
-        minDNext = dAlPunto;
-        posteNext = p;
-      }
-    });
-
-    const attEstimadaDb = (distObjetivo / 1000.0) * 0.35;
-    const extremoA = _refNodoOtdr(props.extremo_A_id || inst.extremo_A_id);
-    const extremoB = _refNodoOtdr(props.extremo_B_id || inst.extremo_B_id);
-    const extremoInicio = revertir ? extremoB : extremoA;
-    const extremoFin = revertir ? extremoA : extremoB;
-    const medicionDesde = _refNodoOtdr(desdeNodoId);
-    const postePrevRef = postePrev ? {
-      id: Number(postePrev.id || postePrev.properties.id),
-      numero: (postePrev.properties.propiedades_instancia || {}).numero || postePrev.properties.numero || postePrev.id,
-      distanciaM: minDPrev,
-      etiqueta: (_refNodoOtdr(postePrev.id || postePrev.properties.id) || {}).etiqueta || ''
-    } : null;
-    const posteNextRef = posteNext ? {
-      id: Number(posteNext.id || posteNext.properties.id),
-      numero: (posteNext.properties.propiedades_instancia || {}).numero || posteNext.properties.numero || posteNext.id,
-      distanciaM: minDNext,
-      etiqueta: (_refNodoOtdr(posteNext.id || posteNext.properties.id) || {}).etiqueta || ''
-    } : null;
-
-    return {
-      cableId: Number(cableId),
-      cableNombre: inst.name || inst.nombre || props.tipo_nombre || `Cable #${cableId}`,
-      distanciaM: distObjetivo,
-      totalM,
-      coordFalla,
-      excedeLongitud: distObjetivo > totalM,
-      postePrev: postePrevRef,
-      posteNext: posteNextRef,
-      atenuacionEstimadaDb: Number(attEstimadaDb.toFixed(2)),
-      rutaRecorrida: ruta.slice(0, segIdx + 1).concat([coordFalla]),
-      extremoA,
-      extremoB,
-      extremoInicio,
-      extremoFin,
-      medicionDesde,
-      referencia: {
-        extremoA,
-        extremoB,
-        extremoInicio,
-        extremoFin,
-        medicionDesde,
-        direccion: revertir ? 'B→A' : 'A→B',
-        postePrev: postePrevRef,
-        posteNext: posteNextRef
-      }
-    };
+    return _otdrMapa.calcularEventoOTDR(cableId, distanciaM, desdeNodoId, dirHint);
   }
 
   function localizarEventoOTDR(cableId, distanciaM, desdeNodoId = null, dirHint = null) {
-    const res = calcularEventoOTDR(cableId, distanciaM, desdeNodoId, dirHint);
-    if (!res) {
-      if (window.FTTHTipos) FTTHTipos.showToast('No se encontró el cable para el cálculo OTDR', 'error');
-      return null;
-    }
-
-    const map = getMap();
-    if (!map) return res;
-
-    const srcId = 'ftth-otdr-source';
-    const pointLayerId = 'ftth-otdr-point-layer';
-    const glowLayerId = 'ftth-otdr-glow-layer';
-    const lineLayerId = 'ftth-otdr-line-layer';
-
-    const geoData = {
-      type: 'FeatureCollection',
-      features: [
-        {
-          type: 'Feature',
-          geometry: { type: 'Point', coordinates: res.coordFalla },
-          properties: {
-            tipo: 'evento_falla',
-            titulo: `OTDR: ${res.distanciaM.toFixed(1)} m`,
-            cable: res.cableNombre
-          }
-        },
-        {
-          type: 'Feature',
-          geometry: { type: 'LineString', coordinates: res.rutaRecorrida },
-          properties: { tipo: 'traza_otdr' }
-        }
-      ]
-    };
-
-    if (map.getSource(srcId)) {
-      map.getSource(srcId).setData(geoData);
-    } else {
-      map.addSource(srcId, { type: 'geojson', data: geoData });
-    }
-
-    if (!map.getLayer(lineLayerId)) {
-      map.addLayer({
-        id: lineLayerId,
-        type: 'line',
-        source: srcId,
-        filter: ['==', ['get', 'tipo'], 'traza_otdr'],
-        paint: {
-          'line-color': '#ef4444',
-          'line-width': 4.5,
-          'line-dasharray': [2, 1.5],
-          'line-opacity': 0.95
-        }
-      });
-    } else {
-      map.setLayoutProperty(lineLayerId, 'visibility', 'visible');
-    }
-
-    if (!map.getLayer(glowLayerId)) {
-      map.addLayer({
-        id: glowLayerId,
-        type: 'circle',
-        source: srcId,
-        filter: ['==', ['get', 'tipo'], 'evento_falla'],
-        paint: {
-          'circle-radius': 18,
-          'circle-color': '#ef4444',
-          'circle-opacity': 0.35,
-          'circle-stroke-width': 2,
-          'circle-stroke-color': '#b91c1c'
-        }
-      });
-    } else {
-      map.setLayoutProperty(glowLayerId, 'visibility', 'visible');
-    }
-
-    const pulseLayerId = 'ftth-otdr-pulse-layer';
-    if (!map.getLayer(pulseLayerId)) {
-      map.addLayer({
-        id: pulseLayerId,
-        type: 'circle',
-        source: srcId,
-        filter: ['==', ['get', 'tipo'], 'evento_falla'],
-        paint: {
-          'circle-radius': 12,
-          'circle-color': '#ef4444',
-          'circle-opacity': 0.32,
-          'circle-stroke-width': 2.5,
-          'circle-stroke-color': '#ef4444',
-          'circle-stroke-opacity': 0.9
-        }
-      });
-    } else {
-      map.setLayoutProperty(pulseLayerId, 'visibility', 'visible');
-    }
-
-    if (!map.getLayer(pointLayerId)) {
-      map.addLayer({
-        id: pointLayerId,
-        type: 'circle',
-        source: srcId,
-        filter: ['==', ['get', 'tipo'], 'evento_falla'],
-        paint: {
-          'circle-radius': 8,
-          'circle-color': '#dc2626',
-          'circle-stroke-width': 3,
-          'circle-stroke-color': '#ffffff'
-        }
-      });
-    } else {
-      map.setLayoutProperty(pointLayerId, 'visibility', 'visible');
-    }
-    _iniciarPulsoOtdr(map, pulseLayerId);
-
-    map.flyTo({
-      center: res.coordFalla,
-      zoom: 18.5,
-      duration: 1000
-    });
-
-    let detalleUbicacion = '';
-    if (res.postePrev && res.posteNext) {
-      detalleUbicacion = `Entre Poste #${res.postePrev.numero} (a ${res.postePrev.distanciaM.toFixed(1)} m) y Poste #${res.posteNext.numero}`;
-    } else if (res.postePrev) {
-      detalleUbicacion = `A ${res.postePrev.distanciaM.toFixed(1)} m del Poste #${res.postePrev.numero}`;
-    } else if (res.posteNext) {
-      detalleUbicacion = `A ${res.posteNext.distanciaM.toFixed(1)} m antes del Poste #${res.posteNext.numero}`;
-    } else {
-      detalleUbicacion = `Punto GPS: ${res.coordFalla[1].toFixed(6)}, ${res.coordFalla[0].toFixed(6)}`;
-    }
-
-    if (_otdrPopup) {
-      _otdrPopup.remove();
-      _otdrPopup = null;
-    }
-    const islands = window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands);
-    if (islands && typeof islands.openOtdrResult === 'function') {
-      islands.openOtdrResult({
-        proyectoId: Number(
-          window.currentProjectId
-          || (window.localStorage && localStorage.getItem('fibermap-project-id'))
-          || 1
-        ),
-        coordFalla: res.coordFalla,
-        cableId: res.cableId,
-        cableNombre: res.cableNombre,
-        distanciaM: res.distanciaM,
-        longitudCableM: res.totalM,
-        detalleUbicacion,
-        atenuacionEstimadaDb: res.atenuacionEstimadaDb,
-        postePrev: res.postePrev,
-        posteNext: res.posteNext,
-        excedeLongitud: res.excedeLongitud,
-        ruta: res.rutaRecorrida,
-        referencia: res.referencia,
-      });
-    }
-
-    if (window.FTTHTipos) {
-      FTTHTipos.showToast(`🎯 Evento OTDR localizado a ${res.distanciaM.toFixed(1)} m [${detalleUbicacion}]`, 'warning');
-    }
-
-    return res;
+    return _otdrMapa.localizarEventoOTDR(cableId, distanciaM, desdeNodoId, dirHint);
   }
 
   function limpiarEventoOTDR() {
-    _detenerPulsoOtdr();
-    if (_otdrPopup) {
-      _otdrPopup.remove();
-      _otdrPopup = null;
-    }
-    const islands = window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands);
-    if (islands && typeof islands.closeOtdrResult === 'function') islands.closeOtdrResult();
-    const map = getMap();
-    if (!map) return;
-    const srcId = 'ftth-otdr-source';
-    const pointLayerId = 'ftth-otdr-point-layer';
-    const glowLayerId = 'ftth-otdr-glow-layer';
-    const pulseLayerId = 'ftth-otdr-pulse-layer';
-    const lineLayerId = 'ftth-otdr-line-layer';
+    return _otdrMapa.limpiarEventoOTDR();
+  }
 
-    if (map.getLayer(pointLayerId)) map.setLayoutProperty(pointLayerId, 'visibility', 'none');
-    if (map.getLayer(glowLayerId)) map.setLayoutProperty(glowLayerId, 'visibility', 'none');
-    if (map.getLayer(pulseLayerId)) map.setLayoutProperty(pulseLayerId, 'visibility', 'none');
-    if (map.getLayer(lineLayerId)) map.setLayoutProperty(lineLayerId, 'visibility', 'none');
-    if (map.getSource(srcId)) map.getSource(srcId).setData({ type: 'FeatureCollection', features: [] });
+  function obtenerCablesDeNodo(nodoId) {
+    return _otdrMapa.obtenerCablesDeNodo(nodoId);
+  }
+
+  function abrirHerramientaOTDRGlobal() {
+    return _otdrMapa.abrirHerramientaOTDRGlobal();
   }
 
   function abrirModalOtdrCable(props, instProps) {
-    const cId = Number(props.id);
-    const cNom = (instProps && (instProps.name || instProps.nombre)) || props.tipo_nombre || ('Cable #' + cId);
-    const extA = instProps.extremo_A_id || props.extremo_A_id || null;
-    const extB = instProps.extremo_B_id || props.extremo_B_id || null;
-    const islands = window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands);
-    if (islands && typeof islands.openOtdrModal === 'function') {
-      islands.openOtdrModal({ mode: 'cable', cableId: cId, cableNombre: cNom, extA, extB });
-    }
+    return _otdrMapa.abrirModalOtdrCable(props, instProps);
   }
 
   let _contextMenuHandled = false;
@@ -1389,8 +677,17 @@ const FTTHMapa = (() => {
   }
 
   // Cursor y menú contextual sobre una o varias capas
+  const _capasInteraccionMapa = new WeakMap();
+
   function _bindLayerInteractions(map, layerIds) {
+    let registradas = _capasInteraccionMapa.get(map);
+    if (!registradas) {
+      registradas = new Set();
+      _capasInteraccionMapa.set(map, registradas);
+    }
     layerIds.forEach(layerId => {
+      if (registradas.has(layerId)) return;
+      registradas.add(layerId);
       map.on('contextmenu', layerId, e => {
         e.preventDefault();
         if (e.originalEvent) {

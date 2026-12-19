@@ -125,24 +125,27 @@ def test_emergentes_usan_shells_compartidos():
     assert "Exportar GeoJSON" in otdr_result
 
     mapa_src = (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
-    assert "ftth-otdr-pulse-layer" in mapa_src
-    assert "_iniciarPulsoOtdr" in mapa_src and "_detenerPulsoOtdr" in mapa_src
-    assert "requestAnimationFrame" in mapa_src
-    assert "triggerRepaint" in mapa_src
-    assert "circle-stroke-opacity" in mapa_src
-    assert "latido" in mapa_src
-    assert "referencia: res.referencia" in mapa_src
-    assert "proyectoId:" in mapa_src
+    otdr_src = (RAIZ / "frontend" / "js" / "mapa" / "ftth-otdr.js").read_text(encoding="utf-8")
+    assert "FTTHOtdrMapa.crear({" in mapa_src
+    assert "ftth-otdr-pulse-layer" in otdr_src
+    assert "_iniciarPulsoOtdr" in otdr_src and "_detenerPulsoOtdr" in otdr_src
+    assert "requestAnimationFrame" in otdr_src
+    assert "triggerRepaint" in otdr_src
+    assert "circle-stroke-opacity" in otdr_src
+    assert "latido" in otdr_src
+    assert "referencia: res.referencia" in otdr_src
+    assert "proyectoId:" in otdr_src
 
 
 def test_ftth_mapa_delega_emergentes_al_motor_react():
     mapa = (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
+    otdr = (RAIZ / "frontend" / "js" / "mapa" / "ftth-otdr.js").read_text(encoding="utf-8")
     assert "openMapPropertiesPopup" in mapa
     assert "openMapContextMenu" in mapa
     assert "openCablePosteMenu" in mapa
     assert "openElementProperties" in mapa
-    assert "openOtdrModal" in mapa
-    assert "openOtdrResult" in mapa
+    assert "openOtdrModal" in mapa or "openOtdrModal" in otdr
+    assert "openOtdrResult" in mapa or "openOtdrResult" in otdr
     assert "ejecutarAccionContextMenu" in mapa
 
     # Los emergentes migrados ya no construyen DOM con innerHTML en el mapa.

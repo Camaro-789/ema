@@ -559,10 +559,13 @@ def test_guardia_cartografia_postes_coincide_con_cables():
     raiz = pathlib.Path(__file__).resolve().parents[3]
     mapa_file = raiz / "frontend" / "js" / "mapa" / "ftth-mapa.js"
     mapa_content = mapa_file.read_text(encoding="utf-8")
+    capas_file = raiz / "frontend" / "js" / "mapa" / "ftth-capas.js"
+    capas_content = capas_file.read_text(encoding="utf-8")
 
-    assert "'icon-image': 'ftth-shape-square'" in mapa_content
-    assert "'icon-offset': [0, 0]" in mapa_content
-    assert "'icon-anchor': 'center'" in mapa_content
+    assert "'icon-image': 'ftth-shape-square'" in capas_content
+    assert "'icon-offset': [0, 0]" in capas_content
+    assert "'icon-anchor': 'center'" in capas_content
+    assert "window.FTTHCapasMapa.asegurarCapasEtiquetas" in mapa_content
 
 
 def test_calculo_splitters_balanceados_y_desbalanceados_fbt():
@@ -626,13 +629,15 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
     import re
     raiz = pathlib.Path(__file__).resolve().parents[3]
     mapa_js = (raiz / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
+    otdr_js = (raiz / "frontend" / "js" / "mapa" / "ftth-otdr.js").read_text(encoding="utf-8")
     assert "localizarEventoOTDR" in mapa_js
     assert "calcularEventoOTDR" in mapa_js
     assert "limpiarEventoOTDR" in mapa_js
     assert "obtenerCablesDeNodo" in mapa_js
     assert "abrirHerramientaOTDRGlobal" in mapa_js
     assert "ejecutarAccionContextMenu" in mapa_js
-    assert "openOtdrModal" in mapa_js
+    assert "openOtdrModal" in mapa_js or "openOtdrModal" in otdr_js
+    assert "FTTHOtdrMapa.crear({" in mapa_js
     menu_island = (
         raiz / "ui" / "src" / "islands" / "MapContextMenuIsland.tsx"
     ).read_text(encoding="utf-8")

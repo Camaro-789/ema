@@ -14,18 +14,22 @@ def _texto(rel: str) -> str:
 
 def test_cajas_y_mangas_usan_circulo_nativo_sin_icono_svg():
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
+    capas = _texto("frontend/js/mapa/ftth-capas.js")
     cats = _texto("frontend/js/mapa/ftth-categorias.js")
     for alias in ("cajanap", "caja", "cajas", "nap", "caja-nap", "caja_nap", "cto", "manga", "mangas"):
         assert f"'{alias}'" in cats
-    assert "id: 'ftth-cajas-mangas-layer'" in mapa
-    assert "'circle-radius': 8.4" in mapa
-    assert "id: 'ftth-cajas-mangas-labels-layer'" in mapa
+    assert "id: 'ftth-cajas-mangas-layer'" in capas
+    assert "'circle-radius': 8.4" in capas
+    assert "id: 'ftth-cajas-mangas-labels-layer'" in capas
     # La capa de iconos SVG ya no incluye la familia de cajas/mangas.
-    bloque = mapa.split("id: 'ftth-labels-layer'", 1)[1].split("paint:", 1)[0]
-    assert "_filtroCategoriaFuera(CATS_CAJA_MANGA)" in bloque
+    bloque = capas.split("id: 'ftth-labels-layer'", 1)[1].split("paint:", 1)[0]
+    assert "filtroFuera(CATS_CAJA_MANGA)" in bloque
     # Armario conserva su icono SVG.
-    assert "'armario'" in mapa
+    assert "'armario'" in cats
     assert "ftth-ico-" in bloque
+    # El mapa delega la creación de capas al módulo compartido.
+    assert "window.FTTHCapasMapa.asegurarCapasBase" in mapa
+    assert "window.FTTHCapasMapa.asegurarCapasEtiquetas" in mapa
 
 
 def test_poste_cuadrado_redondeado_y_tamano_proporcional():
@@ -36,11 +40,13 @@ def test_poste_cuadrado_redondeado_y_tamano_proporcional():
     assert "Math.hypot(Math.max(px, 0), Math.max(py, 0))" in bloque
     assert "Math.sqrt(px * px + py * py)" not in bloque
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
-    postes = mapa.split("id: 'ftth-postes-layer'", 1)[1].split("paint:", 1)[0]
+    capas = _texto("frontend/js/mapa/ftth-capas.js")
+    postes = capas.split("id: 'ftth-postes-layer'", 1)[1].split("paint:", 1)[0]
     assert "'icon-size': 0.75" in postes
     assert "'icon-image': 'ftth-shape-square'" in postes
     assert "'icon-anchor': 'center'" in postes
     assert "'icon-offset': [0, 0]" in postes
+    assert "asegurarCapasBase" in mapa and "asegurarCapasEtiquetas" in mapa
 
 
 def test_carpetas_filtra_nuevas_capas_de_cajas_y_mangas():
@@ -57,15 +63,21 @@ def test_carpetas_filtra_nuevas_capas_de_cajas_y_mangas():
 
 def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     categorias = _texto("frontend/js/mapa/ftth-categorias.js")
+    capas = _texto("frontend/js/mapa/ftth-capas.js")
     pulsos = _texto("frontend/js/mapa/ftth-pulsos.js")
+    otdr = _texto("frontend/js/mapa/ftth-otdr.js")
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
     index = _texto("frontend/index.html")
     assert "global.FTTHCategoriasMapa = Object.freeze" in categorias
+    assert "global.FTTHCapasMapa = Object.freeze" in capas
     assert "global.FTTHPulsosMapa = Object.freeze" in pulsos
+    assert "global.FTTHOtdrMapa = Object.freeze" in otdr
     assert "const catsMapa = window.FTTHCategoriasMapa;" in mapa
     assert "window.FTTHPulsosMapa.crear({ maxPulsos: 24 })" in mapa
-    assert index.index("js/mapa/ftth-categorias.js") < index.index("js/mapa/ftth-mapa.js")
-    assert index.index("js/mapa/ftth-pulsos.js") < index.index("js/mapa/ftth-mapa.js")
+    assert "window.FTTHOtdrMapa.crear({" in mapa
+    assert "window.FTTHCapasMapa.asegurarCapasBase(map, srcId)" in mapa
+    for mod in ("ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js", "ftth-otdr.js"):
+        assert index.index(f"js/mapa/{mod}") < index.index("js/mapa/ftth-mapa.js")
 
 
 def test_pulso_azul_doble_en_trazado_de_cables():

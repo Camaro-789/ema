@@ -197,14 +197,17 @@ def test_feature_from_elemento_expone_estado_y_color():
 def test_halo_de_estado_no_dibuja_circulos_en_postes():
     base = Path(__file__).resolve().parents[3]
     ruta = base / "frontend" / "js" / "mapa" / "ftth-mapa.js"
+    capas_ruta = base / "frontend" / "js" / "mapa" / "ftth-capas.js"
     src = ruta.read_text(encoding="utf-8")
+    capas_src = capas_ruta.read_text(encoding="utf-8")
     cats = (base / "frontend" / "js" / "mapa" / "ftth-categorias.js").read_text(encoding="utf-8")
     assert "'poste', 'postes', 'post', 'pole', 'poles'" in cats
     assert "const CATS_POSTE = catsMapa.poste;" in src
-    bloque = src.split("id: 'ftth-estado-halo-layer'", 1)[1]
+    assert "window.FTTHCapasMapa.asegurarCapasBase(map, srcId)" in src
+    bloque = capas_src.split("id: 'ftth-estado-halo-layer'", 1)[1]
     filtro = bloque.split("paint:", 1)[0]
     # El halo excluye la familia completa de postes (misma fuente de filtros).
-    assert "_filtroCategoriaFuera(CATS_POSTE)" in filtro
+    assert "filtroFuera(CATS_POSTE)" in filtro
     # El halo se mantiene para cajas/mangas/POP y demás nodos (solo se excluyen
     # ductos, cables y postes).
     assert "['!=', ['get', 'categoria'], 'ducto']" in filtro

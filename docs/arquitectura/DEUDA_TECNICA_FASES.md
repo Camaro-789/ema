@@ -37,21 +37,41 @@
    - `.github/workflows/ci.yml` añade el job `e2e-smoke` (Python 3.12 + Playwright
      Chromium + build de islas) además de los gates existentes.
 
-## Fase 2 — Extraer el resto de `ftth-mapa.js` (próxima)
+## Fase 2A — Capas y OTDR extraídos (completada)
 
-Objetivo: reducirlo a un orquestador delgado sin cambiar `window.FTTHMapa`.
+`ftth-mapa.js` bajó de ~3.860 a ~3.150 líneas manteniendo `window.FTTHMapa`:
 
-- `frontend/js/mapa/ftth-capas.js`: definición de capas, filtros, etiquetas y
-  aplicación de estilos (recibe `map`, `source`, features y categorías).
+- **`frontend/js/mapa/ftth-capas.js`** (`FTTHCapasMapa`): definición de todas las
+  capas base (`ftth-ductos-layer`, cables implantados/no implantados,
+  `ftth-puntos-layer`, `ftth-estado-halo-layer`, `ftth-cajas-mangas-layer`) y
+  capas de símbolos/etiquetas (`ftth-postes-layer`, `ftth-labels-layer`,
+  `ftth-cajas-mangas-labels-layer`), con `asegurarCapasBase` y
+  `asegurarCapasEtiquetas(map, srcId, alListo)`.
+- **`frontend/js/mapa/ftth-otdr.js`** (`FTTHOtdrMapa.crear(deps)`): cálculo
+  topológico OTDR, localización de falla, capas de marca, pulso rojo, limpieza
+  y modal de cable; inyecta `getMap`, `getFeatures`, `parseInstProps` e
+  `getIslands` desde `ftth-mapa.js`.
+- `ftth-mapa.js` conserva los wrappers públicos (`calcularEventoOTDR`,
+  `localizarEventoOTDR`, `limpiarEventoOTDR`, `obtenerCablesDeNodo`,
+  `abrirHerramientaOTDRGlobal`, `abrirModalOtdrCable`) y la orquestación
+  (`_ensureFTTHLayers`, `_bindLayerInteractions`).
+- **Interacciones deduplicadas:** `_bindLayerInteractions` ahora registra cada
+  par `(mapa, capa)` una sola vez mediante `WeakMap<map, Set<layerId>>`,
+  evitando listeners repetidos cuando se recargan elementos.
+- Orden de carga en `index.html`: `ftth-categorias.js` → `ftth-capas.js` →
+  `ftth-pulsos.js` → `ftth-otdr.js` → `ftth-mapa.js`.
+
+## Fase 2B — Trazado y selección (próxima)
+
+Objetivo: continuar reduciendo `ftth-mapa.js` sin cambiar comportamiento:
+
 - `frontend/js/mapa/ftth-trazado.js`: modo colocación, `_pendingLine`,
-  `_postesIntermedios`, `_rutaTrazo`, preview de ducto/cable y selección de
-  postes.
-- `frontend/js/mapa/ftth-seleccion-elemento.js`: popup, context menu, mover,
-  propiedades y resaltado.
-- `frontend/js/mapa/ftth-otdr.js`: cálculo topológico OTDR, capas de falla,
-  pulso rojo y payload de incidencia.
-- Criterio: mantener IDs de capas/fuentes y métodos globales; cada extracción en
-  commit/PR separado con E2E de regresión.
+  `_postesIntermedios`, `_rutaTrazo`, preview de ducto/cable, clics de postes y
+  cierre de trazado.
+- `frontend/js/mapa/ftth-seleccion-elemento.js`: popup de propiedades, menú
+  contextual, mover/eliminar, resaltado y apertura de diagramas/inspectores.
+- Mantener IDs de capas/fuentes y métodos de `window.FTTHMapa`; cada extracción
+  con E2E de regresión y build.
 
 ## Fase 3 — Migración por contrato de legacy (Fase F)
 
