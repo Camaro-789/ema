@@ -57,6 +57,8 @@ def main() -> int:
         pagina.on("console", lambda m: consola.append(m.text) if m.type == "error" else None)
         pagina.on("pageerror", lambda exc: pageerrors.append(str(exc)))
         _login(pagina, args.url, args.username, args.password)
+        # Prueba el caso mas adverso: sistema con animaciones reducidas.
+        pagina.emulate_media(reduced_motion="reduce")
         consola.clear()
         pageerrors.clear()
 
@@ -131,19 +133,23 @@ def main() -> int:
                       const existe = !!m.getLayer(capa);
                       const vis = existe ? (m.getLayoutProperty(capa, 'visibility') || 'visible') : 'no-layer';
                       const radios = [];
+                      const radiosPunto = [];
                       if (existe) {
                         for (let i = 0; i < 4; i++) {
                           radios.push(Number(m.getPaintProperty(capa, 'circle-radius')));
+                          radiosPunto.push(Number(m.getPaintProperty('ftth-otdr-point-layer', 'circle-radius')));
                           await new Promise(r => setTimeout(r, 230));
                         }
                       }
-                      return { existe, vis, radios };
+                      return { existe, vis, radios, radiosPunto };
                     }"""
                 )
                 if not pulso.get("existe") or pulso.get("vis") == "none":
                     fallos.append(f"La capa de pulso OTDR no quedó visible: {pulso}")
                 elif len({round(float(r), 2) for r in pulso.get("radios") or []}) < 2:
                     fallos.append(f"El círculo OTDR no pulsa (radio constante): {pulso.get('radios')}")
+                elif len({round(float(r), 2) for r in pulso.get("radiosPunto") or []}) < 2:
+                    fallos.append(f"El punto central OTDR no late (radio constante): {pulso.get('radiosPunto')}")
                 pagina.screenshot(
                     path=str(salida / "14_otdr_diagrama_caja.jpg"),
                     type="jpeg",

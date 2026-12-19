@@ -805,28 +805,33 @@ const FTTHMapa = (() => {
   function _iniciarPulsoOtdr(map, layerId) {
     _detenerPulsoOtdr();
     if (!map || !map.getLayer(layerId)) return;
-    const aplicar = (radio, opacidad, opacidadBorde) => {
+    const pulseId = layerId;
+    const pointId = 'ftth-otdr-point-layer';
+    const glowId = 'ftth-otdr-glow-layer';
+    const pintar = (capa, propiedad, valor) => {
       try {
-        map.setPaintProperty(layerId, 'circle-radius', radio);
-        map.setPaintProperty(layerId, 'circle-opacity', opacidad);
-        map.setPaintProperty(layerId, 'circle-stroke-opacity', opacidadBorde);
+        if (map.getLayer(capa)) map.setPaintProperty(capa, propiedad, valor);
       } catch (_) { /* capa retirada durante el cambio de estilo */ }
     };
-    const reducido = typeof window.matchMedia === 'function'
-      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reducido || typeof requestAnimationFrame !== 'function') {
-      aplicar(18, 0.16, 0.55);
-      return;
-    }
-    const duracion = 1700;
+    const duracion = 1300;
     const inicio = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
     const paso = (ahora) => {
-      if (!map.getLayer(layerId)) { _otdrPulseFrame = null; return; }
+      if (!map.getLayer(pulseId)) { _otdrPulseFrame = null; return; }
       const transcurrido = Math.max(0, ahora - inicio);
       const t = (transcurrido % duracion) / duracion;
-      // Onda expansiva tipo latido: crece y se desvanece, luego reinicia.
-      const eased = 1 - Math.pow(1 - t, 3);
-      aplicar(12 + eased * 30, 0.32 * (1 - eased), 0.9 * (1 - t));
+      // 1) Onda expansiva tipo latido: crece durante todo el ciclo y se
+      //    desvanece lentamente para que sea visible de forma continua.
+      const opacidad = Math.pow(1 - t, 0.75);
+      pintar(pulseId, 'circle-radius', 10 + 34 * t);
+      pintar(pulseId, 'circle-opacity', 0.28 * opacidad);
+      pintar(pulseId, 'circle-stroke-opacity', 0.95 * opacidad);
+      // 2) El punto central "respira" (escala 8 -> 11.5 -> 8 px) y su halo
+      //    acompaña el latido para que la marca se perciba de inmediato.
+      const latido = 0.5 - 0.5 * Math.cos(2 * Math.PI * t);
+      pintar(pointId, 'circle-radius', 8 + 3.5 * latido);
+      pintar(glowId, 'circle-radius', 16 + 8 * latido);
+      pintar(glowId, 'circle-opacity', 0.28 + 0.16 * latido);
+      if (typeof map.triggerRepaint === 'function') map.triggerRepaint();
       _otdrPulseFrame = requestAnimationFrame(paso);
     };
     _otdrPulseFrame = requestAnimationFrame(paso);

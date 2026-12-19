@@ -127,8 +127,10 @@ def test_emergentes_usan_shells_compartidos():
     mapa_src = (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
     assert "ftth-otdr-pulse-layer" in mapa_src
     assert "_iniciarPulsoOtdr" in mapa_src and "_detenerPulsoOtdr" in mapa_src
-    assert "prefers-reduced-motion" in mapa_src
     assert "requestAnimationFrame" in mapa_src
+    assert "triggerRepaint" in mapa_src
+    assert "circle-stroke-opacity" in mapa_src
+    assert "latido" in mapa_src
     assert "referencia: res.referencia" in mapa_src
     assert "proyectoId:" in mapa_src
 

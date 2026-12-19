@@ -13,10 +13,12 @@
 
 - Anillo rojo (`#ef4444`) sobre el punto exacto de la falla, independiente del
   punto sólido y del halo estático.
-- Animación tipo latido con `requestAnimationFrame`: el radio crece de 12 a
-  42 px y la opacidad cae hasta 0 en un ciclo de 1.7 s, en bucle mientras el
-  OTDR esté activo.
-- Respeta `prefers-reduced-motion: reduce` (deja un halo estático sin pulso).
+- Animación tipo latido con `requestAnimationFrame` + `map.triggerRepaint()`:
+  el anillo crece de 10 a 44 px y se desvanece en un ciclo continuo de 1.3 s;
+  el punto central respira de 8 a 11.5 px y su halo de 16 a 24 px.
+- El latido se muestra siempre mientras el OTDR esté activo (no se desactiva
+  por configuración de animaciones del sistema, porque es la señal visual de la
+  falla).
 - `limpiarEventoOTDR()` detiene la animación (`cancelAnimationFrame`) y oculta
   `ftth-otdr-point-layer`, `ftth-otdr-glow-layer`, `ftth-otdr-pulse-layer` y
   `ftth-otdr-line-layer`; también vacía la fuente `ftth-otdr-source`.
