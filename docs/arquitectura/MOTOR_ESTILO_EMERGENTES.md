@@ -92,6 +92,7 @@ Capturas de la primera migración en
 - `09_armario_window.jpg`: Armario/POP en `WindowShell` con Select shadcn.
 - `10_splitter_window.jpg` y `11_splitter_historial.jpg`: inspector y submodal de historial.
 - `12_otdr_modal.jpg`: localizador OTDR en `ModalShell`.
+- `13_otdr_flotante.jpg`: ventana flotante de OTDR activo con botón para desactivar/limpiar la marca.
 
 Verificación automática:
 `python backend/tests/e2e/herramientas/verificar_motor_estilo.py --url http://127.0.0.1:8072/`
@@ -106,7 +107,7 @@ Verificación automática:
 | `MapPropertiesPopupIsland` (popup clic izquierdo) | `PopupShell` | Migrado, anclado al mapa |
 | `MapContextMenuIsland` (clic derecho) | `PopupShell` | Migrado y conectado vía `ejecutarAccionContextMenu` |
 | `CablePosteMenuIsland` (menú al trazar cable) | `PopupShell` | Migrado |
-| `OtdrModalIsland` / `OtdrResultPopupIsland` | `ModalShell` / `PopupShell` | Migrados |
+| `OtdrModalIsland` / `OtdrResultPopupIsland` | `ModalShell` / ventana flotante fija z-560000 | Migrados; cerrar/desactivar limpia la marca roja |
 | `ArmarioPropsIsland` | `WindowShell` | Migrado, con Select shadcn |
 | `SplitterInspectorIsland` | `WindowShell` + `ModalShell` (3 submodales) | Migrado |
 | `CableExtremosModalIsland` | `ModalShell` (2 modales) | Migrado |

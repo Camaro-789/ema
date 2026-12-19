@@ -357,15 +357,22 @@ def main() -> int:
                   detalleUbicacion: 'A 12.5 m del Poste #1', atenuacionEstimadaDb: 0.01,
                 })"""
             )
-            pagina.wait_for_selector('[data-shell="popup"]', timeout=5000)
-            pop = pagina.locator('[data-shell="popup"]').first.inner_text()
-            if "POSIBLE FALLA" not in pop.upper() or "LIMPIAR MARCA" not in pop.upper():
-                fallos.append(f"Popup OTDR incompleto: {pop[:100]}")
-            pagina.get_by_role("button", name="Limpiar Marca").click()
+            pagina.wait_for_selector('[data-shell="otdr-window"]', timeout=5000)
+            pop = pagina.locator('[data-shell="otdr-window"]').first.inner_text()
+            if "POSIBLE FALLA" not in pop.upper() or "DESACTIVAR OTDR" not in pop.upper():
+                fallos.append(f"Ventana flotante OTDR incompleta: {pop[:120]}")
+            _shot(pagina, salida, "13_otdr_flotante.jpg")
+            # Debe superponerse como la ventana de pasar luz (z 560000 > modal 110000).
+            z_otdr = pagina.evaluate(
+                """() => Number(getComputedStyle(document.querySelector('[data-shell="otdr-window"]')).zIndex)"""
+            )
+            if z_otdr < 560000:
+                fallos.append(f"Ventana OTDR con z-index insuficiente: {z_otdr}")
+            pagina.get_by_role("button", name="Desactivar OTDR / Limpiar Marca").click()
             pagina.wait_for_timeout(300)
-            if pagina.locator('[data-shell="popup"]').count():
-                fallos.append("Popup OTDR no cerró al limpiar")
-            notas.append("OTDR modal + resultado PopupShell OK")
+            if pagina.locator('[data-shell="otdr-window"]').count():
+                fallos.append("Ventana OTDR no cerró al desactivar")
+            notas.append("OTDR modal + ventana flotante de desactivación OK")
         except Exception as e:
             fallos.append(f"OTDR: {e}")
             _cerrar_dialogos(pagina)

@@ -115,8 +115,10 @@ def test_emergentes_usan_shells_compartidos():
     assert "<ModalShell" in otdr
     assert "calcularEventoOTDR" in otdr and "localizarEventoOTDR" in otdr
     otdr_result = _leer("islands/OtdrResultPopupIsland.tsx")
-    assert "<PopupShell" in otdr_result
-    assert "Limpiar Marca" in otdr_result
+    assert 'data-shell="otdr-window"' in otdr_result
+    assert "z-[560000]" in otdr_result
+    assert "limpiarEventoOTDR" in otdr_result
+    assert "Desactivar OTDR" in otdr_result
 
 
 def test_ftth_mapa_delega_emergentes_al_motor_react():

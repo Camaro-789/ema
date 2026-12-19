@@ -1,10 +1,10 @@
-import React, { useEffect, useState } from "react"
-import { PopupShell } from "@/components/ui/popup-shell"
+import React from "react"
+import { ShellHeader } from "@/components/ui/shell-header"
 import { Button } from "@/components/ui/button"
-import { Crosshair } from "lucide-react"
+import { Crosshair, Trash2 } from "lucide-react"
 
 export interface OtdrResultPayload {
-  coordFalla: [number, number]
+  coordFalla?: [number, number]
   cableNombre: string
   distanciaM: number
   detalleUbicacion: string
@@ -16,44 +16,19 @@ interface OtdrResultPopupIslandProps {
   onClose: () => void
 }
 
+/**
+ * Ventana flotante de OTDR activo.
+ * Se superpone al mapa y a los diagramas con la misma jerarquía visual que la
+ * ventana de "pasar luz" (TraceInspectorIsland, z-[560000]). Cerrar o pulsar
+ * "Desactivar OTDR" limpia el punto rojo y las capas del evento en el mapa.
+ */
 export const OtdrResultPopupIsland: React.FC<OtdrResultPopupIslandProps> = ({
   payload,
   onClose,
 }) => {
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
+  if (!payload) return null
 
-  useEffect(() => {
-    if (!payload) {
-      setPos(null)
-      return
-    }
-    const map = (window as any).map
-    const actualizar = () => {
-      if (map && typeof map.project === "function") {
-        const p = map.project(payload.coordFalla)
-        if (p) {
-          setPos({ x: p.x, y: p.y })
-          return
-        }
-      }
-      setPos({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
-    }
-    actualizar()
-    if (map && typeof map.on === "function") {
-      map.on("move", actualizar)
-      map.on("zoom", actualizar)
-      map.on("resize", actualizar)
-      return () => {
-        map.off("move", actualizar)
-        map.off("zoom", actualizar)
-        map.off("resize", actualizar)
-      }
-    }
-  }, [payload])
-
-  if (!payload || !pos) return null
-
-  const limpiar = () => {
+  const desactivar = () => {
     onClose()
     const win = window as any
     if (win.FTTHMapa && typeof win.FTTHMapa.limpiarEventoOTDR === "function") {
@@ -62,36 +37,43 @@ export const OtdrResultPopupIsland: React.FC<OtdrResultPopupIslandProps> = ({
   }
 
   return (
-    <PopupShell
-      open
-      onClose={onClose}
-      x={pos.x}
-      y={pos.y}
-      anchor="bottom-center"
-      width={260}
-      zIndexClassName="z-[255000]"
-      eyebrow={`OTDR ${payload.distanciaM.toFixed(1)} m`}
-      title="Posible Falla / Corte"
-      icon={<Crosshair className="w-3.5 h-3.5" />}
-      closeTitle="Cerrar resultado OTDR"
-      bodyClassName="p-3"
+    <div
+      data-shell="otdr-window"
+      className="fixed bottom-4 right-4 z-[560000] w-[360px] max-w-[calc(100vw-32px)] pointer-events-auto select-none"
     >
-      <div className="flex flex-col gap-1.5 text-xs">
-        <div className="font-bold text-slate-800">{payload.cableNombre}</div>
-        <div className="text-[11px] text-slate-600">📍 {payload.detalleUbicacion}</div>
-        <div className="text-[10.5px] text-slate-500 bg-slate-50 border border-slate-200 px-2 py-1.5">
-          Atenuación teórica: <b>-{payload.atenuacionEstimadaDb} dB</b> (
-          {(payload.distanciaM / 1000).toFixed(2)} km de fibra)
+      <div className="bg-white border border-slate-300 shadow-2xl overflow-hidden">
+        <ShellHeader
+          compact
+          icon={<Crosshair className="w-3.5 h-3.5" />}
+          eyebrow={`OTDR · ${payload.distanciaM.toFixed(1)} m`}
+          title="Posible Falla / Corte"
+          statusBadge={
+            <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-red-500/20 text-red-300 border border-red-400/30 shrink-0">
+              ACTIVO
+            </span>
+          }
+          onClose={desactivar}
+          closeTitle="Desactivar OTDR y limpiar marca"
+        />
+
+        <div className="p-3 bg-white flex flex-col gap-2 text-xs">
+          <div className="font-bold text-slate-800">{payload.cableNombre}</div>
+          <div className="text-[11px] text-slate-600">📍 {payload.detalleUbicacion}</div>
+          <div className="text-[10.5px] text-slate-500 bg-slate-50 border border-slate-200 px-2 py-1.5">
+            Atenuación teórica: <b>-{payload.atenuacionEstimadaDb} dB</b> (
+            {(payload.distanciaM / 1000).toFixed(2)} km de fibra)
+          </div>
+
+          <Button
+            type="button"
+            size="sm"
+            onClick={desactivar}
+            className="mt-1 w-full h-8 text-[11px] font-bold uppercase rounded-none bg-red-600 hover:bg-red-700 text-white gap-1.5"
+          >
+            <Trash2 className="w-3.5 h-3.5" /> Desactivar OTDR / Limpiar Marca
+          </Button>
         </div>
-        <Button
-          type="button"
-          size="sm"
-          onClick={limpiar}
-          className="mt-1.5 w-full h-7 text-[11px] font-bold uppercase rounded-none bg-[#0f172a] hover:bg-slate-800 text-white"
-        >
-          Limpiar Marca
-        </Button>
       </div>
-    </PopupShell>
+    </div>
   )
 }
