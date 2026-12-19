@@ -124,7 +124,7 @@
         if (sync) return;
         sync = true;
         // Mantener el mismo centro, pero permitir zoom independiente para
-        // demostrar que el Wayback llega a z18 y Esri actual puede pasar a z19.
+        // comparar las dos imágenes por encima de su resolución nativa (z18).
         destino.panTo(origen.getCenter(), { animate: false });
         sync = false;
       });

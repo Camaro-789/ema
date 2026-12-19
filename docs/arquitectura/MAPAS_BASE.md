@@ -13,6 +13,13 @@
 - **Relieve:** Esri World Topo.
 - Se puede cambiar desde el botón de capas del mapa.
 
+**Límite de zoom del satélite:** en Táchira, Esri World Imagery tiene imagen
+nativa hasta **z18**; a partir de z19 devuelve la tesela “Map data not yet
+available”. Por eso el source `satellite` de `map-style.json` tiene
+`"maxzoom": 18`: MapLibre hace *overzoom* de la última tesela válida aunque el
+mapa llegue a z21, sin mostrar el aviso de datos no disponibles. Si se cambia de
+proveedor, se debe poner su `maxzoom` nativo real.
+
 El satélite lleva ajuste de color en MapLibre:
 
 ```json
@@ -69,9 +76,13 @@ En `frontend/map-style.json`, cambia solo la URL del source `satellite`:
   "type": "raster",
   "tiles": ["https://TU_PROVEEDOR/{z}/{x}/{y}?key=TU_CLAVE"],
   "tileSize": 256,
-  "maxzoom": 21
+  "maxzoom": 18
 }
 ```
+
+`maxzoom` es el nivel máximo de tesela **nativa** del proveedor. Si se deja por
+encima del disponible, MapLibre pedirá teselas inexistentes (404 o el aviso
+“Map data not yet available” de Esri).
 
 No hace falta tocar el resto del software. Si el proveedor usa otro esquema de
 URL (`{z}/{y}/{x}` como Esri), respeta ese orden.

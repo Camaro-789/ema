@@ -80,6 +80,13 @@ La vista previa Leaflet está en `frontend/leaflet-preview.html`. Usa Leaflet +
 Esri, tiene selector Satélite/Calles y datos de muestra; no toca el mapa de la
 aplicación. El mapa real continúa en MapLibre con Esri satélite al abrir.
 
+En el sector probado, Esri World Imagery responde con imagen real hasta z18 y
+con la tesela “Map data not yet available” (HTTP 200, JPEG pequeño) desde z19.
+Por eso el source `satellite` de `map-style.json` limita `maxzoom` a 18 y tanto
+la vista previa Leaflet como `wayback-compare.html` usan `maxNativeZoom: 18`.
+El mapa puede acercarse más (hasta z21) mediante *overzoom*, sin pedir teselas
+ausentes.
+
 ## Comparación Wayback (muestra local)
 
 Vista preparada: `frontend/wayback-compare.html` (servida localmente en
