@@ -60,7 +60,9 @@ Aclaraciones de la API:
   `/api/elementos/{id}/nodo` y `/api/contenedores/{id}/diagrama` devuelven el
   mismo estado. Los clientes exponen `estado_red`, `estado_red_label`,
   `implantado`, `certificado` y `estado_conexion`.
-- **Mapa:** nueva capa `ftth-estado-halo-layer` con el color del estado; las
+- **Mapa:** capa `ftth-estado-halo-layer` con el color del estado detrás de
+  cajas, mangas, POP y nodos (excluye postes, que usan cuadrado propio con halo
+  blanco y estado por color + sufijo; también excluye cables y ductos); las
   etiquetas añaden sufijo `EN PROYECTO`, `✓ CERTIFICADO`, `NO IMPLANTADO`,
   `NO USABLE`, `LIC. EN REVISIÓN` o `LICENCIADO`; los cables usan el color y
   grosor por estado (sólido implantado, punteado no implantado); los clientes

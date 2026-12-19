@@ -1,6 +1,7 @@
 """Estados canónicos OZMap: normalización, colores y contrato de feature."""
 from __future__ import annotations
 
+from pathlib import Path
 from types import SimpleNamespace
 
 from app.api.ftth_elementos import feature_from_elemento
@@ -191,3 +192,16 @@ def test_feature_from_elemento_expone_estado_y_color():
     assert feat_cable["properties"]["estado"] == "no_implantado"
     assert feat_cable["properties"]["color"] == "#4b5563"
     assert feat_cable["properties"]["grosor"] == 5.5
+
+
+def test_halo_de_estado_no_dibuja_circulos_en_postes():
+    ruta = Path(__file__).resolve().parents[3] / "frontend" / "js" / "mapa" / "ftth-mapa.js"
+    src = ruta.read_text(encoding="utf-8")
+    bloque = src.split("id: 'ftth-estado-halo-layer'", 1)[1]
+    filtro = bloque.split("paint:", 1)[0]
+    for categoria in ("poste", "postes", "post"):
+        assert f"['!=', ['downcase', ['get', 'categoria']], '{categoria}']" in filtro
+    # El halo se mantiene para cajas/mangas/POP y demas nodos (solo se excluyen
+    # ductos, cables y postes).
+    assert "['!=', ['get', 'categoria'], 'ducto']" in filtro
+    assert "['!=', ['get', 'categoria'], 'cables']" in filtro

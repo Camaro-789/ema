@@ -44,12 +44,14 @@ def test_rail_estructura_semantica_y_accesos():
 
 
 def test_css_no_abre_flyout_por_hover():
+    # El hover lo gobierna el controlador (con retardos y respeto al clic);
+    # el CSS no debe abrir el flyout por :hover.
     html = _texto(INDEX)
     assert ".oz-rail-item:hover .oz-flyout-panel" not in html
     assert ".oz-rail-item.open > .oz-flyout-panel" in html
     assert "#sidebar-navy.rail-flyout-open::after" in html
     assert "#sidebar-navy:hover::after" not in html
-    # El tooltip sí aparece en hover/foco, nunca el despliegue.
+    # El tooltip sí aparece en hover/foco, nunca el despliegue por CSS.
     assert ".oz-rail-item:hover .oz-simple-tooltip" in html
 
 
@@ -63,10 +65,17 @@ def test_controlador_unico_sidebar_registrado():
         "data-rail-flyout",
         "aria-expanded",
         "pointerdown",
+        "pointerover",
+        "pointerout",
         "Escape",
         "restoreFocus",
         "rail-flyout-open",
         "oz-rail-trigger",
+        "RETARDO_APERTURA_HOVER",
+        "RETARDO_CIERRE_HOVER",
+        "programarAperturaHover",
+        "programarCierreHover",
+        "origenApertura",
         "window.FTTHSidebar",
     ]:
         assert fragmento in js, f"Falta {fragmento} en ui-sidebar.js"

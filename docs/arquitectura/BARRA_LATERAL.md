@@ -1,8 +1,9 @@
 # Barra lateral izquierda (rail) unificada
 
 > **Fecha:** 2026-12-19
-> **Estado:** todos los accesos del rail usan una única interacción por clic,
-> con teclado, ARIA y estado activo sincronizado con los módulos abiertos.
+> **Estado:** el rail usa un único controlador: hover-intent para desplegar
+> submenús, clic para fijar/abrir/cerrar, teclado, ARIA y estado activo
+> sincronizado con los módulos abiertos.
 
 ## 1. Problema anterior
 
@@ -21,16 +22,20 @@ no cerraban con `Escape` ni con clic fuera.
 
 ## 2. Comportamiento único
 
-- **Hover / foco:** solo muestra el tooltip junto al icono. Nunca abre módulos
-  ni despliegues.
+- **Hover (solo en accesos con submenú):** tras un retardo corto de
+  *hover-intent* (`140 ms`) se despliega el flyout; si el cursor entra al panel
+  se mantiene abierto y si sale se cierra tras `220 ms`. Pasar el cursor sobre
+  un acceso directo nunca abre su módulo, solo su tooltip.
 - **Clic en acceso directo** (`Dashboard`, `Clientes`, `Reportes`,
   `Operaciones`, `OLT / ONT`): cierra cualquier despliegue y ejecuta la acción
   que abre su ventana.
 - **Clic en acceso con submenú** (`Tipos de Objetos`, `Personalización`,
-  `Capas del Proyecto`): despliega o repliega su flyout. Solo puede haber un
-  flyout abierto; abrir otro cierra el anterior.
+  `Capas del Proyecto`): si estaba abierto como vista previa por hover, lo
+  fija; un segundo clic lo cierra. Si estaba cerrado, lo abre y lo fija. Solo
+  puede haber un flyout abierto; abrir otro cierra el anterior.
 - **Cerrar flyout:** segundo clic en el mismo acceso, clic fuera del rail,
-  `Escape` o elegir una opción del submenú.
+  `Escape`, salir con el cursor (solo si se abrió por hover) o elegir una opción
+  del submenú.
 - **Estado activo:** `.active` + `aria-current="page"` en el acceso cuyo módulo
   está abierto (`Dashboard`, `Clientes`, `Reportes`, `Operaciones`, `OLT`,
   `Tipos`, `Personalización`) o cuyo panel está visible (`Capas`). El estilo es
@@ -45,7 +50,7 @@ no cerraban con `Escape` ni con clic fuera.
 | Archivo | Responsabilidad |
 |---|---|
 | `frontend/index.html` | Markup semántico: accesos directos son `<button class="oz-rail-item no-flyout" data-action data-rail>`; grupos son `<div class="oz-rail-item oz-has-flyout" data-rail-flyout>` con `<button class="oz-rail-trigger">` y panel `id="flyout-*"`. CSS ya no contiene `:hover` para abrir flyouts. |
-| `frontend/js/ui-sidebar.js` | Controlador único `window.FTTHSidebar`: abrir/cerrar flyouts, clic fuera, `Escape`, tooltip posicionado, navegación por teclado, `setOpenModules([...])`, `refresh()`, `openFlyout(key)`, `isFlyoutOpen(key)`. |
+| `frontend/js/ui-sidebar.js` | Controlador único `window.FTTHSidebar`: abrir/cerrar flyouts, hover-intent con retardos de apertura/cierre y paso del cursor al panel, clic fuera, `Escape`, tooltip posicionado, navegación por teclado, `setOpenModules([...])`, `refresh()`, `openFlyout(key)`, `isFlyoutOpen(key)`. |
 | `frontend/js/ui-acciones.js` | Catálogo único de acciones del host (`data-action`), incluido `operaciones`, `olt` y `carpetas`. |
 | `ui/src/islands-entry.tsx` | Sincroniza el estado activo llamando a `FTTHSidebar.setOpenModules([...])` con las ventanas React abiertas; ya no registra listeners directos para Operaciones/OLT. |
 | `frontend/js/catalogo/ftth-tipos.js` | Compatibilidad legacy: `abrirTipo` cierra el flyout mediante `FTTHSidebar.closeFlyouts()` si el controlador está disponible. |
@@ -72,7 +77,8 @@ actualiza el estado activo sin lógica duplicada.
 
 - Unitarias: `backend/tests/unit/test_sidebar_navegacion.py`.
 - E2E: `backend/tests/e2e/herramientas/verificar_sidebar.py` (estructura ARIA,
-  hover sin apertura, clic, un solo flyout, clic fuera, teclado, accesos
-  directos, Tipos, Personalización, Capas).
+  hover-intent que abre el flyout sin abrir módulos, paso del cursor al panel,
+  cierre al salir, clic que fija/cierra, un solo flyout, clic fuera, teclado,
+  accesos directos, Tipos, Personalización, Capas).
 - Capturas: `docs/depuracion/sidebar_menu/01_rail_flyout_tipos.jpg` y
   `02_rail_personalizacion.jpg`.

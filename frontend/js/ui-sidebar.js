@@ -3,11 +3,13 @@
  *
  * Reglas de interaccion (una sola para todos los accesos):
  *  - Los accesos directos (Dashboard, Clientes, Reportes, Operaciones, OLT/ONT)
- *    ejecutan su accion con clic y muestran tooltip solo al pasar el cursor o
- *    al recibir foco por teclado.
+ *    ejecutan su accion con clic y muestran tooltip al pasar el cursor o al
+ *    recibir foco por teclado.
  *  - Los accesos con submenu (Tipos, Personalizacion, Capas) despliegan su
- *    flyout con clic; nunca se abren por hover. Un segundo clic, un clic fuera,
- *    Escape o elegir una opcion lo cierran.
+ *    flyout con hover-intent (pequeno retardo para evitar aperturas
+ *    accidentales) o con clic; nunca abren modulos por hover. El clic sobre
+ *    una vista previa abierta por hover la fija; otro clic, un clic fuera,
+ *    Escape o elegir una opcion la cierran.
  *  - Solo hay un flyout abierto a la vez y el estado activo (.active) refleja
  *    los modulos abiertos y el panel de Capas visible.
  *  - Teclado: flechas para recorrer el rail, Enter/Espacio para activar,
@@ -18,12 +20,32 @@
   if (!sidebar) return;
 
   const abiertos = new Set();
+  const RETARDO_APERTURA_HOVER = 140;
+  const RETARDO_CIERRE_HOVER = 220;
+  let temporizadorApertura = null;
+  let temporizadorCierre = null;
+  // Origen del flyout abierto: "hover" (preview), "click", "keyboard" o "api".
+  let origenApertura = null;
 
   const railItems = () => Array.from(sidebar.querySelectorAll(".oz-rail-item"));
   const flyoutItems = () => Array.from(sidebar.querySelectorAll(".oz-rail-item[data-rail-flyout]"));
   const triggerOf = (item) => item.querySelector(".oz-rail-trigger") || item;
   const openFlyoutItems = () => flyoutItems().filter((item) => item.classList.contains("open"));
   const triggers = () => railItems().map((item) => triggerOf(item)).filter(Boolean);
+
+  function cancelarTemporizadorApertura() {
+    if (temporizadorApertura) {
+      clearTimeout(temporizadorApertura);
+      temporizadorApertura = null;
+    }
+  }
+
+  function cancelarTemporizadorCierre() {
+    if (temporizadorCierre) {
+      clearTimeout(temporizadorCierre);
+      temporizadorCierre = null;
+    }
+  }
 
   function setExpanded(item, open) {
     item.classList.toggle("open", open);
@@ -35,6 +57,9 @@
 
   function closeFlyouts(options) {
     const opts = options || {};
+    cancelarTemporizadorApertura();
+    cancelarTemporizadorCierre();
+    origenApertura = null;
     const previos = openFlyoutItems();
     if (!previos.length) return false;
     previos.forEach((item) => setExpanded(item, false));
@@ -49,8 +74,11 @@
   function openFlyout(item, options) {
     const opts = options || {};
     if (!item || !item.hasAttribute("data-rail-flyout")) return;
+    cancelarTemporizadorApertura();
+    cancelarTemporizadorCierre();
     closeFlyouts();
     setExpanded(item, true);
+    origenApertura = opts.origen || "click";
     sidebar.classList.add("rail-flyout-open");
     if (opts.focusFirst) {
       const first = item.querySelector(".oz-flyout-panel .oz-flyout-link");
@@ -58,9 +86,46 @@
     }
   }
 
-  function toggleFlyout(item) {
-    if (item.classList.contains("open")) closeFlyouts();
-    else openFlyout(item);
+  function toggleFlyout(item, origen) {
+    const modo = origen || "click";
+    if (item.classList.contains("open")) {
+      // Si el flyout se abrio como vista previa por hover, el primer clic lo
+      // fija (no lo cierra); un segundo clic si lo cierra.
+      if (modo === "click" && origenApertura === "hover") {
+        cancelarTemporizadorApertura();
+        cancelarTemporizadorCierre();
+        origenApertura = "click";
+        return;
+      }
+      closeFlyouts();
+    } else {
+      openFlyout(item, { origen: modo });
+    }
+  }
+
+  // ── Hover-intent: abre el flyout al pasar el cursor y da margen para
+  //    entrar al panel antes de cerrarlo. No aplica a modulos directos. ────
+  function programarAperturaHover(item) {
+    cancelarTemporizadorCierre();
+    if (item.classList.contains("open")) return;
+    cancelarTemporizadorApertura();
+    temporizadorApertura = setTimeout(() => {
+      temporizadorApertura = null;
+      if (item.matches(":hover")) openFlyout(item, { origen: "hover" });
+    }, RETARDO_APERTURA_HOVER);
+  }
+
+  function programarCierreHover() {
+    if (origenApertura !== "hover") return;
+    cancelarTemporizadorApertura();
+    cancelarTemporizadorCierre();
+    temporizadorCierre = setTimeout(() => {
+      temporizadorCierre = null;
+      if (origenApertura !== "hover") return;
+      const abierto = openFlyoutItems()[0];
+      if (abierto && abierto.matches(":hover")) return;
+      closeFlyouts();
+    }, RETARDO_CIERRE_HOVER);
   }
 
   // ── Clics: un unico camino para rail, flyouts y cierre ──────────────────
@@ -83,7 +148,7 @@
       if (target.closest(".oz-flyout-panel")) return;
       event.preventDefault();
       event.stopPropagation();
-      toggleFlyout(item);
+      toggleFlyout(item, "click");
       return;
     }
 
@@ -179,7 +244,7 @@
     const item = trigger.closest(".oz-rail-item");
     if (item && item.hasAttribute("data-rail-flyout") && event.key === "ArrowRight") {
       event.preventDefault();
-      openFlyout(item, { focusFirst: true });
+      openFlyout(item, { focusFirst: true, origen: "keyboard" });
     }
   });
 
@@ -195,7 +260,31 @@
   sidebar.addEventListener("pointerover", (event) => {
     const target = event.target instanceof Element ? event.target : null;
     const item = target ? target.closest(".oz-rail-item") : null;
-    if (item) colocarTooltip(item);
+    if (!item || !sidebar.contains(item)) return;
+    colocarTooltip(item);
+    if (event.pointerType === "touch") return;
+    const desde = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+    if (desde && item.contains(desde)) return;
+    if (item.hasAttribute("data-rail-flyout")) {
+      programarAperturaHover(item);
+    } else {
+      // Pasar a un acceso directo cierra la vista previa pendiente.
+      cancelarTemporizadorApertura();
+      programarCierreHover();
+    }
+  });
+
+  sidebar.addEventListener("pointerout", (event) => {
+    if (event.pointerType === "touch") return;
+    const target = event.target instanceof Element ? event.target : null;
+    const item = target ? target.closest(".oz-rail-item") : null;
+    if (!item || !sidebar.contains(item)) return;
+    const hacia = event.relatedTarget instanceof Node ? event.relatedTarget : null;
+    if (hacia && item.contains(hacia)) return;
+    if (item.hasAttribute("data-rail-flyout")) {
+      cancelarTemporizadorApertura();
+      programarCierreHover();
+    }
   });
 
   sidebar.addEventListener("focusin", (event) => {

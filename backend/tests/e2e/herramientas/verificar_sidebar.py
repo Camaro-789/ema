@@ -3,9 +3,10 @@
 Comprueba en el navegador:
 - Estructura accesible: accesos directos son <button>, los grupos tienen
   disparador <button> con aria-haspopup/aria-expanded/aria-controls.
-- Hover: solo muestra tooltip; nunca abre modulos ni flyouts.
-- Clic: accesos directos abren su modulo; grupos despliegan su flyout; segundo
-  clic, clic fuera o Escape cierran.
+- Hover: en accesos directos solo muestra tooltip; en grupos abre el flyout
+  con hover-intent, se mantiene al entrar al panel y cierra al salir.
+- Clic: accesos directos abren su modulo; en grupos fija la vista previa o
+  abre/cierra el flyout; clic fuera o Escape cierran.
 - Teclado: Enter/Espacio activan, flechas navegan, Escape devuelve el foco.
 - Estado activo (.active + aria-current) sigue a las ventanas abiertas y al
   panel de Capas visible.
@@ -139,15 +140,10 @@ def main() -> int:
                     fallos.append(f"Acceso directo {e['rail']} no es button con data-action: {e}")
         notas.append(f"Estructura: {len(estructura)} accesos, {sum(1 for e in estructura if e['flyout'])} grupos con flyout")
 
-        # 2. Hover: solo tooltip; no abre flyouts ni modulos.
-        pagina.locator('#btn-menu-tipos .oz-rail-trigger').hover()
-        pagina.wait_for_timeout(450)
-        est = _estado(pagina)
-        if _flyout_visible(est, "tipos"):
-            fallos.append("El flyout de Tipos se abrio solo con hover")
-        if "tipos" in est["abiertos"]:
-            fallos.append("El rail marco Tipos como abierto por hover")
+        def texto_visible() -> str:
+            return _texto_islas(pagina).upper()
 
+        # 2. Hover en acceso directo: solo tooltip, nunca abre el modulo.
         pagina.locator('[data-rail="dashboard"]').hover()
         pagina.wait_for_timeout(350)
         tooltip = pagina.evaluate(
@@ -168,19 +164,50 @@ def main() -> int:
             fallos.append(f"El tooltip no queda junto al icono: {tooltip}")
         if "Dashboard de Infraestructura" in _texto_islas(pagina):
             fallos.append("Dashboard se abrio solo con hover")
-        notas.append("Hover: solo tooltip, ningun modulo/flyout se abre")
+        pagina.mouse.move(900, 300)
+        pagina.wait_for_timeout(300)
 
-        # 3. Clic en grupo: alterna apertura/cierre y aria-expanded.
-        pagina.locator('#btn-menu-tipos .oz-rail-trigger').click()
-        pagina.wait_for_timeout(250)
+        # 2b. Hover-intent en grupo: despliega el flyout, no abre el modulo.
+        pagina.locator('#btn-menu-tipos .oz-rail-trigger').hover()
+        pagina.wait_for_timeout(450)
         est = _estado(pagina)
         if not _flyout_visible(est, "tipos"):
-            fallos.append(f"Tipos no se abrio con clic: {est['visibles'].get('tipos')}")
+            fallos.append(f"El hover-intent no desplego Tipos: {est['visibles'].get('tipos')}")
+        if "CATÁLOGO DE TIPOS DE OBJETOS" in texto_visible():
+            fallos.append("El hover sobre Tipos abrio el modulo en vez de solo el flyout")
+        # Entrar al panel con el cursor debe mantenerlo abierto.
+        pagina.locator('#flyout-tipos .sub-tipo-btn[data-clave="poste"]').hover()
+        pagina.wait_for_timeout(350)
+        if not _flyout_visible(_estado(pagina), "tipos"):
+            fallos.append("El flyout se cerro al mover el cursor hacia el panel")
+        # Salir al mapa lo cierra tras el pequeno retardo.
+        pagina.mouse.move(900, 300)
+        pagina.wait_for_timeout(500)
+        est = _estado(pagina)
+        if _flyout_visible(est, "tipos") or est["abiertos"]:
+            fallos.append(f"El flyout de hover no cerro al salir el cursor: {est['abiertos']}")
+        notas.append("Hover: tooltip en accesos directos; hover-intent abre flyout, se mantiene al entrar al panel y cierra al salir")
+
+        # 3. El clic fija la vista previa abierta por hover y un segundo clic cierra.
+        trigger_tipos = pagina.locator('#btn-menu-tipos .oz-rail-trigger')
+        trigger_tipos.hover()
+        pagina.wait_for_timeout(400)
+        if not _flyout_visible(_estado(pagina), "tipos"):
+            fallos.append("Repeticion hover-intent no abrio Tipos")
+        trigger_tipos.click()
+        pagina.wait_for_timeout(180)
+        est = _estado(pagina)
+        if not _flyout_visible(est, "tipos"):
+            fallos.append(f"El clic sobre la vista previa cerro el flyout en vez de fijarlo: {est['visibles'].get('tipos')}")
         if any(_flyout_visible(est, k) for k in ("personalizacion", "capas")):
             fallos.append("Se abrio mas de un flyout a la vez")
         pagina.screenshot(path=str(salida / "01_rail_flyout_tipos.jpg"), type="jpeg", quality=88)
 
-        pagina.locator('#btn-menu-tipos .oz-rail-trigger').click()
+        pagina.mouse.move(900, 300)
+        pagina.wait_for_timeout(450)
+        if not _flyout_visible(_estado(pagina), "tipos"):
+            fallos.append("El flyout fijado con clic se cerro al salir el cursor")
+        trigger_tipos.click()
         pagina.wait_for_timeout(200)
         est = _estado(pagina)
         if _flyout_visible(est, "tipos") or est["visibles"]["tipos"]["expanded"] != "false":
@@ -252,9 +279,6 @@ def main() -> int:
             ("operaciones", "Operaciones de campo", "closeOperaciones"),
             ("olt", "OLT / ONT", "closeOlt"),
         ]
-        def texto_visible() -> str:
-            return _texto_islas(pagina).upper()
-
         for clave, titulo, cierre in modulos:
             pagina.locator(f'[data-rail="{clave}"]').click()
             pagina.wait_for_timeout(650)

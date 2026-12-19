@@ -719,7 +719,9 @@ const FTTHMapa = (() => {
       });
     }
 
-    // 2b. Halo de color de estado OZMap detrás de cada nodo
+    // 2b. Halo de color de estado OZMap detrás de cajas/mangas/POP y demás nodos.
+    // Los postes quedan fuera: se dibujan como cuadrado SDF con su propio halo
+    // blanco y ya comunican estado por color + sufijo de etiqueta.
     if (!map.getLayer('ftth-estado-halo-layer')) {
       map.addLayer({
         id: 'ftth-estado-halo-layer',
@@ -729,6 +731,9 @@ const FTTHMapa = (() => {
           'all',
           ['!=', ['get', 'categoria'], 'ducto'],
           ['!=', ['get', 'categoria'], 'cables'],
+          ['!=', ['downcase', ['get', 'categoria']], 'poste'],
+          ['!=', ['downcase', ['get', 'categoria']], 'postes'],
+          ['!=', ['downcase', ['get', 'categoria']], 'post']
         ],
         paint: {
           'circle-color': ['coalesce', ['get', 'estado_color'], ['get', 'color'], '#64748b'],
