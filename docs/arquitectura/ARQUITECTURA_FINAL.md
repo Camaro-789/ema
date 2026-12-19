@@ -39,9 +39,9 @@ resuelven por delegación en `frontend/js/ui-acciones.js`.
 - El puente preserva contratos globales (`...prev`): `FTTHTipos`, `FTTHPersonalizacion`,
   `FTTHFibraInspector`, `ShadcnIslands`, etc.
 - Toda UI nueva o modernizada debe vivir aquí, sin `innerHTML`.
-- Emergentes: usar los shells compartidos (`PanelShell`, `ModalShell`,
-  `WindowShell` + `ShellHeader`) y los controles shadcn/ui. Guía y muestra en
-  [`MOTOR_ESTILO_EMERGENTES.md`](./MOTOR_ESTILO_EMERGENTES.md).
+- Emergentes: usar los shells compartidos (`WindowShell`, `PanelShell`,
+  `ModalShell`, `PopupShell` + `ShellHeader`) y los controles shadcn/ui. Guía y
+  muestra en [`MOTOR_ESTILO_EMERGENTES.md`](./MOTOR_ESTILO_EMERGENTES.md).
 
 ### 2.3 Motores congelados
 

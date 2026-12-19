@@ -630,7 +630,12 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
     assert "limpiarEventoOTDR" in mapa_js
     assert "obtenerCablesDeNodo" in mapa_js
     assert "abrirHerramientaOTDRGlobal" in mapa_js
-    assert 'data-action="cable-otdr"' in mapa_js
+    assert "ejecutarAccionContextMenu" in mapa_js
+    assert "openOtdrModal" in mapa_js
+    menu_island = (
+        raiz / "ui" / "src" / "islands" / "MapContextMenuIsland.tsx"
+    ).read_text(encoding="utf-8")
+    assert "cable-otdr" in menu_island
 
     # Contrato Frontend ftth-pop-papel.js (enlace de botones OTDR del diagrama)
     papel_js = (raiz / "frontend" / "js" / "ftth-pop-papel.js").read_text(encoding="utf-8")

@@ -1,9 +1,11 @@
 # Motor de estilo para módulos emergentes
 
 > **Fecha:** 2026-12-19
-> **Estado:** disponible y usado en la primera muestra:
-> `FiberInspectorIsland` (PanelShell) y `TypePickerIsland` (ModalShell).
-> `WindowShell` ahora comparte la misma cabecera (`ShellHeader`).
+> **Estado:** todos los emergentes activos migrados al motor visual React:
+> `WindowShell`, `PanelShell`, `ModalShell` y `PopupShell` comparten
+> `ShellHeader`. Incluye propiedades de poste, popup y menú contextual del mapa,
+> menús de trazado, OTDR, armario, splitter, extremos, popdialogs, proyecto y
+> contraseña. Las rutas activas ya no construyen DOM con `innerHTML`.
 
 ## 1. Piezas compartidas
 
@@ -14,6 +16,7 @@
 | Ventana completa | `ui/src/components/ui/window-shell.tsx` | Ventanas movibles/minimizables/maximizables, footer con Guardar/Cerrar. Ya usaba 10 islas; ahora su cabecera es `ShellHeader`. |
 | Panel lateral | `ui/src/components/ui/panel-shell.tsx` | Paneles tipo inspector/propiedades: cabecera, sub-cabecera fija (tabs), cuerpo con scroll y footer fijo. |
 | Modal / submodal | `ui/src/components/ui/modal-shell.tsx` | Radix Dialog + `ShellHeader`: portal, Escape, foco, overlay y cierre estándar. |
+| Popup / menú flotante | `ui/src/components/ui/popup-shell.tsx` | Anclado a coordenadas con cabecera compacta, cierre por Escape/clic fuera y `anchor="bottom-center"` para globos del mapa. |
 | Controles | `ui/src/components/ui/*` | `Button`, `Input`, `Label`, `Badge`, `Tabs`, `Select`, `Checkbox`, `Textarea`, `Dialog`. |
 
 `DialogContent` acepta `showCloseButton={false}` para que el botón de cierre lo pinte
@@ -83,6 +86,12 @@ Capturas de la primera migración en
 - `03_ruta_fibra.png`: pestaña Ruta de fibra dentro del mismo shell.
 - `04_type_picker.png`: modal con búsqueda, lista y footer.
 - `05_window_shell.png`: ventana existente (Personalización) con la cabecera compartida.
+- `06_poste_propiedades.jpg`: propiedades de poste en `WindowShell` (ElementPropertiesIsland).
+- `07_popup_propiedades.jpg`: popup de propiedades de poste con `PopupShell`.
+- `08_menu_contextual.jpg`: menú contextual del mapa con `PopupShell`.
+- `09_armario_window.jpg`: Armario/POP en `WindowShell` con Select shadcn.
+- `10_splitter_window.jpg` y `11_splitter_historial.jpg`: inspector y submodal de historial.
+- `12_otdr_modal.jpg`: localizador OTDR en `ModalShell`.
 
 Verificación automática:
 `python backend/tests/e2e/herramientas/verificar_motor_estilo.py --url http://127.0.0.1:8072/`
@@ -91,16 +100,27 @@ Verificación automática:
 
 | Módulo emergente | Shell actual | Estado |
 |---|---|---|
-| `FiberInspectorIsland` | `PanelShell` | Migrado (muestra) |
-| `TypePickerIsland` | `ModalShell` | Migrado (muestra) |
+| `FiberInspectorIsland` | `PanelShell` | Migrado |
+| `TypePickerIsland` | `ModalShell` | Migrado |
+| `ElementPropertiesIsland` (poste/caja/etc.) | `WindowShell` | Conectado desde `showPropertiesModal` |
+| `MapPropertiesPopupIsland` (popup clic izquierdo) | `PopupShell` | Migrado, anclado al mapa |
+| `MapContextMenuIsland` (clic derecho) | `PopupShell` | Migrado y conectado vía `ejecutarAccionContextMenu` |
+| `CablePosteMenuIsland` (menú al trazar cable) | `PopupShell` | Migrado |
+| `OtdrModalIsland` / `OtdrResultPopupIsland` | `ModalShell` / `PopupShell` | Migrados |
+| `ArmarioPropsIsland` | `WindowShell` | Migrado, con Select shadcn |
+| `SplitterInspectorIsland` | `WindowShell` + `ModalShell` (3 submodales) | Migrado |
+| `CableExtremosModalIsland` | `ModalShell` (2 modales) | Migrado |
+| `TraceInspectorIsland` | `ShellHeader` compacto en tarjetas | Migrado |
+| `PopDialogsIsland` | `ModalShell` + `PopupShell` | Migrado |
+| `ProjectManagerIsland` (crear proyecto) | `ModalShell` + Select | Migrado |
+| `AuthUserIsland` (cambiar contraseña) | `ModalShell` | Migrado |
 | `WindowShell` (10 islas) | `WindowShell` + `ShellHeader` | Cabecera unificada |
-| `ArmarioPropsIsland` | ventana fija propia | Pendiente |
-| `SplitterInspectorIsland` | panel + 3 submodales propios | Pendiente |
-| `CableExtremosModalIsland` | 2 modales propios | Pendiente |
-| `TraceInspectorIsland` | tarjeta flotante propia | Pendiente |
-| `MapContextMenuIsland` | menú contextual propio | Pendiente |
-| `PopDialogsIsland` | `Dialog` + menú flotante | Parcial (usar `ModalShell`) |
 
 Los motores congelados (`v25-nativo-engine.js`, `ftth-pop-papel.js`,
 `ftth-luz-global.js`) no se reescriben; si un emergente suyo necesita el shell,
-se expone desde una isla y se conecta por el puente existente.
+se expone desde una isla y se conecta por el puente existente. En
+`ftth-mapa.js` quedan fallbacks legacy detrás de la detección de isla solo para
+un entorno sin el bundle React; la ruta normal siempre usa las islas.
+
+Verificación E2E completa:
+`python backend/tests/e2e/herramientas/verificar_motor_estilo_completo.py --url http://127.0.0.1:8073/`

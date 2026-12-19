@@ -22,6 +22,8 @@ export interface ShellHeaderProps {
   leftClassName?: string
   titleClassName?: string
   closeClassName?: string
+  /** Cabecera reducida para menús/popups flotantes. */
+  compact?: boolean
 }
 
 /**
@@ -46,28 +48,40 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
   leftClassName,
   titleClassName,
   closeClassName,
+  compact = false,
 }) => {
   return (
     <header
       className={cn(
-        "window-shell-header bg-[#09192d] text-white px-3.5 py-2.5 flex items-center justify-between gap-3 border-b border-slate-800 shrink-0 select-none",
+        "window-shell-header bg-[#09192d] text-white flex items-center justify-between gap-3 border-b border-slate-800 shrink-0 select-none",
+        compact ? "px-3 py-2" : "px-3.5 py-2.5",
         className
       )}
       onPointerDown={onPointerDown}
       onDoubleClick={onDoubleClick}
     >
-      <div className={cn("flex items-center gap-2.5 min-w-0", leftClassName)}>
+      <div className={cn("flex items-center min-w-0", compact ? "gap-2" : "gap-2.5", leftClassName)}>
         {icon &&
           (iconVariant === "plain" ? (
             icon
           ) : (
-            <span className="flex items-center justify-center w-8 h-8 shrink-0 bg-cyan-500/20 text-cyan-400 border border-cyan-500/30">
+            <span
+              className={cn(
+                "flex items-center justify-center shrink-0 bg-cyan-500/20 text-cyan-400 border border-cyan-500/30",
+                compact ? "w-6 h-6" : "w-8 h-8"
+              )}
+            >
               {icon}
             </span>
           ))}
         <div className="min-w-0">
           {eyebrow && (
-            <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-400 truncate leading-tight">
+            <div
+              className={cn(
+                "font-bold uppercase tracking-wider text-cyan-400 truncate leading-tight",
+                compact ? "text-[9.5px]" : "text-[10px]"
+              )}
+            >
               {eyebrow}
             </div>
           )}
@@ -75,7 +89,8 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
             {titleNode ?? (
               <h2
                 className={cn(
-                  "text-sm font-bold truncate text-white m-0",
+                  "font-bold truncate text-white m-0",
+                  compact ? "text-xs" : "text-sm",
                   titleClassName
                 )}
               >
@@ -85,7 +100,12 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
             {statusBadge}
           </div>
           {subtitle && (
-            <div className="text-[10.5px] text-slate-300 font-mono truncate mt-0.5">
+            <div
+              className={cn(
+                "text-slate-300 font-mono truncate mt-0.5",
+                compact ? "text-[10px]" : "text-[10.5px]"
+              )}
+            >
               {subtitle}
             </div>
           )}
@@ -102,12 +122,13 @@ export const ShellHeader: React.FC<ShellHeaderProps> = ({
             onClick={onClose}
             data-shell-close="true"
             className={cn(
-              "w-7 h-7 flex items-center justify-center bg-white/10 text-white/85 hover:bg-white/20 hover:text-white transition-colors",
+              "flex items-center justify-center bg-white/10 text-white/85 hover:bg-white/20 hover:text-white transition-colors",
+              compact ? "w-6 h-6" : "w-7 h-7",
               closeClassName
             )}
             title={closeTitle}
           >
-            <X className="w-3.5 h-3.5" />
+            <X className={compact ? "w-3 h-3" : "w-3.5 h-3.5"} />
           </button>
         ) : null}
       </div>

@@ -28,6 +28,22 @@ import {
   type LineActionMenuPayload,
 } from "@/islands/PopDialogsIsland"
 import { FiberInspectorIsland } from "@/islands/FiberInspectorIsland"
+import {
+  MapPropertiesPopupIsland,
+  type MapPropertiesPopupPayload,
+} from "@/islands/MapPropertiesPopupIsland"
+import {
+  CablePosteMenuIsland,
+  type CablePosteMenuPayload,
+} from "@/islands/CablePosteMenuIsland"
+import {
+  OtdrModalIsland,
+  type OtdrModalPayload,
+} from "@/islands/OtdrModalIsland"
+import {
+  OtdrResultPopupIsland,
+  type OtdrResultPayload,
+} from "@/islands/OtdrResultPopupIsland"
 import { SplitterInspectorIsland } from "@/islands/SplitterInspectorIsland"
 import { ArmarioPropsIsland } from "@/islands/ArmarioPropsIsland"
 import {
@@ -81,6 +97,10 @@ const IslandsHost: React.FC = () => {
   const [signalPayload, setSignalPayload] = useState<SignalConfigPayload | null>(null)
   const [linePayload, setLinePayload] = useState<LineActionMenuPayload | null>(null)
   const [fiberInspectorId, setFiberInspectorId] = useState<number | null>(null)
+  const [mapPropsPopup, setMapPropsPopup] = useState<MapPropertiesPopupPayload | null>(null)
+  const [cablePosteMenu, setCablePosteMenu] = useState<CablePosteMenuPayload | null>(null)
+  const [otdrModal, setOtdrModal] = useState<OtdrModalPayload | null>(null)
+  const [otdrResult, setOtdrResult] = useState<OtdrResultPayload | null>(null)
   const [splitterPayload, setSplitterPayload] = useState<{
     deviceId: number
     opts?: any
@@ -232,6 +252,23 @@ const IslandsHost: React.FC = () => {
         setFiberInspectorId(Number(cableId))
       },
       closeFiberInspector: () => setFiberInspectorId(null),
+      openMapPropertiesPopup: (payload: MapPropertiesPopupPayload) => {
+        syncProject()
+        setCtxMenuPayload(null)
+        setCablePosteMenu(null)
+        setMapPropsPopup(payload)
+      },
+      closeMapPropertiesPopup: () => setMapPropsPopup(null),
+      openCablePosteMenu: (payload: CablePosteMenuPayload) => {
+        setCtxMenuPayload(null)
+        setMapPropsPopup(null)
+        setCablePosteMenu(payload)
+      },
+      closeCablePosteMenu: () => setCablePosteMenu(null),
+      openOtdrModal: (payload: OtdrModalPayload) => setOtdrModal(payload),
+      closeOtdrModal: () => setOtdrModal(null),
+      openOtdrResult: (payload: OtdrResultPayload) => setOtdrResult(payload),
+      closeOtdrResult: () => setOtdrResult(null),
       openSplitterInspector: (deviceId: number | string, opts?: any) => {
         syncProject()
         setSplitterPayload({ deviceId: Number(deviceId), opts })
@@ -425,6 +462,22 @@ const IslandsHost: React.FC = () => {
       <MapContextMenuIsland
         payload={ctxMenuPayload}
         onClose={() => setCtxMenuPayload(null)}
+      />
+      <MapPropertiesPopupIsland
+        payload={mapPropsPopup}
+        onClose={() => setMapPropsPopup(null)}
+      />
+      <CablePosteMenuIsland
+        payload={cablePosteMenu}
+        onClose={() => setCablePosteMenu(null)}
+      />
+      <OtdrModalIsland
+        payload={otdrModal}
+        onClose={() => setOtdrModal(null)}
+      />
+      <OtdrResultPopupIsland
+        payload={otdrResult}
+        onClose={() => setOtdrResult(null)}
       />
       <TraceInspectorIsland
         trace={traceData}

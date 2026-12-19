@@ -9,14 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
+import { ModalShell } from "@/components/ui/modal-shell"
 import { UserAdminIsland, type UsuarioAdmin } from "@/islands/UserAdminIsland"
 import { ChevronDown, KeyRound, Loader2, LogOut, Shield, Users } from "lucide-react"
 
@@ -165,60 +158,64 @@ export const AuthUserIsland: React.FC = () => {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <Dialog open={pwOpen} onOpenChange={(v) => !v && setPwOpen(false)}>
-        <DialogContent className="max-w-[420px] rounded-none">
-          <div className="bg-[#09192d] px-4 py-3 text-white">
-            <DialogHeader>
-              <DialogTitle className="text-sm text-white">Cambiar contraseña</DialogTitle>
-              <DialogDescription className="text-white/60">
-                Usuario: {usuario.username}
-              </DialogDescription>
-            </DialogHeader>
+      <ModalShell
+        open={pwOpen}
+        onClose={() => setPwOpen(false)}
+        eyebrow="Seguridad de la cuenta"
+        title="Cambiar contraseña"
+        icon={<KeyRound className="w-3.5 h-3.5" />}
+        widthClassName="w-[420px] max-w-[95vw]"
+        closeTitle="Cerrar"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setPwOpen(false)}
+              className="rounded-none h-8 text-xs"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="submit"
+              form="pw-change-form"
+              size="sm"
+              disabled={loading || nueva.length < 8}
+              className="rounded-none h-8 text-xs bg-[#0f172a] text-white"
+            >
+              {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+              Guardar
+            </Button>
+          </>
+        }
+      >
+        <form id="pw-change-form" onSubmit={cambiarPassword} className="p-4 space-y-3 bg-white">
+          <div className="text-[11px] text-slate-500">
+            Usuario: <span className="font-semibold text-slate-700">{usuario.username}</span>
           </div>
-          <form onSubmit={cambiarPassword} className="p-4 space-y-3 bg-white">
-            <Input
-              type="password"
-              autoComplete="current-password"
-              value={actual}
-              onChange={(e) => setActual(e.target.value)}
-              placeholder="Contraseña actual"
-              className="h-8 text-xs rounded-none border-[#cbd5e1]"
-              required
-            />
-            <Input
-              type="password"
-              autoComplete="new-password"
-              value={nueva}
-              onChange={(e) => setNueva(e.target.value)}
-              placeholder="Contraseña nueva (mín. 8)"
-              className="h-8 text-xs rounded-none border-[#cbd5e1]"
-              minLength={8}
-              required
-            />
-            {feedback && <div className="text-xs text-red-600">{feedback}</div>}
-            <DialogFooter>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setPwOpen(false)}
-                className="rounded-none h-8 text-xs"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="submit"
-                size="sm"
-                disabled={loading || nueva.length < 8}
-                className="rounded-none h-8 text-xs bg-[#0f172a] text-white"
-              >
-                {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
-                Guardar
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
+          <Input
+            type="password"
+            autoComplete="current-password"
+            value={actual}
+            onChange={(e) => setActual(e.target.value)}
+            placeholder="Contraseña actual"
+            className="h-8 text-xs rounded-none border-[#cbd5e1]"
+            required
+          />
+          <Input
+            type="password"
+            autoComplete="new-password"
+            value={nueva}
+            onChange={(e) => setNueva(e.target.value)}
+            placeholder="Contraseña nueva (mín. 8)"
+            className="h-8 text-xs rounded-none border-[#cbd5e1]"
+            minLength={8}
+            required
+          />
+          {feedback && <div className="text-xs text-red-600">{feedback}</div>}
+        </form>
+      </ModalShell>
 
       <UserAdminIsland
         open={usersOpen}

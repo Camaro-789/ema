@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { ShellHeader } from "@/components/ui/shell-header"
+import { cn } from "@/lib/utils"
 import {
   GripHorizontal,
   Minus,
@@ -16,9 +17,11 @@ export interface WindowShellProps {
   open: boolean
   onClose: () => void
   title: string
+  eyebrow?: string
   subtitle?: string
   statusBadge?: string
   icon?: React.ReactNode
+  iconVariant?: "tile" | "plain"
   headerActions?: React.ReactNode
   feedback?: { type: "ok" | "err"; msg: string } | null
   footerLeft?: React.ReactNode
@@ -29,6 +32,8 @@ export interface WindowShellProps {
   defaultWidth?: string
   defaultHeight?: string
   backdrop?: boolean
+  zIndexClassName?: string
+  backdropClassName?: string
   children: React.ReactNode
 }
 
@@ -36,9 +41,11 @@ export const WindowShell: React.FC<WindowShellProps> = ({
   open,
   onClose,
   title,
+  eyebrow,
   subtitle,
   statusBadge,
   icon,
+  iconVariant = "plain",
   headerActions,
   feedback,
   footerLeft,
@@ -49,6 +56,8 @@ export const WindowShell: React.FC<WindowShellProps> = ({
   defaultWidth = "580px",
   defaultHeight,
   backdrop = false,
+  zIndexClassName = "z-[250001]",
+  backdropClassName = "z-[250000]",
   children,
 }) => {
   const [minimized, setMinimized] = useState(false)
@@ -101,7 +110,12 @@ export const WindowShell: React.FC<WindowShellProps> = ({
   // Modo Minimizado: Barra flotante compacta en la esquina inferior derecha
   if (minimized) {
     return (
-      <div className="fixed bottom-4 right-6 z-[250005] w-80 bg-[#09192d] text-white border border-[#1e293b] shadow-2xl flex items-center justify-between px-3.5 py-2.5 select-none">
+      <div
+        className={cn(
+          "fixed bottom-4 right-6 w-80 bg-[#09192d] text-white border border-[#1e293b] shadow-2xl flex items-center justify-between px-3.5 py-2.5 select-none",
+          zIndexClassName
+        )}
+      >
         <div
           onClick={() => setMinimized(false)}
           className="flex items-center gap-2 min-w-0 flex-1 cursor-pointer"
@@ -178,19 +192,26 @@ export const WindowShell: React.FC<WindowShellProps> = ({
       {backdrop && (
         <div
           onClick={onClose}
-          className="fixed inset-0 z-[250000] bg-slate-950/45 backdrop-blur-[1px]"
+          className={cn(
+            "fixed inset-0 bg-slate-950/45 backdrop-blur-[1px]",
+            backdropClassName
+          )}
         />
       )}
       <div
         style={windowStyle}
-        className="z-[250001] pointer-events-auto bg-white border border-[#cbd5e1] shadow-2xl flex flex-col overflow-hidden text-[#141414]"
+        className={cn(
+          "pointer-events-auto bg-white border border-[#cbd5e1] shadow-2xl flex flex-col overflow-hidden text-[#141414]",
+          zIndexClassName
+        )}
       >
         {/* Cabecera Estándar Navy OZMap (misma cabecera que PanelShell / ModalShell) */}
         <ShellHeader
           className="px-4 cursor-move border-[#1e293b]"
           icon={icon || <GripHorizontal className="w-4 h-4 text-[#38bdf8] shrink-0" />}
-          iconVariant="plain"
+          iconVariant={iconVariant}
           title={title}
+          eyebrow={eyebrow}
           titleClassName="text-xs font-bold uppercase tracking-wide truncate text-white m-0"
           statusBadge={
             statusBadge ? (

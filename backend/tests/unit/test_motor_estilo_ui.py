@@ -17,10 +17,17 @@ def test_shells_compartidos_existen_y_se_usan():
 
     assert "export const ShellHeader" in shell_header
     assert "window-shell-header" in shell_header
+    assert "compact?: boolean" in shell_header
 
     assert "export const PanelShell" in panel_shell
     assert "ShellHeader" in panel_shell
     assert 'data-shell="panel"' in panel_shell
+    assert "data-radix-popper-content-wrapper" in panel_shell
+
+    popup_shell = _leer("components/ui/popup-shell.tsx")
+    assert "export const PopupShell" in popup_shell
+    assert 'data-shell="popup"' in popup_shell
+    assert "bottom-center" in popup_shell
 
     assert "export const ModalShell" in modal_shell
     assert "ShellHeader" in modal_shell
@@ -28,7 +35,8 @@ def test_shells_compartidos_existen_y_se_usan():
     assert "DialogTitle" in modal_shell
 
     assert "ShellHeader" in window_shell
-    assert "window-shell-header" in window_shell or "ShellHeader" in window_shell
+    assert "iconVariant" in window_shell
+    assert "zIndexClassName" in window_shell
 
 
 def test_propiedades_fibra_usa_panel_shell_y_controles_shadcn():
@@ -53,3 +61,79 @@ def test_dialog_content_permite_cierre_externo():
     dialog = _leer("components/ui/dialog.tsx")
     assert "showCloseButton?: boolean" in dialog
     assert "showCloseButton = true" in dialog
+
+
+def test_emergentes_usan_shells_compartidos():
+    armario = _leer("islands/ArmarioPropsIsland.tsx")
+    assert 'from "@/components/ui/window-shell"' in armario
+    assert "<WindowShell" in armario
+    assert "<select" not in armario
+    assert "resize: \"both\"" not in armario
+
+    splitter = _leer("islands/SplitterInspectorIsland.tsx")
+    assert 'from "@/components/ui/window-shell"' in splitter
+    assert 'from "@/components/ui/modal-shell"' in splitter
+    assert "<WindowShell" in splitter
+    assert "<ModalShell" in splitter
+    assert "<select" not in splitter
+    assert "handlePointerDown" not in splitter
+
+    extremos = _leer("islands/CableExtremosModalIsland.tsx")
+    assert "<ModalShell" in extremos
+    assert "fixed inset-0 bg-slate-950/60" not in extremos
+
+    trace = _leer("islands/TraceInspectorIsland.tsx")
+    assert "ShellHeader" in trace
+    assert "<CardHeader" not in trace
+
+    menu = _leer("islands/MapContextMenuIsland.tsx")
+    assert "<PopupShell" in menu
+
+    dialogs = _leer("islands/PopDialogsIsland.tsx")
+    assert "<ModalShell" in dialogs
+    assert "<PopupShell" in dialogs
+    assert "<DialogContent" not in dialogs
+
+    proyecto = _leer("islands/ProjectManagerIsland.tsx")
+    assert "<ModalShell" in proyecto
+    assert "<select" not in proyecto
+
+    auth = _leer("islands/AuthUserIsland.tsx")
+    assert "<ModalShell" in auth
+    assert "<DialogContent" not in auth
+
+    popup = _leer("islands/MapPropertiesPopupIsland.tsx")
+    assert "<PopupShell" in popup
+    assert "showPropertiesModalById" in popup
+    assert "abrirDiagramaGlobal" in popup
+
+    cable_poste = _leer("islands/CablePosteMenuIsland.tsx")
+    assert "<PopupShell" in cable_poste
+    assert "onAnclar" in cable_poste and "onPaso" in cable_poste
+
+    otdr = _leer("islands/OtdrModalIsland.tsx")
+    assert "<ModalShell" in otdr
+    assert "calcularEventoOTDR" in otdr and "localizarEventoOTDR" in otdr
+    otdr_result = _leer("islands/OtdrResultPopupIsland.tsx")
+    assert "<PopupShell" in otdr_result
+    assert "Limpiar Marca" in otdr_result
+
+
+def test_ftth_mapa_delega_emergentes_al_motor_react():
+    mapa = (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
+    assert "openMapPropertiesPopup" in mapa
+    assert "openMapContextMenu" in mapa
+    assert "openCablePosteMenu" in mapa
+    assert "openElementProperties" in mapa
+    assert "openOtdrModal" in mapa
+    assert "openOtdrResult" in mapa
+    assert "ejecutarAccionContextMenu" in mapa
+
+    # Los emergentes migrados ya no construyen DOM con innerHTML en el mapa.
+    assert "ftth-cable-poste-menu" not in mapa
+    assert "ftth-ctx-menu" not in mapa
+    assert "posteMenu.innerHTML" not in mapa
+    assert "_ctxMenu.innerHTML" not in mapa
+    assert "div.innerHTML = `" not in mapa
+    assert "setHTML(`" not in mapa
+    assert "showPropertiesModalById,\n    ejecutarAccionContextMenu," in mapa

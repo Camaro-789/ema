@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from "react"
+import React, { useState, useEffect } from "react"
+import { WindowShell } from "@/components/ui/window-shell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -6,18 +7,21 @@ import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Badge } from "@/components/ui/badge"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   Server,
   Sliders,
   History,
-    Maximize2,
-  Minimize2,
-  X,
   Copy,
   MapPin,
   Plus,
-  Save,
   Clock,
-  } from "lucide-react"
+} from "lucide-react"
 
 export interface ArmarioPropsIslandProps {
   armarioId: number | null
@@ -46,18 +50,6 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
   const [activeTab, setActiveTab] = useState<"info" | "history" | "photos">("info")
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [isMaximized, setIsMaximized] = useState(false)
-
-  // Dragging state
-  const windowRef = useRef<HTMLDivElement | null>(null)
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
-  const dragRef = useRef<{ isDragging: boolean; startX: number; startY: number; initX: number; initY: number }>({
-    isDragging: false,
-    startX: 0,
-    startY: 0,
-    initX: 0,
-    initY: 0,
-  })
 
   // Data fields
   const [nombre, setNombre] = useState("")
@@ -81,6 +73,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
   const [showNewTagBox, setShowNewTagBox] = useState(false)
   const [newTagName, setNewTagName] = useState("")
   const [newTagColor, setNewTagColor] = useState("#0284c7")
+  const [tagPickerValue, setTagPickerValue] = useState("")
 
   // History & Photos
   const [historyItems, setHistoryItems] = useState<HistoryItem[]>([])
@@ -102,7 +95,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
 
         // 1. Catálogos
         try {
-          const resTipos = await fetch(`/api/tipos?categoria=armario&proyecto_id=${pid}`)
+          const resTipos = await fetch(`/api/tipos/armario?proyecto_id=${pid}`)
           if (resTipos.ok) {
             const tipos = await resTipos.json()
             if (!isCancelled && Array.isArray(tipos)) {
@@ -213,42 +206,6 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
       isCancelled = true
     }
   }, [open, armarioId])
-
-  // Dragging handlers
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).closest("button, input, select, textarea")) return
-    if (!windowRef.current) return
-
-    const rect = windowRef.current.getBoundingClientRect()
-    dragRef.current = {
-      isDragging: true,
-      startX: e.clientX,
-      startY: e.clientY,
-      initX: rect.left,
-      initY: rect.top,
-    }
-    setPos({ x: rect.left, y: rect.top })
-    ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
-  }
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current.isDragging || !windowRef.current) return
-    const dx = e.clientX - dragRef.current.startX
-    const dy = e.clientY - dragRef.current.startY
-    const newX = Math.max(10, Math.min(window.innerWidth - windowRef.current.offsetWidth - 10, dragRef.current.initX + dx))
-    const newY = Math.max(10, Math.min(window.innerHeight - 60, dragRef.current.initY + dy))
-    setPos({ x: newX, y: newY })
-  }
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragRef.current.isDragging) return
-    dragRef.current.isDragging = false
-    try {
-      ;(e.target as HTMLElement).releasePointerCapture(e.pointerId)
-    } catch {
-      // Ignored
-    }
-  }
 
   // Copy coordinates
   const handleCopyCoords = () => {
@@ -366,71 +323,34 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
   if (!open || !armarioId) return null
 
   return (
-    <div
-      className="fixed inset-0 bg-slate-950/50 flex items-center justify-center z-[2000000] p-4 pointer-events-auto select-none"
-      style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif" }}
-    >
-      <aside
-        ref={windowRef}
-        role="dialog"
-        aria-modal="true"
-        className={`bg-white border border-slate-300 shadow-2xl flex flex-col rounded-none overflow-hidden transition-all duration-150 ${
-          isMaximized
-            ? "fixed top-2.5 left-2.5 right-2.5 bottom-2.5 w-[calc(100vw-20px)] h-[calc(100vh-20px)] max-w-none max-h-none"
-            : "w-[572px] max-w-[95vw] h-[680px] max-h-[88vh]"
-        }`}
-        style={
-          isMaximized
-            ? undefined
-            : pos
-            ? { position: "fixed", left: `${pos.x}px`, top: `${pos.y}px`, margin: 0 }
-            : undefined
-        }
-      >
-        {/* Cabecera Navy OZMap CAD */}
-        <header
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          className="bg-[#09192d] text-white px-3.5 py-2.5 flex items-center justify-between border-b border-slate-800 cursor-grab active:cursor-grabbing flex-shrink-0 rounded-none"
+    <WindowShell
+      open={open}
+      onClose={onClose}
+      backdrop
+      defaultWidth="572px"
+      zIndexClassName="z-[2000001]"
+      backdropClassName="z-[2000000]"
+      eyebrow="POP / ARMARIO · PROPIEDADES"
+      icon={<Server className="w-3.5 h-3.5" />}
+      iconVariant="tile"
+      title={loading ? "Cargando..." : nombre || `Armario #${armarioId}`}
+      statusBadge={estadoImplantacion}
+      closeLabel="Cancelar"
+      saveLabel="Guardar Cambios"
+      saving={saving}
+      onSave={handleSave}
+      footerLeft={
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setActiveTab("history")}
+          className="text-xs font-semibold text-slate-700 hover:text-slate-900 border-slate-300 rounded-none h-8"
         >
-          <div className="flex items-center gap-2.5 min-w-0 pointer-events-none">
-            <span className="flex items-center justify-center w-7 h-7 rounded-none bg-sky-500/20 text-sky-400 border border-sky-500/30 flex-shrink-0">
-              <Server className="w-3.5 h-3.5" />
-            </span>
-            <div className="flex flex-col min-w-0">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400">
-                POP / ARMARIO · PROPIEDADES
-              </span>
-              <span className="text-sm font-bold text-white truncate">
-                {loading ? "Cargando..." : nombre || `Armario #${armarioId}`}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 flex-shrink-0">
-            <Badge className="bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 text-[10px] font-semibold uppercase rounded-none">
-              {estadoImplantacion}
-            </Badge>
-            <button
-              type="button"
-              onClick={() => setIsMaximized(!isMaximized)}
-              className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded-none transition-colors"
-              title={isMaximized ? "Restaurar" : "Maximizar"}
-            >
-              {isMaximized ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-7 h-7 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded-none transition-colors"
-              title="Cerrar inspector"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-        </header>
-
+          <History className="w-3.5 h-3.5 mr-1.5 text-sky-600" /> Historial de cambios
+        </Button>
+      }
+    >
         {/* Segmented Navigation */}
         <nav className="m-3 mb-0 flex bg-slate-100 p-0.5 border border-slate-200 rounded-none flex-shrink-0">
           <button
@@ -484,33 +404,38 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <Label className="text-[10.5px] font-bold text-slate-700 mb-1 block">Tipo de Armario</Label>
-                    <select
-                      value={tipoId}
-                      onChange={(e) => setTipoId(e.target.value)}
-                      className="w-full h-8 text-xs border border-slate-300 bg-white px-2 rounded-none"
+                    <Select
+                      value={String(tipoId)}
+                      onValueChange={(value) => setTipoId(value)}
                     >
-                      {tiposList.length > 0 ? (
-                        tiposList.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.nombre}
-                          </option>
-                        ))
-                      ) : (
-                        <option value="1">Comum</option>
-                      )}
-                    </select>
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Tipo de armario" />
+                      </SelectTrigger>
+                      <SelectContent className="z-[2000010]">
+                        {tiposList.length > 0 ? (
+                          tiposList.map((t) => (
+                            <SelectItem key={t.id} value={String(t.id)}>
+                              {t.nombre}
+                            </SelectItem>
+                          ))
+                        ) : (
+                          <SelectItem value="1">Comum</SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div>
                     <Label className="text-[10.5px] font-bold text-slate-700 mb-1 block">Tipo de Hub</Label>
-                    <select
-                      value={tipoHub}
-                      onChange={(e) => setTipoHub(e.target.value)}
-                      className="w-full h-8 text-xs border border-slate-300 bg-white px-2 rounded-none"
-                    >
-                      <option value="OLT HUB">OLT HUB</option>
-                      <option value="DISTRIBUCION">DISTRIBUCIÓN</option>
-                      <option value="ACCESO">ACCESO</option>
-                    </select>
+                    <Select value={tipoHub} onValueChange={setTipoHub}>
+                      <SelectTrigger className="h-8 text-xs">
+                        <SelectValue placeholder="Tipo de Hub" />
+                      </SelectTrigger>
+                      <SelectContent className="z-[2000010]">
+                        <SelectItem value="OLT HUB">OLT HUB</SelectItem>
+                        <SelectItem value="DISTRIBUCION">DISTRIBUCIÓN</SelectItem>
+                        <SelectItem value="ACCESO">ACCESO</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
                 </div>
               </div>
@@ -646,25 +571,28 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
                   )}
                 </div>
 
-                <select
-                  value=""
-                  onChange={(e) => {
-                    const val = e.target.value
+                <Select
+                  value={tagPickerValue}
+                  onValueChange={(val) => {
                     if (val && !selectedTags.includes(val)) {
                       setSelectedTags((prev) => [...prev, val])
                     }
+                    setTagPickerValue("")
                   }}
-                  className="w-full h-8 text-xs border border-slate-300 bg-white px-2 rounded-none"
                 >
-                  <option value="">+ Seleccionar etiqueta existente...</option>
-                  {tagCatalog
-                    .filter((t) => !selectedTags.includes(t.nombre))
-                    .map((t) => (
-                      <option key={t.nombre} value={t.nombre}>
-                        {t.nombre}
-                      </option>
-                    ))}
-                </select>
+                  <SelectTrigger className="h-8 text-xs">
+                    <SelectValue placeholder="+ Seleccionar etiqueta existente..." />
+                  </SelectTrigger>
+                  <SelectContent className="z-[2000010]">
+                    {tagCatalog
+                      .filter((t) => !selectedTags.includes(t.nombre))
+                      .map((t) => (
+                        <SelectItem key={t.nombre} value={t.nombre}>
+                          {t.nombre}
+                        </SelectItem>
+                      ))}
+                  </SelectContent>
+                </Select>
 
                 {showNewTagBox && (
                   <div className="p-2.5 bg-slate-100 border border-dashed border-slate-300 flex flex-col gap-2 rounded-none mt-1">
@@ -753,47 +681,6 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
           )}
 
         </div>
-
-        {/* Footer OZMap CAD */}
-        <footer className="p-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3 flex-shrink-0 rounded-none">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setActiveTab("history")}
-            className="text-xs font-semibold text-slate-700 hover:text-slate-900 border-slate-300 rounded-none h-8"
-          >
-            <History className="w-3.5 h-3.5 mr-1.5 text-sky-600" /> Historial de cambios
-          </Button>
-
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onClose}
-              className="text-xs font-semibold rounded-none h-8 px-4 border-slate-300"
-            >
-              Cancelar
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={saving}
-              onClick={handleSave}
-              className="text-xs font-bold uppercase tracking-wider bg-[#0f172a] hover:bg-slate-800 text-white rounded-none h-8 px-5 shadow-sm"
-            >
-              {saving ? (
-                <>Guardando...</>
-              ) : (
-                <>
-                  <Save className="w-3.5 h-3.5 mr-1.5" /> Guardar Cambios
-                </>
-              )}
-            </Button>
-          </div>
-        </footer>
-      </aside>
-    </div>
+    </WindowShell>
   )
 }

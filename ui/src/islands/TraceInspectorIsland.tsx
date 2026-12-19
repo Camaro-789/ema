@@ -1,11 +1,10 @@
 import React, { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardHeader, CardContent } from "@/components/ui/card"
+import { ShellHeader } from "@/components/ui/shell-header"
 import {
   Zap,
   Radio,
-  X,
   Minus,
   Maximize2,
   Square,
@@ -161,49 +160,40 @@ export const TraceInspectorIsland: React.FC<TraceInspectorIslandProps> = ({
     >
       {/* 1. MÓDULO DE LINTERNA Y TRAZABILIDAD ÓPTICA */}
       {isTraceActive && (
-        <Card className="shadow-2xl border border-slate-300 rounded-none overflow-hidden bg-white">
-          {/* Header Navy OZMap */}
-          <CardHeader className="bg-[#09192d] text-white p-2.5 flex flex-row items-center justify-between gap-2 border-b border-slate-800">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="flex items-center justify-center w-6 h-6 rounded-none bg-amber-500/20 text-amber-400 border border-amber-500/30 flex-shrink-0">
-                <Zap className="w-3.5 h-3.5 animate-pulse" />
-              </span>
-              <div className="flex flex-col min-w-0">
-                <span className="text-[9.5px] font-bold uppercase tracking-wider text-amber-400 leading-none">
-                  Luz Activa · {isLeft ? "◄ Izquierda" : "► Derecha"}
-                </span>
-                <span className="text-xs font-semibold text-slate-100 truncate leading-tight">
-                  {dirText}
-                </span>
-              </div>
-            </div>
+        <div className="shadow-2xl border border-slate-300 overflow-hidden bg-white">
+          <ShellHeader
+            compact
+            icon={<Zap className="w-3.5 h-3.5 animate-pulse" />}
+            eyebrow={`Luz Activa · ${isLeft ? "◄ Izquierda" : "► Derecha"}`}
+            title={dirText}
+            headerActions={
+              <>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  className="h-6 px-2 text-[10px] font-bold uppercase rounded-none bg-red-600 hover:bg-red-700 text-white flex items-center gap-1"
+                  onClick={onStopTrace}
+                  title="Detener el paso de luz"
+                >
+                  <Square className="w-2.5 h-2.5 fill-current" />
+                  Detener
+                </Button>
 
-            <div className="flex items-center gap-1.5 flex-shrink-0">
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                className="h-6 px-2 text-[10px] font-bold uppercase rounded-none bg-red-600 hover:bg-red-700 text-white flex items-center gap-1"
-                onClick={onStopTrace}
-                title="Detener el paso de luz"
-              >
-                <Square className="w-2.5 h-2.5 fill-current" />
-                Detener
-              </Button>
-
-              <button
-                type="button"
-                className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded-none transition-colors"
-                onClick={() => setMinimized(!minimized)}
-                title={minimized ? "Expandir" : "Minimizar"}
-              >
-                {minimized ? <Maximize2 className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
-              </button>
-            </div>
-          </CardHeader>
+                <button
+                  type="button"
+                  className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded-none transition-colors"
+                  onClick={() => setMinimized(!minimized)}
+                  title={minimized ? "Expandir" : "Minimizar"}
+                >
+                  {minimized ? <Maximize2 className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+                </button>
+              </>
+            }
+          />
 
           {!minimized && (
-            <CardContent className="p-3 bg-white flex flex-col gap-2.5">
+            <div className="p-3 bg-white flex flex-col gap-2.5">
               {/* Origen y Potencia */}
               <div className="flex items-start justify-between gap-2 p-2 rounded-none bg-slate-50 border border-slate-200">
                 <div className="flex flex-col min-w-0">
@@ -282,30 +272,22 @@ export const TraceInspectorIsland: React.FC<TraceInspectorIslandProps> = ({
                   </span>
                 </div>
               )}
-            </CardContent>
+            </div>
           )}
-        </Card>
+        </div>
       )}
 
       {/* 2. MÓDULO DE LEYENDA DE COMUNICACIÓN (VER COMUNICACIÓN) */}
       {isCommActive && (
-        <Card className="shadow-2xl border border-slate-300 rounded-none overflow-hidden bg-white">
-          <CardHeader className="bg-[#09192d] text-white p-2.5 flex flex-row items-center justify-between gap-2 border-b border-slate-800">
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="flex items-center justify-center w-6 h-6 rounded-none bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 flex-shrink-0">
-                <Radio className="w-3.5 h-3.5 animate-pulse" />
-              </span>
-              <div className="flex flex-col min-w-0">
-                <span className="text-[9.5px] font-bold uppercase tracking-wider text-emerald-400 leading-none">
-                  Red Activa
-                </span>
-                <span className="text-xs font-semibold text-slate-100 truncate leading-tight">
-                  Sentidos de Comunicación
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5 flex-shrink-0">
+        <div className="shadow-2xl border border-slate-300 overflow-hidden bg-white">
+          <ShellHeader
+            compact
+            icon={<Radio className="w-3.5 h-3.5 animate-pulse" />}
+            eyebrow="Red Activa"
+            title="Sentidos de Comunicación"
+            onClose={onCloseComm}
+            closeTitle="Cerrar comunicación"
+            headerActions={
               <button
                 type="button"
                 className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-white hover:bg-slate-800 rounded-none transition-colors"
@@ -314,19 +296,11 @@ export const TraceInspectorIsland: React.FC<TraceInspectorIslandProps> = ({
               >
                 {commMinimized ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
               </button>
-              <button
-                type="button"
-                className="w-6 h-6 flex items-center justify-center text-slate-400 hover:text-red-400 hover:bg-slate-800 rounded-none transition-colors"
-                onClick={onCloseComm}
-                title="Cerrar comunicación"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </CardHeader>
+            }
+          />
 
           {!commMinimized && (
-            <CardContent className="p-2.5 bg-white">
+            <div className="p-2.5 bg-white">
               <div className="max-h-40 overflow-y-auto rounded-none border border-slate-200 bg-slate-50 divide-y divide-slate-200">
                 {comm?.rows && comm.rows.length > 0 ? (
                   comm.rows.map((row, idx) => (
@@ -354,9 +328,9 @@ export const TraceInspectorIsland: React.FC<TraceInspectorIslandProps> = ({
                   </div>
                 )}
               </div>
-            </CardContent>
+            </div>
           )}
-        </Card>
+        </div>
       )}
     </div>
   )

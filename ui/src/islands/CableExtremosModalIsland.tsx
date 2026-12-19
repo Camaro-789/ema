@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Link2, Anchor, X, Save } from "lucide-react"
+import { ModalShell } from "@/components/ui/modal-shell"
+import { Link2, Anchor, Save } from "lucide-react"
 
 export interface CableExtremosPayload {
   cableId: number
@@ -119,38 +120,48 @@ export const CableExtremosModalIsland: React.FC<CableExtremosModalIslandProps> =
   return (
     <>
       {/* 1. MODAL EXTREMOS Y RESERVAS */}
-      {extremosPayload && (
-        <div
-          className="fixed inset-0 bg-slate-950/60 flex items-center justify-center z-[550000] p-4 pointer-events-auto select-none"
-          style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif" }}
-        >
-          <div className="bg-white border border-slate-300 shadow-2xl w-[440px] max-w-[95vw] flex flex-col rounded-none overflow-hidden animate-in fade-in zoom-in-95 duration-100">
-            {/* Header Navy OZMap */}
-            <div className="bg-[#09192d] text-white px-3.5 py-2.5 flex items-center justify-between border-b border-slate-800 rounded-none">
-              <div className="flex items-center gap-2">
-                <span className="flex items-center justify-center w-7 h-7 rounded-none bg-sky-500/20 text-sky-400 border border-sky-500/30">
-                  <Link2 className="w-3.5 h-3.5" />
-                </span>
-                <div className="flex flex-col">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-sky-400">
-                    Extremos y Reservas del Cable
-                  </span>
-                  <span className="text-xs font-bold text-white truncate max-w-[300px]">
-                    {extremosPayload.cableName || `Cable #${extremosPayload.cableId}`}
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={onCloseExtremos}
-                className="text-slate-400 hover:text-white transition-colors"
-                title="Cerrar"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Content */}
+      <ModalShell
+        open={Boolean(extremosPayload)}
+        onClose={onCloseExtremos}
+        eyebrow="Extremos y Reservas del Cable"
+        title={
+          extremosPayload
+            ? extremosPayload.cableName || `Cable #${extremosPayload.cableId}`
+            : "Extremos del cable"
+        }
+        icon={<Link2 className="w-3.5 h-3.5" />}
+        widthClassName="w-[440px] max-w-[95vw]"
+        closeTitle="Cerrar"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={onCloseExtremos}
+              className="h-8 px-4 text-xs font-semibold rounded-none border-slate-300 text-slate-700"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={savingExtremos}
+              onClick={handleSaveExtremos}
+              className="h-8 px-5 text-xs font-bold uppercase tracking-wider bg-[#0f172a] hover:bg-slate-800 text-white rounded-none"
+            >
+              {savingExtremos ? (
+                "Guardando..."
+              ) : (
+                <>
+                  <Save className="w-3.5 h-3.5 mr-1.5" /> Guardar
+                </>
+              )}
+            </Button>
+          </>
+        }
+      >
+        {extremosPayload && (
             <div className="p-4 flex flex-col gap-3.5 text-xs bg-slate-50">
               <p className="text-slate-500 text-[11px] leading-relaxed">
                 Define los nodos lógicos de inicio (Extremo A) y fin (Extremo B), junto con las reservas
@@ -231,62 +242,41 @@ export const CableExtremosModalIsland: React.FC<CableExtremosModalIslandProps> =
                 </div>
               </div>
             </div>
-
-            {/* Footer */}
-            <div className="p-3 bg-white border-t border-slate-200 flex justify-end gap-2 rounded-none">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onCloseExtremos}
-                className="h-8 px-4 text-xs font-semibold rounded-none border-slate-300 text-slate-700"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={savingExtremos}
-                onClick={handleSaveExtremos}
-                className="h-8 px-5 text-xs font-bold uppercase tracking-wider bg-[#0f172a] hover:bg-slate-800 text-white rounded-none"
-              >
-                {savingExtremos ? (
-                  "Guardando..."
-                ) : (
-                  <>
-                    <Save className="w-3.5 h-3.5 mr-1.5" /> Guardar
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
 
       {/* 2. PROMPT AGIL DE RESERVA AL TRAZAR CABLE */}
-      {reservaPromptPayload && (
-        <div
-          className="fixed inset-0 bg-slate-950/60 flex items-center justify-center z-[550000] p-4 pointer-events-auto select-none"
-          style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif" }}
-        >
-          <div className="bg-white border border-slate-300 shadow-2xl w-[360px] max-w-[95vw] flex flex-col rounded-none overflow-hidden animate-in fade-in zoom-in-95 duration-100">
-            {/* Header Navy */}
-            <div className="bg-[#09192d] text-white px-3.5 py-2.5 flex items-center justify-between border-b border-slate-800 rounded-none">
-              <div className="flex items-center gap-2">
-                <Anchor className="w-4 h-4 text-sky-400" />
-                <span className="text-xs font-bold tracking-wide uppercase">Finalizar y Anclar Fibra</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleConfirmReserva(0)}
-                className="text-slate-400 hover:text-white transition-colors"
-                title="Cerrar sin reserva"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Prompt Body */}
+      <ModalShell
+        open={Boolean(reservaPromptPayload)}
+        onClose={() => handleConfirmReserva(0)}
+        eyebrow="Finalizar y Anclar Fibra"
+        title="Reserva óptica del tramo"
+        icon={<Anchor className="w-3.5 h-3.5" />}
+        widthClassName="w-[360px] max-w-[95vw]"
+        closeTitle="Cerrar sin reserva"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleConfirmReserva(0)}
+              className="h-8 px-3.5 text-xs font-semibold rounded-none border-slate-300 text-slate-700"
+            >
+              Sin reserva
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={() => handleConfirmReserva(parseFloat(promptReserva) || 0)}
+              className="h-8 px-4 text-xs font-bold uppercase tracking-wider bg-[#0f172a] hover:bg-slate-800 text-white rounded-none"
+            >
+              Guardar y Anclar
+            </Button>
+          </>
+        }
+      >
+        {reservaPromptPayload && (
             <div className="p-4 flex flex-col gap-3 text-xs bg-slate-50">
               <p className="text-slate-600 leading-relaxed text-[11.5px]">
                 Indica la reserva óptica de cable en metros (opcional). Si no hay reserva adicional en este
@@ -306,8 +296,6 @@ export const CableExtremosModalIsland: React.FC<CableExtremosModalIslandProps> =
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       handleConfirmReserva(parseFloat(promptReserva) || 0)
-                    } else if (e.key === "Escape") {
-                      handleConfirmReserva(0)
                     }
                   }}
                   placeholder="Ej: 30 metros"
@@ -315,30 +303,8 @@ export const CableExtremosModalIsland: React.FC<CableExtremosModalIslandProps> =
                 />
               </div>
             </div>
-
-            {/* Actions */}
-            <div className="p-3 bg-white border-t border-slate-200 flex justify-end gap-2 rounded-none">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleConfirmReserva(0)}
-                className="h-8 px-3.5 text-xs font-semibold rounded-none border-slate-300 text-slate-700"
-              >
-                Sin reserva
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => handleConfirmReserva(parseFloat(promptReserva) || 0)}
-                className="h-8 px-4 text-xs font-bold uppercase tracking-wider bg-[#0f172a] hover:bg-slate-800 text-white rounded-none"
-              >
-                Guardar y Anclar
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+        )}
+      </ModalShell>
     </>
   )
 }

@@ -1,8 +1,16 @@
 import React, { useState, useEffect } from "react"
+import { ModalShell } from "@/components/ui/modal-shell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { FolderGit2, Plus, X, Globe, Save } from "lucide-react"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { FolderGit2, Plus, Globe, Save } from "lucide-react"
 import { useCanWrite } from "./useCanWrite"
 
 export interface ProjectItem {
@@ -84,8 +92,8 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
     loadProjects()
   }, [])
 
-  const handleSelect = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const id = Number(e.target.value)
+  const handleSelectValue = (valor: string) => {
+    const id = Number(valor)
     const target = projects.find((p) => p.id === id)
     if (target) {
       setActiveId(id)
@@ -141,23 +149,29 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
         </span>
 
         <div className="flex items-center gap-1">
-          <select
-            value={activeId || ""}
-            onChange={handleSelect}
-            className="h-7 text-xs font-bold text-slate-800 bg-white border border-slate-300 px-2 rounded-none min-w-[170px] shadow-sm hover:border-slate-400 focus:outline-none focus:border-sky-600"
+          <Select
+            value={activeId != null ? String(activeId) : undefined}
+            onValueChange={handleSelectValue}
           >
-            {loading ? (
-              <option value="">Cargando proyectos...</option>
-            ) : projects.length === 0 ? (
-              <option value="">Sin proyectos</option>
-            ) : (
-              projects.map((p) => (
-                <option key={p.id} value={p.id}>
+            <SelectTrigger className="h-7 text-xs font-bold min-w-[170px]">
+              <SelectValue
+                placeholder={
+                  loading
+                    ? "Cargando proyectos..."
+                    : projects.length === 0
+                      ? "Sin proyectos"
+                      : "Selecciona proyecto"
+                }
+              />
+            </SelectTrigger>
+            <SelectContent className="z-[260000]">
+              {projects.map((p) => (
+                <SelectItem key={p.id} value={String(p.id)}>
                   {p.name}
-                </option>
-              ))
-            )}
-          </select>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
 
           {puedeEscribir && (
             <Button
@@ -173,34 +187,44 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
         </div>
       </div>
 
-      {/* MODAL CREAR NUEVO PROYECTO (Eliminando window.prompt) */}
-      {createOpen && (
-        <div
-          className="fixed inset-0 bg-slate-950/60 flex items-center justify-center z-[550000] p-4 pointer-events-auto select-none"
-          style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif" }}
-        >
-          <div className="bg-white border border-slate-300 shadow-2xl w-[420px] max-w-[95vw] flex flex-col rounded-none overflow-hidden animate-in fade-in zoom-in-95 duration-100">
-            {/* Header Navy */}
-            <div className="bg-[#09192d] text-white px-3.5 py-2.5 flex items-center justify-between border-b border-slate-800 rounded-none">
-              <div className="flex items-center gap-2">
-                <span className="flex items-center justify-center w-7 h-7 rounded-none bg-sky-500/20 text-sky-400 border border-sky-500/30">
-                  <FolderGit2 className="w-3.5 h-3.5" />
-                </span>
-                <span className="text-xs font-bold uppercase tracking-wider text-white">
-                  Crear Nuevo Proyecto FTTH
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCreateOpen(false)}
-                className="text-slate-400 hover:text-white transition-colors"
-                title="Cerrar"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Form */}
+      {/* MODAL CREAR NUEVO PROYECTO */}
+      <ModalShell
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        eyebrow="Nuevo proyecto"
+        title="Crear Nuevo Proyecto FTTH"
+        icon={<FolderGit2 className="w-3.5 h-3.5" />}
+        widthClassName="w-[420px] max-w-[95vw]"
+        closeTitle="Cerrar"
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setCreateOpen(false)}
+              className="h-8 px-4 text-xs font-semibold rounded-none border-slate-300 text-slate-700"
+            >
+              Cancelar
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={creating || !newProjectName.trim()}
+              onClick={handleCreateProject}
+              className="h-8 px-5 text-xs font-bold uppercase tracking-wider bg-[#0f172a] hover:bg-slate-800 text-white rounded-none shadow-sm"
+            >
+              {creating ? (
+                "Creando..."
+              ) : (
+                <>
+                  <Save className="w-3.5 h-3.5 mr-1.5" /> Crear Proyecto
+                </>
+              )}
+            </Button>
+          </>
+        }
+      >
             <div className="p-4 flex flex-col gap-3.5 text-xs bg-slate-50">
               <div>
                 <Label className="text-[10.5px] font-bold text-slate-700 block mb-1">
@@ -263,37 +287,7 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
                 </div>
               </div>
             </div>
-
-            {/* Footer */}
-            <div className="p-3 bg-white border-t border-slate-200 flex justify-end gap-2 rounded-none">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setCreateOpen(false)}
-                className="h-8 px-4 text-xs font-semibold rounded-none border-slate-300 text-slate-700"
-              >
-                Cancelar
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={creating || !newProjectName.trim()}
-                onClick={handleCreateProject}
-                className="h-8 px-5 text-xs font-bold uppercase tracking-wider bg-[#0f172a] hover:bg-slate-800 text-white rounded-none shadow-sm"
-              >
-                {creating ? (
-                  "Creando..."
-                ) : (
-                  <>
-                    <Save className="w-3.5 h-3.5 mr-1.5" /> Crear Proyecto
-                  </>
-                )}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      </ModalShell>
     </>
   )
 }
