@@ -5,28 +5,18 @@
 
 const FTTHMapa = (() => {
 
-  // ── Familias de categorías del mapa (fuente única de filtros) ─────────────
-  // Se exponen en FTTHMapa.categorias para que otras capas (p. ej. Carpetas)
-  // construyan exactamente los mismos filtros sin duplicar listas.
-  const CATS_POSTE = ['poste', 'postes', 'post', 'pole', 'poles'];
-  const CATS_CAJA_MANGA = [
-    'cajanap', 'caja', 'cajas', 'nap', 'caja-nap', 'caja_nap', 'cto',
-    'manga', 'mangas',
-  ];
-  const CATS_OTROS_NODOS = [
-    'odf', 'olt', 'armario', 'splitter', 'fusion', 'reserva', 'luminaria', 'switches',
-  ];
-  const normalizarCategoriaMapa = (cat) => String(cat || '').trim().toLowerCase();
-  const esCategoriaPoste = (cat) => CATS_POSTE.includes(normalizarCategoriaMapa(cat));
-  const esCategoriaCajaManga = (cat) => CATS_CAJA_MANGA.includes(normalizarCategoriaMapa(cat));
-  const catsMapa = {
-    poste: CATS_POSTE,
-    cajaManga: CATS_CAJA_MANGA,
-    otrosNodos: CATS_OTROS_NODOS,
-    normalizar: normalizarCategoriaMapa,
-    esPoste: esCategoriaPoste,
-    esCajaManga: esCategoriaCajaManga,
-  };
+  // ── Familias de categorías del mapa ───────────────────────────────────────
+  // Fuente única en js/mapa/ftth-categorias.js (cargado antes de este script).
+  const catsMapa = window.FTTHCategoriasMapa;
+  if (!catsMapa) throw new Error('Falta cargar js/mapa/ftth-categorias.js antes de ftth-mapa.js');
+  const CATS_POSTE = catsMapa.poste;
+  const CATS_CAJA_MANGA = catsMapa.cajaManga;
+  const CATS_OTROS_NODOS = catsMapa.otrosNodos;
+  const normalizarCategoriaMapa = catsMapa.normalizar;
+  const esCategoriaPoste = catsMapa.esPoste;
+  const esCategoriaCajaManga = catsMapa.esCajaManga;
+  const _filtroCategoriaEn = catsMapa.filtroEn;
+  const _filtroCategoriaFuera = catsMapa.filtroFuera;
 
   // ── Estado ────────────────────────────────────────────────────────────────
   let _modoActivo = null;        // { categoria, tipoId, tipoNombre, color }
@@ -72,14 +62,12 @@ const FTTHMapa = (() => {
     _postesIntermedios.push(id);
   }
 
-  // ── Motor de pulsos azules del trazado de cables ─────────────────────────
-  // Cada poste seleccionado durante el trazado dispara DOS ondas expansivas
-  // azules (latido doble) mediante un único rAF y una fuente GeoJSON animada.
-  // Es independiente del pulso rojo del OTDR y se limpia al salir del modo.
-  const _TRACE_PULSE_SOURCE = 'ftth-trazado-pulso-source';
-  const _TRACE_PULSE_LAYER = 'ftth-trazado-pulso-layer';
-  const _pulsosTrazado = new Map(); // idElemento -> { coord, inicio, duracion }
-  let _pulsosTrazadoFrame = null;
+  // ── Pulsos azules (motor externo en js/mapa/ftth-pulsos.js) ───────────────
+  // Aquí solo quedan los adaptadores de dominio: resolver coordenadas del
+  // elemento y lanzar/detener el motor compartido (tope de 24 pulsos activos).
+  const _motorPulsosMapa = window.FTTHPulsosMapa.crear({ maxPulsos: 24 });
+  const _TRACE_PULSE_SOURCE = _motorPulsosMapa.sourceId;
+  const _TRACE_PULSE_LAYER = _motorPulsosMapa.layerId;
 
   function _coordsElementoEnMapa(id) {
     const objetivo = Number(id);
@@ -99,103 +87,8 @@ const FTTHMapa = (() => {
     return null;
   }
 
-  function _asegurarCapaPulsoTrazado(map) {
-    if (!map.getSource(_TRACE_PULSE_SOURCE)) {
-      map.addSource(_TRACE_PULSE_SOURCE, {
-        type: 'geojson',
-        data: { type: 'FeatureCollection', features: [] },
-      });
-    }
-    if (!map.getLayer(_TRACE_PULSE_LAYER)) {
-      map.addLayer({
-        id: _TRACE_PULSE_LAYER,
-        type: 'circle',
-        source: _TRACE_PULSE_SOURCE,
-        paint: {
-          'circle-radius': ['get', 'radio'],
-          'circle-color': '#0284c7',
-          'circle-opacity': ['get', 'opacidad'],
-          'circle-stroke-width': ['get', 'grosor_borde'],
-          'circle-stroke-color': '#0ea5e9',
-          'circle-stroke-opacity': ['get', 'opacidad_borde'],
-        },
-      });
-    } else {
-      map.setLayoutProperty(_TRACE_PULSE_LAYER, 'visibility', 'visible');
-    }
-  }
-
   function _detenerPulsosTrazado() {
-    if (_pulsosTrazadoFrame != null && typeof cancelAnimationFrame === 'function') {
-      cancelAnimationFrame(_pulsosTrazadoFrame);
-    }
-    _pulsosTrazadoFrame = null;
-    _pulsosTrazado.clear();
-    const map = getMap();
-    if (!map) return;
-    try {
-      const src = map.getSource(_TRACE_PULSE_SOURCE);
-      if (src && typeof src.setData === 'function') {
-        src.setData({ type: 'FeatureCollection', features: [] });
-      }
-      if (map.getLayer(_TRACE_PULSE_LAYER)) {
-        map.setLayoutProperty(_TRACE_PULSE_LAYER, 'visibility', 'none');
-      }
-    } catch (_) { /* estilo aún no disponible */ }
-  }
-
-  function _buclePulsosTrazado(map) {
-    if (_pulsosTrazadoFrame != null) return;
-    const paso = (ahora) => {
-      if (!map.getLayer(_TRACE_PULSE_LAYER) || !map.getSource(_TRACE_PULSE_SOURCE)) {
-        _pulsosTrazadoFrame = null;
-        _pulsosTrazado.clear();
-        return;
-      }
-      const features = [];
-      _pulsosTrazado.forEach((pulso, clave) => {
-        const transcurrido = Math.max(0, ahora - pulso.inicio);
-        if (transcurrido >= pulso.duracion) {
-          _pulsosTrazado.delete(clave);
-          return;
-        }
-        // Dos latidos por clic: segunda onda desfasada 190 ms. Cada onda dura
-        // 520 ms y se expande de 8 a 32 px desvaneciéndose al final.
-        for (let k = 0; k < 2; k++) {
-          const t = (transcurrido - k * 190) / 520;
-          if (t < 0 || t > 1) continue;
-          const eased = 1 - Math.pow(1 - t, 2);
-          const opacidad = Math.pow(1 - t, 0.8);
-          features.push({
-            type: 'Feature',
-            geometry: { type: 'Point', coordinates: pulso.coord },
-            properties: {
-              radio: 8 + eased * 24,
-              opacidad: 0.22 * opacidad,
-              opacidad_borde: 0.95 * opacidad,
-              grosor_borde: 2.6,
-              clave,
-              latido: k,
-            },
-          });
-        }
-      });
-      try {
-        map.getSource(_TRACE_PULSE_SOURCE).setData({ type: 'FeatureCollection', features });
-      } catch (_) { /* fuente retirada */ }
-      if (typeof map.triggerRepaint === 'function') map.triggerRepaint();
-      if (_pulsosTrazado.size > 0) {
-        _pulsosTrazadoFrame = requestAnimationFrame(paso);
-      } else {
-        _pulsosTrazadoFrame = null;
-        try {
-          if (map.getLayer(_TRACE_PULSE_LAYER)) {
-            map.setLayoutProperty(_TRACE_PULSE_LAYER, 'visibility', 'none');
-          }
-        } catch (_) {}
-      }
-    };
-    _pulsosTrazadoFrame = requestAnimationFrame(paso);
+    _motorPulsosMapa.detener(getMap());
   }
 
   /**
@@ -205,17 +98,8 @@ const FTTHMapa = (() => {
    */
   function _lanzarPulsoEnCoordenada(clave, coord, duracion = 1150) {
     const map = getMap();
-    if (!map || !Array.isArray(coord) || coord.length < 2) return;
-    const lon = Number(coord[0]);
-    const lat = Number(coord[1]);
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
-    _asegurarCapaPulsoTrazado(map);
-    _pulsosTrazado.set(String(clave), {
-      coord: [lon, lat],
-      inicio: (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(),
-      duracion,
-    });
-    _buclePulsosTrazado(map);
+    if (!map) return;
+    _motorPulsosMapa.lanzar(map, clave, coord, duracion);
   }
 
   /**
@@ -663,14 +547,6 @@ const FTTHMapa = (() => {
       ['==', ['get', 'licensing_status'], 2], ' · LICENCIADO',
       ''
     ];
-  }
-
-  function _filtroCategoriaEn(categorias) {
-    return ['in', ['downcase', ['get', 'categoria']], ['literal', categorias]];
-  }
-
-  function _filtroCategoriaFuera(categorias) {
-    return ['!', ['in', ['downcase', ['get', 'categoria']], ['literal', categorias]]];
   }
 
   function _campoTextoEtiquetaExpr() {

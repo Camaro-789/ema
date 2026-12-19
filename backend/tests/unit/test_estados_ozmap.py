@@ -195,9 +195,12 @@ def test_feature_from_elemento_expone_estado_y_color():
 
 
 def test_halo_de_estado_no_dibuja_circulos_en_postes():
-    ruta = Path(__file__).resolve().parents[3] / "frontend" / "js" / "mapa" / "ftth-mapa.js"
+    base = Path(__file__).resolve().parents[3]
+    ruta = base / "frontend" / "js" / "mapa" / "ftth-mapa.js"
     src = ruta.read_text(encoding="utf-8")
-    assert "const CATS_POSTE = ['poste', 'postes', 'post', 'pole', 'poles'];" in src
+    cats = (base / "frontend" / "js" / "mapa" / "ftth-categorias.js").read_text(encoding="utf-8")
+    assert "'poste', 'postes', 'post', 'pole', 'poles'" in cats
+    assert "const CATS_POSTE = catsMapa.poste;" in src
     bloque = src.split("id: 'ftth-estado-halo-layer'", 1)[1]
     filtro = bloque.split("paint:", 1)[0]
     # El halo excluye la familia completa de postes (misma fuente de filtros).

@@ -359,15 +359,16 @@ const FTTHCarpetas = (() => {
     }
     collectHidden(_carpetasData);
 
-    // Mismas familias de categorías que ftth-mapa.js (fuente única vía FTTHMapa.categorias)
-    const catsMapa = (window.FTTHMapa && window.FTTHMapa.categorias) || null;
-    const catsPoste = (catsMapa && catsMapa.poste) || ['poste', 'postes', 'post', 'pole', 'poles'];
-    const catsCajaManga = (catsMapa && catsMapa.cajaManga) || [
-      'cajanap', 'caja', 'cajas', 'nap', 'caja-nap', 'caja_nap', 'cto', 'manga', 'mangas',
-    ];
-    const catsOtrosNodos = (catsMapa && catsMapa.otrosNodos) || [
-      'odf', 'olt', 'armario', 'splitter', 'fusion', 'reserva', 'luminaria', 'switches',
-    ];
+    // Mismas familias de categorías que ftth-mapa.js: fuente única compartida
+    // en js/mapa/ftth-categorias.js (sin listas duplicadas aquí).
+    const catsMapa = window.FTTHCategoriasMapa;
+    if (!catsMapa) {
+      console.warn('[carpetas] Falta js/mapa/ftth-categorias.js; no se aplican filtros por categoría.');
+      return;
+    }
+    const catsPoste = catsMapa.poste;
+    const catsCajaManga = catsMapa.cajaManga;
+    const catsOtrosNodos = catsMapa.otrosNodos;
     const filterBaseDuctos = ['==', ['get', 'categoria'], 'ducto'];
     const filterBaseCablesImp = ['all', ['==', ['get', 'categoria'], 'cables'], ['!=', ['get', 'implantado'], false]];
     const filterBaseCablesNoImp = ['all', ['==', ['get', 'categoria'], 'cables'], ['==', ['get', 'implantado'], false]];

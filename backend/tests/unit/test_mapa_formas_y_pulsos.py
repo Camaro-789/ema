@@ -14,8 +14,9 @@ def _texto(rel: str) -> str:
 
 def test_cajas_y_mangas_usan_circulo_nativo_sin_icono_svg():
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
-    assert "'cajanap', 'caja', 'cajas', 'nap', 'caja-nap', 'caja_nap', 'cto'" in mapa
-    assert "'manga', 'mangas'" in mapa
+    cats = _texto("frontend/js/mapa/ftth-categorias.js")
+    for alias in ("cajanap", "caja", "cajas", "nap", "caja-nap", "caja_nap", "cto", "manga", "mangas"):
+        assert f"'{alias}'" in cats
     assert "id: 'ftth-cajas-mangas-layer'" in mapa
     assert "'circle-radius': 8.4" in mapa
     assert "id: 'ftth-cajas-mangas-labels-layer'" in mapa
@@ -44,23 +45,39 @@ def test_poste_cuadrado_redondeado_y_tamano_proporcional():
 
 def test_carpetas_filtra_nuevas_capas_de_cajas_y_mangas():
     carpetas = _texto("frontend/js/ftth-carpetas.js")
-    assert "FTTHMapa.categorias" in carpetas
+    # Consume la fuente única compartida; ya no duplica listas fallback.
+    assert "window.FTTHCategoriasMapa" in carpetas
+    assert "catsMapa.poste" in carpetas and "catsMapa.cajaManga" in carpetas
+    assert "['poste', 'postes', 'post', 'pole', 'poles']" not in carpetas
     assert "ftth-cajas-mangas-layer" in carpetas
     assert "ftth-cajas-mangas-labels-layer" in carpetas
     assert "filterBaseCajasMangas" in carpetas
     assert "catsPoste" in carpetas
 
 
-def test_pulso_azul_doble_en_trazado_de_cables():
+def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
+    categorias = _texto("frontend/js/mapa/ftth-categorias.js")
+    pulsos = _texto("frontend/js/mapa/ftth-pulsos.js")
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
-    assert "ftth-trazado-pulso-source" in mapa
-    assert "ftth-trazado-pulso-layer" in mapa
-    assert "_pulsosTrazado" in mapa
-    assert "_buclePulsosTrazado" in mapa
-    assert "_detenerPulsosTrazado" in mapa
-    assert "for (let k = 0; k < 2; k++)" in mapa
-    assert "latido: k" in mapa
-    assert "circle-stroke-color': '#0ea5e9'" in mapa
+    index = _texto("frontend/index.html")
+    assert "global.FTTHCategoriasMapa = Object.freeze" in categorias
+    assert "global.FTTHPulsosMapa = Object.freeze" in pulsos
+    assert "const catsMapa = window.FTTHCategoriasMapa;" in mapa
+    assert "window.FTTHPulsosMapa.crear({ maxPulsos: 24 })" in mapa
+    assert index.index("js/mapa/ftth-categorias.js") < index.index("js/mapa/ftth-mapa.js")
+    assert index.index("js/mapa/ftth-pulsos.js") < index.index("js/mapa/ftth-mapa.js")
+
+
+def test_pulso_azul_doble_en_trazado_de_cables():
+    pulsos = _texto("frontend/js/mapa/ftth-pulsos.js")
+    mapa = _texto("frontend/js/mapa/ftth-mapa.js")
+    assert "ftth-trazado-pulso-source" in pulsos
+    assert "ftth-trazado-pulso-layer" in pulsos
+    assert "for (let k = 0; k < 2; k++)" in pulsos
+    assert "latido: k" in pulsos
+    assert "circle-stroke-color': colorBorde" in pulsos
+    assert "maxPulsos" in pulsos and "pulsos.size >= maxPulsos" in pulsos
+    assert "FTTHPulsosMapa.crear({ maxPulsos: 24 })" in mapa
     # Cada clic en poste durante el trazado dispara el pulso.
     assert "_pulsarElemento(posteId)" in mapa
     assert "_pulsarElemento(feat.properties.id)" in mapa

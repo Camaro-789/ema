@@ -59,12 +59,22 @@
 
 - Se eliminó el `feature-state: pulsado` que no tenía ninguna expresión de
   pintura asociada (por eso no se veía).
+- Se extrajo el motor a **`frontend/js/mapa/ftth-pulsos.js`**
+  (`FTTHPulsosMapa.crear({ maxPulsos: 24 })`), reutilizable y con tope de
+  pulsos activos: al superar 24 se descarta el más antiguo para evitar que el
+  coste por frame crezca sin control.
+- Las familias de categorías viven en **`frontend/js/mapa/ftth-categorias.js`**
+  (`window.FTTHCategoriasMapa`), cargado antes de `ftth-mapa.js` y
+  `ftth-carpetas.js`; ya no hay listas fallback duplicadas en Carpetas.
+- `ftth-mapa.js` conserva solo los adaptadores de dominio (`_lanzarPulsoEnCoordenada`,
+  `_pulsarElemento`, `_detenerPulsosTrazado`) y el contrato global
+  `FTTHMapa.categorias` (misma referencia compartida).
 - Nuevo motor `_pulsosTrazado` en `ftth-mapa.js`:
   - Fuente `ftth-trazado-pulso-source` + capa `ftth-trazado-pulso-layer`.
   - Cada clic en un poste/nodo trazado agrega un pulso con **dos ondas**
     (segunda desfasada 190 ms), radio 8→32 px, color azul `#0ea5e9`/`#0284c7`.
   - Un único `requestAnimationFrame` + `map.triggerRepaint()` anima todos los
-    pulsos activos; varios clics pueden convivir.
+    pulsos activos; varios clics pueden convivir (hasta el tope de 24).
   - `desactivarModoColocacion()` / cancelar / finalizar llaman a
     `_detenerPulsosTrazado()` y ocultan la capa.
   - Independiente del pulso rojo del OTDR.
