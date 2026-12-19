@@ -7,6 +7,7 @@ Requiere una copia sintética de la BD (no usar la BD real).
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
@@ -123,11 +124,68 @@ def main() -> int:
                 )
                 if vis == "none":
                     fallos.append("La capa del punto rojo OTDR no quedó visible")
+                pulso = pagina.evaluate(
+                    """async () => {
+                      const m = window.map;
+                      const capa = 'ftth-otdr-pulse-layer';
+                      const existe = !!m.getLayer(capa);
+                      const vis = existe ? (m.getLayoutProperty(capa, 'visibility') || 'visible') : 'no-layer';
+                      const radios = [];
+                      if (existe) {
+                        for (let i = 0; i < 4; i++) {
+                          radios.push(Number(m.getPaintProperty(capa, 'circle-radius')));
+                          await new Promise(r => setTimeout(r, 230));
+                        }
+                      }
+                      return { existe, vis, radios };
+                    }"""
+                )
+                if not pulso.get("existe") or pulso.get("vis") == "none":
+                    fallos.append(f"La capa de pulso OTDR no quedó visible: {pulso}")
+                elif len({round(float(r), 2) for r in pulso.get("radios") or []}) < 2:
+                    fallos.append(f"El círculo OTDR no pulsa (radio constante): {pulso.get('radios')}")
                 pagina.screenshot(
                     path=str(salida / "14_otdr_diagrama_caja.jpg"),
                     type="jpeg",
                     quality=85,
                 )
+
+                # Registrar incidencia y exportar KML (la exportación reutiliza el registro)
+                pagina.get_by_role("button", name="Registrar falla").click()
+                pagina.wait_for_function(
+                    """() => {
+                      const w = document.querySelector('[data-shell="otdr-window"]');
+                      return !!w && /EV-OTDR-\\d+-\\d+/.test(w.innerText || '');
+                    }""",
+                    timeout=8000,
+                )
+                ventana2 = pagina.locator('[data-shell="otdr-window"]').first.inner_text()
+                mcod = re.search(r"EV-OTDR-\d+-\d+", ventana2)
+                codigo = mcod.group(0) if mcod else ""
+                eventos = pagina.evaluate(
+                    "async () => (await (await fetch('/api/otdr/eventos?proyecto_id=1')).json())"
+                )
+                ev = next((e for e in eventos if e.get("codigo") == codigo), None)
+                if not ev:
+                    fallos.append(f"No quedó registrada la incidencia OTDR {codigo}")
+                else:
+                    if ev.get("cable_id") != cable_id or ev.get("estado") != "abierto":
+                        fallos.append(f"Incidencia OTDR registrada con datos incorrectos: {ev}")
+                    if abs(float(ev.get("distancia_m", -1)) - 30.0) > 0.01:
+                        fallos.append(f"Distancia OTDR registrada incorrecta: {ev.get('distancia_m')}")
+                    ref = ev.get("referencia") or {}
+                    if not ref.get("extremoA") or len(ev.get("ruta") or []) < 2:
+                        fallos.append(f"Incidencia sin referencias/ruta del mapa: {ev}")
+                with pagina.expect_download(timeout=10000) as dl_info:
+                    pagina.get_by_role("button", name="Exportar KML").click()
+                dl = dl_info.value
+                if not str(dl.suggested_filename).lower().endswith(".kml"):
+                    fallos.append(f"KML descargado con nombre inesperado: {dl.suggested_filename}")
+                kml = Path(dl.path()).read_text(encoding="utf-8")
+                if "<kml" not in kml or codigo not in kml or "Traza OTDR" not in kml or "<Point>" not in kml:
+                    fallos.append(f"KML exportado incompleto: {kml[:160]}")
+                notas.append(f"OTDR incidencia {codigo} registrada + KML exportado + pulso animado")
+
                 pagina.get_by_role("button", name="Desactivar OTDR / Limpiar Marca").click()
                 pagina.wait_for_timeout(400)
                 if pagina.locator('[data-shell="otdr-window"]').count():
@@ -142,7 +200,17 @@ def main() -> int:
                 )
                 if vis2 != "none" and vis2 != "no-layer":
                     fallos.append(f"La marca roja OTDR siguió visible tras desactivar: {vis2}")
-                notas.append(f"OTDR desde diagrama de caja (cable #{cable_id}): flotante + desactivar OK")
+                pulso2 = pagina.evaluate(
+                    """() => {
+                      const m = window.map;
+                      return m.getLayer('ftth-otdr-pulse-layer')
+                        ? (m.getLayoutProperty('ftth-otdr-pulse-layer', 'visibility') || 'visible')
+                        : 'no-layer';
+                    }"""
+                )
+                if pulso2 != "none" and pulso2 != "no-layer":
+                    fallos.append(f"El pulso OTDR siguió visible tras desactivar: {pulso2}")
+                notas.append(f"OTDR desde diagrama de caja (cable #{cable_id}): flotante + pulso + exportar + desactivar OK")
         except Exception as exc:
             fallos.append(f"Flujo OTDR desde diagrama: {exc}")
         finally:
@@ -165,7 +233,7 @@ def main() -> int:
         print("\nFALLOS:")
         print("\n".join(f"- {f}" for f in fallos))
         return 1
-    print("OK: OTDR desde diagrama muestra ventana flotante desactivable.")
+    print("OK: OTDR desde diagrama muestra ventana flotante, pulso, registro y exportación KML desactivable.")
     return 0
 
 

@@ -119,6 +119,18 @@ def test_emergentes_usan_shells_compartidos():
     assert "z-[560000]" in otdr_result
     assert "limpiarEventoOTDR" in otdr_result
     assert "Desactivar OTDR" in otdr_result
+    assert "Exportar KML" in otdr_result
+    assert "Registrar falla" in otdr_result
+    assert "/api/otdr/eventos" in otdr_result
+    assert "Exportar GeoJSON" in otdr_result
+
+    mapa_src = (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
+    assert "ftth-otdr-pulse-layer" in mapa_src
+    assert "_iniciarPulsoOtdr" in mapa_src and "_detenerPulsoOtdr" in mapa_src
+    assert "prefers-reduced-motion" in mapa_src
+    assert "requestAnimationFrame" in mapa_src
+    assert "referencia: res.referencia" in mapa_src
+    assert "proyectoId:" in mapa_src
 
 
 def test_ftth_mapa_delega_emergentes_al_motor_react():

@@ -777,6 +777,60 @@ const FTTHMapa = (() => {
 
   // ── Diagnóstico y Localización de Eventos / Fallas OTDR ───────────────────
   let _otdrPopup = null;
+  let _otdrPulseFrame = null;
+
+  function _refNodoOtdr(nodoId) {
+    if (nodoId == null || nodoId === '') return null;
+    const id = Number(nodoId);
+    if (!Number.isFinite(id)) return null;
+    const feat = _currentFeatures.find(f => Number(f.id || (f.properties && f.properties.id)) === id);
+    if (!feat || !feat.properties) {
+      return { id, categoria: '', etiqueta: `Nodo #${id}`, numero: id };
+    }
+    const p = feat.properties;
+    const inst = parseInstProps(p.propiedades_instancia);
+    const categoria = String(p.categoria || '').toLowerCase();
+    const etiqueta = String(inst.name || inst.nombre || p.tipo_nombre || categoria || 'Nodo');
+    const numero = p.numero != null ? p.numero : (feat.id != null ? feat.id : p.id);
+    return { id: Number(feat.id || p.id || id), categoria, etiqueta, numero };
+  }
+
+  function _detenerPulsoOtdr() {
+    if (_otdrPulseFrame != null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(_otdrPulseFrame);
+    }
+    _otdrPulseFrame = null;
+  }
+
+  function _iniciarPulsoOtdr(map, layerId) {
+    _detenerPulsoOtdr();
+    if (!map || !map.getLayer(layerId)) return;
+    const aplicar = (radio, opacidad, opacidadBorde) => {
+      try {
+        map.setPaintProperty(layerId, 'circle-radius', radio);
+        map.setPaintProperty(layerId, 'circle-opacity', opacidad);
+        map.setPaintProperty(layerId, 'circle-stroke-opacity', opacidadBorde);
+      } catch (_) { /* capa retirada durante el cambio de estilo */ }
+    };
+    const reducido = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducido || typeof requestAnimationFrame !== 'function') {
+      aplicar(18, 0.16, 0.55);
+      return;
+    }
+    const duracion = 1700;
+    const inicio = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    const paso = (ahora) => {
+      if (!map.getLayer(layerId)) { _otdrPulseFrame = null; return; }
+      const transcurrido = Math.max(0, ahora - inicio);
+      const t = (transcurrido % duracion) / duracion;
+      // Onda expansiva tipo latido: crece y se desvanece, luego reinicia.
+      const eased = 1 - Math.pow(1 - t, 3);
+      aplicar(12 + eased * 30, 0.32 * (1 - eased), 0.9 * (1 - t));
+      _otdrPulseFrame = requestAnimationFrame(paso);
+    };
+    _otdrPulseFrame = requestAnimationFrame(paso);
+  }
 
   function _distanciaGeoMetros(p1, p2) {
     if (!p1 || !p2) return 0;
@@ -934,6 +988,23 @@ const FTTHMapa = (() => {
     });
 
     const attEstimadaDb = (distObjetivo / 1000.0) * 0.35;
+    const extremoA = _refNodoOtdr(props.extremo_A_id || inst.extremo_A_id);
+    const extremoB = _refNodoOtdr(props.extremo_B_id || inst.extremo_B_id);
+    const extremoInicio = revertir ? extremoB : extremoA;
+    const extremoFin = revertir ? extremoA : extremoB;
+    const medicionDesde = _refNodoOtdr(desdeNodoId);
+    const postePrevRef = postePrev ? {
+      id: Number(postePrev.id || postePrev.properties.id),
+      numero: (postePrev.properties.propiedades_instancia || {}).numero || postePrev.properties.numero || postePrev.id,
+      distanciaM: minDPrev,
+      etiqueta: (_refNodoOtdr(postePrev.id || postePrev.properties.id) || {}).etiqueta || ''
+    } : null;
+    const posteNextRef = posteNext ? {
+      id: Number(posteNext.id || posteNext.properties.id),
+      numero: (posteNext.properties.propiedades_instancia || {}).numero || posteNext.properties.numero || posteNext.id,
+      distanciaM: minDNext,
+      etiqueta: (_refNodoOtdr(posteNext.id || posteNext.properties.id) || {}).etiqueta || ''
+    } : null;
 
     return {
       cableId: Number(cableId),
@@ -942,18 +1013,25 @@ const FTTHMapa = (() => {
       totalM,
       coordFalla,
       excedeLongitud: distObjetivo > totalM,
-      postePrev: postePrev ? {
-        id: postePrev.id || postePrev.properties.id,
-        numero: (postePrev.properties.propiedades_instancia || {}).numero || postePrev.properties.numero || postePrev.id,
-        distanciaM: minDPrev
-      } : null,
-      posteNext: posteNext ? {
-        id: posteNext.id || posteNext.properties.id,
-        numero: (posteNext.properties.propiedades_instancia || {}).numero || posteNext.properties.numero || posteNext.id,
-        distanciaM: minDNext
-      } : null,
+      postePrev: postePrevRef,
+      posteNext: posteNextRef,
       atenuacionEstimadaDb: Number(attEstimadaDb.toFixed(2)),
-      rutaRecorrida: ruta.slice(0, segIdx + 1).concat([coordFalla])
+      rutaRecorrida: ruta.slice(0, segIdx + 1).concat([coordFalla]),
+      extremoA,
+      extremoB,
+      extremoInicio,
+      extremoFin,
+      medicionDesde,
+      referencia: {
+        extremoA,
+        extremoB,
+        extremoInicio,
+        extremoFin,
+        medicionDesde,
+        direccion: revertir ? 'B→A' : 'A→B',
+        postePrev: postePrevRef,
+        posteNext: posteNextRef
+      }
     };
   }
 
@@ -1033,6 +1111,26 @@ const FTTHMapa = (() => {
       map.setLayoutProperty(glowLayerId, 'visibility', 'visible');
     }
 
+    const pulseLayerId = 'ftth-otdr-pulse-layer';
+    if (!map.getLayer(pulseLayerId)) {
+      map.addLayer({
+        id: pulseLayerId,
+        type: 'circle',
+        source: srcId,
+        filter: ['==', ['get', 'tipo'], 'evento_falla'],
+        paint: {
+          'circle-radius': 12,
+          'circle-color': '#ef4444',
+          'circle-opacity': 0.32,
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': '#ef4444',
+          'circle-stroke-opacity': 0.9
+        }
+      });
+    } else {
+      map.setLayoutProperty(pulseLayerId, 'visibility', 'visible');
+    }
+
     if (!map.getLayer(pointLayerId)) {
       map.addLayer({
         id: pointLayerId,
@@ -1049,6 +1147,7 @@ const FTTHMapa = (() => {
     } else {
       map.setLayoutProperty(pointLayerId, 'visibility', 'visible');
     }
+    _iniciarPulsoOtdr(map, pulseLayerId);
 
     map.flyTo({
       center: res.coordFalla,
@@ -1074,11 +1173,23 @@ const FTTHMapa = (() => {
     const islands = window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands);
     if (islands && typeof islands.openOtdrResult === 'function') {
       islands.openOtdrResult({
+        proyectoId: Number(
+          window.currentProjectId
+          || (window.localStorage && localStorage.getItem('fibermap-project-id'))
+          || 1
+        ),
         coordFalla: res.coordFalla,
+        cableId: res.cableId,
         cableNombre: res.cableNombre,
         distanciaM: res.distanciaM,
+        longitudCableM: res.totalM,
         detalleUbicacion,
         atenuacionEstimadaDb: res.atenuacionEstimadaDb,
+        postePrev: res.postePrev,
+        posteNext: res.posteNext,
+        excedeLongitud: res.excedeLongitud,
+        ruta: res.rutaRecorrida,
+        referencia: res.referencia,
       });
     }
 
@@ -1090,6 +1201,7 @@ const FTTHMapa = (() => {
   }
 
   function limpiarEventoOTDR() {
+    _detenerPulsoOtdr();
     if (_otdrPopup) {
       _otdrPopup.remove();
       _otdrPopup = null;
@@ -1101,10 +1213,12 @@ const FTTHMapa = (() => {
     const srcId = 'ftth-otdr-source';
     const pointLayerId = 'ftth-otdr-point-layer';
     const glowLayerId = 'ftth-otdr-glow-layer';
+    const pulseLayerId = 'ftth-otdr-pulse-layer';
     const lineLayerId = 'ftth-otdr-line-layer';
 
     if (map.getLayer(pointLayerId)) map.setLayoutProperty(pointLayerId, 'visibility', 'none');
     if (map.getLayer(glowLayerId)) map.setLayoutProperty(glowLayerId, 'visibility', 'none');
+    if (map.getLayer(pulseLayerId)) map.setLayoutProperty(pulseLayerId, 'visibility', 'none');
     if (map.getLayer(lineLayerId)) map.setLayoutProperty(lineLayerId, 'visibility', 'none');
     if (map.getSource(srcId)) map.getSource(srcId).setData({ type: 'FeatureCollection', features: [] });
   }
