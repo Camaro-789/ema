@@ -5,6 +5,29 @@
 
 const FTTHMapa = (() => {
 
+  // ── Familias de categorías del mapa (fuente única de filtros) ─────────────
+  // Se exponen en FTTHMapa.categorias para que otras capas (p. ej. Carpetas)
+  // construyan exactamente los mismos filtros sin duplicar listas.
+  const CATS_POSTE = ['poste', 'postes', 'post', 'pole', 'poles'];
+  const CATS_CAJA_MANGA = [
+    'cajanap', 'caja', 'cajas', 'nap', 'caja-nap', 'caja_nap', 'cto',
+    'manga', 'mangas',
+  ];
+  const CATS_OTROS_NODOS = [
+    'odf', 'olt', 'armario', 'splitter', 'fusion', 'reserva', 'luminaria', 'switches',
+  ];
+  const normalizarCategoriaMapa = (cat) => String(cat || '').trim().toLowerCase();
+  const esCategoriaPoste = (cat) => CATS_POSTE.includes(normalizarCategoriaMapa(cat));
+  const esCategoriaCajaManga = (cat) => CATS_CAJA_MANGA.includes(normalizarCategoriaMapa(cat));
+  const catsMapa = {
+    poste: CATS_POSTE,
+    cajaManga: CATS_CAJA_MANGA,
+    otrosNodos: CATS_OTROS_NODOS,
+    normalizar: normalizarCategoriaMapa,
+    esPoste: esCategoriaPoste,
+    esCajaManga: esCategoriaCajaManga,
+  };
+
   // ── Estado ────────────────────────────────────────────────────────────────
   let _modoActivo = null;        // { categoria, tipoId, tipoNombre, color }
   let _modoSimple = true;        // Por defecto: UN solo objeto; ilimitado solo si se elige.
@@ -49,29 +72,156 @@ const FTTHMapa = (() => {
     _postesIntermedios.push(id);
   }
 
-  // Un temporizador por objeto: así dos clics seguidos no se pisan entre sí.
-  const _pulsos = new Map();
+  // ── Motor de pulsos azules del trazado de cables ─────────────────────────
+  // Cada poste seleccionado durante el trazado dispara DOS ondas expansivas
+  // azules (latido doble) mediante un único rAF y una fuente GeoJSON animada.
+  // Es independiente del pulso rojo del OTDR y se limpia al salir del modo.
+  const _TRACE_PULSE_SOURCE = 'ftth-trazado-pulso-source';
+  const _TRACE_PULSE_LAYER = 'ftth-trazado-pulso-layer';
+  const _pulsosTrazado = new Map(); // idElemento -> { coord, inicio, duracion }
+  let _pulsosTrazadoFrame = null;
+
+  function _coordsElementoEnMapa(id) {
+    const objetivo = Number(id);
+    if (!Number.isFinite(objetivo)) return null;
+    const feat = (_currentFeatures || []).find(
+      f => f && f.properties && Number(f.properties.id) === objetivo
+    ) || (_currentFeatures || []).find(f => Number(f && f.id) === objetivo);
+    if (!feat) return null;
+    if (feat.geometry && feat.geometry.type === 'Point' && Array.isArray(feat.geometry.coordinates)) {
+      const c = feat.geometry.coordinates;
+      if (c.length >= 2 && Number.isFinite(Number(c[0])) && Number.isFinite(Number(c[1]))) {
+        return [Number(c[0]), Number(c[1])];
+      }
+    }
+    const p = feat.properties || {};
+    if (p.lon != null && p.lat != null) return [Number(p.lon), Number(p.lat)];
+    return null;
+  }
+
+  function _asegurarCapaPulsoTrazado(map) {
+    if (!map.getSource(_TRACE_PULSE_SOURCE)) {
+      map.addSource(_TRACE_PULSE_SOURCE, {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      });
+    }
+    if (!map.getLayer(_TRACE_PULSE_LAYER)) {
+      map.addLayer({
+        id: _TRACE_PULSE_LAYER,
+        type: 'circle',
+        source: _TRACE_PULSE_SOURCE,
+        paint: {
+          'circle-radius': ['get', 'radio'],
+          'circle-color': '#0284c7',
+          'circle-opacity': ['get', 'opacidad'],
+          'circle-stroke-width': ['get', 'grosor_borde'],
+          'circle-stroke-color': '#0ea5e9',
+          'circle-stroke-opacity': ['get', 'opacidad_borde'],
+        },
+      });
+    } else {
+      map.setLayoutProperty(_TRACE_PULSE_LAYER, 'visibility', 'visible');
+    }
+  }
+
+  function _detenerPulsosTrazado() {
+    if (_pulsosTrazadoFrame != null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(_pulsosTrazadoFrame);
+    }
+    _pulsosTrazadoFrame = null;
+    _pulsosTrazado.clear();
+    const map = getMap();
+    if (!map) return;
+    try {
+      const src = map.getSource(_TRACE_PULSE_SOURCE);
+      if (src && typeof src.setData === 'function') {
+        src.setData({ type: 'FeatureCollection', features: [] });
+      }
+      if (map.getLayer(_TRACE_PULSE_LAYER)) {
+        map.setLayoutProperty(_TRACE_PULSE_LAYER, 'visibility', 'none');
+      }
+    } catch (_) { /* estilo aún no disponible */ }
+  }
+
+  function _buclePulsosTrazado(map) {
+    if (_pulsosTrazadoFrame != null) return;
+    const paso = (ahora) => {
+      if (!map.getLayer(_TRACE_PULSE_LAYER) || !map.getSource(_TRACE_PULSE_SOURCE)) {
+        _pulsosTrazadoFrame = null;
+        _pulsosTrazado.clear();
+        return;
+      }
+      const features = [];
+      _pulsosTrazado.forEach((pulso, clave) => {
+        const transcurrido = Math.max(0, ahora - pulso.inicio);
+        if (transcurrido >= pulso.duracion) {
+          _pulsosTrazado.delete(clave);
+          return;
+        }
+        // Dos latidos por clic: segunda onda desfasada 190 ms. Cada onda dura
+        // 520 ms y se expande de 8 a 32 px desvaneciéndose al final.
+        for (let k = 0; k < 2; k++) {
+          const t = (transcurrido - k * 190) / 520;
+          if (t < 0 || t > 1) continue;
+          const eased = 1 - Math.pow(1 - t, 2);
+          const opacidad = Math.pow(1 - t, 0.8);
+          features.push({
+            type: 'Feature',
+            geometry: { type: 'Point', coordinates: pulso.coord },
+            properties: {
+              radio: 8 + eased * 24,
+              opacidad: 0.22 * opacidad,
+              opacidad_borde: 0.95 * opacidad,
+              grosor_borde: 2.6,
+              clave,
+              latido: k,
+            },
+          });
+        }
+      });
+      try {
+        map.getSource(_TRACE_PULSE_SOURCE).setData({ type: 'FeatureCollection', features });
+      } catch (_) { /* fuente retirada */ }
+      if (typeof map.triggerRepaint === 'function') map.triggerRepaint();
+      if (_pulsosTrazado.size > 0) {
+        _pulsosTrazadoFrame = requestAnimationFrame(paso);
+      } else {
+        _pulsosTrazadoFrame = null;
+        try {
+          if (map.getLayer(_TRACE_PULSE_LAYER)) {
+            map.setLayoutProperty(_TRACE_PULSE_LAYER, 'visibility', 'none');
+          }
+        } catch (_) {}
+      }
+    };
+    _pulsosTrazadoFrame = requestAnimationFrame(paso);
+  }
 
   /**
-   * Confirmación visual de que el trazado quedó «atado» a un objeto: sube el tamaño
-   * (scale) y vuelve solo. Corto (260 ms) para no interrumpir el trazado.
+   * Confirmación visual al seleccionar un poste/nodo durante el trazado de cable:
+   * pulso azul doble (dos ondas) en la posición exacta del elemento.
    */
   function _pulsarElemento(id) {
     const map = getMap();
     if (!map || id == null) return;
-    const clave = String(id);
+    const coord = _coordsElementoEnMapa(id);
+    if (!coord) return;
     try {
       map.setFeatureState({ source: 'ftth-elementos', id }, { pulsado: true });
-    } catch (e) {
-      return;
-    }
-    clearTimeout(_pulsos.get(clave));
-    _pulsos.set(clave, setTimeout(() => {
-      try {
-        map.setFeatureState({ source: 'ftth-elementos', id }, { pulsado: false });
-      } catch (e) { /* el objeto pudo desaparecer: se ignora */ }
-      _pulsos.delete(clave);
-    }, 260));
+      setTimeout(() => {
+        try {
+          map.setFeatureState({ source: 'ftth-elementos', id }, { pulsado: false });
+        } catch (e) { /* el objeto pudo desaparecer: se ignora */ }
+      }, 260);
+    } catch (e) { /* fuente aún no creada */ }
+    _asegurarCapaPulsoTrazado(map);
+    _pulsosTrazado.set(String(id), {
+      coord,
+      inicio: (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(),
+      duracion: 1150,
+    });
+    _buclePulsosTrazado(map);
   }
 
   // ── Tooltip de hover sobre elementos del mapa ─────────────────────────────
@@ -80,7 +230,8 @@ const FTTHMapa = (() => {
 
   /** Categorías para las que se muestra el tooltip al pasar el cursor. */
   const CATS_TOOLTIP = new Set([
-    'poste', 'postes', 'cajanap', 'manga', 'splitter', 'fusion',
+    'poste', 'postes', 'post', 'pole', 'poles', 'cajanap', 'caja', 'nap', 'cto',
+    'manga', 'mangas', 'splitter', 'fusion',
     'odf', 'olt', 'armario', 'switches', 'luminaria', 'reserva'
   ]);
 
@@ -508,6 +659,25 @@ const FTTHMapa = (() => {
     ];
   }
 
+  function _filtroCategoriaEn(categorias) {
+    return ['in', ['downcase', ['get', 'categoria']], ['literal', categorias]];
+  }
+
+  function _filtroCategoriaFuera(categorias) {
+    return ['!', ['in', ['downcase', ['get', 'categoria']], ['literal', categorias]]];
+  }
+
+  function _campoTextoEtiquetaExpr() {
+    return ['concat', ['case',
+      ['has', 'pendiente'], ['get', 'tipo_nombre'],
+      ['!=', ['coalesce', ['get', 'etiqueta'], ''], ''],
+      ['concat', ['get', 'tipo_nombre'], ' #',
+        ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]],
+        '\n[', ['get', 'etiqueta'], ']'],
+      ['concat', ['get', 'tipo_nombre'], ' #',
+        ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]]]], _sufijoEstadoExpr()];
+  }
+
   function _opacidadEstadoExpr() {
     return ['case',
       ['==', ['get', 'estado'], 'no_implantado'], 0.5,
@@ -518,34 +688,22 @@ const FTTHMapa = (() => {
 
   function _addLabelsLayerWhenReady(map, srcId) {
     const crear = () => {
-      // 1. Capa de Postes (SDF - Cuadrados coloreables por tipo)
+      // 1. Capa de Postes (SDF - cuadrado redondeado coloreable por tipo)
       if (!map.getLayer('ftth-postes-layer')) {
         try {
           map.addLayer({
             id: 'ftth-postes-layer',
             type: 'symbol',
             source: srcId,
-            filter: [
-              'any',
-              ['==', ['downcase', ['get', 'categoria']], 'poste'],
-              ['==', ['downcase', ['get', 'categoria']], 'postes'],
-              ['==', ['downcase', ['get', 'categoria']], 'post']
-            ],
+            filter: _filtroCategoriaEn(CATS_POSTE),
             layout: {
               'icon-image': 'ftth-shape-square',
-              'icon-size': 0.48,
+              'icon-size': 0.75,
               'icon-allow-overlap': true,
               'icon-ignore-placement': true,
               'icon-offset': [0, 0],
               'icon-anchor': 'center',
-              'text-field': ['concat', ['case',
-                ['has', 'pendiente'], ['get', 'tipo_nombre'],
-                ['!=', ['coalesce', ['get', 'etiqueta'], ''], ''],
-                ['concat', ['get', 'tipo_nombre'], ' #',
-                  ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]],
-                  '\n[', ['get', 'etiqueta'], ']'],
-                ['concat', ['get', 'tipo_nombre'], ' #',
-                  ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]]]], _sufijoEstadoExpr()],
+              'text-field': _campoTextoEtiquetaExpr(),
               'text-size': 12,
               'text-offset': [0, 0.9],
               'text-anchor': 'top',
@@ -569,7 +727,9 @@ const FTTHMapa = (() => {
         }
       }
 
-      // 2. Capa de Nodos e Infraestructura (no-SDF - Cajas, Mangas, ODFs con sus SVGs oficiales)
+      // 2. Capa de Nodos e Infraestructura (no-SDF - Armarios, ODF, OLT, etc. con sus SVGs oficiales)
+      // Cajas NAP/CTO y mangas ya NO usan SVG/emoji: se dibujan como círculo nativo en
+      // ftth-cajas-mangas-layer y su etiqueta vive en ftth-cajas-mangas-labels-layer.
       if (!map.getLayer('ftth-labels-layer')) {
         try {
           map.addLayer({
@@ -580,9 +740,8 @@ const FTTHMapa = (() => {
               'all',
               ['!=', ['get', 'categoria'], 'ducto'],
               ['!=', ['get', 'categoria'], 'cables'],
-              ['!=', ['downcase', ['get', 'categoria']], 'poste'],
-              ['!=', ['downcase', ['get', 'categoria']], 'postes'],
-              ['!=', ['downcase', ['get', 'categoria']], 'post']
+              _filtroCategoriaFuera(CATS_POSTE),
+              _filtroCategoriaFuera(CATS_CAJA_MANGA),
             ],
             layout: {
               'icon-image': [
@@ -601,14 +760,7 @@ const FTTHMapa = (() => {
               'icon-ignore-placement': true,
               'icon-offset': [0, -10],
               'icon-anchor': 'bottom',
-              'text-field': ['concat', ['case',
-                ['has', 'pendiente'], ['get', 'tipo_nombre'],
-                ['!=', ['coalesce', ['get', 'etiqueta'], ''], ''],
-                ['concat', ['get', 'tipo_nombre'], ' #',
-                  ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]],
-                  '\n[', ['get', 'etiqueta'], ']'],
-                ['concat', ['get', 'tipo_nombre'], ' #',
-                  ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]]]], _sufijoEstadoExpr()],
+              'text-field': _campoTextoEtiquetaExpr(),
               'text-size': 12,
               'text-offset': [0, 1.1],
               'text-anchor': 'top',
@@ -628,8 +780,47 @@ const FTTHMapa = (() => {
         }
       }
 
+      // 3. Etiquetas de Cajas NAP/CTO y Mangas (solo texto; el marcador es el círculo)
+      if (!map.getLayer('ftth-cajas-mangas-labels-layer')) {
+        try {
+          map.addLayer({
+            id: 'ftth-cajas-mangas-labels-layer',
+            type: 'symbol',
+            source: srcId,
+            filter: _filtroCategoriaEn(CATS_CAJA_MANGA),
+            layout: {
+              'text-field': _campoTextoEtiquetaExpr(),
+              'text-size': 12,
+              'text-offset': [0, 1.15],
+              'text-anchor': 'top',
+              'text-allow-overlap': true,
+              'text-ignore-placement': true,
+            },
+            paint: {
+              'text-color': '#0f172a',
+              'text-halo-color': '#ffffff',
+              'text-halo-width': 2,
+              'text-opacity': _opacidadEstadoExpr(),
+            },
+          });
+        } catch (e) {
+          console.warn('[mapa] la capa ftth-cajas-mangas-labels-layer no se pudo crear:', e && e.message);
+        }
+      }
+
       // Los íconos y postes reciben el cursor y las interacciones de clic
-      _bindLayerInteractions(map, ['ftth-postes-layer', 'ftth-labels-layer']);
+      _bindLayerInteractions(map, [
+        'ftth-postes-layer',
+        'ftth-labels-layer',
+        'ftth-cajas-mangas-labels-layer',
+      ]);
+      // Aplicar el estado actual de Carpetas/Capas a las capas recién creadas
+      // (pueden haberse creado después de que Carpetas aplicara sus filtros).
+      try {
+        if (window.FTTHCarpetas && typeof window.FTTHCarpetas.updateMapFilter === 'function') {
+          window.FTTHCarpetas.updateMapFilter();
+        }
+      } catch (_) { /* filtros de carpetas aún no disponibles */ }
     };
 
     if (window.FTTHIconos) {
@@ -695,7 +886,8 @@ const FTTHMapa = (() => {
       });
     }
 
-    // 2. Capa Puntos Vectoriales Circulares (Cajas, Mangas, etc. — los postes son cuadrados en postes-layer)
+    // 2. Capa Puntos Vectoriales Circulares (nodos que conservan icono SVG encima:
+    // armario, ODF, OLT, etc. — cajas/mangas tienen su propio círculo nativo).
     if (!map.getLayer('ftth-puntos-layer')) {
       map.addLayer({
         id: 'ftth-puntos-layer',
@@ -705,9 +897,8 @@ const FTTHMapa = (() => {
           'all',
           ['!=', ['get', 'categoria'], 'ducto'],
           ['!=', ['get', 'categoria'], 'cables'],
-          ['!=', ['downcase', ['get', 'categoria']], 'poste'],
-          ['!=', ['downcase', ['get', 'categoria']], 'postes'],
-          ['!=', ['downcase', ['get', 'categoria']], 'post']
+          _filtroCategoriaFuera(CATS_POSTE),
+          _filtroCategoriaFuera(CATS_CAJA_MANGA),
         ],
         paint: {
           'circle-color': ['coalesce', ['get', 'color'], '#64748b'],
@@ -731,9 +922,7 @@ const FTTHMapa = (() => {
           'all',
           ['!=', ['get', 'categoria'], 'ducto'],
           ['!=', ['get', 'categoria'], 'cables'],
-          ['!=', ['downcase', ['get', 'categoria']], 'poste'],
-          ['!=', ['downcase', ['get', 'categoria']], 'postes'],
-          ['!=', ['downcase', ['get', 'categoria']], 'post']
+          _filtroCategoriaFuera(CATS_POSTE),
         ],
         paint: {
           'circle-color': ['coalesce', ['get', 'estado_color'], ['get', 'color'], '#64748b'],
@@ -746,15 +935,48 @@ const FTTHMapa = (() => {
       });
     }
 
-    // 3. Íconos SVG y etiquetas (separados por capa SDF y no-SDF)
+    // 2c. Cajas NAP/CTO y Mangas: círculo nativo del mapa (sin emoji/SVG).
+    // Radio 8.4 = 20 % mayor que el círculo base anterior (7). El color sigue
+    // el estado OZMap y el borde blanco mantiene la misma textura que los postes.
+    if (!map.getLayer('ftth-cajas-mangas-layer')) {
+      map.addLayer({
+        id: 'ftth-cajas-mangas-layer',
+        type: 'circle',
+        source: srcId,
+        filter: _filtroCategoriaEn(CATS_CAJA_MANGA),
+        paint: {
+          'circle-color': ['coalesce', ['get', 'estado_color'], ['get', 'color'], '#64748b'],
+          'circle-radius': 8.4,
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': '#ffffff',
+          'circle-opacity': 0.97,
+        },
+      });
+    }
+
+    // 3. Íconos SVG, postes SDF y etiquetas (separados por tipo de símbolo)
     _addLabelsLayerWhenReady(map, srcId);
 
     // Cursor y menú contextual de todas las capas
     try {
-      _bindLayerInteractions(map, ['ftth-ductos-layer', 'ftth-cables-layer', 'ftth-cables-no-imp-layer', 'ftth-puntos-layer', 'ftth-postes-layer', 'ftth-labels-layer']);
+      _bindLayerInteractions(map, [
+        'ftth-ductos-layer',
+        'ftth-cables-layer',
+        'ftth-cables-no-imp-layer',
+        'ftth-puntos-layer',
+        'ftth-cajas-mangas-layer',
+        'ftth-cajas-mangas-labels-layer',
+        'ftth-postes-layer',
+        'ftth-labels-layer',
+      ]);
     } catch (e) {
       console.warn('[mapa] interacciones parciales en las capas FTTH:', e && e.message);
     }
+    try {
+      if (window.FTTHCarpetas && typeof window.FTTHCarpetas.updateMapFilter === 'function') {
+        window.FTTHCarpetas.updateMapFilter();
+      }
+    } catch (_) { /* filtros de carpetas aún no disponibles */ }
   }
 
   // ── Prompt para finalizar cable ───────────────────────────────────────────
@@ -971,7 +1193,7 @@ const FTTHMapa = (() => {
       acumulado += segLen;
     }
 
-    const postes = _currentFeatures.filter(f => f.properties && f.properties.categoria === 'poste');
+    const postes = _currentFeatures.filter(f => f.properties && esCategoriaPoste(f.properties.categoria));
     let postePrev = null;
     let posteNext = null;
     let minDPrev = Infinity;
@@ -1245,9 +1467,9 @@ const FTTHMapa = (() => {
   // caja su diagrama nace VACÍO y el cable se mete desde él con los botones
   // «Agregar cable de entrada / salida» de la barra inferior. Un POSTE sí se ancla:
   // es el punto de la ruta, no un nodo con diagrama.
-  const CATS_CAJA_TRAZO = ['cajanap', 'manga'];
+  const CATS_CAJA_TRAZO = CATS_CAJA_MANGA;
   function _esCaja(cat) {
-    return CATS_CAJA_TRAZO.includes(String(cat || '').toLowerCase());
+    return esCategoriaCajaManga(cat);
   }
 
   function finishCableTraceAtPoint(coords, targetNodeId = null, pasoFinal = null,
@@ -1314,7 +1536,7 @@ const FTTHMapa = (() => {
             : '';
 
           // ── Caso A: Nodo final — anclar y terminar el trazado ──────────
-          if (['cajanap', 'manga', 'odf', 'olt'].includes(cat)) {
+          if (esCategoriaCajaManga(cat) || ['odf', 'olt'].includes(cat)) {
             const ptLng = _ctxFeature.geometry.coordinates[0];
             const ptLat = _ctxFeature.geometry.coordinates[1];
             const targetNodeId = _ctxFeature.properties.id;
@@ -1323,7 +1545,7 @@ const FTTHMapa = (() => {
           }
 
           // ── Caso B: Poste o Armario — menú React de paso o reserva ─────────
-          if (cat === 'poste' || cat === 'armario') {
+          if (esCategoriaPoste(cat) || cat === 'armario') {
             const esArmario = cat === 'armario';
             const posteId = _ctxFeature.properties.id;
             const posteNombre = _ctxFeature.properties.tipo_nombre || (esArmario ? `Armario #${posteId}` : `Poste #${posteId}`);
@@ -1696,7 +1918,7 @@ const FTTHMapa = (() => {
 
     const polesById = new Map();
     rawFeatures.forEach(f => {
-      if (f && f.properties && f.properties.categoria === 'poste' && f.geometry && f.geometry.type === 'Point') {
+      if (f && f.properties && esCategoriaPoste(f.properties.categoria) && f.geometry && f.geometry.type === 'Point') {
         const id = Number(f.id || f.properties.id);
         polesById.set(id, { id, coords: [...f.geometry.coordinates] });
       }
@@ -1705,8 +1927,8 @@ const FTTHMapa = (() => {
     const anchoredGroups = new Map();
     rawFeatures.forEach(f => {
       if (!f || !f.properties || f.geometry?.type !== 'Point') return;
-      const cat = String(f.properties.categoria || '').toLowerCase();
-      if (cat === 'poste' || cat === 'ducto' || cat === 'cables') return;
+      const cat = normalizarCategoriaMapa(f.properties.categoria);
+      if (esCategoriaPoste(cat) || cat === 'ducto' || cat === 'cables') return;
 
       let poleId = Number(f.properties.poste_ref_id);
       if (!poleId || !polesById.has(poleId)) {
@@ -2180,6 +2402,7 @@ const FTTHMapa = (() => {
     _pendingLine = [];
     _postesIntermedios = [];
     _rutaTrazo = [];
+    _detenerPulsosTrazado();
     const map = getMap();
     if (map) map.getCanvas().style.cursor = '';
     hidePlacementHint();
@@ -2372,16 +2595,24 @@ const FTTHMapa = (() => {
             // El círculo o poste cuadrado está EXACTAMENTE en el punto del poste;
             // el ícono se dibuja por encima, así que se consultan las tres capas.
             const nearby = map.queryRenderedFeatures(bbox, {
-              layers: ['ftth-puntos-layer', 'ftth-postes-layer', 'ftth-labels-layer']
+              layers: [
+                'ftth-puntos-layer',
+                'ftth-cajas-mangas-layer',
+                'ftth-postes-layer',
+                'ftth-labels-layer',
+                'ftth-cajas-mangas-labels-layer',
+              ]
             });
             // Si hay varias, se prefiere un poste o armario (es lo que ata el trazado)
-            feat = nearby.find((f) => ['poste', 'armario'].includes(String((f.properties || {}).categoria).toLowerCase()))
+            feat = nearby.find((f) => esCategoriaPoste((f.properties || {}).categoria)
+                || String((f.properties || {}).categoria).toLowerCase() === 'armario')
                 || nearby[0] || null;
           }
 
           if (feat && feat.properties) {
-            const catClic = (feat.properties.categoria || '').toLowerCase();
-            if (['poste', 'cajanap', 'manga', 'odf', 'olt', 'armario'].includes(catClic)) {
+            const catClic = normalizarCategoriaMapa(feat.properties.categoria);
+            const esPosteClic = esCategoriaPoste(catClic);
+            if (esPosteClic || esCategoriaCajaManga(catClic) || ['odf', 'olt', 'armario'].includes(catClic)) {
               if (feat.geometry && feat.geometry.type === 'Point') {
                 ptLng = feat.geometry.coordinates[0];
                 ptLat = feat.geometry.coordinates[1];
@@ -2392,14 +2623,14 @@ const FTTHMapa = (() => {
                 // Su categoría decide si el cable se ancla solo (poste/ODF/armario) o queda
                 // pendiente (caja): ver CATS_CAJA_TRAZO.
                 _modoActivo.nodoInicioCategoria = catClic;
-              } else if (catClic === 'poste' || catClic === 'armario') {
+              } else if (esPosteClic || catClic === 'armario') {
                 // El trazado YA venía andando: este objeto es un punto de paso
                 _recordarPoste(feat.properties.id);
               }
               // Confirmación visual: el objeto «recibe» el trazado
               _pulsarElemento(feat.properties.id);
               // El vértice es el elemento (poste o armario)
-              if (catClic === 'poste' || catClic === 'armario') pasoVertice = { poste: feat.properties.id };
+              if (esPosteClic || catClic === 'armario') pasoVertice = { poste: feat.properties.id };
             }
           }
         }
@@ -2459,12 +2690,20 @@ const FTTHMapa = (() => {
         [e.point.x - 14, e.point.y - 14],
         [e.point.x + 14, e.point.y + 14]
       ];
-      const nearby = map.queryRenderedFeatures(bbox, { layers: ['ftth-labels-layer', 'ftth-postes-layer', 'ftth-puntos-layer'] });
+      const nearby = map.queryRenderedFeatures(bbox, {
+        layers: [
+          'ftth-labels-layer',
+          'ftth-cajas-mangas-labels-layer',
+          'ftth-cajas-mangas-layer',
+          'ftth-postes-layer',
+          'ftth-puntos-layer',
+        ]
+      });
       const feat = nearby.length ? nearby[0] : null;
 
       if (feat && feat.properties) {
-        const cat = String(feat.properties.categoria || '').toLowerCase();
-        if (['cajanap', 'manga', 'odf', 'olt', 'poste', 'armario'].includes(cat)) {
+        const cat = normalizarCategoriaMapa(feat.properties.categoria);
+        if (esCategoriaCajaManga(cat) || esCategoriaPoste(cat) || ['odf', 'olt', 'armario'].includes(cat)) {
           const fid = feat.id || feat.properties.id;
           if (_hoveredNodeId !== fid) {
             if (_hoveredNodeId !== null) {
@@ -3727,7 +3966,8 @@ const FTTHMapa = (() => {
     localizarEventoOTDR,
     limpiarEventoOTDR,
     obtenerCablesDeNodo,
-    abrirHerramientaOTDRGlobal
+    abrirHerramientaOTDRGlobal,
+    categorias: catsMapa
   };
 
 })();

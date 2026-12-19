@@ -623,6 +623,7 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
     assert res_atras["coordenadas"] != res_adelante["coordenadas"]
 
     # Contrato Frontend ftth-mapa.js
+    import re
     raiz = pathlib.Path(__file__).resolve().parents[3]
     mapa_js = (raiz / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
     assert "localizarEventoOTDR" in mapa_js
@@ -657,6 +658,17 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
 
     v25_engine_js = (raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js").read_text(encoding="utf-8")
     assert "triggerOtdrArmario" in v25_engine_js
+
+    # El diálogo OTDR del armario (v25 lo crea en body con z-index inline 100050)
+    # debe quedar por encima del modal nativo (500000) mediante el override CSS.
+    for css_rel in ("frontend/css/pop-diagrama.css", "frontend/css/pop-papel-dinamico.css"):
+        css_txt = (raiz / css_rel).read_text(encoding="utf-8")
+        m_z = re.search(
+            r"#oz-pop-otdr-dialog[^{]*\{[^}]*z-index:\s*(\d+)\s*!important", css_txt
+        )
+        assert m_z is not None and int(m_z.group(1)) > 500000, (
+            f"El diálogo OTDR del armario quedaría oculto tras el modal v25 en {css_rel}"
+        )
 
     diag_js = (raiz / "frontend" / "js" / "diagrama" / "ftth-diagrama.js").read_text(encoding="utf-8")
     assert "triggerOtdrDiagrama" in diag_js

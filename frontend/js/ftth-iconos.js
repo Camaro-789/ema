@@ -131,19 +131,16 @@ const FTTHIconos = (() => {
   }
 
   /**
-   * Genera el bitmap SDF REAL del cuadro del poste.
+   * Genera el bitmap SDF REAL de un cuadrado con esquinas redondeadas.
    *
-   * Campo de distancia con signo: el alfa vale 0.5 justo en el borde, >0.5 dentro
-   * y <0.5 fuera. MapLibre evalua esa funcion en el fragment shader, de modo que
-   * el borde se dibuja analiticamente y queda recto y nitido en cualquier zoom,
-   * sin el desenfoque que produce un relleno normal al escalarlo. Con radio 0 las
-   * esquinas quedan a 90 grados exactos.
+   * Campo de distancia con signo (rounded box SDF): el alfa vale 0.5 justo en el
+   * borde, >0.5 dentro y <0.5 fuera. MapLibre evalúa esa función en el fragment
+   * shader, de modo que el borde y las esquinas quedan nítidos en cualquier zoom.
    *
-   * Esta imagen la consume UNICAMENTE la capa 'ftth-postes-layer' (ver ftth-mapa.js).
-   * Los demas nodos (caja, manga, ODF, OLT...) siguen usando sus SVG oficiales a
-   * color, sin tocar: 'ftth-labels-layer' no usa esta imagen.
+   * Extensión del dibujo: 20x20 px dentro del lienzo de 32 px. Con
+   * `icon-size: 0.75` (ver ftth-postes-layer) el lado visible es ~15 px,
+   * aproximadamente 10% menor que el diámetro de las cajas (2 * 8.4 = 16.8 px).
    */
-  // Genera un punto circular SDF para los postes en el mapa
   function _generarCuadradoSDF(size = 32) {
     const canvas = document.createElement('canvas');
     canvas.width = size;
@@ -152,16 +149,18 @@ const FTTHIconos = (() => {
     const img = ctx.createImageData(size, size);
     const d = img.data;
 
-    const pad = 8;
     const half = size / 2;
-    const radius = half - pad;
-    const spread = 5;
+    const halfExtent = 10;   // lado del cuadrado = 20 px en el lienzo de 32
+    const corner = 3;        // radio de esquina redondeada (≈ 2.25 px en mapa)
+    const spread = 4;
 
     for (let y = 0; y < size; y++) {
       for (let x = 0; x < size; x++) {
-        const px = x + 0.5 - half;
-        const py = y + 0.5 - half;
-        const dist = Math.sqrt(px * px + py * py) - radius;
+        const px = Math.abs(x + 0.5 - half) - (halfExtent - corner);
+        const py = Math.abs(y + 0.5 - half) - (halfExtent - corner);
+        const fuera = Math.hypot(Math.max(px, 0), Math.max(py, 0));
+        const dentro = Math.min(Math.max(px, py), 0);
+        const dist = fuera + dentro - corner;
         let a = 0.5 - dist / spread;
         if (a < 0) a = 0; else if (a > 1) a = 1;
         const i = (y * size + x) * 4;
@@ -198,7 +197,7 @@ const FTTHIconos = (() => {
 
     cargarParaMapa().then(imagenes => {
       Object.keys(imagenes).forEach(cat => {
-        if (cat === 'poste') return; // Los postes en el mapa se representan ?nicamente por su punto
+        if (cat === 'poste') return; // Los postes usan el cuadrado SDF 'ftth-shape-square' en ftth-mapa.js
         const id = 'ftth-ico-' + cat;
         try {
           if (!map.hasImage || !map.hasImage(id)) {

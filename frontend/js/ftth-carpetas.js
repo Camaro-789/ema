@@ -359,21 +359,21 @@ const FTTHCarpetas = (() => {
     }
     collectHidden(_carpetasData);
 
-    const isPoste = [
-      'any',
-      ['==', ['downcase', ['get', 'categoria']], 'poste'],
-      ['==', ['downcase', ['get', 'categoria']], 'postes'],
-      ['==', ['downcase', ['get', 'categoria']], 'post']
+    // Mismas familias de categorías que ftth-mapa.js (fuente única vía FTTHMapa.categorias)
+    const catsMapa = (window.FTTHMapa && window.FTTHMapa.categorias) || null;
+    const catsPoste = (catsMapa && catsMapa.poste) || ['poste', 'postes', 'post', 'pole', 'poles'];
+    const catsCajaManga = (catsMapa && catsMapa.cajaManga) || [
+      'cajanap', 'caja', 'cajas', 'nap', 'caja-nap', 'caja_nap', 'cto', 'manga', 'mangas',
+    ];
+    const catsOtrosNodos = (catsMapa && catsMapa.otrosNodos) || [
+      'odf', 'olt', 'armario', 'splitter', 'fusion', 'reserva', 'luminaria', 'switches',
     ];
     const filterBaseDuctos = ['==', ['get', 'categoria'], 'ducto'];
     const filterBaseCablesImp = ['all', ['==', ['get', 'categoria'], 'cables'], ['!=', ['get', 'implantado'], false]];
     const filterBaseCablesNoImp = ['all', ['==', ['get', 'categoria'], 'cables'], ['==', ['get', 'implantado'], false]];
-    const filterBasePostes = isPoste;
-    const filterBaseLabels = [
-      'in',
-      ['get', 'categoria'],
-      ['literal', ['cajanap', 'manga', 'odf', 'olt', 'armario', 'splitter', 'fusion', 'reserva', 'luminaria', 'switches']]
-    ];
+    const filterBasePostes = ['in', ['downcase', ['get', 'categoria']], ['literal', catsPoste]];
+    const filterBaseCajasMangas = ['in', ['downcase', ['get', 'categoria']], ['literal', catsCajaManga]];
+    const filterBaseLabels = ['in', ['downcase', ['get', 'categoria']], ['literal', catsOtrosNodos]];
     const filterDisabled = ['all', ['==', '1', '2']];
 
     if (!allHidden.size) {
@@ -382,6 +382,8 @@ const FTTHCarpetas = (() => {
       if (map.getLayer('ftth-cables-no-imp-layer')) map.setFilter('ftth-cables-no-imp-layer', filterBaseCablesNoImp);
       if (map.getLayer('ftth-postes-layer')) map.setFilter('ftth-postes-layer', filterBasePostes);
       if (map.getLayer('ftth-puntos-layer')) map.setFilter('ftth-puntos-layer', filterDisabled);
+      if (map.getLayer('ftth-cajas-mangas-layer')) map.setFilter('ftth-cajas-mangas-layer', filterBaseCajasMangas);
+      if (map.getLayer('ftth-cajas-mangas-labels-layer')) map.setFilter('ftth-cajas-mangas-labels-layer', filterBaseCajasMangas);
       if (map.getLayer('ftth-labels-layer')) map.setFilter('ftth-labels-layer', filterBaseLabels);
       return;
     }
@@ -394,6 +396,8 @@ const FTTHCarpetas = (() => {
     if (map.getLayer('ftth-cables-no-imp-layer')) map.setFilter('ftth-cables-no-imp-layer', ['all', filterBaseCablesNoImp, hideCondition]);
     if (map.getLayer('ftth-postes-layer')) map.setFilter('ftth-postes-layer', ['all', filterBasePostes, hideCondition]);
     if (map.getLayer('ftth-puntos-layer')) map.setFilter('ftth-puntos-layer', filterDisabled);
+    if (map.getLayer('ftth-cajas-mangas-layer')) map.setFilter('ftth-cajas-mangas-layer', ['all', filterBaseCajasMangas, hideCondition]);
+    if (map.getLayer('ftth-cajas-mangas-labels-layer')) map.setFilter('ftth-cajas-mangas-labels-layer', ['all', filterBaseCajasMangas, hideCondition]);
     if (map.getLayer('ftth-labels-layer')) map.setFilter('ftth-labels-layer', ['all', filterBaseLabels, hideCondition]);
   }
 

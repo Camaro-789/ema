@@ -7,6 +7,7 @@ from app.database import get_db
 import app.models.ftth_models as models
 import app.models.ftth_logica as logica
 from app.domain import estados
+from app.domain import ramas
 from app.auth import ip_de, registrar_auditoria, usuario_actual
 from app.models.auth import Auditoria
 from app.tenant import elemento_del_tenant, proyecto_del_tenant, tenant_de
@@ -54,6 +55,15 @@ def crear_elemento(
         raise HTTPException(
             status_code=400,
             detail=f"El tipo_id {payload.tipo_id} no existe (plantilla eliminada). Elige o crea otra plantilla.",
+        )
+    if not ramas.misma_rama(db_tipo.categoria, payload.categoria):
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                f"La plantilla '{db_tipo.nombre_id}' pertenece a la rama "
+                f"'{ramas.rama_categoria(db_tipo.categoria)}' y no corresponde a "
+                f"la categoría '{payload.categoria}'."
+            ),
         )
 
     # La creación en sí (número visible, geometría armada desde la ruta, postes
@@ -220,12 +230,29 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     # Actualización de tipo_id (plantilla)
     tipo_cambiado = False
     tipo_obj = None
+    tipo_anterior = None
+    numero_anterior = (el.propiedades_instancia or {}).get("numero")
     if "tipo_id" in payload and payload["tipo_id"] is not None:
         nuevo_tipo_id = int(payload["tipo_id"])
         if nuevo_tipo_id != el.tipo_id:
+            if el.tipo_id:
+                tipo_anterior = db.query(models.FtthTipo).filter(models.FtthTipo.id == el.tipo_id).first()
             tipo_obj = db.query(models.FtthTipo).filter(models.FtthTipo.id == nuevo_tipo_id).first()
             if not tipo_obj:
                 raise HTTPException(404, f"La plantilla de tipo #{nuevo_tipo_id} no existe.")
+            if int(tipo_obj.proyecto_id or 0) != int(el.proyecto_id or 0):
+                raise HTTPException(
+                    status_code=400,
+                    detail="La plantilla seleccionada pertenece a otro proyecto.",
+                )
+            if not ramas.misma_rama(el.categoria, tipo_obj.categoria):
+                raise HTTPException(
+                    status_code=400,
+                    detail=(
+                        f"La plantilla '{tipo_obj.nombre_id}' ({tipo_obj.categoria}) no "
+                        f"pertenece a la misma rama que el elemento ({el.categoria})."
+                    ),
+                )
             el.tipo_id = nuevo_tipo_id
             tipo_cambiado = True
 
@@ -294,6 +321,28 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     # usable/licenciamiento de poste, etc.) y conserva alias legados.
     nuevo_propiedades = estados.normalizar_propiedades(el.categoria, nuevo_propiedades)
 
+    # Cambio de PLANTILLA dentro de la misma rama: el elemento sale de la
+    # secuencia de su tipo anterior y toma el siguiente número de la nueva
+    # plantilla (atómico). Así «Poste 8 m #18» pasa a «Poste 12 m #N».
+    if tipo_cambiado and tipo_obj is not None:
+        nuevo_numero = logica.siguiente_numero_tipo(db, el.proyecto_id, tipo_obj.id)
+        nuevo_propiedades["numero"] = nuevo_numero
+        # Si el nombre era el automático de la plantilla anterior, se actualiza
+        # al de la nueva plantilla; un nombre personalizado se respeta.
+        nombre_actual = str(
+            nuevo_propiedades.get("nombre") or nuevo_propiedades.get("name") or ""
+        ).strip()
+        old_tipo_nombre = getattr(tipo_anterior, "nombre_id", None) or ""
+        auto_anteriores = set()
+        if numero_anterior is not None:
+            if old_tipo_nombre:
+                auto_anteriores.add(f"{old_tipo_nombre} #{numero_anterior}".strip())
+            auto_anteriores.add(f"{el.categoria} #{numero_anterior}".strip())
+        if not nombre_actual or nombre_actual in auto_anteriores:
+            nombre_auto = f"{tipo_obj.nombre_id} #{nuevo_numero}"
+            nuevo_propiedades["nombre"] = nombre_auto
+            nuevo_propiedades["name"] = nombre_auto
+
     if "extremo_A_id" in payload:
         el.extremo_A_id = payload["extremo_A_id"]
     elif "extremo_A_id" in nuevo_propiedades:
@@ -354,7 +403,18 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     })
     db.commit()
     db.refresh(el)
-    return {"status": "ok", "cables_recalculados": recalculados, "coords": el.coords_json if es_lineal else None}
+    tipo_respuesta = tipo_obj or (
+        db.query(models.FtthTipo).filter(models.FtthTipo.id == el.tipo_id).first()
+        if el.tipo_id else None
+    )
+    return {
+        "status": "ok",
+        "cables_recalculados": recalculados,
+        "coords": el.coords_json if es_lineal else None,
+        "tipo_id": el.tipo_id,
+        "numero": (el.propiedades_instancia or {}).get("numero"),
+        "feature": feature_from_elemento(el, tipo_respuesta),
+    }
 
 @router.delete("/{elem_id}")
 def eliminar_elemento(elem_id: int, db: Session = Depends(get_db),

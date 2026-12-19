@@ -321,8 +321,53 @@ def numerar_objetos_sin_numero(db, proyecto_id: int, clave: str) -> int:
     return ultimo
 
 
-def _fila_secuencia(db, proyecto_id: int, clave: str):
-    """Fila del contador de (proyecto, clave), creándola con el valor inicial si falta."""
+def numerar_objetos_sin_numero_por_tipo(db, proyecto_id: int, tipo_id: int) -> int:
+    """Da número visible a los elementos existentes de una PLANTILLA que aún
+    no lo tengan (por id ascendente, sin repetir números de ese tipo).
+
+    La secuencia visible es por plantilla/tipo: «Poste 8 m #1, #2…» y
+    «Poste 12 m #1, #2…» son contadores independientes dentro de la rama.
+    """
+    import app.models.ftth_models as fisicos  # local: evita dependencias cruzadas
+
+    filas = (
+        db.query(fisicos.FtthElemento)
+        .filter(
+            fisicos.FtthElemento.proyecto_id == proyecto_id,
+            fisicos.FtthElemento.tipo_id == int(tipo_id),
+        )
+        .order_by(fisicos.FtthElemento.id)
+        .all()
+    )
+    numeros = [
+        _to_int((el.propiedades_instancia or {}).get("numero")) for el in filas
+    ]
+    usados = {n for n in numeros if n}
+    ultimo = max(usados) if usados else 0
+
+    for el, numero in zip(filas, numeros):
+        if numero:
+            continue
+        ultimo += 1
+        while ultimo in usados:
+            ultimo += 1
+        usados.add(ultimo)
+        props = dict(el.propiedades_instancia or {})
+        props["numero"] = ultimo
+        el.propiedades_instancia = props
+    return ultimo
+
+
+def clave_secuencia_tipo(tipo_id: int) -> str:
+    """Clave del contador visible de una plantilla/tipo."""
+    return f"tipo:{int(tipo_id)}"
+
+
+def _clave_secuencia_tipo(tipo_id: int) -> str:
+    return clave_secuencia_tipo(tipo_id)
+
+
+def _crear_fila_secuencia(db, proyecto_id: int, clave: str, inicial: int):
     import app.models.ftth_models as fisicos  # noqa: F401  (asegura el mapeo)
 
     filtro = (
@@ -332,8 +377,6 @@ def _fila_secuencia(db, proyecto_id: int, clave: str):
     fila = filtro.first()
     if fila is not None:
         return fila
-
-    inicial = numerar_objetos_sin_numero(db, proyecto_id, clave)
     try:
         # SAVEPOINT: si otra petición creó la fila en paralelo, solo se pierde esto
         with db.begin_nested():
@@ -347,15 +390,29 @@ def _fila_secuencia(db, proyecto_id: int, clave: str):
     return fila
 
 
-def siguiente_numero(db, proyecto_id: int, clave: str) -> int:
-    """
-    Siguiente correlativo visible de (proyecto, clave), repartido de forma ATÓMICA.
+def _fila_secuencia(db, proyecto_id: int, clave: str):
+    """Fila del contador de (proyecto, clave), creándola con el valor inicial si falta."""
+    inicial = numerar_objetos_sin_numero(db, proyecto_id, clave)
+    return _crear_fila_secuencia(db, proyecto_id, clave, inicial)
 
-    Es un `UPDATE ... ultimo = ultimo + 1` sobre una fila con UNIQUE(proyecto_id,
-    clave): la fila queda bloqueada hasta el commit, así que dos creaciones a la vez
-    NUNCA obtienen el mismo número (no hay ventana entre leer y escribir).
-    """
-    fila = _fila_secuencia(db, proyecto_id, clave)
+
+def _fila_secuencia_tipo(db, proyecto_id: int, tipo_id: int):
+    """Contador atómico por (proyecto, plantilla/tipo)."""
+    clave = _clave_secuencia_tipo(tipo_id)
+    import app.models.ftth_models as fisicos  # noqa: F401
+
+    filtro = (
+        db.query(FtthSecuencia)
+        .filter(FtthSecuencia.proyecto_id == proyecto_id, FtthSecuencia.clave == clave)
+    )
+    fila = filtro.first()
+    if fila is not None:
+        return fila
+    inicial = numerar_objetos_sin_numero_por_tipo(db, proyecto_id, tipo_id)
+    return _crear_fila_secuencia(db, proyecto_id, clave, inicial)
+
+
+def _siguiente_numero_con_fila(db, fila) -> int:
     db.execute(
         update(FtthSecuencia)
         .where(FtthSecuencia.id == fila.id)
@@ -364,6 +421,27 @@ def siguiente_numero(db, proyecto_id: int, clave: str) -> int:
     db.flush()
     db.refresh(fila)
     return int(fila.ultimo or 1)
+
+
+def siguiente_numero(db, proyecto_id: int, clave: str) -> int:
+    """
+    Siguiente correlativo visible de (proyecto, clave), repartido de forma ATÓMICA.
+
+    Es un `UPDATE ... ultimo = ultimo + 1` sobre una fila con UNIQUE(proyecto_id,
+    clave): la fila queda bloqueada hasta el commit, así que dos creaciones a la vez
+    NUNCA obtienen el mismo número (no hay ventana entre leer y escribir).
+    """
+    return _siguiente_numero_con_fila(db, _fila_secuencia(db, proyecto_id, clave))
+
+
+def siguiente_numero_tipo(db, proyecto_id: int, tipo_id: int) -> int:
+    """Siguiente correlativo visible para una PLANTILLA/TIPO concreto (atómico).
+
+    Cada tipo tiene su propia secuencia («Poste 8 m» independiente de «Poste 12 m»).
+    Al cambiar un elemento de tipo, se llama aquí para incorporarlo al contador de
+    la nueva plantilla sin repetir números.
+    """
+    return _siguiente_numero_con_fila(db, _fila_secuencia_tipo(db, proyecto_id, tipo_id))
 
 
 # ── Geometría del cable derivada de los postes ────────────────────────────────
@@ -735,7 +813,11 @@ def crear_elemento_en_db(
 
     instancia = dict(propiedades_instancia or {})
     if not _to_int(instancia.get("numero")):
-        instancia["numero"] = siguiente_numero(db, proyecto_id, categoria)
+        tipo_id_int = _to_int(tipo_id)
+        if tipo_id_int:
+            instancia["numero"] = siguiente_numero_tipo(db, proyecto_id, tipo_id_int)
+        else:
+            instancia["numero"] = siguiente_numero(db, proyecto_id, categoria)
 
     # Si el trazado pasó por postes, la geometría se arma con su posición ACTUAL
     # (así la línea sigue al poste cuando se mueve). Un trazado libre se deja igual.

@@ -7,6 +7,7 @@ from pydantic import BaseModel
 from app.database import get_db
 from app.auth import usuario_actual
 from app.tenant import proyecto_del_tenant, tipo_del_tenant
+from app.domain import ramas
 import app.models.ftth_models as models
 import app.models.ftth_logica as logica
 from app.models.ftth_logica import MAX_SPLITTER_ENTRADAS, MAX_SPLITTER_SALIDAS
@@ -230,8 +231,12 @@ def _normalizar_propiedades(categoria: str, propiedades: Dict[str, Any]) -> Dict
 def listar_tipos(categoria: str, proyecto_id: int, db: Session = Depends(get_db),
                  usuario=Depends(usuario_actual)):
     proyecto_del_tenant(db, proyecto_id, usuario)
+    # Devuelve las plantillas de la RAMA completa (p. ej. poste/pole comparten
+    # rama «postes») para que el selector de Tipo en Propiedades pueda cambiar
+    # entre plantillas compatibles sin mezclar ramas distintas.
+    categorias = ramas.categorias_de_rama(categoria)
     return db.query(models.FtthTipo).filter(
-        models.FtthTipo.categoria == categoria,
+        models.FtthTipo.categoria.in_(list(categorias)),
         models.FtthTipo.proyecto_id == proyecto_id
     ).all()
 
@@ -324,6 +329,13 @@ def eliminar_tipo(tipo_id: int, db: Session = Depends(get_db),
             )
         )
 
+    # La secuencia visible es por plantilla: si la plantilla se elimina, su
+    # contador también; así un id de tipo reutilizado (SQLite) no hereda el
+    # correlativo de la plantilla anterior.
+    db.query(logica.FtthSecuencia).filter(
+        logica.FtthSecuencia.proyecto_id == db_tipo.proyecto_id,
+        logica.FtthSecuencia.clave == logica.clave_secuencia_tipo(tipo_id),
+    ).delete(synchronize_session=False)
     db.delete(db_tipo)
     db.commit()
     return {"message": "Eliminado correctamente"}

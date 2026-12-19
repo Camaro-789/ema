@@ -96,6 +96,9 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
   // Campos editables
   const [name, setName] = useState("")
   const [tipoId, setTipoId] = useState<number | "">("")
+  const [tipoNombreActual, setTipoNombreActual] = useState("")
+  const [numeroActual, setNumeroActual] = useState<number | string>("")
+  const [tipoVigente, setTipoVigente] = useState<number | "">("")
   const [color, setColor] = useState("#3B82F6")
   const [licencia, setLicencia] = useState("Desconocido")
   const [notes, setNotes] = useState("")
@@ -173,6 +176,9 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
 
     setName(displayName)
     setTipoId(elementProps.tipo_id ?? "")
+    setTipoVigente(elementProps.tipo_id ?? "")
+    setTipoNombreActual(elementProps.tipo_nombre || cat)
+    setNumeroActual(elementProps.numero ?? elementProps.id)
     setColor(String(inst.color || elementProps.color || "#3B82F6"))
     setLicencia(inst.licencia || "Desconocido")
     setNotes(inst.notes || inst.observaciones || elementProps.observaciones || "")
@@ -366,9 +372,31 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
                 : {}),
         },
       }
-      await api.updateElemento(elemId, payload)
+      const tipoCambiado = Boolean(tipoId) && Number(tipoId) !== Number(tipoVigente)
+      const nombreAnterior = name.trim()
+      const res = await api.updateElemento(elemId, payload)
+      const feature = res && res.feature
+      const fp = feature && feature.properties ? feature.properties : null
+      if (fp) {
+        setTipoId(fp.tipo_id ?? tipoId)
+        setTipoVigente(fp.tipo_id ?? tipoVigente)
+        setTipoNombreActual(fp.tipo_nombre || tipoNombreActual)
+        setNumeroActual(fp.numero ?? numeroActual)
+        if (fp.color) setColor(String(fp.color))
+        const instNueva = parseJsonSafe(fp.propiedades_instancia)
+        if (tipoCambiado && instNueva.nombre && instNueva.nombre !== nombreAnterior) {
+          setName(String(instNueva.nombre))
+        }
+      }
       setTags(cleanedTags)
-      flash("ok", "Propiedades guardadas correctamente.")
+      if (tipoCambiado) {
+        flash(
+          "ok",
+          `Tipo cambiado a ${fp?.tipo_nombre || "la nueva plantilla"} · número #${fp?.numero ?? numeroActual}`
+        )
+      } else {
+        flash("ok", "Propiedades guardadas correctamente.")
+      }
 
       // Refrescar mapa sin recargar página
       const win = window as any
@@ -376,7 +404,12 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
         win.FTTHMapa.cargarTodosElementos()
       }
       if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast(`Propiedades de ${name.trim()} guardadas`, "success")
+        win.FTTHTipos.showToast(
+          tipoCambiado
+            ? `Tipo actualizado: ${fp?.tipo_nombre || "plantilla"} #${fp?.numero ?? numeroActual}`
+            : `Propiedades de ${name.trim()} guardadas`,
+          "success"
+        )
       }
     } catch (err) {
       flash("err", (err as Error).message)
@@ -457,7 +490,11 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
           </Button>
         ) : (
           <span>
-            Plantilla: <strong className="text-[#141414]">{elementProps.tipo_nombre || cat}</strong>
+            Plantilla:{" "}
+            <strong className="text-[#141414]">
+              {tipoNombreActual || elementProps.tipo_nombre || cat}
+              {numeroActual !== "" && numeroActual != null ? ` #${numeroActual}` : ""}
+            </strong>
           </span>
         )
       }
@@ -508,7 +545,15 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
                 {tiposCat.length > 0 ? (
                   <Select
                     value={tipoId ? String(tipoId) : String(tiposCat[0].id)}
-                    onValueChange={(v) => setTipoId(Number(v))}
+                    onValueChange={(v) => {
+                      const nuevoId = Number(v)
+                      setTipoId(nuevoId)
+                      const t = tiposCat.find((x) => x.id === nuevoId)
+                      if (t) {
+                        setTipoNombreActual(t.nombre_id)
+                        if (t.color_mapa) setColor(t.color_mapa)
+                      }
+                    }}
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Seleccionar plantilla..." />
@@ -525,9 +570,13 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
                   <Input
                     type="text"
                     disabled
-                    value={elementProps.tipo_nombre || "Sin plantilla"}
+                    value={tipoNombreActual || elementProps.tipo_nombre || "Sin plantilla"}
                   />
                 )}
+                <p className="text-[10px] text-[#64748b] mt-1 leading-snug">
+                  Número visible: <b>#{numeroActual}</b>. Si cambias de plantilla se
+                  asigna el siguiente número disponible de la nueva plantilla.
+                </p>
               </div>
 
               <div>
@@ -1022,7 +1071,8 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
               </div>
               <div className="text-[11px] text-[#64748b]">
                 Categoría: <strong className="text-[#141414]">{cat}</strong> · Plantilla:{" "}
-                <strong className="text-[#141414]">{elementProps.tipo_nombre || "—"}</strong>
+                <strong className="text-[#141414]">{tipoNombreActual || elementProps.tipo_nombre || "—"}</strong>
+                {numeroActual !== "" && numeroActual != null ? ` #${numeroActual}` : ""}
               </div>
               {elementProps.poste_ref_id && (
                 <div className="text-[11px] text-[#64748b]">

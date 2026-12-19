@@ -199,7 +199,10 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (!res.ok) throw new Error(`Update error: ${res.statusText}`)
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}))
+      throw new Error(data.detail || `Error al actualizar el elemento (${res.status})`)
+    }
     return res.json()
   },
 

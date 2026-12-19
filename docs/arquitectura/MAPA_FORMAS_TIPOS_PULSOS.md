@@ -1,0 +1,95 @@
+# Formas del mapa, cambio de tipo y pulsos de trazado
+
+> **Fecha:** 2026-12-19
+> **Alcance:** render de cajas/mangas/postes, renumeración por plantilla dentro
+> de una rama, pulso azul doble al trazar cables y z-index del OTDR del armario.
+
+## 1. Formas del mapa
+
+| Elemento | Render actual | Capa |
+|---|---|---|
+| Caja NAP/CTO y Manga | Círculo nativo MapLibre, radio **8.4** (20 % mayor que 7), color de estado/tipo y borde blanco 2.5 | `ftth-cajas-mangas-layer` + etiqueta `ftth-cajas-mangas-labels-layer` |
+| Armario / POP | Conserva su icono SVG actual | `ftth-labels-layer` (`ftth-ico-armario`) |
+| Poste / Pole | Cuadrado SDF con esquinas redondeadas (`halfExtent=10`, `corner=3`), `icon-size 0.75`, relleno de color y halo blanco; ~15 px de lado (≈10 % menor que el diámetro de caja 16.8 px) | `ftth-postes-layer` + `ftth-shape-square` en `ftth-iconos.js` |
+
+- Las familias de categorías viven en una sola fuente:
+  `FTTHMapa.categorias` (`poste`, `cajaManga`, `otrosNodos`).
+  `ftth-carpetas.js` consume esas listas para construir sus filtros, de modo que
+  ocultar/mostrar carpetas sigue funcionando con las nuevas capas.
+- `CATS_CAJA_MANGA = cajanap, caja, cajas, nap, caja-nap, caja_nap, cto, manga, mangas`.
+- `CATS_POSTE = poste, postes, post, pole, poles`.
+- El halo de estado (`ftth-estado-halo-layer`) sigue excluyendo los postes.
+
+## 2. Cambio de plantilla/tipo y renumeración
+
+### Reglas
+
+- Cada **plantilla/tipo** tiene su propia secuencia visible (`Poste 8 m #1,
+  #2…` es independiente de `Poste 12 m #1, #2…`).
+- La secuencia se guarda en `ftth_secuencias` con clave `tipo:<tipo_id>` y se
+  reparte de forma atómica (`UPDATE ultimo = ultimo + 1`).
+- Al crear un elemento se usa `siguiente_numero_tipo()`.
+- Al cambiar `tipo_id` de un elemento:
+  1. Se valida que la plantilla exista, sea del mismo proyecto y de la **misma
+     rama** (`backend/app/domain/ramas.py`).
+  2. El elemento sale de la secuencia del tipo anterior y toma el siguiente
+     correlativo de la nueva plantilla.
+  3. Si el nombre era el automático `"<Tipo anterior> #<n>"`, se actualiza a
+     `"<Tipo nuevo> #<n nuevo>"`; un nombre personalizado se respeta.
+  4. El `PUT /api/elementos/{id}` responde también `feature`, `tipo_id` y
+     `numero` para que la isla de Propiedades actualice el modal y el mapa sin
+     recargar la página.
+- Al eliminar una plantilla se borra también su fila de secuencia
+  (`eliminar_tipo`), evitando que un id reutilizado en SQLite herede el
+  correlativo anterior.
+- `GET /api/tipos/{categoria}` devuelve las plantillas de la rama completa
+  (p. ej. `poste` incluye alias `pole`), para que el selector de Tipo ofrezca
+  solo opciones compatibles.
+
+### UI de propiedades
+
+`ui/src/islands/ElementPropertiesIsland.tsx`:
+- Selector **Plantilla / Tipo** editable.
+- Muestra `Número visible: #N` y avisa que al cambiar de plantilla se asigna el
+  siguiente número de la nueva.
+- Al cambiar la selección actualiza el color por defecto de la nueva plantilla
+  y, al guardar, refresca tipo/número/nombre y el mapa.
+
+## 3. Pulso azul doble en el trazado de cables
+
+- Se eliminó el `feature-state: pulsado` que no tenía ninguna expresión de
+  pintura asociada (por eso no se veía).
+- Nuevo motor `_pulsosTrazado` en `ftth-mapa.js`:
+  - Fuente `ftth-trazado-pulso-source` + capa `ftth-trazado-pulso-layer`.
+  - Cada clic en un poste/nodo trazado agrega un pulso con **dos ondas**
+    (segunda desfasada 190 ms), radio 8→32 px, color azul `#0ea5e9`/`#0284c7`.
+  - Un único `requestAnimationFrame` + `map.triggerRepaint()` anima todos los
+    pulsos activos; varios clics pueden convivir.
+  - `desactivarModoColocacion()` / cancelar / finalizar llaman a
+    `_detenerPulsosTrazado()` y ocultan la capa.
+  - Independiente del pulso rojo del OTDR.
+
+## 4. OTDR del armario sobre el papel dinámico
+
+El motor nativo v25 crea `#oz-pop-otdr-dialog` en `document.body` con
+`z-index: 100050` inline, mientras el modal del armario `.pop-modal-v25-native`
+tiene `z-index: 500000`: el diálogo quedaba oculto detrás. Sin reescribir el
+motor congelado, se añadió override CSS en `pop-diagrama.css` y
+`pop-papel-dinamico.css`:
+
+```css
+#oz-pop-otdr-dialog,
+#oz-diag-otdr-dialog,
+#pop-papel-modal #oz-v7-info-dialog { z-index: 560000 !important; }
+```
+
+Así el técnico puede ingresar el metraje y localizar la falla sin cerrar el
+armario/papel dinámico.
+
+## 5. Pruebas
+
+- `backend/tests/unit/test_mapa_formas_y_pulsos.py`
+- `backend/tests/unit/test_tipos_renumeracion.py`
+- `backend/tests/e2e/herramientas/verificar_mapa_tipos_trazado.py`
+- Smoke de armario: `smoke_armario_funcional.py`, `smoke_armario_ui.py`,
+  `verificar_armario_props.py`.
