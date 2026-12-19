@@ -2273,6 +2273,10 @@ const FTTHTipos = (() => {
   function abrirTipo(clave) {
     if (!CATS_MAP[clave]) return;
     openModal(clave);
+    if (window.FTTHSidebar && typeof window.FTTHSidebar.closeFlyouts === 'function') {
+      window.FTTHSidebar.closeFlyouts();
+      return;
+    }
     const btn = document.getElementById('btn-menu-tipos');
     if (btn) {
       btn.classList.add('flyout-off');

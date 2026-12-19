@@ -154,8 +154,8 @@
         pointer-events: none;
       }
 
-      /* Al pasar el cursor sobre la barra o sus flyouts, se oculta el borde divisorio para union continua */
-      #sidebar-navy:hover::after {
+      /* Al abrir un despliegue por clic, se oculta el borde divisorio para union continua */
+      #sidebar-navy.rail-flyout-open::after {
         display: none;
       }
 
@@ -186,6 +186,33 @@
         cursor: pointer;
         border-radius: 5px;
         transition: none;
+        padding: 0;
+        border: none;
+        background: transparent;
+        font: inherit;
+        flex-shrink: 0;
+      }
+
+      .oz-rail-trigger {
+        width: 100%;
+        height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: inherit;
+        background: transparent;
+        border: none;
+        padding: 0;
+        margin: 0;
+        border-radius: inherit;
+        cursor: pointer;
+        font: inherit;
+      }
+
+      .oz-rail-item:focus-visible,
+      .oz-rail-trigger:focus-visible {
+        outline: 2px solid #0085c8;
+        outline-offset: -2px;
       }
 
       .oz-rail-item svg,
@@ -200,17 +227,32 @@
         transition: none;
       }
 
-      .oz-rail-item:hover,
-      .oz-rail-item.active {
+      .oz-rail-item:hover {
         background: #f1f5f9;
         color: #0f172a;
       }
 
       .oz-rail-item:hover svg,
-      .oz-rail-item:hover i,
-      .oz-rail-item.active svg,
-      .oz-rail-item.active i {
+      .oz-rail-item:hover i {
         color: #0f172a;
+      }
+
+      /* Estado activo unico para modulos abiertos y despliegues desplegados */
+      .oz-rail-item.active,
+      .oz-rail-item.active:hover,
+      .oz-rail-item.open,
+      .oz-rail-item.open:hover,
+      #btn-menu-tipos.oz-rail-active {
+        background: rgba(0, 133, 200, 0.10);
+        color: #0085c8;
+      }
+
+      .oz-rail-item.active svg,
+      .oz-rail-item.active i,
+      .oz-rail-item.open svg,
+      .oz-rail-item.open i,
+      #btn-menu-tipos.oz-rail-active svg {
+        color: #0085c8;
       }
 
       .oz-rail-divider {
@@ -223,7 +265,6 @@
 
       /* SUBMENÚ DESPLEGABLE FLYOUT (BLANCO, TOTALMENTE UNIDO Y CONTINUO) */
       /* Tipos de Objetos: el flyout viejo se reemplaza por la ventana integrada */
-      #btn-menu-tipos.oz-rail-active { color: #0085c8; background: rgba(0,133,200,0.10); }
       /* Flyout de Tipos con el diseno nuevo (cabecera navy, cuadrado, iconos) */
       #btn-menu-tipos .oz-flyout-panel { width: 210px; border-radius: 0; border-right: 1px solid #17253b; background: rgba(255,255,255,0.97); }
       #btn-menu-tipos .oz-flyout-header { background: #17253b; color: #ffffff; border-radius: 0; border-bottom: none; text-transform: uppercase; font-size: 11px; letter-spacing: .5px; font-weight: 700; padding: 12px 14px; margin: 0; }
@@ -261,8 +302,8 @@
         transition: none;
       }
 
-      .oz-rail-item:hover .oz-flyout-panel,
-      .oz-flyout-panel:hover {
+      /* Los despliegues se abren solo con clic (nunca por hover) */
+      .oz-rail-item.open > .oz-flyout-panel {
         display: flex;
       }
 
@@ -362,8 +403,15 @@
         z-index: 1050;
       }
 
-      .oz-rail-item.no-flyout:hover .oz-simple-tooltip {
+      .oz-rail-item:hover .oz-simple-tooltip,
+      .oz-rail-item:focus-visible .oz-simple-tooltip,
+      .oz-rail-item:has(.oz-rail-trigger:focus-visible) .oz-simple-tooltip {
         display: block;
+      }
+
+      /* Con el despliegue abierto el tooltip no tapa el panel */
+      .oz-rail-item.open .oz-simple-tooltip {
+        display: none;
       }
 
       .tech-dock {
@@ -1064,42 +1112,45 @@
 
     <div id="main-content">
                 <!-- --- Barra Lateral Izquierda Minimalista Estilo OZmap (Blanco Fusionado v3) --- -->
-        <aside id="sidebar-navy">
-            <nav class="oz-rail-items">
+        <aside id="sidebar-navy" aria-label="Barra lateral de navegación">
+            <nav class="oz-rail-items" aria-label="Navegación principal">
                 <!-- 1. Dashboard -->
-                <div class="oz-rail-item no-flyout" data-action="dashboard" title="Dashboard">
+                <button type="button" class="oz-rail-item no-flyout" data-action="dashboard" data-rail="dashboard" title="Dashboard" aria-label="Dashboard">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
-                    <div class="oz-simple-tooltip">Dashboard</div>
-                </div>
+                    <span class="oz-simple-tooltip" aria-hidden="true">Dashboard</span>
+                </button>
 
                 <!-- 1b. Clientes / Abonados -->
-                <div class="oz-rail-item no-flyout" data-action="clientes" title="Clientes">
+                <button type="button" class="oz-rail-item no-flyout" data-action="clientes" data-rail="clientes" title="Clientes" aria-label="Clientes">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                    <div class="oz-simple-tooltip">Clientes</div>
-                </div>
+                    <span class="oz-simple-tooltip" aria-hidden="true">Clientes</span>
+                </button>
 
                 <!-- 1c. Reportes de Red -->
-                <div class="oz-rail-item no-flyout" data-action="reportes" title="Reportes">
+                <button type="button" class="oz-rail-item no-flyout" data-action="reportes" data-rail="reportes" title="Reportes" aria-label="Reportes">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="20" x2="12" y2="10"/><line x1="18" y1="20" x2="18" y2="4"/><line x1="6" y1="20" x2="6" y2="16"/></svg>
-                    <div class="oz-simple-tooltip">Reportes</div>
-                </div>
+                    <span class="oz-simple-tooltip" aria-hidden="true">Reportes</span>
+                </button>
 
                 <!-- 1d. Operaciones de campo -->
-                <div class="oz-rail-item no-flyout" id="btn-operaciones" title="Operaciones">
+                <button type="button" class="oz-rail-item no-flyout" id="btn-operaciones" data-action="operaciones" data-rail="operaciones" title="Operaciones" aria-label="Operaciones">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
-                    <div class="oz-simple-tooltip">Operaciones</div>
-                </div>
+                    <span class="oz-simple-tooltip" aria-hidden="true">Operaciones</span>
+                </button>
 
                 <!-- 1e. OLT / ONT -->
-                <div class="oz-rail-item no-flyout" id="btn-olt" title="OLT / ONT">
+                <button type="button" class="oz-rail-item no-flyout" id="btn-olt" data-action="olt" data-rail="olt" title="OLT / ONT" aria-label="OLT / ONT">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="6" rx="1"/><rect x="2" y="14" width="20" height="6" rx="1"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
-                    <div class="oz-simple-tooltip">OLT / ONT</div>
-                </div>
+                    <span class="oz-simple-tooltip" aria-hidden="true">OLT / ONT</span>
+                </button>
 
                 <!-- 2. Tipos de Objetos (Llave Inglesa) -->
-                <div class="oz-rail-item" id="btn-menu-tipos" title="Tipos de Objetos">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                    <div class="oz-flyout-panel">
+                <div class="oz-rail-item oz-has-flyout" id="btn-menu-tipos" data-rail="tipos" data-rail-flyout="tipos" title="Tipos de Objetos">
+                    <button type="button" class="oz-rail-trigger" aria-label="Tipos de Objetos" aria-haspopup="true" aria-expanded="false" aria-controls="flyout-tipos">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                    </button>
+                    <span class="oz-simple-tooltip" aria-hidden="true">Tipos de Objetos</span>
+                    <div class="oz-flyout-panel" id="flyout-tipos" role="group" aria-label="Tipos de Objetos">
                         <div class="oz-flyout-header">Tipos de Objetos</div>
                         <div class="oz-flyout-list">
                             <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="poste">
@@ -1155,9 +1206,12 @@
                 </div>
 
                 <!-- 3. Personalización (Icono de Lápiz) -->
-                <div class="oz-rail-item" id="btn-menu-personalizacion" title="Personalización">
-                    <i class="fa-solid fa-pencil"></i>
-                    <div class="oz-flyout-panel">
+                <div class="oz-rail-item oz-has-flyout" id="btn-menu-personalizacion" data-rail="personalizacion" data-rail-flyout="personalizacion" title="Personalización">
+                    <button type="button" class="oz-rail-trigger" aria-label="Personalización" aria-haspopup="true" aria-expanded="false" aria-controls="flyout-personalizacion">
+                        <i class="fa-solid fa-pencil"></i>
+                    </button>
+                    <span class="oz-simple-tooltip" aria-hidden="true">Personalización</span>
+                    <div class="oz-flyout-panel" id="flyout-personalizacion" role="group" aria-label="Personalización">
                         <div class="oz-flyout-header">Personalización</div>
                         <div class="oz-flyout-list">
                             <button type="button" class="oz-flyout-link" data-action="personalizacion-colores">
@@ -1175,9 +1229,12 @@
                 <div class="oz-rail-divider"></div>
 
                 <!-- 4. Capas del Proyecto -->
-                <div class="oz-rail-item" title="Capas del Proyecto">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
-                    <div class="oz-flyout-panel">
+                <div class="oz-rail-item oz-has-flyout" id="btn-menu-capas" data-rail="capas" data-rail-flyout="capas" title="Capas del Proyecto">
+                    <button type="button" class="oz-rail-trigger" aria-label="Capas del Proyecto" aria-haspopup="true" aria-expanded="false" aria-controls="flyout-capas">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg>
+                    </button>
+                    <span class="oz-simple-tooltip" aria-hidden="true">Capas del Proyecto</span>
+                    <div class="oz-flyout-panel" id="flyout-capas" role="group" aria-label="Capas del Proyecto">
                         <div class="oz-flyout-header">Capas & Red</div>
                         <div class="oz-flyout-list">
                             <button type="button" class="oz-flyout-link" data-action="carpetas">
@@ -1739,7 +1796,8 @@
 <script src="js/auth-client.js?v=202612060001"></script>
 <script src="js/pwa.js?v=202612110001"></script>
 <script src="js/app.js?v=202611230030"></script>
-<script src="js/ui-acciones.js?v=202612110001"></script>
+<script src="js/ui-acciones.js?v=202612190001"></script>
+<script src="js/ui-sidebar.js?v=202612190001"></script>
 <script src="js/ftth-iconos.js?v=202611230030"></script>
 <script src="js/ftth-colores.js?v=202611230030"></script>
 <script src="js/ftth-plantillas.js?v=202611230030"></script>

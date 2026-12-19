@@ -18,6 +18,7 @@
     clientes: () => {
       ocultarCarpetas();
       window.FTTHCarpetas?.close?.();
+      window.FTTHSidebar?.refresh?.();
       window.ShadcnIslands?.openClientes?.();
     },
     reportes: () => {
@@ -26,12 +27,15 @@
     },
     "personalizacion-colores": () => window.FTTHPersonalizacion?.open?.("colores"),
     "personalizacion-etiquetas": () => window.FTTHPersonalizacion?.open?.("etiquetas"),
+    operaciones: () => window.ShadcnIslands?.openOperaciones?.(),
+    olt: () => window.ShadcnIslands?.openOlt?.(),
     carpetas: () => {
       if (typeof window.FTTHCarpetas?.togglePanel === "function") {
         window.FTTHCarpetas.togglePanel();
       } else {
         $("folders-panel")?.classList.toggle("hidden");
       }
+      window.FTTHSidebar?.refresh?.();
     },
     "toggle-panel-objetos": () => window.togglePanelObjetos?.(),
     "toggle-ilimitado": () => window.toggleIlimitado?.(),

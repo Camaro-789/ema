@@ -125,6 +125,9 @@ const IslandsHost: React.FC = () => {
       event.preventDefault()
       event.stopPropagation()
       const w = window as any
+      if (w.FTTHSidebar?.closeFlyouts) {
+        w.FTTHSidebar.closeFlyouts({ restoreFocus: true })
+      }
       if (w.ShadcnIslands?.openTipos) {
         w.ShadcnIslands.openTipos(categoria)
       }
@@ -308,13 +311,6 @@ const IslandsHost: React.FC = () => {
     const handleImportarRed = () => apiBridge.openImportarRed()
     if (btnImportarRed) btnImportarRed.addEventListener("click", handleImportarRed)
 
-    const btnOperaciones = document.getElementById("btn-operaciones")
-    const handleOperaciones = () => apiBridge.openOperaciones()
-    if (btnOperaciones) btnOperaciones.addEventListener("click", handleOperaciones)
-
-    const btnOlt = document.getElementById("btn-olt")
-    const handleOlt = () => apiBridge.openOlt()
-    if (btnOlt) btnOlt.addEventListener("click", handleOlt)
     // 2. Personalización (preservando métodos auxiliares)
     const prevPers = win.FTTHPersonalizacion || {}
     win.FTTHPersonalizacion = {
@@ -388,12 +384,23 @@ const IslandsHost: React.FC = () => {
       window.removeEventListener("ftth:abrir-cliente", handleAbrirCliente as EventListener)
       const btnImportarRed = document.getElementById("btn-import-red")
       if (btnImportarRed) btnImportarRed.removeEventListener("click", handleImportarRed)
-      const btnOperaciones = document.getElementById("btn-operaciones")
-      if (btnOperaciones) btnOperaciones.removeEventListener("click", handleOperaciones)
-      const btnOlt = document.getElementById("btn-olt")
-      if (btnOlt) btnOlt.removeEventListener("click", handleOlt)
     }
   }, [])
+
+  // Estado activo unico del rail: refleja las ventanas realmente abiertas.
+  useEffect(() => {
+    const sidebar = (window as any).FTTHSidebar
+    if (!sidebar?.setOpenModules) return
+    const abiertos: string[] = []
+    if (dashboardOpen) abiertos.push("dashboard")
+    if (clientesOpen) abiertos.push("clientes")
+    if (reportesOpen) abiertos.push("reportes")
+    if (opsOpen) abiertos.push("operaciones")
+    if (oltOpen) abiertos.push("olt")
+    if (tiposOpen) abiertos.push("tipos")
+    if (persOpen) abiertos.push("personalizacion")
+    sidebar.setOpenModules(abiertos)
+  }, [dashboardOpen, clientesOpen, reportesOpen, opsOpen, oltOpen, tiposOpen, persOpen])
 
   return (
     <>
