@@ -29,6 +29,7 @@ from sqlalchemy.orm import Session
 from app.api.ftth_elementos import feature_from_elemento
 from app.api.ftth_validacion import validacion_red as _validacion_red
 from app.database import get_db
+from app.domain import estados as estados_dominio
 from app.auth import usuario_actual
 from app.models.crm import Cliente, ClientePuerto, Contrato, Ont
 from app.models.ftth_logica import FtthDispositivo, FtthPuerto
@@ -453,7 +454,7 @@ def exportar_red(
                 "categoria": props.get("categoria"),
                 "tipo": props.get("tipo_nombre"),
                 "numero": props.get("numero"),
-                "estado": "implantado" if props.get("implantado") else "no_implantado",
+                "estado": props.get("estado_label") or ("implantado" if props.get("implantado") else "no_implantado"),
             }
             if geom.get("type") == "Point" and len(coords) >= 2:
                 fila["lon"] = coords[0]
@@ -493,6 +494,9 @@ def exportar_clientes(
             )
             .first()
         )
+        red = estados_dominio.estado_red_cliente(
+            getattr(c, "implantado", True), getattr(c, "certificado", False)
+        )
         filas.append({
             "codigo": c.codigo,
             "nombre": c.nombre,
@@ -501,6 +505,10 @@ def exportar_clientes(
             "email": c.email,
             "direccion": c.direccion,
             "estado": c.estado,
+            "implantado": red["implantado"],
+            "certificado": red["certificado"],
+            "estado_red": red["estado_red_label"],
+            "estado_conexion": int(getattr(c, "estado_conexion", 0) or 0),
             "lat": c.lat,
             "lon": c.lon,
             "cto_id": asignacion.elemento_id if asignacion else None,
@@ -577,7 +585,7 @@ def _filas_red(db: Session, proyecto_id: int) -> list[dict]:
             "categoria": props.get("categoria"),
             "tipo": props.get("tipo_nombre"),
             "numero": props.get("numero"),
-            "estado": "implantado" if props.get("implantado") else "no_implantado",
+            "estado": props.get("estado_label") or ("implantado" if props.get("implantado") else "no_implantado"),
         }
         if geom.get("type") == "Point" and len(coords) >= 2:
             fila["lon"] = coords[0]

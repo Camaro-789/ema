@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.config import VERSION_CONTRATO_DIAGRAMA
 from app.database import get_db
 from app.domain import servicios
+from app.domain import estados
 from app.domain.errores import ErrorConflicto
 from app.models import ftth_logica as logica
 from app.models import ftth_models as fisicos
@@ -259,7 +260,8 @@ def diagrama(
             "id": elemento.id, "categoria": elemento.categoria, "tipo_id": elemento.tipo_id,
             "proyecto_id": elemento.proyecto_id,
             "lat": elemento.lat, "lon": elemento.lon,
-            "estado": (elemento.propiedades_instancia or {}).get("estado") or "Activo",
+            "estado": estados.leer_estado(elemento.categoria, elemento.propiedades_instancia)["estado_label"],
+            **estados.campos_feature(elemento.categoria, elemento.propiedades_instancia),
             "propiedades_instancia": elemento.propiedades_instancia or {},
         },
         "bandejas": [

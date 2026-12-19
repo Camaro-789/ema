@@ -40,6 +40,57 @@ export interface CategoryDef {
   summaryCols: { key: string; label: string }[]
 }
 
+interface StateColorField {
+  key: string
+  label: string
+  fallback: string
+}
+
+// Colores por estado OZMap (implantado / no implantado / en proyecto).
+// Se guardan en `ftth_tipos.propiedades` y el backend los usa para `color`.
+const STATE_COLOR_FIELDS: Record<string, StateColorField[]> = {
+  cajanap: [
+    { key: "colorImp", label: "Implantada", fallback: "#2563eb" },
+    { key: "colorNoImp", label: "No implantada", fallback: "#6b7280" },
+    { key: "colorProj", label: "En proyecto", fallback: "#d946ef" },
+  ],
+  manga: [
+    { key: "colorImp", label: "Implantada", fallback: "#a855f7" },
+    { key: "colorNoImp", label: "No implantada", fallback: "#6b7280" },
+    { key: "colorProj", label: "En proyecto", fallback: "#d946ef" },
+  ],
+  armario: [
+    { key: "colorImp", label: "Implantado", fallback: "#008000" },
+    { key: "colorNoImp", label: "No implantado", fallback: "#78909c" },
+    { key: "colorProj", label: "En proyecto", fallback: "#d946ef" },
+  ],
+  cables: [
+    { key: "colorImp", label: "Implantado", fallback: "#0284c7" },
+    { key: "colorNoImp", label: "No implantado", fallback: "#4b5563" },
+  ],
+  odf: [
+    { key: "colorImp", label: "Implantado", fallback: "#8b5cf6" },
+    { key: "colorNoImp", label: "No implantado", fallback: "#6b7280" },
+  ],
+  olt: [
+    { key: "colorImp", label: "Implantado", fallback: "#ef4444" },
+    { key: "colorNoImp", label: "No implantado", fallback: "#6b7280" },
+  ],
+  splitter: [
+    { key: "colorImp", label: "Implantado", fallback: "#06b6d4" },
+    { key: "colorNoImp", label: "No implantado", fallback: "#6b7280" },
+  ],
+  switches: [
+    { key: "colorImp", label: "Implantado", fallback: "#6366f1" },
+    { key: "colorNoImp", label: "No implantado", fallback: "#6b7280" },
+  ],
+  poste: [
+    { key: "colorNoUsable", label: "No usable", fallback: "#ef4444" },
+    { key: "colorRevision", label: "Lic. en revisión", fallback: "#f59e0b" },
+    { key: "colorLicenciado", label: "Licenciado", fallback: "#16a34a" },
+  ],
+}
+
 export const FTTH_CATEGORIAS: CategoryDef[] = [
   {
     id: "poste",
@@ -498,6 +549,9 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
     catDef.fields.forEach((f) => {
       if (f.defaultValue !== undefined) defaults[f.key] = f.defaultValue
     })
+    ;(STATE_COLOR_FIELDS[activeCat] || []).forEach((f) => {
+      defaults[f.key] = f.fallback
+    })
     if (activeCat === "olt") {
       const pon = Number(defaults.puertos) || 16
       defaults.slots_detalle = [{ slot: 1, tarjeta: `GPON ${pon}P`, puertos: pon, indice: 1, potencia: Number(defaults.potencia_tx) || 6 }]
@@ -536,6 +590,9 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
     const defaults: Record<string, any> = {}
     catDef.fields.forEach((f) => {
       if (f.defaultValue !== undefined) defaults[f.key] = f.defaultValue
+    })
+    ;(STATE_COLOR_FIELDS[activeCat] || []).forEach((f) => {
+      defaults[f.key] = f.fallback
     })
     if (!preset || id === "custom") {
       if (activeCat === "olt") {
@@ -610,6 +667,9 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
       props.puertos = Number(props.puertos) || 24
       props.preset_switch = id
     }
+    ;(STATE_COLOR_FIELDS[activeCat] || []).forEach((f) => {
+      if (!props[f.key]) props[f.key] = f.fallback
+    })
     setPropsForm(props)
     setNombreId(preset.codigo || preset.nombre)
     setObservaciones(preset.descripcion || preset.desc || "")
@@ -972,6 +1032,38 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
                       )}
                     </div>
                   ))}
+
+                  {(STATE_COLOR_FIELDS[activeCat] || []).length > 0 && (
+                    <div className="sm:col-span-3 border border-[#cbd5e1] bg-white p-3 space-y-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-[#09192d]">
+                        Colores por estado (OZMap)
+                      </span>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        {(STATE_COLOR_FIELDS[activeCat] || []).map((field) => {
+                          const valor = propsForm[field.key] || field.fallback
+                          return (
+                            <div key={field.key}>
+                              <Label className="block mb-1">{field.label}</Label>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  type="color"
+                                  value={valor}
+                                  onChange={(e) => handlePropChange(field.key, e.target.value)}
+                                  className="w-9 h-8 p-0.5 border border-[#cbd5e1] bg-white cursor-pointer shrink-0"
+                                />
+                                <Input
+                                  type="text"
+                                  value={valor}
+                                  onChange={(e) => handlePropChange(field.key, e.target.value)}
+                                  className="flex-1 font-mono h-8 text-xs"
+                                />
+                              </div>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
 
                   <div className="sm:col-span-3">
                     <Label className="block mb-1">

@@ -7,6 +7,7 @@ un modelo nuevo con prefijo `ftth_`, igual que el resto del dominio.
 asigne el puerto de CTO/splitter al cliente.
 """
 from sqlalchemy import (
+    Boolean,
     Column,
     Date,
     DateTime,
@@ -46,6 +47,11 @@ class Cliente(Base):
     lat = Column(Float, nullable=True)
     lon = Column(Float, nullable=True)
     estado = Column(String(30), nullable=False, default="activo", index=True)
+    # Estado de red OZMap (independiente del estado comercial `estado`):
+    # implantado / certificado y status de conexión 0=OK, 1=ERROR.
+    implantado = Column(Boolean, nullable=False, default=True, server_default="1")
+    certificado = Column(Boolean, nullable=False, default=False, server_default="0")
+    estado_conexion = Column(Integer, nullable=False, default=0, server_default="0")
     notas = Column(Text, nullable=True)
     creado_en = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
     actualizado_en = Column(

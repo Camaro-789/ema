@@ -108,6 +108,11 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
   const [contrato, setContrato] = useState("")
   const [cedula, setCedula] = useState("")
   const [estadoServicio, setEstadoServicio] = useState("Activo")
+  // Estado de red OZMap (independiente del estado de servicio del cliente)
+  const [estadoRed, setEstadoRed] = useState("implantado")
+  const [usablePoste, setUsablePoste] = useState("usable")
+  const [licensingStatus, setLicensingStatus] = useState("0")
+  const [licensingProtocol, setLicensingProtocol] = useState("")
   const [cajaNapNombre, setCajaNapNombre] = useState("")
   const [puertoNap, setPuertoNap] = useState("")
   const [serialOnu, setSerialOnu] = useState("")
@@ -138,6 +143,9 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
 
   const cat = String(elementProps?.categoria || "elemento").toLowerCase()
   const isCliente = cat === "cliente" || cat === "inmueble" || cat === "abonado"
+  const esCajaRed = ["cajanap", "manga", "armario", "pop", "cto", "ce", "caja", "cajas"].includes(cat) || cat.startsWith("cajanap")
+  const esPosteRed = ["poste", "postes", "post", "pole", "poles"].includes(cat)
+  const esRed = !isCliente
   const elemId = elementProps?.id
   const grupo = CAT_TO_GROUP[cat] || "general"
   const canOpenDiagram = ["cajanap", "manga", "mufa", "odf", "olt", "armario", "switches"].includes(cat)
@@ -172,6 +180,27 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
     setContrato(inst.contrato || "")
     setCedula(inst.cedula || inst.dni || "")
     setEstadoServicio(inst.estado_servicio || inst.estado || "Activo")
+
+    const estadoFeature = String(elementProps.estado || "")
+    if (esCajaRed) {
+      if (estadoFeature === "en_proyecto" || inst.en_proyecto === true || inst.draft === true) {
+        setEstadoRed("en_proyecto")
+      } else if (estadoFeature === "certificado" || inst.certificado === true || inst.certified === true || inst.certificada === true) {
+        setEstadoRed("certificado")
+      } else if (estadoFeature === "no_implantado" || inst.implantado === false || elementProps.implantado === false) {
+        setEstadoRed("no_implantado")
+      } else {
+        setEstadoRed("implantado")
+      }
+    } else if (esPosteRed) {
+      const usable = elementProps.usable !== false && inst.usable !== false && estadoFeature !== "no_usable"
+      setUsablePoste(usable ? "usable" : "no_usable")
+      setLicensingStatus(String(elementProps.licensing_status ?? inst.licensing_status ?? 0))
+      setLicensingProtocol(String(elementProps.licensing_protocol ?? inst.licensing_protocol ?? ""))
+    } else if (!isCliente) {
+      const noImp = estadoFeature === "no_implantado" || elementProps.implantado === false || inst.implantado === false
+      setEstadoRed(noImp ? "no_implantado" : "implantado")
+    }
     setCajaNapNombre(inst.cajanap_nombre || inst.caja_asociada || "")
     setPuertoNap(String(inst.puerto_nap || ""))
     setSerialOnu(inst.serial_onu || inst.mac_onu || "")
@@ -312,6 +341,29 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
           etiquetas_colores: tagsColors,
           mantenimiento: tasks,
           fotos: photos,
+          ...(esCajaRed
+            ? {
+                implantado: estadoRed === "implantado" || estadoRed === "certificado",
+                en_proyecto: estadoRed === "en_proyecto",
+                certificado: estadoRed === "certificado",
+                estado_implantacion:
+                  estadoRed === "en_proyecto"
+                    ? "En proyecto"
+                    : estadoRed === "certificado"
+                      ? "Certificado"
+                      : estadoRed === "no_implantado"
+                        ? "No implantado"
+                        : "Implantado",
+              }
+            : esPosteRed
+              ? {
+                  usable: usablePoste === "usable",
+                  licensing_status: Number(licensingStatus) || 0,
+                  licensing_protocol: licensingProtocol.trim(),
+                }
+              : !isCliente
+                ? { implantado: estadoRed === "implantado" }
+                : {}),
         },
       }
       await api.updateElemento(elemId, payload)
@@ -363,13 +415,27 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
     }
   })
 
+  const estadoBadge = isCliente
+    ? estadoServicio
+    : esPosteRed
+      ? usablePoste === "usable"
+        ? `Usable · ${licensingStatus === "2" ? "Licenciado" : licensingStatus === "1" ? "En revisión" : "Lic. desconocido"}`
+        : "No usable"
+      : estadoRed === "en_proyecto"
+        ? "En proyecto"
+        : estadoRed === "certificado"
+          ? "Certificado"
+          : estadoRed === "no_implantado"
+            ? "No implantado"
+            : "Implantado"
+
   return (
     <WindowShell
       open={open}
       onClose={onClose}
       title={name || `${cat.toUpperCase()} #${elemId}`}
       subtitle={`${cat.toUpperCase()} · ID #${elemId}`}
-      statusBadge="Activo"
+      statusBadge={estadoBadge}
       feedback={feedback}
       onSave={handleSave}
       saving={saving}
@@ -508,6 +574,97 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
                 </Select>
               </div>
             </div>
+
+            {/* Estado de red OZMap para elementos de infraestructura */}
+            {esRed && (
+              <div className="p-3 bg-[#f8fafc] border border-[#cbd5e1] space-y-3">
+                <div className="flex items-center justify-between border-b border-[#cbd5e1] pb-1.5">
+                  <span className="text-xs font-bold uppercase tracking-wide text-[#09192d]">
+                    Estado de Red (OZMap)
+                  </span>
+                  <span className="px-2 py-0.5 text-[10px] font-bold bg-sky-500/15 text-sky-700 border border-sky-400/40">
+                    {estadoBadge}
+                  </span>
+                </div>
+
+                {esCajaRed && (
+                  <div>
+                    <Label className="block mb-1">Estado de implantación</Label>
+                    <Select value={estadoRed} onValueChange={setEstadoRed}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Estado de implantación..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="implantado">Implantado</SelectItem>
+                        <SelectItem value="en_proyecto">En proyecto</SelectItem>
+                        <SelectItem value="certificado">Certificado</SelectItem>
+                        <SelectItem value="no_implantado">No implantado</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-[#64748b] mt-1">
+                      OZMap: implantado / en proyecto (draft) / certificado / no implantado.
+                    </p>
+                  </div>
+                )}
+
+                {esPosteRed && (
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <Label className="block mb-1">Usable</Label>
+                      <Select value={usablePoste} onValueChange={setUsablePoste}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Usable..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="usable">Usable</SelectItem>
+                          <SelectItem value="no_usable">No usable</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label className="block mb-1">Licenciamiento</Label>
+                      <Select value={licensingStatus} onValueChange={setLicensingStatus}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Licenciamiento..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="0">Desconocido</SelectItem>
+                          <SelectItem value="1">En revisión</SelectItem>
+                          <SelectItem value="2">Licenciado</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div>
+                      <Label className="block mb-1">Protocolo</Label>
+                      <Input
+                        type="text"
+                        value={licensingProtocol}
+                        onChange={(e) => setLicensingProtocol(e.target.value)}
+                        placeholder="Nº trámite"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {!esCajaRed && !esPosteRed && (
+                  <div>
+                    <Label className="block mb-1">Estado de implantación</Label>
+                    <Select value={estadoRed} onValueChange={setEstadoRed}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Estado..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="implantado">Implantado</SelectItem>
+                        <SelectItem value="no_implantado">No implantado</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <p className="text-[10px] text-[#64748b] mt-1">
+                      Cable/splitter/OLT/ODF/DIO/switch usan el estado binario de OZMap.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* Panel Especializado de Cliente / Abonado */}
             {isCliente && (

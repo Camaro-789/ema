@@ -25,6 +25,7 @@ import app.models.ftth_models as fisicos
 import app.models.ftth_logica as logica
 import app.models.spatial as spatial
 from app.database import get_db
+from app.domain import estados
 from app.domain.trazabilidad_optica import enriquecer_diagrama_con_trazabilidad
 
 router = APIRouter(prefix="/api", tags=["ftth-logica"])
@@ -1886,7 +1887,8 @@ def _dto_nodo(elemento, tipo, props, categoria, capacidad, bandejas_db, disposit
             "lon": elemento.lon,
             "poste_ref_id": elemento.poste_ref_id,
             "capacidad_puertos": capacidad,
-            "estado": (elemento.propiedades_instancia or {}).get("estado") or "Activo",
+            "estado": estados.leer_estado(elemento.categoria, elemento.propiedades_instancia)["estado_label"],
+            **estados.campos_feature(elemento.categoria, elemento.propiedades_instancia),
             "color": getattr(tipo, "color_mapa", None) or "#3388ff",
             "conmuta_hilos": categoria not in CATEGORIAS_SIN_CONMUTAR,
             "propiedades_tipo": props,

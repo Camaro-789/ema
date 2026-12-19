@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from app.database import get_db
 import app.models.ftth_models as models
 import app.models.ftth_logica as logica
+from app.domain import estados
 from app.auth import ip_de, registrar_auditoria, usuario_actual
 from app.models.auth import Auditoria
 from app.tenant import elemento_del_tenant, proyecto_del_tenant, tenant_de
@@ -68,7 +69,9 @@ def crear_elemento(
         lon=payload.lon,
         coords_json=payload.coords_json,
         poste_ref_id=payload.poste_ref_id,
-        propiedades_instancia=payload.propiedades_instancia,
+        propiedades_instancia=estados.normalizar_propiedades(
+            payload.categoria, payload.propiedades_instancia
+        ),
         commit=True,
     )
     nuevo.tenant_id = tenant_de(usuario)
@@ -264,7 +267,9 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     if "poste_ref_id" in payload:
         el.poste_ref_id = payload["poste_ref_id"]
     if "propiedades_instancia" in payload:
-        nuevo_propiedades.update(payload["propiedades_instancia"] or {})
+        nuevo_propiedades = estados.aplicar_actualizacion(
+            el.categoria, nuevo_propiedades, payload["propiedades_instancia"] or {}
+        )
         tags_arr = nuevo_propiedades.get("etiquetas") or ([nuevo_propiedades.get("etiqueta")] if nuevo_propiedades.get("etiqueta") else [])
         if tags_arr:
             colores_map = dict(nuevo_propiedades.get("etiquetas_colores") or {})
@@ -284,6 +289,10 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
         nuevo_propiedades["nombre"] = nuevo_propiedades["name"]
     elif "nombre" in nuevo_propiedades and "name" not in nuevo_propiedades:
         nuevo_propiedades["name"] = nuevo_propiedades["nombre"]
+
+    # Normaliza las banderas de estado OZMap (implantado/en proyecto/certificado,
+    # usable/licenciamiento de poste, etc.) y conserva alias legados.
+    nuevo_propiedades = estados.normalizar_propiedades(el.categoria, nuevo_propiedades)
 
     if "extremo_A_id" in payload:
         el.extremo_A_id = payload["extremo_A_id"]
@@ -380,19 +389,16 @@ def feature_from_elemento(el: models.FtthElemento, tipo: models.FtthTipo = None)
     # en vez de reventar con AttributeError.
     inst = el.propiedades_instancia or {}
     tipo_props = getattr(tipo, "propiedades", None) or {}
-    implantado_raw = inst.get("implantado", True)
-    if isinstance(implantado_raw, str):
-        implantado = implantado_raw.lower() not in ("false", "0", "no")
-    else:
-        implantado = bool(implantado_raw)
+    vista_estado = estados.leer_estado(el.categoria, inst)
 
     color_inst = inst.get("color")
-    if color_inst and str(color_inst).strip():
-        color_final = str(color_inst).strip()
-    else:
-        color_imp = tipo_props.get("colorImp") or getattr(tipo, "color_mapa", None) or "#0284c7"
-        color_no_imp = tipo_props.get("colorNoImp") or "#4b5563"
-        color_final = color_imp if implantado else color_no_imp
+    color_final = estados.color_para_estado(
+        el.categoria,
+        vista_estado,
+        tipo_props,
+        color_tipo=getattr(tipo, "color_mapa", None),
+        color_personalizado=color_inst if isinstance(color_inst, str) and color_inst.strip() else None,
+    )
 
     # Trazado rayado / discontinuo (a criterio del usuario para troncales o proyectos)
     rayado_raw = inst.get("rayado")
@@ -415,7 +421,10 @@ def feature_from_elemento(el: models.FtthElemento, tipo: models.FtthTipo = None)
         "tipo_id": el.tipo_id,
         "tipo_nombre": getattr(tipo, "nombre_id", None) or "Sin plantilla",
         "color": color_final,
-        "implantado": implantado,
+        "estado_color": color_final,
+        "implantado": bool(vista_estado["implantado"]),
+        **estados.campos_feature(el.categoria, inst),
+        "grosor": estados.grosor_para_estado(el.categoria, vista_estado, tipo_props),
         "rayado": rayado,
         "lat": None if es_lineal else el.lat,
         "lon": None if es_lineal else el.lon,

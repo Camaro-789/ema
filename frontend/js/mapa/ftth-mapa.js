@@ -368,6 +368,10 @@ const FTTHMapa = (() => {
             nombre: c.nombre || '',
             codigo: c.codigo || '',
             estado: c.estado || 'activo',
+            implantado: c.implantado !== false,
+            certificado: Boolean(c.certificado),
+            estado_red: c.estado_red || (c.certificado ? 'certificado' : (c.implantado === false ? 'no_implantado' : 'implantado')),
+            estado_conexion: Number(c.estado_conexion || 0),
             direccion: c.direccion || '',
             telefono: c.telefono || '',
           },
@@ -393,20 +397,36 @@ const FTTHMapa = (() => {
               'suspendido', '#ef4444',
               '#64748b',
             ],
-            'circle-stroke-color': '#ffffff',
-            'circle-stroke-width': 1.5,
+            'circle-stroke-color': [
+              'case',
+              ['==', ['get', 'certificado'], true], '#16a34a',
+              ['==', ['get', 'implantado'], false], '#94a3b8',
+              '#ffffff',
+            ],
+            'circle-stroke-width': [
+              'case',
+              ['==', ['get', 'certificado'], true], 3,
+              1.5,
+            ],
+            'circle-opacity': [
+              'case',
+              ['==', ['get', 'implantado'], false], 0.55,
+              1,
+            ],
           },
         });
         map.on('click', 'ftth-clientes-layer', (e) => {
           const f = e.features && e.features[0];
           if (!f) return;
           const p = f.properties || {};
+          const redLabel = p.estado_red === 'certificado' ? 'Certificado' : (p.implantado === false ? 'No implantado' : 'Implantado');
           const html = `
             <div style="font-family:Inter,sans-serif;min-width:190px;">
               <div style="font-weight:700;color:#0f172a;font-size:12px;">${escapeHtml(p.nombre || 'Cliente')}</div>
               <div style="font-family:monospace;color:#0085c8;font-size:10px;margin-top:1px;">${escapeHtml(p.codigo || '')}</div>
               <div style="color:#64748b;font-size:10.5px;margin-top:3px;">${escapeHtml(p.direccion || 'Sin dirección')}</div>
               <div style="color:#64748b;font-size:10.5px;">${escapeHtml(p.telefono || '')}</div>
+              <div style="color:#64748b;font-size:10.5px;">Red: ${escapeHtml(redLabel)}${p.estado_conexion === 1 ? ' · ERROR' : ''}</div>
               <button type="button"
                 onclick="window.dispatchEvent(new CustomEvent('ftth:abrir-cliente',{detail:{id:${Number(p.id)}}}))"
                 style="margin-top:6px;width:100%;height:26px;border:0;background:#0f172a;color:#fff;font-size:10px;font-weight:700;cursor:pointer;">
@@ -476,6 +496,26 @@ const FTTHMapa = (() => {
   // 1) ftth-postes-layer: capa de símbolos SDF para los postes (cuadrados coloreados dinámicamente)
   // 2) ftth-labels-layer: capa de símbolos no-SDF para cajas, mangas, etc. (SVGs a color)
   // Al estar separadas en dos capas distintas, WebGL no mezcla SDF y no-SDF en un mismo buffer.
+  function _sufijoEstadoExpr() {
+    return ['case',
+      ['==', ['get', 'estado'], 'en_proyecto'], ' · EN PROYECTO',
+      ['==', ['get', 'estado'], 'certificado'], ' · ✓ CERTIFICADO',
+      ['==', ['get', 'estado'], 'no_implantado'], ' · NO IMPLANTADO',
+      ['==', ['get', 'estado'], 'no_usable'], ' · NO USABLE',
+      ['==', ['get', 'licensing_status'], 1], ' · LIC. EN REVISIÓN',
+      ['==', ['get', 'licensing_status'], 2], ' · LICENCIADO',
+      ''
+    ];
+  }
+
+  function _opacidadEstadoExpr() {
+    return ['case',
+      ['==', ['get', 'estado'], 'no_implantado'], 0.5,
+      ['==', ['get', 'estado'], 'no_usable'], 0.55,
+      1
+    ];
+  }
+
   function _addLabelsLayerWhenReady(map, srcId) {
     const crear = () => {
       // 1. Capa de Postes (SDF - Cuadrados coloreables por tipo)
@@ -498,14 +538,14 @@ const FTTHMapa = (() => {
               'icon-ignore-placement': true,
               'icon-offset': [0, 0],
               'icon-anchor': 'center',
-              'text-field': ['case',
+              'text-field': ['concat', ['case',
                 ['has', 'pendiente'], ['get', 'tipo_nombre'],
                 ['!=', ['coalesce', ['get', 'etiqueta'], ''], ''],
                 ['concat', ['get', 'tipo_nombre'], ' #',
                   ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]],
                   '\n[', ['get', 'etiqueta'], ']'],
                 ['concat', ['get', 'tipo_nombre'], ' #',
-                  ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]]]],
+                  ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]]]], _sufijoEstadoExpr()],
               'text-size': 12,
               'text-offset': [0, 0.9],
               'text-anchor': 'top',
@@ -520,8 +560,8 @@ const FTTHMapa = (() => {
               'text-color': '#0f172a',
               'text-halo-color': '#ffffff',
               'text-halo-width': 2,
-              'icon-opacity': 1,
-              'text-opacity': 1,
+              'icon-opacity': _opacidadEstadoExpr(),
+              'text-opacity': _opacidadEstadoExpr(),
             },
           });
         } catch (e) {
@@ -561,14 +601,14 @@ const FTTHMapa = (() => {
               'icon-ignore-placement': true,
               'icon-offset': [0, -10],
               'icon-anchor': 'bottom',
-              'text-field': ['case',
+              'text-field': ['concat', ['case',
                 ['has', 'pendiente'], ['get', 'tipo_nombre'],
                 ['!=', ['coalesce', ['get', 'etiqueta'], ''], ''],
                 ['concat', ['get', 'tipo_nombre'], ' #',
                   ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]],
                   '\n[', ['get', 'etiqueta'], ']'],
                 ['concat', ['get', 'tipo_nombre'], ' #',
-                  ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]]]],
+                  ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]]]], _sufijoEstadoExpr()],
               'text-size': 12,
               'text-offset': [0, 1.1],
               'text-anchor': 'top',
@@ -579,8 +619,8 @@ const FTTHMapa = (() => {
               'text-color': '#0f172a',
               'text-halo-color': '#ffffff',
               'text-halo-width': 2,
-              'icon-opacity': 1,
-              'text-opacity': 1,
+              'icon-opacity': _opacidadEstadoExpr(),
+              'text-opacity': _opacidadEstadoExpr(),
             },
           });
         } catch (e) {
@@ -633,7 +673,7 @@ const FTTHMapa = (() => {
         filter: ['all', ['==', ['get', 'categoria'], 'cables'], ['!=', ['get', 'implantado'], false]],
         paint: {
           'line-color': ['coalesce', ['get', 'color'], '#0284c7'],
-          'line-width': 4,
+          'line-width': ['coalesce', ['get', 'grosor'], 4],
           'line-opacity': 1,
         },
       });
@@ -648,7 +688,7 @@ const FTTHMapa = (() => {
         filter: ['all', ['==', ['get', 'categoria'], 'cables'], ['==', ['get', 'implantado'], false]],
         paint: {
           'line-color': ['coalesce', ['get', 'color'], '#4b5563'],
-          'line-width': 3.5,
+          'line-width': ['coalesce', ['get', 'grosor'], 3.5],
           'line-dasharray': [3, 2],
           'line-opacity': 0.9,
         },
@@ -675,6 +715,28 @@ const FTTHMapa = (() => {
           'circle-stroke-width': 2,
           'circle-stroke-color': '#ffffff',
           'circle-opacity': 0.95,
+        },
+      });
+    }
+
+    // 2b. Halo de color de estado OZMap detrás de cada nodo
+    if (!map.getLayer('ftth-estado-halo-layer')) {
+      map.addLayer({
+        id: 'ftth-estado-halo-layer',
+        type: 'circle',
+        source: srcId,
+        filter: [
+          'all',
+          ['!=', ['get', 'categoria'], 'ducto'],
+          ['!=', ['get', 'categoria'], 'cables'],
+        ],
+        paint: {
+          'circle-color': ['coalesce', ['get', 'estado_color'], ['get', 'color'], '#64748b'],
+          'circle-radius': 11,
+          'circle-opacity': 0.16,
+          'circle-stroke-width': 1.5,
+          'circle-stroke-color': ['coalesce', ['get', 'estado_color'], ['get', 'color'], '#64748b'],
+          'circle-stroke-opacity': 0.9,
         },
       });
     }
@@ -1345,15 +1407,8 @@ const FTTHMapa = (() => {
     }
     if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) return;
 
-    const estadoRaw = (instProps.estado_implantacion || (instProps.implantado === false ? 'no_implantado' : (instProps.estado || 'implantado'))).toLowerCase();
-    const estadoLabels = {
-      'implantado': 'Implantado',
-      'en_proyecto': 'En proyecto',
-      'no_implantado': 'No implantado',
-      'certificado': 'Certificado'
-    };
-    const estadoTexto = estadoLabels[estadoRaw] || 'Implantado';
-    const estadoColor = (estadoRaw === 'implantado' || estadoRaw === 'certificado') ? '#10b981' : (estadoRaw === 'en_proyecto' ? '#f59e0b' : '#6b7280');
+    const estadoTexto = props.estado_label || props.estado_implantacion || 'Implantado';
+    const estadoColor = props.estado_color || props.color || '#10b981';
 
     const tipoHub = instProps.tipo_hub || instProps.nivel || tipoProps.nivel || '';
     const tipoHubTexto = (tipoHub && typeof tipoHub === 'string')

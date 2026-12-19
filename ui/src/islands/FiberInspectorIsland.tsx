@@ -393,6 +393,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
       title={loading ? "Cargando..." : nombre || `Cable #${cableId}`}
       icon={<Cable className="w-4 h-4" />}
       zIndexClassName="z-[550000]"
+      statusBadge={implantado ? "Implantado" : "No implantado"}
       closeTitle="Cerrar inspector"
       subHeader={
         <div className="px-3 pt-2.5 bg-slate-100 border-b border-slate-200">

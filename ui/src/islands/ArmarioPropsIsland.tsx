@@ -42,6 +42,26 @@ interface HistoryItem {
   actualizacion?: string
 }
 
+const ESTADO_ARMARIO_LABEL: Record<string, string> = {
+  implantado: "Implantado",
+  en_proyecto: "En proyecto",
+  no_implantado: "No implantado",
+  certificado: "Certificado",
+}
+
+function normalizarEstadoArmario(raw: unknown): string {
+  const s = String(raw || "implantado")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "_")
+    .replace(/-/g, "_")
+  if (s === "implementado" || s === "implementada") return "implantado"
+  if (s === "en_proyecto" || s === "proyecto" || s === "draft") return "en_proyecto"
+  if (s === "certificado" || s === "certificada") return "certificado"
+  if (s === "no_implantado") return "no_implantado"
+  return "implantado"
+}
+
 export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
   armarioId,
   open,
@@ -138,7 +158,12 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
         setNombre(nom)
         setTipoId(props.tipo_id ? Number(props.tipo_id) : 1)
         setTipoHub(instProps.tipo_hub || "OLT HUB")
-        setEstadoImplantacion(instProps.estado_implantacion || (props.implantado ? "implantado" : "en_proyecto"))
+        setEstadoImplantacion(
+          normalizarEstadoArmario(
+            instProps.estado_implantacion ||
+              (props.implantado ? "implantado" : "en_proyecto")
+          )
+        )
         setCompartida(Boolean(instProps.compartida))
         setDireccion(instProps.direccion || "")
         setObservaciones(props.observaciones || instProps.observaciones || "")
@@ -334,7 +359,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
       icon={<Server className="w-3.5 h-3.5" />}
       iconVariant="tile"
       title={loading ? "Cargando..." : nombre || `Armario #${armarioId}`}
-      statusBadge={estadoImplantacion}
+      statusBadge={ESTADO_ARMARIO_LABEL[estadoImplantacion] || estadoImplantacion}
       closeLabel="Cancelar"
       saveLabel="Guardar Cambios"
       saving={saving}

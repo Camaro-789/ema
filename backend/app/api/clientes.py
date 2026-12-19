@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.auth import ip_de, registrar_auditoria, require_roles, usuario_actual
 from app.database import get_db
+from app.domain import estados as estados_dominio
 from app.models.auth import Auditoria
 from app.models.crm import Cliente, ClientePuerto, Contrato, Ont
 from app.models.ftth_logica import FtthPuerto
@@ -40,6 +41,9 @@ class ClienteBase(BaseModel):
     lat: Optional[float] = Field(default=None, ge=-90, le=90)
     lon: Optional[float] = Field(default=None, ge=-180, le=180)
     estado: str = Field(default="activo", max_length=30)
+    implantado: Optional[bool] = None
+    certificado: Optional[bool] = None
+    estado_conexion: Optional[int] = Field(default=None, ge=0, le=1)
     notas: Optional[str] = None
 
 
@@ -57,6 +61,9 @@ class ClienteUpdate(BaseModel):
     lat: Optional[float] = Field(default=None, ge=-90, le=90)
     lon: Optional[float] = Field(default=None, ge=-180, le=180)
     estado: Optional[str] = Field(default=None, max_length=30)
+    implantado: Optional[bool] = None
+    certificado: Optional[bool] = None
+    estado_conexion: Optional[int] = Field(default=None, ge=0, le=1)
     notas: Optional[str] = None
     codigo: Optional[str] = Field(default=None, max_length=30)
 
@@ -314,6 +321,9 @@ def _estado_puerto(estado_asignacion: str) -> str:
 
 
 def _serializar_cliente(c: Cliente, incluir_relaciones: bool = False) -> dict:
+    red = estados_dominio.estado_red_cliente(
+        getattr(c, "implantado", True), getattr(c, "certificado", False)
+    )
     data = {
         "id": c.id,
         "tenant_id": c.tenant_id,
@@ -327,6 +337,11 @@ def _serializar_cliente(c: Cliente, incluir_relaciones: bool = False) -> dict:
         "lat": c.lat,
         "lon": c.lon,
         "estado": c.estado,
+        "implantado": red["implantado"],
+        "certificado": red["certificado"],
+        "estado_red": red["estado_red"],
+        "estado_red_label": red["estado_red_label"],
+        "estado_conexion": int(getattr(c, "estado_conexion", 0) or 0),
         "notas": c.notas,
         "creado_en": c.creado_en.isoformat() if c.creado_en else None,
         "actualizado_en": c.actualizado_en.isoformat() if c.actualizado_en else None,
@@ -560,8 +575,17 @@ def crear_cliente(
         lat=payload.lat,
         lon=payload.lon,
         estado=_estado(payload.estado, ESTADOS_CLIENTE),
+        implantado=True,
+        certificado=False,
+        estado_conexion=int(payload.estado_conexion) if payload.estado_conexion is not None else 0,
         notas=_texto(payload.notas),
     )
+    if payload.implantado is not None:
+        cliente.implantado = bool(payload.implantado)
+    if payload.certificado is not None:
+        cliente.certificado = bool(payload.certificado)
+        if cliente.certificado:
+            cliente.implantado = True
     db.add(cliente)
     try:
         db.flush()
@@ -612,6 +636,14 @@ def actualizar_cliente(
         cliente.lon = payload.lon
     if payload.estado is not None:
         cliente.estado = _estado(payload.estado, ESTADOS_CLIENTE)
+    if payload.implantado is not None:
+        cliente.implantado = bool(payload.implantado)
+    if payload.certificado is not None:
+        cliente.certificado = bool(payload.certificado)
+        if cliente.certificado:
+            cliente.implantado = True
+    if payload.estado_conexion is not None:
+        cliente.estado_conexion = int(payload.estado_conexion)
     if payload.codigo is not None:
         cliente.codigo = _texto(payload.codigo)
     _commit(db, "No se pudo actualizar el cliente.")

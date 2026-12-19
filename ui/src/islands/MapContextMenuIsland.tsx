@@ -97,6 +97,16 @@ export const MapContextMenuIsland: React.FC<MapContextMenuIslandProps> = ({
   const instProps = parseInstProps(props.propiedades_instancia)
   const displayName =
     instProps.name || instProps.nombre || props.tipo_nombre || cat.toUpperCase()
+  const estadoClave = String(props.estado || (props.implantado === false ? "no_implantado" : "implantado"))
+  const estadoLabel = String(props.estado_label || instProps.estado_implantacion || instProps.estado || "—")
+  const estadoBadgeClass =
+    estadoClave === "en_proyecto"
+      ? "bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-400/30"
+      : estadoClave === "no_implantado"
+        ? "bg-amber-500/20 text-amber-300 border-amber-400/30"
+        : estadoClave === "no_usable"
+          ? "bg-red-500/20 text-red-300 border-red-400/30"
+          : "bg-emerald-500/20 text-emerald-300 border-emerald-400/30"
 
   const win = window as any
   const canOpenDiagram =
@@ -163,8 +173,8 @@ export const MapContextMenuIsland: React.FC<MapContextMenuIslandProps> = ({
         )
       }
       statusBadge={
-        <span className="px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0">
-          {instProps.estado || "Activo"}
+        <span className={`px-1.5 py-0.5 text-[10px] font-semibold border shrink-0 ${estadoBadgeClass}`}>
+          {estadoLabel}
         </span>
       }
       headerActions={

@@ -668,6 +668,7 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         iconVariant="tile"
         defaultWidth="572px"
         zIndexClassName="z-[550000]"
+        statusBadge={implantado ? "Implantado" : "No implantado"}
         closeLabel="Cerrar"
         saveLabel="Guardar cambios"
         saving={saving}

@@ -75,7 +75,7 @@ def _csv(features: list[dict]) -> str:
             "categoria": props.get("categoria"),
             "tipo": props.get("tipo_nombre"),
             "numero": props.get("numero"),
-            "estado": "implantado" if props.get("implantado") else "no_implantado",
+            "estado": props.get("estado_label") or ("implantado" if props.get("implantado") else "no_implantado"),
         }
         if geom.get("type") == "Point" and len(coords) >= 2:
             fila["lon"] = coords[0]

@@ -43,6 +43,44 @@ Aclaraciones de la API:
   un estado de **servicio/cliente** en nuestro CRM, no el estado de implantación
   del elemento físico.
 
+## 1.b Implementado en FiberMap (2026-12-19)
+
+- **Dominio único:** `backend/app/domain/estados.py` normaliza y expone los
+  estados OZMap (`implantado`, `en_proyecto`, `certificado`, `no_implantado`,
+  `usable`/`no_usable`, licenciamiento de poste y estado de red del cliente).
+  Mantiene sincronizados los alias legados (`estado_implantacion`,
+  `certificada`, `draft`, `certified`).
+- **Migración `0022_estados_ozmap`:** rellena las claves canónicas en
+  `ftth_elementos.propiedades_instancia` y añade a `ftth_clientes` las columnas
+  `implantado`, `certificado` y `estado_conexion`.
+- **API:** `feature_from_elemento` añade `estado`, `estado_label`, banderas
+  OZMap, `estado_color`, `grosor`, y calcula `color` según estado y colores de
+  la plantilla. `crear_elemento`/`actualizar_elemento` normalizan cualquier
+  payload (incluidos textos viejos como “En Proyecto” o “Implementado”).
+  `/api/elementos/{id}/nodo` y `/api/contenedores/{id}/diagrama` devuelven el
+  mismo estado. Los clientes exponen `estado_red`, `estado_red_label`,
+  `implantado`, `certificado` y `estado_conexion`.
+- **Mapa:** nueva capa `ftth-estado-halo-layer` con el color del estado; las
+  etiquetas añaden sufijo `EN PROYECTO`, `✓ CERTIFICADO`, `NO IMPLANTADO`,
+  `NO USABLE`, `LIC. EN REVISIÓN` o `LICENCIADO`; los cables usan el color y
+  grosor por estado (sólido implantado, punteado no implantado); los clientes
+  muestran borde verde si están certificados, gris si no implantados y un punto
+  más transparente; el popup del cliente indica su estado de red.
+- **UI:** `ElementPropertiesIsland` tiene el bloque **Estado de Red (OZMap)**
+  según categoría (caja/POP, poste o binario) y badge real; Armario, Fibra y
+  Splitter muestran su estado; `ClientesIsland` permite editar estado de red y
+  conexión; `TiposCatalogIsland` permite configurar colores por estado
+  (`colorImp`, `colorNoImp`, `colorProj`, y colores de poste).
+- **Pruebas:** `backend/tests/unit/test_estados_ozmap.py` y E2E
+  `backend/tests/e2e/herramientas/verificar_estados_ozmap.py`.
+  Capturas: `docs/depuracion/motor_estilo/15_estados_mapa.jpg` y
+  `16_estado_ui.jpg`.
+
+Nota: los equipos internos de rack del motor congelado v25 conservan sus
+etiquetas de UI legadas (`Implementado / En proyecto / Certificado`); el estado
+de red del elemento contenedor (armario/POP, OLT, splitter, etc.) ya usa el
+modelo canónico.
+
 ## 2. Qué hace hoy FiberMap
 
 - `FtthElemento` guarda todo en `propiedades_instancia` (JSON libre), sin

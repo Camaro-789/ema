@@ -42,6 +42,11 @@ export interface ClienteItem {
   lat?: number | null
   lon?: number | null
   estado: string
+  implantado?: boolean
+  certificado?: boolean
+  estado_red?: string
+  estado_red_label?: string
+  estado_conexion?: number
   notas?: string | null
   creado_en?: string | null
   actualizado_en?: string | null
@@ -151,6 +156,8 @@ const FORM_CLIENTE = {
   lat: "",
   lon: "",
   estado: "activo",
+  estado_red: "implantado",
+  estado_conexion: "0",
   notas: "",
   codigo: "",
 }
@@ -378,6 +385,14 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
         lat: data.lat != null ? String(data.lat) : "",
         lon: data.lon != null ? String(data.lon) : "",
         estado: data.estado || "activo",
+        estado_red:
+          data.estado_red ||
+          (data.certificado
+            ? "certificado"
+            : data.implantado === false
+              ? "no_implantado"
+              : "implantado"),
+        estado_conexion: String(data.estado_conexion ?? 0),
         notas: data.notas || "",
         codigo: data.codigo || "",
       })
@@ -415,6 +430,9 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
         lat: form.lat.trim() ? Number(form.lat) : null,
         lon: form.lon.trim() ? Number(form.lon) : null,
         estado: form.estado,
+        implantado: form.estado_red !== "no_implantado",
+        certificado: form.estado_red === "certificado",
+        estado_conexion: Number(form.estado_conexion) || 0,
         notas: form.notas.trim() || null,
         codigo: form.codigo.trim() || null,
       }
@@ -928,6 +946,31 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
                               {ESTADOS_CLIENTE.map((e) => (
                                 <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>
                               ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider text-[#64748b] mb-1">Estado de red (OZMap)</label>
+                          <Select value={form.estado_red} onValueChange={(v) => setForm({ ...form, estado_red: v })}>
+                            <SelectTrigger className="h-8 text-xs rounded-none">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="no_implantado">No implantado</SelectItem>
+                              <SelectItem value="implantado">Implantado</SelectItem>
+                              <SelectItem value="certificado">Certificado</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold uppercase tracking-wider text-[#64748b] mb-1">Conexión de red</label>
+                          <Select value={form.estado_conexion} onValueChange={(v) => setForm({ ...form, estado_conexion: v })}>
+                            <SelectTrigger className="h-8 text-xs rounded-none">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="0">OK</SelectItem>
+                              <SelectItem value="1">ERROR</SelectItem>
                             </SelectContent>
                           </Select>
                         </div>
