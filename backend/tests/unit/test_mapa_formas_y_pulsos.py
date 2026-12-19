@@ -66,17 +66,24 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     capas = _texto("frontend/js/mapa/ftth-capas.js")
     pulsos = _texto("frontend/js/mapa/ftth-pulsos.js")
     otdr = _texto("frontend/js/mapa/ftth-otdr.js")
+    trazado = _texto("frontend/js/mapa/ftth-trazado.js")
+    seleccion = _texto("frontend/js/mapa/ftth-seleccion-elemento.js")
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
     index = _texto("frontend/index.html")
     assert "global.FTTHCategoriasMapa = Object.freeze" in categorias
     assert "global.FTTHCapasMapa = Object.freeze" in capas
     assert "global.FTTHPulsosMapa = Object.freeze" in pulsos
     assert "global.FTTHOtdrMapa = Object.freeze" in otdr
+    assert "global.FTTHTrazadoMapa = Object.freeze" in trazado
+    assert "global.FTTHSeleccionMapa = Object.freeze" in seleccion
     assert "const catsMapa = window.FTTHCategoriasMapa;" in mapa
     assert "window.FTTHPulsosMapa.crear({ maxPulsos: 24 })" in mapa
     assert "window.FTTHOtdrMapa.crear({" in mapa
+    assert "window.FTTHTrazadoMapa.crear({" in mapa
+    assert "window.FTTHSeleccionMapa.crear({" in mapa
     assert "window.FTTHCapasMapa.asegurarCapasBase(map, srcId)" in mapa
-    for mod in ("ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js", "ftth-otdr.js"):
+    for mod in ("ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js", "ftth-otdr.js",
+                "ftth-trazado.js", "ftth-seleccion-elemento.js"):
         assert index.index(f"js/mapa/{mod}") < index.index("js/mapa/ftth-mapa.js")
 
 
@@ -100,15 +107,20 @@ def test_pulso_azul_doble_en_trazado_de_cables():
 
 def test_pulso_azul_en_ruta_de_fibra_desde_propiedades():
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
-    resaltar = mapa.split("async function resaltarElemento", 1)[1].split("const DEFAULT_DEFS", 1)[0]
-    assert "_lanzarPulsoEnCoordenada(`ruta:${numId}`, coord, 1500)" in resaltar
+    seleccion = _texto("frontend/js/mapa/ftth-seleccion-elemento.js")
+    assert "resaltarElemento(id)" in mapa
+    resaltar = seleccion.split("async function resaltarElemento", 1)[1].split("function textoPuntosRuta", 1)[0]
+    assert "lanzarPulso(`ruta:${numId}`, coord, 1500)" in resaltar
+    # El mapa inyecta el lanzador del motor compartido en el módulo de selección.
+    assert "lanzarPulso: (clave, coord, duracion) => _lanzarPulsoEnCoordenada(clave, coord, duracion)" in mapa
     # Ya no se usa el marcador DOM con clases CSS inexistentes (.radar-wave).
-    assert "_dispararRadarEnPunto" not in mapa
-    assert "ftth-radar-beacon" not in mapa
-    assert "radar-wave" not in mapa
+    for src in (mapa, seleccion):
+        assert "_dispararRadarEnPunto" not in src
+        assert "ftth-radar-beacon" not in src
+        assert "radar-wave" not in src
     # Compensa el panel lateral real (PanelShell React) y el legacy.
-    assert "function _anchoPanelDerechoMapa" in mapa
-    assert '[data-shell="panel"]' in mapa
+    assert "function anchoPanelDerechoMapa" in seleccion
+    assert '[data-shell="panel"]' in seleccion
     assert "panelAbierto" not in resaltar
     fiber = _texto("ui/src/islands/FiberInspectorIsland.tsx")
     assert "data-route-node-id={node.id}" in fiber

@@ -37,29 +37,21 @@ const FTTHMapa = (() => {
   // sin perder los puntos libres ni el orden original.
   let _rutaTrazo = [];
 
-  /** Apunta un paso de la ruta del trazado (poste o punto libre). */
+  // ── Trazado (helpers externos en js/mapa/ftth-trazado.js) ────────────────
+  const _trazadoMapa = window.FTTHTrazadoMapa.crear({
+    getMap: () => getMap(),
+    getModoActivo: () => _modoActivo,
+    getPendingLine: () => _pendingLine,
+    getRutaTrazo: () => _rutaTrazo,
+    getPostesIntermedios: () => _postesIntermedios,
+  });
+
   function _recordarPaso(paso) {
-    if (!paso) return;
-    if (paso.poste != null) {
-      const id = Number(paso.poste);
-      if (!Number.isFinite(id) || id <= 0) return;
-      _rutaTrazo.push({ poste: id });
-      return;
-    }
-    const par = paso.punto;
-    if (!Array.isArray(par) || par.length < 2) return;
-    const lon = Number(par[0]);
-    const lat = Number(par[1]);
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
-    _rutaTrazo.push({ punto: [lon, lat] });
+    _trazadoMapa.recordarPaso(paso);
   }
 
-  /** Apunta un poste en la ruta del trazado (sin reordenar y sin repetir el anterior). */
   function _recordarPoste(posteId) {
-    const id = Number(posteId);
-    if (!Number.isFinite(id) || id <= 0) return;
-    if (_postesIntermedios[_postesIntermedios.length - 1] === id) return;
-    _postesIntermedios.push(id);
+    _trazadoMapa.recordarPoste(posteId);
   }
 
   // ── Pulsos azules (motor externo en js/mapa/ftth-pulsos.js) ───────────────
@@ -124,6 +116,27 @@ const FTTHMapa = (() => {
     _lanzarPulsoEnCoordenada(String(id), coord, 1250);
   }
 
+  // ── Selección/popup/contexto (módulo js/mapa/ftth-seleccion-elemento.js) ──
+  const _seleccionMapa = window.FTTHSeleccionMapa.crear({
+    getMap: () => getMap(),
+    getFeatures: () => _currentFeatures,
+    apiUrl: (path) => apiUrl(path),
+    lanzarPulso: (clave, coord, duracion) => _lanzarPulsoEnCoordenada(clave, coord, duracion),
+    parseInstProps: (raw) => parseInstProps(raw),
+    getColorEtiquetaModal: (nombre) => _getColorEtiquetaModal(nombre),
+    getIslands: () => window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands),
+    getPendientes: () => _pendientesGuardar,
+    guardarObjetos: () => guardarObjetos(),
+    showPropertiesModal: (props, geometry) => showPropertiesModal(props, geometry),
+    getCtxFeature: () => _ctxFeature,
+    eliminarElemento: (id, nombre, numero) => eliminarElemento(id, nombre, numero),
+    geometriaCompleta: (id) => _geometriaCompleta(id),
+    iniciarModoMover: (feature) => iniciarModoMoverElemento(feature),
+    agregarObjetoAlPoste: (cat, id, geom, reserva) => agregarObjetoAlPoste(cat, id, geom, reserva),
+    abrirModalExtremosCable: (props, inst) => abrirModalExtremosCable(props, inst),
+    abrirModalOtdrCable: (props, inst) => abrirModalOtdrCable(props, inst),
+  });
+
   // ── Tooltip de hover sobre elementos del mapa ─────────────────────────────
   // Un único <div> reciclado para todos los elementos — ligero y sin interferir
   // con el mapa (pointer-events:none en CSS).
@@ -164,80 +177,9 @@ const FTTHMapa = (() => {
     el.classList.remove('visible');
   }
 
-  /**
-   * Ancho del panel lateral derecho visible que el mapa debe compensar al
-   * centrar un elemento. Soporta el PanelShell React actual (`data-shell="panel"`)
-   * y el inspector legacy (`.inspector-root.active .inspector`).
-   */
-  function _anchoPanelDerechoMapa() {
-    const panel = document.querySelector('[data-shell="panel"]')
-      || document.querySelector('.inspector-root.active .inspector');
-    if (!panel || !panel.getBoundingClientRect) return 0;
-    try {
-      const rect = panel.getBoundingClientRect();
-      const w = Number(rect.width) || 0;
-      if (w <= 0 || rect.right < window.innerWidth - 40) return 0;
-      return Math.min(Math.round(w) + 16, Math.round(window.innerWidth * 0.55));
-    } catch (_) {
-      return 0;
-    }
-  }
-
-  // ── Resaltar un elemento desde el inspector (clic en lista de postes) ──────
-  /**
-   * Centra el mapa suavemente en el elemento con ese ID (compensando el ancho
-   * del panel lateral derecho para que no quede tapado) y dispara el pulso azul
-   * doble del motor de pulsos (el mismo que usa el trazado de cables).
-   *
-   * @param {number|string} id  ID del elemento a resaltar
-   */
+  // ── Resaltar un elemento desde el inspector (módulo de selección) ─────────
   async function resaltarElemento(id) {
-    const map = getMap();
-    if (!map || id == null) return;
-    const numId = Number(id);
-    if (!Number.isFinite(numId)) return;
-
-    // 1. Buscar la feature en memoria
-    let feat = (_currentFeatures || []).find(
-      f => f && (Number(f.id) === numId || (f.properties && Number(f.properties.id) === numId))
-    );
-
-    // 2. Si no está en memoria local, obtener de la API
-    if (!feat) {
-      try {
-        const res = await fetch(apiUrl(`/api/elementos/${numId}`));
-        if (res.ok) feat = await res.json();
-      } catch (e) {
-        console.warn('[FTTHMapa] No se pudo cargar elemento para resaltar:', e);
-      }
-    }
-
-    if (!feat || !feat.geometry) return;
-
-    // 3. Extraer coordenadas (Point o centro de LineString)
-    let center = null;
-    if (feat.geometry.type === 'Point' && Array.isArray(feat.geometry.coordinates)) {
-      center = feat.geometry.coordinates;
-    } else if (feat.geometry.type === 'LineString' && Array.isArray(feat.geometry.coordinates)) {
-      const pts = feat.geometry.coordinates;
-      center = pts[Math.floor(pts.length / 2)];
-    }
-
-    if (!center || center.length < 2) return;
-    const coord = [Number(center[0]), Number(center[1])];
-    if (!Number.isFinite(coord[0]) || !Number.isFinite(coord[1])) return;
-
-    // 4. Centrar suavemente en el mapa compensando el panel lateral derecho real
-    const padRight = _anchoPanelDerechoMapa();
-    map.easeTo({
-      center: coord,
-      duration: 650,
-      padding: { top: 40, bottom: 40, left: 40, right: padRight },
-      essential: true,
-    });
-
-    // 5. Pulso azul doble (dos ondas) colocado en el punto exacto del poste/nodo
-    _lanzarPulsoEnCoordenada(`ruta:${numId}`, coord, 1500);
+    return _seleccionMapa.resaltarElemento(id);
   }
 
   const DEFAULT_DEFS = {
@@ -892,155 +834,34 @@ const FTTHMapa = (() => {
     return html;
   }
 
-  /**
-   * Puntos de la ruta de un cable (los postes por los que pasa, EN ORDEN de
-   * trazado) tal como quedaron guardados en `propiedades_instancia.
-   * postes_intermedios`. Es la ÚNICA fuente para la interfaz: «Postes
-   * intermedios» y «Trazado ruta» se pintan con ESTE mismo texto, así que no
-   * pueden mostrar información distinta del mismo cable.
-   *
-   * OJO: `trazado_ruta` está en CLAVES_OCULTAS y NUNCA se vuelca crudo en la
-   * interfaz — es la RECETA interna del backend para rehacer la geometría.
-   * Se sigue guardando igual; solo deja de mostrarse en vistas genéricas.
-   */
   function _textoPuntosRuta(postesIntermedios) {
-    if (!Array.isArray(postesIntermedios) || !postesIntermedios.length) return '';
-    return postesIntermedios
-      .map((n) => Number(n))
-      .filter((n) => Number.isFinite(n))
-      .join(', ');
+    return _seleccionMapa.textoPuntosRuta(postesIntermedios);
   }
 
   // ── Popup de Propiedades (Clic Izquierdo) ──────────────────────────────────
-  // La vista vive en MapPropertiesPopupIsland (React + PopupShell). Aquí solo
-  // se prepara el modelo de datos, sin innerHTML ni onclick inline.
+  // La vista vive en MapPropertiesPopupIsland (React + PopupShell). El modelo
+  // de datos se construye en ftth-seleccion-elemento.js.
   let _activePopup = null;
   function showPropertiesPopup(feature, lngLat) {
-    const props = feature.properties || {};
-    const cat = props.categoria || 'elemento';
-    const id = props.id;
-    const numero = props.numero != null ? props.numero : id;
-    const instProps = parseInstProps(props.propiedades_instancia);
-    const tipoProps = parseInstProps(props.propiedades_tipo);
-    const nombre = instProps.nombre || instProps.name || props.tipo_nombre || cat;
-
-    let latNum = lngLat && lngLat.lat != null ? Number(lngLat.lat) : null;
-    let lngNum = lngLat && lngLat.lng != null ? Number(lngLat.lng) : null;
-    if (feature.geometry && feature.geometry.type === 'Point' && Array.isArray(feature.geometry.coordinates)) {
-      lngNum = Number(feature.geometry.coordinates[0]);
-      latNum = Number(feature.geometry.coordinates[1]);
-    }
-    if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) return;
-
-    const estadoTexto = props.estado_label || props.estado_implantacion || 'Implantado';
-    const estadoColor = props.estado_color || props.color || '#10b981';
-
-    const tipoHub = instProps.tipo_hub || instProps.nivel || tipoProps.nivel || '';
-    const tipoHubTexto = (tipoHub && typeof tipoHub === 'string')
-      ? tipoHub.replace(/_/g, ' ').toUpperCase()
-      : '';
-
-    let tags = [];
-    if (Array.isArray(instProps.etiquetas)) tags = [...instProps.etiquetas];
-    else if (typeof instProps.etiquetas === 'string' && instProps.etiquetas.trim()) tags = instProps.etiquetas.split(',').map(s => s.trim()).filter(Boolean);
-    else if (typeof instProps.etiqueta === 'string' && instProps.etiqueta.trim()) tags = instProps.etiqueta.split(',').map(s => s.trim()).filter(Boolean);
-
-    const obs = (instProps.observaciones || instProps.notes || '').trim();
-    const tieneObs = obs && obs.toLowerCase() !== 'sin descripción' && obs.toLowerCase() !== 'sin descripcion';
-    const tagCols = (props && props.etiquetas_colores) || (instProps && instProps.etiquetas_colores) || {};
-
-    const islands = window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands);
-    if (!islands || typeof islands.openMapPropertiesPopup !== 'function') return;
-    islands.openMapPropertiesPopup({
-      id,
-      cat,
-      nombre,
-      numero,
-      estadoTexto,
-      estadoColor,
-      tipoHubTexto,
-      coordsLabel: `${latNum.toFixed(5)}, ${lngNum.toFixed(5)}`,
-      tags: tags.map(t => ({ label: t, color: tagCols[t] || _getColorEtiquetaModal(t) || '#0284c7' })),
-      obs: tieneObs ? obs : '',
-      hasDiagram: tieneDiagrama(cat),
-      tipoNombre: props.tipo_nombre || cat,
-      lng: lngNum,
-      lat: latNum,
-    });
+    return _seleccionMapa.showPropertiesPopup(feature, lngLat);
   }
 
   // Abre el diagrama del elemento desde el mapa o desde una isla.
   function abrirDiagramaGlobal(id, categoria, tipoNombre) {
-    if (_activePopup) _activePopup.remove();
-    if (!diagramaHabilitado()) return;
-    if (['cajanap', 'manga', 'armario'].includes(String(categoria || '').toLowerCase())) {
-      // Nunca se cae en silencio a la vista antigua: si el visor v25 no cargo, se avisa.
-      if (window.FTTHPopPapel && window.FTTHPopPapel.abrir) {
-        window.FTTHPopPapel.abrir(id, { categoria, tipoNombre });
-      } else {
-        alert('El visor HTML v25 no se cargo (error de JavaScript en ftth-pop-papel.js). Recarga con Ctrl+Shift+R y revisa la consola.');
-      }
-      return;
-    }
-    if (window.FTTHDiagrama && window.FTTHDiagrama.abrir) {
-      window.FTTHDiagrama.abrir(id, { categoria, tipoNombre });
-    }
+    return _seleccionMapa.abrirDiagramaGlobal(id, categoria, tipoNombre);
   }
 
   // ── Diagrama lógico del nodo (F3) ─────────────────────────────────────────
-  const CATEGORIAS_CON_DIAGRAMA = ['cajanap', 'manga', 'odf', 'armario', 'olt', 'splitter', 'fusion'];
-
-  // ── Interruptor POP_V25_ENABLED (Fase 1.4) ───────────────────────────────
-  // Apagado oculta TODO acceso al diagrama (menú, botón y doble clic).
-  // El resto del mapa no cambia. Encendido (por defecto) = comportamiento actual.
   function diagramaHabilitado() {
-    return !(window.FTTH_FLAGS && window.FTTH_FLAGS.pop_v25_enabled === false);
+    return _seleccionMapa.diagramaHabilitado();
   }
 
   function tieneDiagrama(categoria) {
-    if (!diagramaHabilitado()) return false;
-    return CATEGORIAS_CON_DIAGRAMA.includes(String(categoria || '').toLowerCase());
+    return _seleccionMapa.tieneDiagrama(categoria);
   }
 
   async function abrirDiagramaDelElemento(props, geometry) {
-    if (!props || !tieneDiagrama(props.categoria)) return false;
-
-    // Si el elemento es provisional (id tmp-...) o hay objetos pendientes en cola,
-    // guardamos automáticamente para que el nodo tenga su ID real en base de datos.
-    const esProvisional = (typeof props.id === 'string' && props.id.startsWith('tmp-')) || props.pendiente;
-    let targetId = props.id;
-    if (esProvisional || (_pendientesGuardar && _pendientesGuardar.length > 0)) {
-      if (window.FTTHTipos) FTTHTipos.showToast('Guardando elementos para abrir el diagrama...', 'info');
-      await guardarObjetos();
-      // Buscar la feature actualizada con su ID definitivo
-      const featActual = (_currentFeatures || []).find(f => f && f.properties && (
-        f.properties.id === targetId ||
-        (f.properties.categoria === props.categoria && f.properties.poste_ref_id === props.poste_ref_id)
-      ));
-      if (featActual && featActual.properties && typeof featActual.properties.id === 'number') {
-        targetId = featActual.properties.id;
-        props = featActual.properties;
-      }
-    }
-
-    if (window.FTTHDiagrama && window.FTTHDiagrama.abrir) {
-      if (['cajanap', 'manga', 'armario'].includes(String(props.categoria || '').toLowerCase())
-          && window.FTTHPopPapel && window.FTTHPopPapel.abrir) {
-        window.FTTHPopPapel.abrir(targetId, {
-          categoria: props.categoria,
-          tipoNombre: props.tipo_nombre,
-        });
-        return true;
-      }
-      window.FTTHDiagrama.abrir(targetId, {
-        categoria: props.categoria,
-        tipoNombre: props.tipo_nombre,
-      });
-      return true;
-    }
-    // Fallback
-    showPropertiesModal(props, geometry);
-    return false;
+    return _seleccionMapa.abrirDiagramaDelElemento(props, geometry);
   }
 
   // ── Configuración del apilado de objetos por zoom ────────────────────────
@@ -1591,28 +1412,11 @@ const FTTHMapa = (() => {
   }
 
   function showPlacementHint(msg, iconCat) {
-    let hint = document.getElementById('ftth-placement-hint');
-    if (!hint) {
-      hint = document.createElement('div');
-      hint.id = 'ftth-placement-hint';
-      hint.className = 'placement-hint';
-      document.getElementById('map-container').appendChild(hint);
-    }
-    hint.textContent = '';
-    if (iconCat && window.FTTHIconos) {
-      const img = document.createElement('img');
-      img.src = FTTHIconos.url(iconCat);
-      img.alt = '';
-      img.style.cssText = 'width:16px;height:16px;object-fit:contain;vertical-align:-3px;margin-right:6px;filter:brightness(0) invert(1);';
-      hint.appendChild(img);
-    }
-    hint.appendChild(document.createTextNode(msg));
-    hint.classList.remove('hidden');
+    _trazadoMapa.showPlacementHint(msg, iconCat);
   }
 
   function hidePlacementHint() {
-    const hint = document.getElementById('ftth-placement-hint');
-    if (hint) hint.classList.add('hidden');
+    _trazadoMapa.hidePlacementHint();
   }
 
   // ── Modo Mover Objeto ─────────────────────────────────────────────────────
@@ -1912,99 +1716,11 @@ const FTTHMapa = (() => {
   }
 
   function _updateDuctPreview(mouseCoords) {
-    const map = getMap();
-    if (!map || _pendingLine.length < 1) return;
-    const colorLinea = (_modoActivo && _modoActivo.color) ? _modoActivo.color : '#ff5722';
-
-    const lineCoords = [..._pendingLine];
-    if (mouseCoords && Array.isArray(mouseCoords)) {
-      lineCoords.push(mouseCoords);
-    }
-    
-    const features = [];
-    
-    // Línea si hay 2 o más puntos (incluyendo el cursor actual)
-    if (lineCoords.length >= 2) {
-      features.push({
-        type: 'Feature',
-        geometry: { type: 'LineString', coordinates: lineCoords },
-        properties: { tipo: 'linea' },
-      });
-    }
-    
-    // Punto(s) del primer y último nodo marcado (feedback visual)
-    _pendingLine.forEach((pt, i) => {
-      features.push({
-        type: 'Feature',
-        geometry: { type: 'Point', coordinates: pt },
-        properties: { tipo: 'punto', primero: i === 0 },
-      });
-    });
-
-    const data = { type: 'FeatureCollection', features };
-    
-    let src = map.getSource('ftth-duct-preview');
-    if (!src) {
-      map.addSource('ftth-duct-preview', { type: 'geojson', data });
-    } else {
-      src.setData(data);
-    }
-    
-    // Garantizar que exista la capa de línea
-    if (!map.getLayer('ftth-duct-preview-layer')) {
-      const isCable = _modoActivo && _modoActivo.categoria === 'cables';
-      map.addLayer({
-        id: 'ftth-duct-preview-layer',
-        type: 'line',
-        source: 'ftth-duct-preview',
-        filter: ['==', ['get', 'tipo'], 'linea'],
-        paint: { 
-          'line-color': colorLinea, 
-          'line-width': 3, 
-          'line-opacity': 1 
-        }
-      });
-      // Set dasharray only if not a cable
-      if (!isCable) {
-        map.setPaintProperty('ftth-duct-preview-layer', 'line-dasharray', [3, 2]);
-      }
-    } else {
-      // Actualizar el color por si cambió de ducto a cable
-      map.setPaintProperty('ftth-duct-preview-layer', 'line-color', colorLinea);
-      const isCable = _modoActivo && _modoActivo.categoria === 'cables';
-      if (isCable) {
-        map.setPaintProperty('ftth-duct-preview-layer', 'line-dasharray', undefined); // solid
-      } else {
-        map.setPaintProperty('ftth-duct-preview-layer', 'line-dasharray', [3, 2]); // dashed
-      }
-    }
-    
-    // Garantizar que exista la capa de puntos
-    if (!map.getLayer('ftth-duct-preview-puntos')) {
-      map.addLayer({
-        id: 'ftth-duct-preview-puntos',
-        type: 'circle',
-        source: 'ftth-duct-preview',
-        filter: ['==', ['get', 'tipo'], 'punto'],
-        paint: {
-          'circle-radius': 6,
-          'circle-color': colorLinea,
-          'circle-stroke-color': '#ffffff',
-          'circle-stroke-width': 2,
-          'circle-opacity': 1,
-        },
-      });
-    } else {
-      map.setPaintProperty('ftth-duct-preview-puntos', 'circle-color', colorLinea);
-    }
+    _trazadoMapa.updateDuctPreview(mouseCoords);
   }
 
   function _removeDuctPreview() {
-    const map = getMap();
-    if (!map) return;
-    if (map.getLayer('ftth-duct-preview-puntos')) map.removeLayer('ftth-duct-preview-puntos');
-    if (map.getLayer('ftth-duct-preview-layer')) map.removeLayer('ftth-duct-preview-layer');
-    if (map.getSource('ftth-duct-preview')) map.removeSource('ftth-duct-preview');
+    _trazadoMapa.removeDuctPreview();
   }
 
   // ── Guardado en Base de Datos de Elementos ────────────────────────────────
@@ -2173,52 +1889,12 @@ const FTTHMapa = (() => {
   }
 
   function showContextMenu(clientPt, lngLat) {
-    if (!_ctxFeature || !_ctxFeature.properties) return;
-    const props = _ctxFeature.properties || {};
-    const cat = String(props.categoria || 'elemento').toLowerCase();
-    const islands = window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands);
-    if (islands && typeof islands.openMapContextMenu === 'function') {
-      islands.openMapContextMenu({
-        x: clientPt.x,
-        y: clientPt.y,
-        lngLat,
-        feature: _ctxFeature,
-        relatedFeature: null,
-        hasDiagram: tieneDiagrama(cat),
-      });
-    }
+    return _seleccionMapa.showContextMenu(clientPt, lngLat);
   }
 
   /** Ejecuta una acción elegida en MapContextMenuIsland. */
   function ejecutarAccionContextMenu(action, id, extra) {
-    const feature = (_currentFeatures || []).find(f => f && f.properties && String(f.properties.id) === String(id))
-      || (_ctxFeature && _ctxFeature.properties && String(_ctxFeature.properties.id) === String(id) ? _ctxFeature : null)
-      || _ctxFeature;
-    const props = (feature && feature.properties) || {};
-    const cat = String(props.categoria || 'elemento').toLowerCase();
-    const instProps = parseInstProps(props.propiedades_instancia);
-    const numero = props.numero || props.id || id;
-    const geometria = _geometriaCompleta(id) || (feature && feature.geometry);
-
-    if (action === 'delete') {
-      eliminarElemento(id, props.tipo_nombre || cat, numero);
-    } else if (action === 'diagrama') {
-      abrirDiagramaDelElemento(props, geometria);
-    } else if (action === 'properties') {
-      showPropertiesModal(props, geometria);
-    } else if (action === 'move') {
-      if (feature) iniciarModoMoverElemento(feature);
-    } else if (action === 'add-caja') {
-      agregarObjetoAlPoste('cajanap', id, feature && feature.geometry);
-    } else if (action === 'add-manga') {
-      agregarObjetoAlPoste('manga', id, feature && feature.geometry);
-    } else if (action === 'add-reserva') {
-      agregarObjetoAlPoste('reserva', id, feature && feature.geometry, extra && extra.reserva_m);
-    } else if (action === 'cable-extremos') {
-      abrirModalExtremosCable(props, instProps);
-    } else if (action === 'cable-otdr') {
-      abrirModalOtdrCable(props, instProps);
-    }
+    return _seleccionMapa.ejecutarAccionContextMenu(action, id, extra);
   }
 
   async function eliminarElemento(id, nombre, numero) {

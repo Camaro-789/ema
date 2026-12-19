@@ -61,15 +61,36 @@
 - Orden de carga en `index.html`: `ftth-categorias.js` → `ftth-capas.js` →
   `ftth-pulsos.js` → `ftth-otdr.js` → `ftth-mapa.js`.
 
-## Fase 2B — Trazado y selección (próxima)
+## Fase 2B — Trazado y selección extraídos (completada)
 
-Objetivo: continuar reduciendo `ftth-mapa.js` sin cambiar comportamiento:
+`ftth-mapa.js` bajó de ~3.150 a ~2.830 líneas conservando `window.FTTHMapa` y
+los IDs de capas/fuentes:
 
-- `frontend/js/mapa/ftth-trazado.js`: modo colocación, `_pendingLine`,
-  `_postesIntermedios`, `_rutaTrazo`, preview de ducto/cable, clics de postes y
-  cierre de trazado.
-- `frontend/js/mapa/ftth-seleccion-elemento.js`: popup de propiedades, menú
-  contextual, mover/eliminar, resaltado y apertura de diagramas/inspectores.
+- **`frontend/js/mapa/ftth-trazado.js`** (`FTTHTrazadoMapa.crear(deps)`):
+  helpers de estado de trazado (`_recordarPaso`, `_recordarPoste`), avisos de
+  colocación (`showPlacementHint`/`hidePlacementHint`) y preview de ducto/cable
+  (`_updateDuctPreview`/`_removeDuctPreview`). El estado (`_pendingLine`,
+  `_postesIntermedios`, `_rutaTrazo`, `_modoActivo`) y el flujo de clics siguen
+  viviendo en `ftth-mapa.js` y se inyectan mediante getters.
+- **`frontend/js/mapa/ftth-seleccion-elemento.js`**
+  (`FTTHSeleccionMapa.crear(deps)`): resaltado centrado con compensación del
+  panel real y pulso azul doble, modelo del popup de propiedades, apertura de
+  diagramas, menú contextual y ejecución de acciones (`eliminar`, `mover`,
+  `diagrama`, `properties`, reservas, extremos y OTDR). Las acciones concretas
+  se inyectan desde `ftth-mapa.js`, que mantiene los wrappers públicos.
+- Orden de carga en `index.html`: `ftth-categorias.js` → `ftth-capas.js` →
+  `ftth-pulsos.js` → `ftth-otdr.js` → `ftth-trazado.js` →
+  `ftth-seleccion-elemento.js` → `ftth-mapa.js`.
+
+## Fase 2C — Editor de propiedades y flujo de colocación (próxima)
+
+Continuar reduciendo `ftth-mapa.js` sin cambiar comportamiento:
+
+- Extraer el editor modal de propiedades (pestañas, etiquetas, guardado de
+  campos) a un módulo dedicado.
+- Extraer el flujo de colocación/mover (`colocarElemento`, `iniciarModoMover`,
+  `handleMapClick`, cierre de trazado y postes intermedios) manteniendo el
+  contrato de estado compartido.
 - Mantener IDs de capas/fuentes y métodos de `window.FTTHMapa`; cada extracción
   con E2E de regresión y build.
 

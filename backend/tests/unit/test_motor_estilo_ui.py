@@ -140,13 +140,14 @@ def test_emergentes_usan_shells_compartidos():
 def test_ftth_mapa_delega_emergentes_al_motor_react():
     mapa = (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
     otdr = (RAIZ / "frontend" / "js" / "mapa" / "ftth-otdr.js").read_text(encoding="utf-8")
-    assert "openMapPropertiesPopup" in mapa
-    assert "openMapContextMenu" in mapa
+    seleccion = (RAIZ / "frontend" / "js" / "mapa" / "ftth-seleccion-elemento.js").read_text(encoding="utf-8")
+    assert "openMapPropertiesPopup" in seleccion
+    assert "openMapContextMenu" in seleccion
     assert "openCablePosteMenu" in mapa
     assert "openElementProperties" in mapa
     assert "openOtdrModal" in mapa or "openOtdrModal" in otdr
     assert "openOtdrResult" in mapa or "openOtdrResult" in otdr
-    assert "ejecutarAccionContextMenu" in mapa
+    assert "ejecutarAccionContextMenu" in mapa and "ejecutarAccionContextMenu" in seleccion
 
     # Los emergentes migrados ya no construyen DOM con innerHTML en el mapa.
     assert "ftth-cable-poste-menu" not in mapa
