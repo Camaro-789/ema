@@ -112,17 +112,34 @@ y los IDs de capas/fuentes:
   `ftth-seleccion-elemento.js` → `ftth-propiedades.js` → `ftth-colocacion.js` →
   `ftth-mapa.js`.
 
-## Fase 3 — Migración por contrato de legacy (Fase F)
+## Fase 3 — Migración por contrato de legacy (Fase F) (completada)
 
-- Separar helpers puros de `ftth-fibra-inspector.js` (por ejemplo
-  `resolverRecorridoFibra`/`coordsDeTrazado`) a un módulo compartido y dejar la
-  isla React sin depender del archivo legacy.
-- Retirar restos muertos de `host-legacy.js` por módulos pequeños (etiquetas,
-  colores, dashboard legacy) verificando que las islas cubren el 100% de la ruta.
+- **`frontend/js/diagrama/ftth-fibra-geometria.js`** (`FTTHFibraGeometria`):
+  helpers puros extraídos de `ftth-fibra-inspector.js` (Haversine,
+  `normalizarTrazado`, `longitudTrazado`, `esTrazadoLineal`, `coordsDeTrazado`,
+  `nombreObjeto`, `esPoste` y `resolverRecorridoFibra` con la reconciliación de
+  `postes_intermedios`, `trazado_ruta` y `poste_ref_id`). Sin DOM ni red.
+- **`frontend/js/diagrama/ftth-fibra-inspector.js`** consume
+  `window.FTTHFibraGeometria` y conserva su contrato público
+  (`FTTHFibraInspector.resolverRecorridoFibra`, `coordsDeTrazado`, etc.);
+  se cargó `ftth-fibra-geometria.js` antes del inspector en `index.html`.
+- **`FiberInspectorIsland.tsx`** usa `FTTHFibraGeometria` y ya no depende de
+  `FTTHFibraInspector` (archivo legacy/DOM).
+- **`frontend/js/host-legacy.js`** reducido de ~522 a ~275 líneas:
+  - retirados restos muertos de modal de etiquetas/catálogo, colores,
+    personalización placeholder, dashboard legacy, colapso de sidebar antigua,
+    submenús y `escapeHtml` global;
+  - conserva el panel técnico (`togglePanelObjetos`, `elegirObjetoPanel`,
+    `toggleIlimitado`, `guardarObjetosDock` expuestos explícitamente en
+    `window`) y el chrome del fallback DOM del modal de propiedades/resizers;
+  - sidebar, personalización (colores/etiquetas) y dashboard quedan cubiertos
+    por las islas React (`PersonalizacionIsland`, `DashboardIsland`, etc.).
 - Motores congelados (`v25-nativo-engine.js`, `ftth-pop-papel.js`,
-  `ftth-luz-global.js`): no se reescriben; cualquier ajuste visual/estructural
-  se hace con overrides CSS acotados y documentados (como el z-index OTDR) o
+  `ftth-luz-global.js`) intactos; cualquier ajuste visual/estructural sigue
+  haciéndose con overrides CSS acotados y documentados (como el z-index OTDR) o
   puentes de contrato.
+- Verificado además con los E2E `verificar_host_sin_onclick.py` y
+  `verificar_personalizacion.py`.
 
 ## Fase 4 — Rendimiento y escala
 

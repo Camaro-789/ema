@@ -306,8 +306,16 @@ def test_contrato_inspector_fibra_sin_reference_error():
     assert "async function _cargarColoresEnInspector" not in bloque_parse, (
         "_cargarColoresEnInspector no puede estar anidada dentro de parseJSON(raw)"
     )
-    assert "function resolverRecorridoFibra(coords, features, postesIntermedios, trazadoRuta)" in texto
-    assert "objetosPorPosteRef" in texto
+    # Los helpers puros viven en el módulo compartido (sin DOM ni legacy).
+    raiz = pathlib.Path(__file__).resolve().parents[3]
+    geom_js = (raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-geometria.js").read_text(encoding="utf-8")
+    assert "function resolverRecorridoFibra(coords, features, postesIntermedios, trazadoRuta)" in geom_js
+    assert "objetosPorPosteRef" in geom_js
+    assert "global.FTTHFibraGeometria = api" in geom_js
+    # El inspector legacy delega en el módulo y conserva el contrato exportado.
+    assert "window.FTTHFibraGeometria" in texto
+    assert "function resolverRecorridoFibra" not in texto
+    assert "resolverRecorridoFibra" in texto
 
 
 def test_contrato_z_index_linterna_y_leyenda_sobre_armario():
@@ -418,6 +426,12 @@ def test_contrato_migracion_isla_fiber_inspector():
     assert "TimelineNode" in island_content
     assert "RouteSummaryData" in island_content
     assert "z-[550000]" in island_content
+    # La isla usa el módulo puro compartido y no el archivo legacy del inspector.
+    assert "FTTHFibraGeometria" in island_content
+    assert "FTTHFibraInspector" not in island_content
+    geom_path = raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-geometria.js"
+    assert geom_path.exists()
+    assert "resolverRecorridoFibra" in geom_path.read_text(encoding="utf-8")
 
     entry_file = raiz / "ui" / "src" / "islands-entry.tsx"
     entry_content = entry_file.read_text(encoding="utf-8")

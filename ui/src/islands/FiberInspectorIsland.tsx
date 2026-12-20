@@ -214,9 +214,10 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
         )
         const geom = (enInventario && enInventario.geometry) || cableData.geometry || null
 
-        if (win.FTTHFibraInspector && typeof win.FTTHFibraInspector.resolverRecorridoFibra === "function") {
-          const coords = win.FTTHFibraInspector.coordsDeTrazado(geom)
-          const recorrido = win.FTTHFibraInspector.resolverRecorridoFibra(
+        const fibraGeo = win.FTTHFibraGeometria
+        if (fibraGeo && typeof fibraGeo.resolverRecorridoFibra === "function") {
+          const coords = fibraGeo.coordsDeTrazado(geom)
+          const recorrido = fibraGeo.resolverRecorridoFibra(
             coords,
             features,
             instProps.postes_intermedios,
