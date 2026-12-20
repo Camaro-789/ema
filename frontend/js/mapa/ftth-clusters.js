@@ -88,9 +88,10 @@
     function asegurar(map) {
       map = map || getMap();
       if (!map || !habilitado()) return false;
-      if (typeof map.isStyleLoaded === 'function' && !map.isStyleLoaded()) return false;
       try {
+        const estiloListo = typeof map.isStyleLoaded !== 'function' || map.isStyleLoaded();
         if (!map.getSource(SOURCE_ID)) {
+          if (!estiloListo) return false;
           map.addSource(SOURCE_ID, {
             type: 'geojson',
             data: { type: 'FeatureCollection', features: [] },
@@ -99,6 +100,8 @@
             clusterRadius: CLUSTER_RADIUS,
           });
         }
+        const faltanCapas = !map.getLayer(LAYER_CLUSTERS) || !map.getLayer(LAYER_COUNT);
+        if (faltanCapas && !estiloListo) return false;
         if (!map.getLayer(LAYER_CLUSTERS)) {
           map.addLayer({
             id: LAYER_CLUSTERS,

@@ -47,6 +47,7 @@ def test_modulo_teselas_vectoriales_opcional_y_gated():
     assert "'source-layer': FUENTE_CAPA" in tiles
     assert "map.setLayoutProperty(id, 'visibility', 'none')" in tiles
     assert "tiles:[plantilla()]" in tiles or "tiles: [plantilla()]" in tiles
+    assert "const estiloListo" in tiles
 
 
 def test_modulo_clusters_opcional_y_gated():
@@ -61,6 +62,7 @@ def test_modulo_clusters_opcional_y_gated():
     assert "LAYER_COUNT = 'ftth-clusters-count-layer'" in clusters
     assert "setLayerZoomRange(id, 'minzoom', CLUSTER_MAX_ZOOM)" in clusters
     assert "getClusterExpansionZoom" in clusters
+    assert "const estiloListo" in clusters
 
 
 def test_mapa_integra_tiles_clusters_y_hidrata_features():
@@ -82,3 +84,10 @@ def test_mapa_integra_tiles_clusters_y_hidrata_features():
     assert "ftth-tiles-points-layer" in carpetas
     for mod in ("ftth-tiles.js", "ftth-clusters.js"):
         assert index.index(f"js/mapa/{mod}") < index.index("js/mapa/ftth-mapa.js")
+
+
+def test_migracion_0016_booleano_portable_en_postgres():
+    migracion = _texto("backend/migrations/versions/0016_tenants.py")
+    assert "SELECT 1, 'Empresa principal', 1" not in migracion
+    assert 'verdadero = "TRUE" if es_postgres else "1"' in migracion
+    assert "CAST(tenant_id AS TEXT)" in migracion

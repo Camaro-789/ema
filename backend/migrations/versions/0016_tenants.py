@@ -20,15 +20,20 @@ def upgrade() -> None:
             "tenants",
             sa.Column("id", sa.Integer(), primary_key=True),
             sa.Column("nombre", sa.String(length=120), nullable=False),
-            sa.Column("activo", sa.Boolean(), nullable=False, server_default="1"),
+            sa.Column("activo", sa.Boolean(), nullable=False, server_default=sa.true()),
             sa.Column("creado_en", sa.DateTime(), server_default=sa.func.now()),
         )
         op.create_index("ix_tenants_id", "tenants", ["id"])
 
+    # Postgres exige booleano real en columnas BOOLEAN; SQLite acepta 1/0.
+    es_postgres = bind.dialect.name in ("postgresql", "postgres")
+    verdadero = "TRUE" if es_postgres else "1"
+    id_texto = "CAST(tenant_id AS TEXT)" if es_postgres else "CAST(tenant_id AS TEXT)"
+
     # Empresa base.
     op.execute(
         "INSERT INTO tenants (id, nombre, activo) "
-        "SELECT 1, 'Empresa principal', 1 "
+        f"SELECT 1, 'Empresa principal', {verdadero} "
         "WHERE NOT EXISTS (SELECT 1 FROM tenants WHERE id = 1)"
     )
 
@@ -39,7 +44,7 @@ def upgrade() -> None:
             if "tenant_id" in columnas:
                 op.execute(
                     f"INSERT INTO tenants (id, nombre, activo) "
-                    f"SELECT DISTINCT tenant_id, 'Empresa ' || tenant_id, 1 FROM {tabla} "
+                    f"SELECT DISTINCT tenant_id, 'Empresa ' || {id_texto}, {verdadero} FROM {tabla} "
                     f"WHERE tenant_id IS NOT NULL "
                     f"AND tenant_id NOT IN (SELECT id FROM tenants)"
                 )

@@ -67,9 +67,10 @@
 
     function asegurarFuente(map) {
       if (!map || !habilitado()) return false;
-      if (typeof map.isStyleLoaded === 'function' && !map.isStyleLoaded()) return false;
       try {
+        const estiloListo = typeof map.isStyleLoaded !== 'function' || map.isStyleLoaded();
         if (!map.getSource(SOURCE_ID)) {
+          if (!estiloListo) return false;
           map.addSource(SOURCE_ID, {
             type: 'vector',
             tiles: [plantilla()],
@@ -79,6 +80,8 @@
             attribution: '© FiberMap',
           });
         }
+        const faltanCapas = CAPAS.some((id) => !map.getLayer(id));
+        if (faltanCapas && !estiloListo) return false;
         if (!map.getLayer(LAYER_DUCTOS)) {
           map.addLayer({
             id: LAYER_DUCTOS,
@@ -182,14 +185,13 @@
     function asegurar(map) {
       map = map || getMap();
       if (!map) return false;
-      const flags = getFlags();
       if (!habilitado()) {
         if (activos.has(map)) desactivar(map);
         return false;
       }
-      // Si hay teselas, se usan como pintura principal del mapa.
-      if (flags.tiles_url && !activos.has(map)) return activar(map);
-      return asegurarFuente(map);
+      // Reaplica la visibilidad: las capas GeoJSON de etiquetas pueden
+      // crearse después de la primera activación.
+      return activar(map);
     }
 
     function refrescar(map) {

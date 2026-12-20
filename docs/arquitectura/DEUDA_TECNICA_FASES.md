@@ -188,13 +188,38 @@ y los IDs de capas/fuentes:
 - Pruebas en `backend/tests/unit/test_escala_mapa.py` y validación con sintaxis
   Node de los módulos nuevos.
 
-### Pendiente de infraestructura (no bloquea el código)
+### Validación real realizada (PostgreSQL 16.8 + PostGIS 3.7 + Martin 1.10.1)
 
-- Ejecutar `EXPLAIN ANALYZE` y el benchmark contra PostgreSQL/PostGIS y Martin
-  reales; con `TILES_URL` configurado, activar `tiles_enabled`. El mapa sigue
-  funcionando en SQLite/GeoJSON sin esas variables.
-- Simplificación de geometrías y viewport loading incremental cuando un
-  proyecto supere decenas de miles de elementos.
+- Entorno portable levantado fuera del repo con PostgreSQL 16.8 + PostGIS 3.7 y
+  Martin 1.10.1 (`D:\tools\fibermap`), sobre base PostgreSQL nueva (sin tocar
+  `backend/tachira_maps.db`).
+- Migraciones Alembic hasta `0023_eventos_otdr`: corregido `0016_tenants.py`
+  para insertar booleanos portables en PostgreSQL (`TRUE` vs `1`); la migración
+  `0021_postgis_geom` creó `geom`, trigger `trg_ftth_elementos_geom` e índice
+  GiST `ix_ftth_elementos_geom`.
+- 3.002 elementos sintéticos (3.000 postes + caja + cable): `geom` poblado en
+  3.002/3.002; `EXPLAIN (ANALYZE, BUFFERS)` confirma
+  `Index Scan using ix_ftth_elementos_geom` para `ST_Intersects`.
+- API real contra PostgreSQL: `/api/config/flags` con `tiles_enabled=true`,
+  paginación `total=3002`, filtro `categoria=poste`, filtro `bbox` (5 nodos
+  dentro de la caja) y cabeceras `X-Total-Count/X-Limit/X-Offset`.
+- Martin respondió `/catalog` y tesela `ftth_elementos/14/{x}/{y}` con HTTP 200
+  (`application/x-protobuf`), y el navegador cargó teselas de zoom 17 sin
+  errores de consola; con teselas activas las capas GeoJSON quedaron
+  `visibility:none` y las vectoriales visibles.
+- Clustering en navegador: fuente con 3.001 puntos y 172 clusters renderizados
+  al zoom 12; capas individuales con `minzoom=14` y sin errores.
+- `backend/scripts/benchmark_mapa.py` contra PostgreSQL real: 80 peticiones,
+  80 HTTP 200, 0 errores (concurrencia 8).
+- Corregido en `ftth-tiles.js`/`ftth-clusters.js` el caso en que
+  `map.isStyleLoaded()` es `false` mientras carga el estilo: las capas
+  existentes se reutilizan y la visibilidad se reaplica.
+
+### Pendiente de infraestructura / mejoras futuras
+
+- Repetir `EXPLAIN ANALYZE` y benchmark con datos reales de producción
+  (miles/decenas de miles de elementos, PostgreSQL dedicado) y ajustar
+  simplificación/viewport loading.
 - Si se requieren decenas de pulsos simultáneos, evaluar pasar el motor de
   pulsos de GeoJSON por frame a propiedades GPU dedicadas; hoy ya está acotado
   a 24.
