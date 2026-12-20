@@ -118,6 +118,20 @@ Se usa para **pintar** a gran escala; la edición sigue con los endpoints actual
 3. Ajustar `minzoom/maxzoom`, simplificación y estilos.
 4. Mover reportes/consultas pesadas a PostgreSQL si hace falta.
 
+## 6.1 Avance Fase 4A (2026-12-19)
+
+- `GET /api/elementos/todos` acepta `categoria` y `bbox`
+  (`min_lon,min_lat,max_lon,max_lat`) además de `limite`/`offset`.
+- En PostgreSQL con PostGIS el bbox se resuelve con `ST_Intersects` sobre
+  `geom` (índice GiST de `0021`); en SQLite se filtra en memoria con el mismo
+  criterio punto/línea.
+- Las respuestas incluyen `total`, `hay_mas` y cabeceras `X-Total-Count`,
+  `X-Limit` y `X-Offset`; los listados de auditoría, webhooks/entregas,
+  eventos OTDR y órdenes también exponen `X-Total-Count`.
+- Benchmark ligero: `python backend/scripts/benchmark_mapa.py --url ...`.
+- La fuente vectorial Martin y el clustering quedan para la Fase 4B cuando
+  exista el servidor de teselas.
+
 ## 7. Qué NO cambia
 
 - La app sigue funcionando con SQLite si no defines `DATABASE_URL` de Postgres.

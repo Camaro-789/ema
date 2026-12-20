@@ -5,7 +5,7 @@ import json
 import secrets
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -44,13 +44,24 @@ def _salida(hook: Webhook) -> dict:
 
 
 @router.get("", response_model=List[dict])
-def listar_webhooks(db: Session = Depends(get_db), usuario=Depends(require_roles("admin"))):
+def listar_webhooks(
+    response: Response,
+    limite: int = Query(default=100, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    usuario=Depends(require_roles("admin")),
+):
+    consulta = db.query(Webhook).filter(Webhook.tenant_id == _tenant(usuario))
+    total = consulta.count()
     filas = (
-        db.query(Webhook)
-        .filter(Webhook.tenant_id == _tenant(usuario))
-        .order_by(Webhook.id)
+        consulta.order_by(Webhook.id.asc())
+        .offset(offset)
+        .limit(limite)
         .all()
     )
+    response.headers["X-Total-Count"] = str(total)
+    response.headers["X-Limit"] = str(limite)
+    response.headers["X-Offset"] = str(offset)
     return [_salida(h) for h in filas]
 
 
@@ -106,17 +117,25 @@ def eliminar_webhook(
 
 @router.get("/entregas", response_model=List[dict])
 def listar_entregas(
+    response: Response,
     limite: int = Query(default=50, ge=1, le=500),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     usuario=Depends(require_roles("admin")),
 ):
+    consulta = db.query(WebhookEvento).filter(
+        WebhookEvento.tenant_id == _tenant(usuario)
+    )
+    total = consulta.count()
     filas = (
-        db.query(WebhookEvento)
-        .filter(WebhookEvento.tenant_id == _tenant(usuario))
-        .order_by(WebhookEvento.id.desc())
+        consulta.order_by(WebhookEvento.id.desc())
+        .offset(offset)
         .limit(limite)
         .all()
     )
+    response.headers["X-Total-Count"] = str(total)
+    response.headers["X-Limit"] = str(limite)
+    response.headers["X-Offset"] = str(offset)
     return [
         {
             "id": int(e.id),

@@ -198,6 +198,7 @@ def _obtener_evento(db: Session, evento_id: int, usuario) -> EventoOtdr:
 @router.get("", summary="Listar eventos/fallas OTDR del proyecto")
 def listar_eventos(
     proyecto_id: int,
+    response: Response,
     estado: Optional[str] = None,
     cable_id: Optional[int] = None,
     limite: int = Query(default=100, ge=1, le=500),
@@ -214,12 +215,16 @@ def listar_eventos(
         q = q.filter(EventoOtdr.estado == estado.strip().lower())
     if cable_id is not None:
         q = q.filter(EventoOtdr.cable_id == cable_id)
+    total = q.count()
     filas = (
         q.order_by(EventoOtdr.creado_en.desc(), EventoOtdr.id.desc())
         .offset(offset)
         .limit(limite)
         .all()
     )
+    response.headers["X-Total-Count"] = str(total)
+    response.headers["X-Limit"] = str(limite)
+    response.headers["X-Offset"] = str(offset)
     return [_serializar_evento(e) for e in filas]
 
 

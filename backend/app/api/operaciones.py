@@ -7,7 +7,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, List, Optional
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from sqlalchemy import func
@@ -257,6 +257,7 @@ def _checklist_normalizada(items: List[dict]) -> str:
 @router.get("/ordenes", summary="Listar órdenes de trabajo")
 def listar_ordenes(
     proyecto_id: int,
+    response: Response,
     estado: Optional[str] = None,
     cuadrilla_id: Optional[int] = None,
     limite: int = Query(200, ge=1, le=1000),
@@ -273,7 +274,11 @@ def listar_ordenes(
         q = q.filter(OrdenTrabajo.estado == estado)
     if cuadrilla_id:
         q = q.filter(OrdenTrabajo.cuadrilla_id == cuadrilla_id)
+    total = q.count()
     filas = q.order_by(OrdenTrabajo.fecha_creacion.desc(), OrdenTrabajo.id.desc()).offset(offset).limit(limite).all()
+    response.headers["X-Total-Count"] = str(total)
+    response.headers["X-Limit"] = str(limite)
+    response.headers["X-Offset"] = str(offset)
     return [_serializar_orden(o) for o in filas]
 
 

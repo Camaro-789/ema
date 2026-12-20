@@ -67,7 +67,13 @@ def test_webhook_outbox_filtra_firma_y_envia(monkeypatch):
         secreto = datos["secreto"]
         assert secreto
 
-        # La lista no expone el secreto.
+        # La lista no expone el secreto y soporta paginación con total.
+        res = peticion("GET", "/api/webhooks?limite=1&offset=0", headers=headers)
+        assert res.status_code == 200, res.text
+        assert len(res.json()) <= 1
+        assert int(res.headers["X-Total-Count"]) >= 1
+        assert all("secreto" not in h for h in res.json())
+
         res = peticion("GET", "/api/webhooks", headers=headers)
         assert res.status_code == 200, res.text
         assert all("secreto" not in h for h in res.json())
@@ -96,6 +102,10 @@ def test_webhook_outbox_filtra_firma_y_envia(monkeypatch):
         esperado = hmac.new(secreto.encode(), capturado["content"], hashlib.sha256).hexdigest()
         assert capturado["headers"]["X-FiberMap-Signature"] == esperado
 
+        res = peticion("GET", "/api/webhooks/entregas?limite=1&offset=0", headers=headers)
+        assert res.status_code == 200, res.text
+        assert len(res.json()) <= 1
+        assert int(res.headers["X-Total-Count"]) >= 1
         res = peticion("GET", "/api/webhooks/entregas", headers=headers)
         assert res.status_code == 200, res.text
         assert any(e["estado"] == "enviado" for e in res.json())

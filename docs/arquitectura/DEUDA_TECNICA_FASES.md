@@ -8,12 +8,13 @@
 
 - **Base de datos (Alembic):** al día en `0023_eventos_otdr`. No hay migración
   pendiente en el código; `app.main` aplica `upgrade head` al arrancar.
-- **Migración Strangler Fig del host legacy a islas/tokens (Fase F):** pendiente
-  en documentación (`host-legacy.js`, helpers legacy de `ftth-fibra-inspector.js`,
-  etc.). Se aborda por contrato y sin reescribir los motores congelados.
-- **PostgreSQL/PostGIS (Fase E):** pendiente y bloqueada por infraestructura
-  (requiere instancia PostgreSQL/PostGIS); el kit y la guía ya existen en
-  `docs/arquitectura/postgis/README.md`.
+- **Migración Strangler Fig del host legacy a islas/tokens (Fase F):** completada
+  en la Fase 3 (geometría de fibra compartida + limpieza de `host-legacy.js`);
+  motores congelados intactos.
+- **PostgreSQL/PostGIS (Fase E):** instancia real pendiente por infraestructura
+  (el kit y la guía están en `docs/arquitectura/postgis/README.md`). La Fase 4A
+  ya usa `ST_Intersects(geom, …)` + índice GiST cuando detecta PostGIS y deja
+  fallback equivalente en SQLite.
 
 ## Fase 1 — Modularización base y red de seguridad (completada)
 
@@ -141,10 +142,34 @@ y los IDs de capas/fuentes:
 - Verificado además con los E2E `verificar_host_sin_onclick.py` y
   `verificar_personalizacion.py`.
 
-## Fase 4 — Rendimiento y escala
+## Fase 4A — Consultas espaciales y paginación (completada)
 
-- PostGIS/PostgreSQL + índices espaciales y paginación de listados grandes.
-- Tiles vectoriales/clustering para mapas con miles de elementos.
+- **`backend/app/domain/espacial.py`**:
+  - `parse_bbox` valida `min_lon,min_lat,max_lon,max_lat` (400 si es inválido).
+  - `elemento_intersecta_bbox` / `geometria_intersecta_bbox` implementan el
+    fallback punto/línea (Liang-Barsky) para SQLite y pruebas puras.
+  - `es_postgis` detecta PostgreSQL + extensión PostGIS; en ese caso
+    `aplicar_filtro_bbox_postgis` usa `ST_Intersects(geom, ST_MakeEnvelope(...))`
+    sobre el índice GiST de la migración `0021`.
+- **`GET /api/elementos/todos`** añade `categoria` y `bbox` opcionales, orden
+  estable por id, `total`/`hay_mas` y cabeceras `X-Total-Count`, `X-Limit` y
+  `X-Offset`; conserva la respuesta GeoJSON y el contrato sin límite.
+- Cabeceras de total/paginación añadidas en `auditoria`, `webhooks` (lista y
+  `/entregas` con `offset`), `otdr/eventos` y `operaciones/ordenes`.
+- **`backend/scripts/benchmark_mapa.py`**: prueba de carga ligera por GET
+  (latencia media/p50/p95/p99, RPS, códigos) contra una API en marcha.
+- Pruebas nuevas en `backend/tests/unit/test_espacial.py` y ampliaciones en
+  `test_paginacion.py`/`test_webhooks.py`.
+
+## Fase 4B — Tiles vectoriales, clustering y carga real (próxima)
+
+- Conectar el mapa a Martin (`TILES_URL`) con fuente vectorial y capas
+  activables cuando haya servidor de teselas; mantener el flujo de edición por
+  GeoJSON/endpoints actuales.
+- Clustering/simplificación en capas de puntos y viewport loading cuando el
+  proyecto supere miles de elementos.
+- Ejecutar `EXPLAIN ANALYZE` y el benchmark sobre PostgreSQL/PostGIS real;
+  añadir prueba de carga en CI y observabilidad de colas/DB.
 - Si se requieren decenas de pulsos simultáneos, evaluar pasar el motor de
   pulsos de GeoJSON por frame a propiedades GPU dedicadas; hoy ya está acotado
   a 24.

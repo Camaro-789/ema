@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.orm import Session
 
 from app.auth import require_roles
@@ -33,6 +33,7 @@ def _serializar(fila: Auditoria) -> dict:
 
 @router.get("", summary="Listar eventos de auditoría")
 def listar_auditoria(
+    response: Response,
     entidad: Optional[str] = None,
     entidad_id: Optional[str] = None,
     usuario_id: Optional[int] = None,
@@ -51,10 +52,14 @@ def listar_auditoria(
         consulta = consulta.filter(Auditoria.usuario_id == usuario_id)
     if accion:
         consulta = consulta.filter(Auditoria.accion == accion)
+    total = consulta.count()
     filas = (
         consulta.order_by(Auditoria.creado_en.desc(), Auditoria.id.desc())
         .offset(offset)
         .limit(limite)
         .all()
     )
+    response.headers["X-Total-Count"] = str(total)
+    response.headers["X-Limit"] = str(limite)
+    response.headers["X-Offset"] = str(offset)
     return [_serializar(f) for f in filas]

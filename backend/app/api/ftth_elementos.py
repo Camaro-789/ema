@@ -1,11 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from sqlalchemy import or_
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any, Optional
 from pydantic import BaseModel
 from app.database import get_db
 import app.models.ftth_models as models
 import app.models.ftth_logica as logica
+from app.domain import espacial
 from app.domain import estados
 from app.domain import ramas
 from app.auth import ip_de, registrar_auditoria, usuario_actual
@@ -117,19 +118,55 @@ def crear_elemento(
 @router.get("/todos", summary="Obtener todos los elementos en GeoJSON")
 def obtener_todos(
     proyecto_id: int,
+    response: Response,
+    categoria: Optional[str] = Query(default=None, description="Filtrar por categoría exacta (sin distinguir mayúsculas)."),
+    bbox: Optional[str] = Query(default=None, description="Filtro espacial: min_lon,min_lat,max_lon,max_lat."),
     limite: Optional[int] = Query(default=None, ge=1, le=5000),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     usuario=Depends(usuario_actual),
 ):
     proyecto_del_tenant(db, proyecto_id, usuario)
+    try:
+        bbox_val = espacial.parse_bbox(bbox)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    categoria_norm = (categoria or "").strip().lower() or None
+
     consulta = db.query(models.FtthElemento).filter(
         models.FtthElemento.proyecto_id == proyecto_id
     )
-    total = consulta.count()
-    if limite is not None:
-        consulta = consulta.offset(offset).limit(limite)
-    elementos = consulta.all()
+    if categoria_norm:
+        consulta = consulta.filter(
+            func.lower(models.FtthElemento.categoria) == categoria_norm
+        )
+    # Orden estable para paginación determinista por id.
+    consulta = consulta.order_by(models.FtthElemento.id.asc())
+
+    if bbox_val and espacial.es_postgis(db):
+        # PostgreSQL + PostGIS: usa el índice GiST de la migración 0021.
+        consulta = espacial.aplicar_filtro_bbox_postgis(consulta, bbox_val)
+        total = consulta.count()
+        if limite is not None:
+            consulta = consulta.offset(offset).limit(limite)
+        elif offset:
+            consulta = consulta.offset(offset)
+        elementos = consulta.all()
+    elif bbox_val:
+        # Fallback (SQLite/desarrollo): filtra en memoria antes de paginar.
+        candidatos = consulta.all()
+        filtrados = [
+            el for el in candidatos
+            if espacial.elemento_intersecta_bbox(el, bbox_val)
+        ]
+        elementos, total = espacial.paginar_lista(filtrados, limite, offset)
+    else:
+        total = consulta.count()
+        if limite is not None:
+            consulta = consulta.offset(offset).limit(limite)
+        elif offset:
+            consulta = consulta.offset(offset)
+        elementos = consulta.all()
 
     # Pre-cargar tipos para armar features ricas
     tipos_dict = {t.id: t for t in db.query(models.FtthTipo).filter(models.FtthTipo.proyecto_id == proyecto_id).all()}
@@ -140,12 +177,19 @@ def obtener_todos(
     for el in elementos:
         features.append(feature_from_elemento(el, tipos_dict.get(el.tipo_id)))
 
+    hay_mas = bool(limite is not None and (offset + len(features)) < total)
+    response.headers["X-Total-Count"] = str(total)
+    response.headers["X-Limit"] = "" if limite is None else str(limite)
+    response.headers["X-Offset"] = str(offset)
     return {
         "type": "FeatureCollection",
         "features": features,
         "total": total,
         "limite": limite,
         "offset": offset,
+        "hay_mas": hay_mas,
+        "categoria": categoria_norm,
+        "bbox": list(bbox_val) if bbox_val else None,
     }
 
 
