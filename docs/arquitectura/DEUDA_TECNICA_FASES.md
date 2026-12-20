@@ -214,6 +214,20 @@ y los IDs de capas/fuentes:
 - Corregido en `ftth-tiles.js`/`ftth-clusters.js` el caso en que
   `map.isStyleLoaded()` es `false` mientras carga el estilo: las capas
   existentes se reutilizan y la visibilidad se reaplica.
+- `backend/scripts/init_prod.py` ahora crea el esquema base
+  (`Base.metadata.create_all`) antes de Alembic: funciona en una BD PostgreSQL
+  totalmente vacía (prueba `test_init_prod.py`).
+- Migración real desde una **copia temporal** de `backend/tachira_maps.db`
+  (original intacto): `migrar_sqlite_a_postgres.py --omitir-huerfanos` copió
+  **1.969 filas** (38 elementos, 135 tipos, 592 extremos, 144 puertos, 300
+  fibras, etc.); se omitieron **8 filas huérfanas por FK** (2 operaciones, 1
+  conexión, 5 empalmes) con aviso, porque SQLite no fuerza FKs.
+  - `geom` en 38/38 elementos; proyecto `sasa` (5) con 18 elementos.
+  - API real: paginación `total=18`, `categoria=poste` (12), `bbox` real
+    devolvió ids `[112, 126, 127]`; tesela Martin 200 `application/x-protobuf`.
+  - `EXPLAIN` con datos reales usa `Bitmap Index Scan on ix_ftth_elementos_geom`.
+  - Benchmark real del proyecto 5: **60/60 peticiones 200**, 0 errores,
+    ~78 req/s.
 
 ### Pendiente de infraestructura / mejoras futuras
 
