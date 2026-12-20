@@ -69,9 +69,10 @@ los IDs de capas/fuentes:
 - **`frontend/js/mapa/ftth-trazado.js`** (`FTTHTrazadoMapa.crear(deps)`):
   helpers de estado de trazado (`_recordarPaso`, `_recordarPoste`), avisos de
   colocación (`showPlacementHint`/`hidePlacementHint`) y preview de ducto/cable
-  (`_updateDuctPreview`/`_removeDuctPreview`). El estado (`_pendingLine`,
-  `_postesIntermedios`, `_rutaTrazo`, `_modoActivo`) y el flujo de clics siguen
-  viviendo en `ftth-mapa.js` y se inyectan mediante getters.
+  (`_updateDuctPreview`/`_removeDuctPreview`). El estado
+  (`_estadoColocacion`: `modoActivo`, `pendingLine`, `postesIntermedios`,
+  `rutaTrazo`, `contextMenuHandled`) vive en `ftth-mapa.js` y se inyecta en los
+  módulos compartidos (`ftth-trazado.js` y `ftth-colocacion.js`).
 - **`frontend/js/mapa/ftth-seleccion-elemento.js`**
   (`FTTHSeleccionMapa.crear(deps)`): resaltado centrado con compensación del
   panel real y pulso azul doble, modelo del popup de propiedades, apertura de
@@ -82,17 +83,34 @@ los IDs de capas/fuentes:
   `ftth-pulsos.js` → `ftth-otdr.js` → `ftth-trazado.js` →
   `ftth-seleccion-elemento.js` → `ftth-mapa.js`.
 
-## Fase 2C — Editor de propiedades y flujo de colocación (próxima)
+## Fase 2C — Propiedades y colocación extraídas (completada)
 
-Continuar reduciendo `ftth-mapa.js` sin cambiar comportamiento:
+`ftth-mapa.js` bajó de ~2.830 a **~1.800 líneas** conservando `window.FTTHMapa`
+y los IDs de capas/fuentes:
 
-- Extraer el editor modal de propiedades (pestañas, etiquetas, guardado de
-  campos) a un módulo dedicado.
-- Extraer el flujo de colocación/mover (`colocarElemento`, `iniciarModoMover`,
-  `handleMapClick`, cierre de trazado y postes intermedios) manteniendo el
-  contrato de estado compartido.
-- Mantener IDs de capas/fuentes y métodos de `window.FTTHMapa`; cada extracción
-  con E2E de regresión y build.
+- **`frontend/js/mapa/ftth-propiedades.js`**
+  (`FTTHPropiedadesMapa.crear(deps)`): editor modal de propiedades
+  (`#element-properties-modal`), catálogo y render de etiquetas, pestañas con
+  animación, historial, fotos, binder de chrome (copiar coordenadas, Google
+  Maps, galería, crear etiqueta) y `guardarPropiedadesElemento`. Mantiene el
+  fallback DOM existente cuando no hay isla React y delega a
+  `ShadcnIslands.openElementProperties`, `FTTHFibraInspector` y
+  `FTTHArmarioPropsModal` cuando corresponde.
+- **`frontend/js/mapa/ftth-colocacion.js`**
+  (`FTTHColocacionMapa.crear(deps)`): modo colocación/desactivación, modo
+  mover, clics de mapa (incluido `handleMapClick`, doble clic, hover y menú
+  contextual), `finishCableTraceAtPoint`, `colocarElemento`, `colocarDucto`,
+  `agregarObjetoAlPoste`, `setModoSimple` y cancelación con Escape. Recibe
+  `_estadoColocacion` para compartir el estado con el host y `ftth-trazado.js`.
+- `ftth-mapa.js` conserva todos los wrappers de contrato (`showPropertiesModal`,
+  `showPropertiesModalById`, `switchPropTab`, `guardarPropiedadesElemento`,
+  `loadPropHistory`, `loadPropPhotos`, `activarModoColocacion`,
+  `desactivarModoColocacion`, `setModoSimple`, `colocarElemento`,
+  `colocarDucto`, `handleMap*`, etc.) y la orquestación de la capa.
+- Orden de carga en `index.html`: `ftth-categorias.js` → `ftth-capas.js` →
+  `ftth-pulsos.js` → `ftth-otdr.js` → `ftth-trazado.js` →
+  `ftth-seleccion-elemento.js` → `ftth-propiedades.js` → `ftth-colocacion.js` →
+  `ftth-mapa.js`.
 
 ## Fase 3 — Migración por contrato de legacy (Fase F)
 

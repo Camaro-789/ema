@@ -141,10 +141,11 @@ def test_ftth_mapa_delega_emergentes_al_motor_react():
     mapa = (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
     otdr = (RAIZ / "frontend" / "js" / "mapa" / "ftth-otdr.js").read_text(encoding="utf-8")
     seleccion = (RAIZ / "frontend" / "js" / "mapa" / "ftth-seleccion-elemento.js").read_text(encoding="utf-8")
+    propiedades = (RAIZ / "frontend" / "js" / "mapa" / "ftth-propiedades.js").read_text(encoding="utf-8")
     assert "openMapPropertiesPopup" in seleccion
     assert "openMapContextMenu" in seleccion
     assert "openCablePosteMenu" in mapa
-    assert "openElementProperties" in mapa
+    assert "openElementProperties" in propiedades
     assert "openOtdrModal" in mapa or "openOtdrModal" in otdr
     assert "openOtdrResult" in mapa or "openOtdrResult" in otdr
     assert "ejecutarAccionContextMenu" in mapa and "ejecutarAccionContextMenu" in seleccion

@@ -19,31 +19,27 @@ const FTTHMapa = (() => {
   const _filtroCategoriaFuera = catsMapa.filtroFuera;
 
   // ── Estado ────────────────────────────────────────────────────────────────
-  let _modoActivo = null;        // { categoria, tipoId, tipoNombre, color }
-  let _modoSimple = true;        // Por defecto: UN solo objeto; ilimitado solo si se elige.
   let _pendientesGuardar = [];   // objetos colocados que AUN no se han mandado al servidor
-  let _pendingLine = [];         // puntos de ducto en progreso
   let _currentFeatures = [];     // Features en memoria local del proyecto activo
-    let _ctxFeature = null;
-  // Postes por los que PASA el trazado (puntos de paso), en el ORDEN exacto en que
-  // el usuario fue haciendo clic. Se guarda con el cable (postes_intermedios) porque
-  // el motor de fallas necesita la ruta física poste por poste.
-  let _postesIntermedios = [];
+  let _ctxFeature = null;
 
-  // La ruta COMPLETA del trazado, paso por paso y en orden:
-  //   { poste: 126 }  → ese vértice se lee siempre de la lat/lon ACTUAL del poste
-  //   { punto: [lon,lat] } → clic libre (se conserva tal cual)
-  // Con esto la geometría del cable se puede rehacer cuando un poste se mueve,
-  // sin perder los puntos libres ni el orden original.
-  let _rutaTrazo = [];
+  // Estado de colocación/trazado compartido con js/mapa/ftth-colocacion.js.
+  // Postes intermedios y ruta van en el ORDEN exacto en que el usuario hizo clic.
+  const _estadoColocacion = {
+    modoActivo: null,            // { categoria, tipoId, tipoNombre, color }
+    pendingLine: [],             // puntos de ducto/cable en progreso
+    postesIntermedios: [],
+    rutaTrazo: [],
+    contextMenuHandled: false,
+  };
 
   // ── Trazado (helpers externos en js/mapa/ftth-trazado.js) ────────────────
   const _trazadoMapa = window.FTTHTrazadoMapa.crear({
     getMap: () => getMap(),
-    getModoActivo: () => _modoActivo,
-    getPendingLine: () => _pendingLine,
-    getRutaTrazo: () => _rutaTrazo,
-    getPostesIntermedios: () => _postesIntermedios,
+    getModoActivo: () => _estadoColocacion.modoActivo,
+    getPendingLine: () => _estadoColocacion.pendingLine,
+    getRutaTrazo: () => _estadoColocacion.rutaTrazo,
+    getPostesIntermedios: () => _estadoColocacion.postesIntermedios,
   });
 
   function _recordarPaso(paso) {
@@ -137,6 +133,32 @@ const FTTHMapa = (() => {
     abrirModalOtdrCable: (props, inst) => abrirModalOtdrCable(props, inst),
   });
 
+  // ── Colocación/trazado (módulo js/mapa/ftth-colocacion.js) ───────────────
+  const _colocacionMapa = window.FTTHColocacionMapa.crear({
+    estado: _estadoColocacion,
+    getMap: () => getMap(),
+    apiUrl: (path) => apiUrl(path),
+    getFeatures: () => _currentFeatures,
+    setFeatures: (features) => { _currentFeatures = features; },
+    cargarTodosElementos: () => cargarTodosElementos(),
+    normalizarCategoriaMapa: (cat) => normalizarCategoriaMapa(cat),
+    esCategoriaPoste: (cat) => esCategoriaPoste(cat),
+    esCategoriaCajaManga: (cat) => esCategoriaCajaManga(cat),
+    recordarPaso: (paso) => _recordarPaso(paso),
+    recordarPoste: (posteId) => _recordarPoste(posteId),
+    pulsarElemento: (id, coord) => _pulsarElemento(id, coord),
+    detenerPulsosTrazado: () => _detenerPulsosTrazado(),
+    showPlacementHint: (msg, iconCat) => _trazadoMapa.showPlacementHint(msg, iconCat),
+    hidePlacementHint: () => _trazadoMapa.hidePlacementHint(),
+    updateDuctPreview: (mouseCoords) => _trazadoMapa.updateDuctPreview(mouseCoords),
+    removeDuctPreview: () => _trazadoMapa.removeDuctPreview(),
+    showReservaPrompt: (onConfirm) => showReservaPrompt(onConfirm),
+    featureProvisional: (...args) => _featureProvisional(...args),
+    addFeatureToMap: (feat) => _addFeatureToMap(feat),
+    encolarPendiente: (...args) => _encolarPendiente(...args),
+    crearAlGuardarCable: (meta) => _crearAlGuardarCable(meta),
+  });
+
   // ── Tooltip de hover sobre elementos del mapa ─────────────────────────────
   // Un único <div> reciclado para todos los elementos — ligero y sin interferir
   // con el mapa (pointer-events:none en CSS).
@@ -212,68 +234,15 @@ const FTTHMapa = (() => {
     fusion: 'Fusión'
   };
 
-  const CATEGORIA_A_GRUPO = {
-    cables: 'cables',
-    cajanap: 'cajas',
-    manga: 'cajas',
-    armario: 'armarios',
-    olt: 'armarios',
-    odf: 'armarios',
-    switches: 'armarios',
-    poste: 'postes',
-    luminaria: 'postes',
-    ducto: 'ductos',
-    splitter: 'splitters',
-    cliente: 'clientes',
-    inmueble: 'clientes'
-  };
 
-  let _propCatalogoEtiquetas = [];
-  let _propEtiquetasSeleccionadas = [];
-  let _propCurrentGrupo = 'general';
 
-  async function _cargarCatalogoEtiquetasModal(grupo) {
-    try {
-      const pid = window.currentProjectId || 1;
-      const res = await fetch(apiUrl(`/api/etiquetas?grupo=${encodeURIComponent(grupo)}&proyecto_id=${pid}`));
-      if (res.ok) {
-        _propCatalogoEtiquetas = await res.json();
-      } else {
-        _propCatalogoEtiquetas = [];
-      }
-    } catch (e) {
-      console.warn('[FTTHMapa] Error cargando catálogo de etiquetas:', e);
-      _propCatalogoEtiquetas = [];
-    }
-  }
-
-  function _getColorEtiquetaModal(nombre) {
-    const enc = _propCatalogoEtiquetas.find(e => (e.nombre || '').toLowerCase() === (nombre || '').toLowerCase());
-    return enc ? (enc.color || '#0284c7') : '#0284c7';
-  }
-
-  function _renderPropEtiquetasUI() {
-    const contenedor = document.getElementById('prop-tags-selected');
-    const selector = document.getElementById('prop-field-etiquetas');
-    if (!contenedor || !selector) return;
-
-    if (!_propEtiquetasSeleccionadas || _propEtiquetasSeleccionadas.length === 0) {
-      contenedor.innerHTML = '<span class="prop-tag-empty">Sin etiquetas asignadas</span>';
-    } else {
-      contenedor.innerHTML = _propEtiquetasSeleccionadas.map(tag => {
-        const color = _getColorEtiquetaModal(tag);
-        return `<span class="prop-tag-pill" style="background:${color};" data-tag="${escapeHtml(tag)}">` +
-               `<span>${escapeHtml(tag)}</span>` +
-               `<span class="prop-tag-remove" title="Quitar etiqueta" data-remove-tag="${escapeHtml(tag)}">&times;</span>` +
-               `</span>`;
-      }).join('');
-    }
-
-    const seleccionadasSet = new Set((_propEtiquetasSeleccionadas || []).map(t => t.toLowerCase()));
-    const disponibles = (_propCatalogoEtiquetas || []).filter(e => !seleccionadasSet.has((e.nombre || '').toLowerCase()));
-    selector.innerHTML = '<option value="">+ Seleccionar etiqueta existente...</option>' +
-      disponibles.map(e => `<option value="${escapeHtml(e.nombre)}">${escapeHtml(e.nombre)}</option>`).join('');
-  }
+  // ── Propiedades del elemento (módulo js/mapa/ftth-propiedades.js) ─────────
+  const _propiedadesMapa = window.FTTHPropiedadesMapa.crear({
+    apiUrl: (path) => apiUrl(path),
+    getFeatures: () => _currentFeatures,
+    cargarTodosElementos: () => cargarTodosElementos(),
+    CAT_LABELS,
+  });
 
   function apiUrl(path) {
     if (path.startsWith('http://') || path.startsWith('https://')) return path;
@@ -573,8 +542,6 @@ const FTTHMapa = (() => {
     return _otdrMapa.abrirModalOtdrCable(props, instProps);
   }
 
-  let _contextMenuHandled = false;
-
   // Cajas del mapa (NAP, manga): el trazado NO las ancla solo. Al terminar en una
   // caja su diagrama nace VACÍO y el cable se mete desde él con los botones
   // «Agregar cable de entrada / salida» de la barra inferior. Un POSTE sí se ancla:
@@ -584,38 +551,9 @@ const FTTHMapa = (() => {
     return esCategoriaCajaManga(cat);
   }
 
-  function finishCableTraceAtPoint(coords, targetNodeId = null, pasoFinal = null,
-                                   targetNodeCategoria = null) {
-    if (!_modoActivo || _modoActivo.categoria !== 'cables' || _pendingLine.length === 0) return;
-    if (coords && Array.isArray(coords)) {
-      _pendingLine.push(coords);
-      _recordarPaso(pasoFinal || { punto: coords });
-    }
-    const { tipoId, tipoNombre, color, nodoInicioId, nodoInicioCategoria } = _modoActivo;
-    // Extremos del cable: NO se anclan solos a una CAJA (ver CATS_CAJA_TRAZO), así
-    // el cable no «se mete solo» al diagrama de la caja donde termina/empieza.
-    const extA = _esCaja(nodoInicioCategoria) ? null : nodoInicioId;
-    const extB = _esCaja(targetNodeCategoria) ? null : targetNodeId;
-    const lineToSave = [..._pendingLine];
-    // La ruta física va EN ORDEN de clic: es lo que necesita el motor de fallas
-    const postesRuta = [..._postesIntermedios];
-    // La ruta paso por paso (postes + puntos libres): con esto el backend rehace
-    // la geometría del cable cuando un poste se mueve.
-    const rutaTrazo = _rutaTrazo.length >= 2 ? [..._rutaTrazo] : [];
-
-    _removeDuctPreview();
-    _pendingLine = [];
-    _postesIntermedios = [];
-    _rutaTrazo = [];
-    desactivarModoColocacion();
-
-    showReservaPrompt((reservaVal) => {
-      if (window.FTTHTipos) FTTHTipos.showToast('Finalizando y guardando cable de fibra...', 'info');
-      colocarDucto(tipoId, tipoNombre, lineToSave, color, 'cables', extB,
-                   extA, reservaVal, postesRuta, rutaTrazo,
-                   extA, extB,   // extremo_A_id, extremo_B_id (null si el nodo es caja)
-                   0, 0);        // reserva_A_m, reserva_B_m (defaults, se editan luego)
-    });
+  // Delega en js/mapa/ftth-colocacion.js
+  function finishCableTraceAtPoint(coords, targetNodeId = null, pasoFinal = null, targetNodeCategoria = null) {
+    return _colocacionMapa.finishCableTraceAtPoint(coords, targetNodeId, pasoFinal, targetNodeCategoria);
   }
 
   // Cursor y menú contextual sobre una o varias capas
@@ -638,7 +576,7 @@ const FTTHMapa = (() => {
             e.originalEvent.stopPropagation();
           } catch (_) {}
         }
-        _contextMenuHandled = true;
+        _estadoColocacion.contextMenuHandled = true;
         _ctxFeature = e.features && e.features[0];
 
         // Un objeto que TODAVÍA no se ha guardado no existe en el servidor (su id
@@ -651,7 +589,7 @@ const FTTHMapa = (() => {
         }
 
         // ── Modo trazado de cables activo ─────────────────────────────────
-        if (_modoActivo && _modoActivo.categoria === 'cables' && _pendingLine.length > 0) {
+        if (_estadoColocacion.modoActivo && _estadoColocacion.modoActivo.categoria === 'cables' && _estadoColocacion.pendingLine.length > 0) {
           const cat = (_ctxFeature && _ctxFeature.properties && _ctxFeature.properties.categoria)
             ? String(_ctxFeature.properties.categoria).toLowerCase()
             : '';
@@ -684,11 +622,11 @@ const FTTHMapa = (() => {
                   finishCableTraceAtPoint([ptLng, ptLat], posteId, { poste: posteId }, cat);
                 },
                 onPaso: () => {
-                  _pendingLine.push([ptLng, ptLat]);
+                  _estadoColocacion.pendingLine.push([ptLng, ptLat]);
                   _recordarPaso({ poste: posteId });
                   _recordarPoste(posteId);
                   _pulsarElemento(posteId);
-                  _updateDuctPreview();
+                  _trazadoMapa.updateDuctPreview();
                   if (window.FTTHTipos) FTTHTipos.showToast(`Punto de paso en ${posteNombre} marcado`, 'info');
                 },
               });
@@ -708,7 +646,7 @@ const FTTHMapa = (() => {
       });
 
       map.on('mouseenter', layerId, e => {
-        if (!_modoActivo) {
+        if (!_estadoColocacion.modoActivo) {
           map.getCanvas().style.cursor = 'pointer';
           const feat = e.features && e.features[0];
           if (feat && feat.properties) {
@@ -730,14 +668,14 @@ const FTTHMapa = (() => {
         }
       });
       map.on('mouseleave', layerId, () => {
-        if (!_modoActivo) map.getCanvas().style.cursor = '';
+        if (!_estadoColocacion.modoActivo) map.getCanvas().style.cursor = '';
         _ocultarTooltip();
       });
       // Clic izquierdo: muestra un pequeño popup (recuadro) con las propiedades del objeto.
       // EXCEPCIÓN: si hay modo colocación activo, el clic en el layer PROPAGA a handleMapClick
       map.on('click', layerId, e => {
-        if (_modoMover) return;
-        if (_modoActivo) {
+        if (_colocacionMapa.estaMoviendo()) return;
+        if (_estadoColocacion.modoActivo) {
           e._layerFeature = e.features && e.features[0];
           handleMapClick(e);
           return;
@@ -1371,522 +1309,54 @@ const FTTHMapa = (() => {
 
 
 
-  // ── Modo Colocación ───────────────────────────────────────────────────────
+  // ── Modo Colocación / clic en mapa (módulo js/mapa/ftth-colocacion.js) ────
   function activarModoColocacion(categoria, tipoId, tipoNombre, color = '#1d68bd') {
-    _modoActivo = { categoria, tipoId, tipoNombre, color };
-    _pendingLine = [];
-    _postesIntermedios = [];      // ruta nueva: se arranca sin postes
-    _rutaTrazo = [];
-
-    console.log('Modo colocación activado:', _modoActivo);
-
-    const map = getMap();
-    if (map) map.getCanvas().style.cursor = 'crosshair';
-
-    const modoTxt = _modoSimple ? '1 objeto' : 'varios objetos';
-    showPlacementHint(
-      categoria === 'ducto'
-        ? `Ducto (${modoTxt}): clic para marcar puntos, doble clic para terminar`
-        : `${tipoNombre} (${modoTxt}): haz clic en el mapa`,
-      categoria
-    );
-
-    if (window.FTTHTipos) {
-      FTTHTipos.showToast(`Modo activo: ${tipoNombre}. Haz clic en el mapa.`, 'success', categoria);
-    }
+    return _colocacionMapa.activarModoColocacion(categoria, tipoId, tipoNombre, color);
   }
-
 
   function desactivarModoColocacion() {
-    _modoActivo = null;
-    _pendingLine = [];
-    _postesIntermedios = [];
-    _rutaTrazo = [];
-    _detenerPulsosTrazado();
-    const map = getMap();
-    if (map) map.getCanvas().style.cursor = '';
-    hidePlacementHint();
-    document.querySelectorAll('.sub-obj-btn').forEach(b => b.classList.remove('active'));
-    // Se suelta también la celda marcada en el panel técnico
-    document.querySelectorAll('#techPanel .cell[data-cat]').forEach(c => c.classList.remove('active'));
+    return _colocacionMapa.desactivarModoColocacion();
   }
-
-  function showPlacementHint(msg, iconCat) {
-    _trazadoMapa.showPlacementHint(msg, iconCat);
-  }
-
-  function hidePlacementHint() {
-    _trazadoMapa.hidePlacementHint();
-  }
-
-  // ── Modo Mover Objeto ─────────────────────────────────────────────────────
-  let _modoMover = null; // { id, categoria, nombre }
 
   function iniciarModoMoverElemento(feature) {
-    if (!feature || !feature.properties) return;
-    const props = feature.properties;
-    const numero = props.numero || props.id;
-    _modoMover = {
-      id: props.id,
-      numero,
-      categoria: props.categoria,
-      nombre: props.tipo_nombre || props.categoria
-    };
-
-    const map = getMap();
-    if (map) map.getCanvas().style.cursor = 'crosshair';
-
-    showPlacementHint(`Moviendo ${props.tipo_nombre || props.categoria} #${numero}: Haz clic en la nueva ubicación del mapa`, props.categoria);
-
-    if (window.FTTHTipos) {
-      FTTHTipos.showToast(`Modo Mover activo para #${numero}. Haz clic en la nueva ubicación.`, 'info', props.categoria);
-    }
+    return _colocacionMapa.iniciarModoMoverElemento(feature);
   }
 
-  // ── Clic en el Mapa ───────────────────────────────────────────────────────
-  let _maplibreClickHandled = false;
-
-  async function handleMapClick(e) {
-    const { lng, lat } = e.lngLat;
-
-    // ANTI-DOBLE-DISPARO: un clic en varias capas debe procesarse UNA vez.
-    // Antes solo se filtraba el clic global; por eso cada layer creaba un poste.
-    if (_modoActivo && _maplibreClickHandled) {
-      return;
-    }
-
-    // Caso 1: Modo Mover Objeto Activo
-    if (_modoMover) {
-      const elemId = _modoMover.id;
-      const nombre = _modoMover.nombre;
-      const etiqueta = _modoMover.numero || elemId;
-      _modoMover = null;
-
-      const map = getMap();
-      if (map) map.getCanvas().style.cursor = '';
-      hidePlacementHint();
-
-      try {
-        console.log(`Moviendo elemento #${elemId} a:`, { lat, lon: lng });
-        if (window.FTTHTipos) FTTHTipos.showToast(`Guardando nueva ubicación...`, 'info');
-
-        const res = await fetch(apiUrl(`/api/elementos/${elemId}`), {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ lat: Number(lat), lon: Number(lng) })
-        });
-
-        if (!res.ok) throw new Error(`Error ${res.status}`);
-        // El backend rehace los cables que pasan por este poste (si es un poste):
-        // vuelve con la lista de cables recalculados.
-        const data = await res.json().catch(() => ({}));
-        const seguidos = (data && data.cables_recalculados) || [];
-        console.log('[geometria] al mover el objeto #' + etiqueta + ' el servidor recalculó:',
-          seguidos);
-
-        // 1) El poste movido, con su coordenada nueva
-        let featuresNuevas = _currentFeatures.map(f => {
-          if (f.properties && f.properties.id === elemId) {
-            return {
-              ...f,
-              geometry: { type: 'Point', coordinates: [Number(lng), Number(lat)] }
-            };
-          }
-          return f;
-        });
-
-        // 2) Los cables que el servidor recalculó se parchean YA con la geometría
-        //    que viene en ESTA respuesta (campo `coords`): la línea se repinta sin
-        //    depender de otra petición ni del estado del estilo del mapa.
-        const nuevasCoords = new Map();
-        seguidos.forEach(c => {
-          const id = Number(c && c.cable_id);
-          if (id && Array.isArray(c.coords) && c.coords.length >= 2) nuevasCoords.set(id, c.coords);
-        });
-        if (nuevasCoords.size) {
-          featuresNuevas = featuresNuevas.map(f => {
-            const coords = f.properties && nuevasCoords.get(Number(f.properties.id));
-            if (!coords) return f;
-            return { ...f, geometry: { type: 'LineString', coordinates: coords } };
-          });
-          console.log('[geometria] líneas repintadas en el mapa desde la respuesta:',
-            [...nuevasCoords.keys()]);
-        }
-        _currentFeatures = featuresNuevas;
-        const src = getMap()?.getSource('ftth-elementos');
-        if (src) src.setData({ type: 'FeatureCollection', features: _currentFeatures });
-
-        // 3) Y además se refresca todo desde el servidor (por si hubo más cambios:
-        //    numeración, postes_intermedios, etc.). Es un respaldo: si falla, la
-        //    línea ya quedó bien pintada en el paso 2.
-        if (seguidos.length) {
-          try {
-            await cargarTodosElementos();
-          } catch (e) {
-            console.warn('[geometria] el refresco completo falló (la línea ya está pintada):', e);
-          }
-        }
-
-        if (window.FTTHCarpetas && FTTHCarpetas.loadCarpetas) {
-          FTTHCarpetas.loadCarpetas();
-        }
-
-        if (window.FTTHTipos) {
-          FTTHTipos.showToast(
-            `✓ Objeto ${nombre} #${etiqueta} movido` +
-            (seguidos.length ? ` · ${seguidos.length} cable(s) siguieron al poste` : ''),
-            'success');
-        }
-      } catch (err) {
-        console.error('Error al mover elemento:', err);
-        if (window.FTTHTipos) FTTHTipos.showToast('Error al mover: ' + err.message, 'error');
-      }
-      return;
-    }
-
-    // Caso 2: Modo Colocación Activo
-    if (!_modoActivo) {
-      // No hay nada pendiente: ni colocación ni "mover". Es un clic suelto en el mapa
-      // (p. ej. el segundo clic de un doble clic, que MapLibre entrega como dos
-      // 'click'). NO se resetea ningún modo aquí: el arrastre/movimiento ya terminó.
-      console.log('Clic en el mapa sin modo activo: no hay nada que colocar ni mover');
-      return;
-    }
-    
-    // Marcar que MapLibre procesó este click
-    _maplibreClickHandled = true;
-    setTimeout(() => { _maplibreClickHandled = false; }, 100);
-
-    const { categoria, tipoId, tipoNombre, color } = _modoActivo;
-    console.log('Clic en mapa capturado (MapLibre):', { categoria, tipoId, tipoNombre, lng, lat });
-
-    if (categoria === 'ducto' || categoria === 'cables') {
-      let ptLng = lng;
-      let ptLat = lat;
-      let elemClicked = null;
-      let pasoVertice = null;   // {poste:id} si el vértice es un poste, si no null
-
-      if (categoria === 'cables') {
-        const map = getMap();
-        if (map) {
-          let feat = e._layerFeature || null;
-          if (!feat) {
-            const bbox = [
-              [e.point.x - 16, e.point.y - 16],
-              [e.point.x + 16, e.point.y + 16]
-            ];
-            // El círculo o poste cuadrado está EXACTAMENTE en el punto del poste;
-            // el ícono se dibuja por encima, así que se consultan las tres capas.
-            const nearby = map.queryRenderedFeatures(bbox, {
-              layers: [
-                'ftth-puntos-layer',
-                'ftth-cajas-mangas-layer',
-                'ftth-postes-layer',
-                'ftth-labels-layer',
-                'ftth-cajas-mangas-labels-layer',
-              ]
-            });
-            // Si hay varias, se prefiere un poste o armario (es lo que ata el trazado)
-            feat = nearby.find((f) => esCategoriaPoste((f.properties || {}).categoria)
-                || String((f.properties || {}).categoria).toLowerCase() === 'armario')
-                || nearby[0] || null;
-          }
-
-          if (feat && feat.properties) {
-            const catClic = normalizarCategoriaMapa(feat.properties.categoria);
-            const esPosteClic = esCategoriaPoste(catClic);
-            if (esPosteClic || esCategoriaCajaManga(catClic) || ['odf', 'olt', 'armario'].includes(catClic)) {
-              if (feat.geometry && feat.geometry.type === 'Point') {
-                ptLng = feat.geometry.coordinates[0];
-                ptLat = feat.geometry.coordinates[1];
-              }
-              if (_pendingLine.length === 0) {
-                // Primer clic: este objeto es el ORIGEN del cable
-                _modoActivo.nodoInicioId = feat.properties.id;
-                // Su categoría decide si el cable se ancla solo (poste/ODF/armario) o queda
-                // pendiente (caja): ver CATS_CAJA_TRAZO.
-                _modoActivo.nodoInicioCategoria = catClic;
-              } else if (esPosteClic || catClic === 'armario') {
-                // El trazado YA venía andando: este objeto es un punto de paso
-                _recordarPoste(feat.properties.id);
-              }
-              // Confirmación visual: el objeto «recibe» el trazado
-              _pulsarElemento(feat.properties.id);
-              // El vértice es el elemento (poste o armario)
-              if (esPosteClic || catClic === 'armario') pasoVertice = { poste: feat.properties.id };
-            }
-          }
-        }
-      }
-
-      _pendingLine.push([ptLng, ptLat]);
-      _recordarPaso(pasoVertice || { punto: [ptLng, ptLat] });
-      
-      if (_pendingLine.length === 1) {
-        if (categoria === 'ducto') {
-          showPlacementHint('Ducto: Clic para añadir puntos, doble clic para finalizar', 'ducto');
-        } else {
-          showPlacementHint('Cable: Clic en postes para trazar. Clic derecho en un poste → anclar/paso. Clic derecho en caja/manga → finalizar', 'cables');
-        }
-      }
-      _updateDuctPreview();
-      return;
-    }
-
-    // Colocar elemento puntual (se pinta al instante y se confirma con el servidor)
-    colocarElemento(categoria, tipoId, tipoNombre, { lat, lon: lng }, color);
+  function handleMapClick(e) {
+    return _colocacionMapa.handleMapClick(e);
   }
 
   function handleMapDblClick(e) {
-    if (!_modoActivo) return;
-    e.preventDefault();
-    if (_pendingLine.length < 2) {
-      if (window.FTTHTipos) FTTHTipos.showToast('Se necesitan al menos 2 puntos para trazar', 'error');
-      return;
-    }
-    const { categoria, tipoId, tipoNombre, color } = _modoActivo;
-
-    if (categoria === 'cables') {
-      finishCableTraceAtPoint([e.lngLat.lng, e.lngLat.lat]);
-    } else {
-      _removeDuctPreview();
-      colocarDucto(tipoId, tipoNombre, [..._pendingLine], color);
-      _pendingLine = [];
-      desactivarModoColocacion();
-    }
+    return _colocacionMapa.handleMapDblClick(e);
   }
 
-  let _hoveredNodeId = null;
-
   function handleMapMouseMove(e) {
-    const map = getMap();
-    if (!map) return;
-
-    // A) Live line preview following cursor while tracing
-    if (_modoActivo && (_modoActivo.categoria === 'ducto' || _modoActivo.categoria === 'cables') && _pendingLine.length > 0) {
-      _updateDuctPreview([e.lngLat.lng, e.lngLat.lat]);
-    }
-
-    // B) Visual effect: scale up node icon 40% when cursor is over a box/manga/poste during cable tracing
-    if (_modoActivo && _modoActivo.categoria === 'cables' && _pendingLine.length > 0) {
-      const bbox = [
-        [e.point.x - 14, e.point.y - 14],
-        [e.point.x + 14, e.point.y + 14]
-      ];
-      const nearby = map.queryRenderedFeatures(bbox, {
-        layers: [
-          'ftth-labels-layer',
-          'ftth-cajas-mangas-labels-layer',
-          'ftth-cajas-mangas-layer',
-          'ftth-postes-layer',
-          'ftth-puntos-layer',
-        ]
-      });
-      const feat = nearby.length ? nearby[0] : null;
-
-      if (feat && feat.properties) {
-        const cat = normalizarCategoriaMapa(feat.properties.categoria);
-        if (esCategoriaCajaManga(cat) || esCategoriaPoste(cat) || ['odf', 'olt', 'armario'].includes(cat)) {
-          const fid = feat.id || feat.properties.id;
-          if (_hoveredNodeId !== fid) {
-            if (_hoveredNodeId !== null) {
-              try { map.setFeatureState({ source: 'ftth-elementos', id: _hoveredNodeId }, { hover: false }); } catch(err){}
-            }
-            _hoveredNodeId = fid;
-            try { map.setFeatureState({ source: 'ftth-elementos', id: _hoveredNodeId }, { hover: true }); } catch(err){}
-          }
-          return;
-        }
-      }
-    }
-
-    if (_hoveredNodeId !== null) {
-      try { map.setFeatureState({ source: 'ftth-elementos', id: _hoveredNodeId }, { hover: false }); } catch(err){}
-      _hoveredNodeId = null;
-    }
+    return _colocacionMapa.handleMapMouseMove(e);
   }
 
   function handleMapContextMenu(e) {
-    if (!_modoActivo || _modoActivo.categoria !== 'cables' || _pendingLine.length === 0) return;
-    if (_contextMenuHandled) {
-      _contextMenuHandled = false;
-      return;
-    }
-    finishCableTraceAtPoint([e.lngLat.lng, e.lngLat.lat]);
+    return _colocacionMapa.handleMapContextMenu(e);
   }
 
-  function _updateDuctPreview(mouseCoords) {
-    _trazadoMapa.updateDuctPreview(mouseCoords);
+  function colocarElemento(...args) {
+    return _colocacionMapa.colocarElemento(...args);
   }
 
-  function _removeDuctPreview() {
-    _trazadoMapa.removeDuctPreview();
+  function colocarDucto(...args) {
+    return _colocacionMapa.colocarDucto(...args);
   }
 
-  // ── Guardado en Base de Datos de Elementos ────────────────────────────────
-  async function colocarElemento(categoria, tipoId, tipoNombre, { lat, lon }, color, posteRefId = null, extraInstProps = {}) {
-    if (!window.currentProjectId) {
-      alert("⚠️ Selecciona un proyecto primero.");
-      return;
-    }
-
-    // Sin plantilla (tipo) no se puede insertar: el backend exige tipo_id válido.
-    if (!tipoId) {
-      if (window.FTTHTipos) FTTHTipos.showToast('Elige una plantilla de tipo antes de colocar el objeto', 'error');
-      desactivarModoColocacion();
-      return;
-    }
-
-    const instProps = { ...extraInstProps };
-
-    const body = {
-      proyecto_id: Number(window.currentProjectId),
-      tipo_id: tipoId,
-      categoria: categoria,
-      lat: Number(lat),
-      lon: Number(lon),
-      poste_ref_id: posteRefId ? Number(posteRefId) : null,
-      propiedades_instancia: instProps,
-    };
-
-    // 1) PINTADO INMEDIATO (optimista): el objeto se ve en el mismo clic,
-    //    sin esperar la ida y vuelta al servidor ni re-renderizar la capa.
-    const provisional = _featureProvisional(categoria, tipoId, tipoNombre, color,
-      { type: 'Point', coordinates: [Number(lon), Number(lat)] });
-    provisional.properties.poste_ref_id = posteRefId ? Number(posteRefId) : null;
-    provisional.properties.propiedades_instancia = instProps;
-    const tempId = provisional.properties.id;
-    _addFeatureToMap(provisional);
-
-    // 2) QUEDA PENDIENTE: se pinta como provisional y el POST real lo hace el
-    //    boton GUARDAR, con TODOS los objetos de esta sesion.
-    _encolarPendiente(tempId, body, tipoNombre, null, null, color);
-    const ancladoMsg = posteRefId ? ` (anclado al poste #${posteRefId})` : '';
-    if (window.FTTHTipos) {
-      FTTHTipos.showToast(`✓ ${tipoNombre} colocado${ancladoMsg} · pendiente de guardar`, 'success');
-    }
-
-    // Modo "UNO": se suelta el tipo (el panel es fijo, no se cierra)
-    if (_modoSimple) desactivarModoColocacion();
+  function agregarObjetoAlPoste(...args) {
+    return _colocacionMapa.agregarObjetoAlPoste(...args);
   }
 
-  async function colocarDucto(tipoId, tipoNombre, coords, color, cat_override = 'ducto',
-                              nodoFinId = null, nodoInicioId = null, reserva_m = null,
-                              postesIntermedios = [], rutaTrazo = [],
-                              extremo_A_id = null, extremo_B_id = null,
-                              reserva_A_m = 0, reserva_B_m = 0) {
-    if (!window.currentProjectId) return;
-    if (!tipoId) {
-      if (window.FTTHTipos) FTTHTipos.showToast(`Elige una plantilla de tipo antes de dibujar el ${cat_override}`, 'error');
-      return;
-    }
-    const propsInst = {};
-    if (reserva_m !== null && reserva_m !== undefined && reserva_m !== '') {
-      propsInst.reserva_m = reserva_m;
-    }
-    // Cable OZmap: extremos lógicos y reservas por extremo
-    if (cat_override === 'cables') {
-      if (extremo_A_id != null) propsInst.extremo_A_id = Number(extremo_A_id);
-      if (extremo_B_id != null) propsInst.extremo_B_id = Number(extremo_B_id);
-      if (reserva_A_m !== null && reserva_A_m !== undefined && reserva_A_m !== '') propsInst.reserva_A_m = Number(reserva_A_m);
-      if (reserva_B_m !== null && reserva_B_m !== undefined && reserva_B_m !== '') propsInst.reserva_B_m = Number(reserva_B_m);
-    }
-    // Ruta física del cable, poste por poste y EN ORDEN de trazado (no se reordena
-    // ni por id ni por posición): la usa el motor de fallas para saber por dónde va.
-    if (Array.isArray(postesIntermedios) && postesIntermedios.length) {
-      propsInst.postes_intermedios = postesIntermedios.map((n) => Number(n))
-        .filter((n) => Number.isFinite(n));
-    }
-    // Ruta paso por paso (postes en vivo + puntos libres). Solo se guarda cuando el
-    // trazado pasó por postes de verdad: así un trazado libre conserva sus
-    // coordenadas tal cual y la geometría solo se recalcula donde hay poste.
-    if (Array.isArray(postesIntermedios) && postesIntermedios.length
-        && Array.isArray(rutaTrazo) && rutaTrazo.length >= 2) {
-      propsInst.trazado_ruta = rutaTrazo;
-    }
-    
-    // Log de navegador: deja ver, en vivo, qué se capturó en el trazado.
-    console.log('[linea] guardando', cat_override, '→',
-      'postes_intermedios=', propsInst.postes_intermedios || [],
-      '| trazado_ruta=', propsInst.trazado_ruta || [],
-      '| vertices=', (coords || []).length);
-
-    const body = {
-      proyecto_id: Number(window.currentProjectId),
-      tipo_id: tipoId,
-      categoria: cat_override,
-      coords_json: coords,
-      propiedades_instancia: propsInst,
-    };
-
-    // Pintado inmediato del trazo (sin esperar al servidor)
-    const provisional = _featureProvisional(cat_override, tipoId, tipoNombre, color,
-      { type: 'LineString', coordinates: coords });
-    const tempId = provisional.properties.id;
-    _addFeatureToMap(provisional);
-
-    // Metadatos serializables: el borrador se puede reconstruir tras recargar.
-    const meta = cat_override === 'cables'
-      ? { cat: cat_override, nodoInicioId, nodoFinId }
-      : null;
-
-    _encolarPendiente(tempId, body,
-      `${cat_override === 'cables' ? 'Cable' : 'Ducto'} "${tipoNombre}"`,
-      cat_override === 'cables' ? _crearAlGuardarCable(meta) : null,
-      meta,
-      color);
-    if (window.FTTHTipos) {
-      FTTHTipos.showToast(`✓ ${cat_override === 'cables' ? 'Cable' : 'Ducto'} "${tipoNombre}" colocado · pendiente de guardar`, 'success');
-    }
-
-    // Modo "UNO": se suelta el tipo (el panel es fijo, no se cierra)
-    if (_modoSimple) desactivarModoColocacion();
+  function setModoSimple(soloUno) {
+    return _colocacionMapa.setModoSimple(soloUno);
   }
 
   // ── Menú Contextual (Clic Derecho) ────────────────────────────────────────
   // La vista vive en MapContextMenuIsland (React + PopupShell). Aquí solo se
   // conserva el estado necesario para que el mapa ejecute las acciones.
-
-  async function agregarObjetoAlPoste(categoriaTarget, posteId, geometry, reservaM) {
-    let lat = null, lon = null;
-    if (geometry && geometry.coordinates) {
-      lon = Number(geometry.coordinates[0]);
-      lat = Number(geometry.coordinates[1]);
-    }
-    if (!lat || !lon) {
-      if (window.FTTHTipos) FTTHTipos.showToast('No se pudieron obtener las coordenadas del poste', 'error');
-      return;
-    }
-
-    let tipos = [];
-    if (window.FTTHTipos && window.FTTHTipos.getTipos) {
-      tipos = await window.FTTHTipos.getTipos(categoriaTarget);
-    }
-
-    if (!tipos || !tipos.length) {
-      if (window.FTTHTipos) {
-        FTTHTipos.showToast(`Crea una plantilla de tipo para "${categoriaTarget}" primero.`, 'warning');
-        FTTHTipos.openModal(categoriaTarget);
-      }
-      return;
-    }
-
-    const t = tipos[0];
-    const color = t.color_mapa || (categoriaTarget === 'cajanap' ? '#0071e3' : (categoriaTarget === 'manga' ? '#9333ea' : '#f59e0b'));
-
-    let extraProps = {};
-    if (categoriaTarget === 'reserva') {
-      let m = reservaM;
-      if (m == null || !Number.isFinite(Number(m))) {
-        const resMStr = prompt('Cantidad de metros de reserva en este poste (m):', '10');
-        if (resMStr === null) return;
-        m = parseFloat(resMStr) || 10;
-      }
-      extraProps.reserva_m = Number(m);
-    }
-
-    await colocarElemento(categoriaTarget, t.id, t.nombre || t.nombre_id || categoriaTarget, { lat, lon }, color, posteId, extraProps);
-  }
 
   function showContextMenu(clientPt, lngLat) {
     return _seleccionMapa.showContextMenu(clientPt, lngLat);
@@ -1913,536 +1383,46 @@ const FTTHMapa = (() => {
     }
   }
 
-  let _activePropElemId = null;
-  let _propTabId = 'info';
-  let _propTabAnimating = false;
-  let _propUiBound = false;
-
+  // ── Propiedades (módulo js/mapa/ftth-propiedades.js) ──────────────────────
   function parseInstProps(raw) {
-    let instProps = raw;
-    if (typeof instProps === 'string') {
-      try {
-        instProps = JSON.parse(instProps);
-      } catch {
-        instProps = {};
-      }
-    }
-    if (!instProps || Array.isArray(instProps) || typeof instProps !== 'object') {
-      return {};
-    }
-    return instProps;
+    return _propiedadesMapa.parseInstProps(raw);
   }
 
-  function fillSelect(select, options, current) {
-    if (!select) return;
-    const seen = new Set();
-    const list = [];
-    options.forEach((opt) => {
-      const value = String(opt || '').trim();
-      if (!value || seen.has(value)) return;
-      seen.add(value);
-      list.push(value);
-    });
-    if (current && !seen.has(String(current))) list.unshift(String(current));
-    select.innerHTML = list.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
-    if (current) select.value = String(current);
+  function _getColorEtiquetaModal(nombre) {
+    return _propiedadesMapa.getColorEtiquetaModal(nombre);
   }
 
+  function loadPropHistory(elemId) {
+    return _propiedadesMapa.loadPropHistory(elemId);
+  }
+
+  function loadPropPhotos(elemId) {
+    return _propiedadesMapa.loadPropPhotos(elemId);
+  }
+
+  function showPropertiesModal(props, geometry) {
+    return _propiedadesMapa.showPropertiesModal(props, geometry);
+  }
+
+  function showPropertiesModalById(id, ev) {
+    return _propiedadesMapa.showPropertiesModalById(id, ev);
+  }
+
+  function switchPropTab(tabId, instant) {
+    return _propiedadesMapa.switchPropTab(tabId, instant);
+  }
+
+  async function guardarPropiedadesElemento() {
+    return _propiedadesMapa.guardarPropiedadesElemento();
+  }
+
+  // Usado por el popup de clientes (mismo escape que el resto del mapa).
   function escapeHtml(str) {
     return String(str)
       .replace(/&/g, '&amp;')
       .replace(/"/g, '&quot;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;');
-  }
-
-  function placePropIndicator() {
-    const indicator = document.getElementById('prop-indicator');
-    const active = document.querySelector('#element-properties-modal .prop-tab-button.active');
-    if (!indicator || !active) return;
-    indicator.style.width = `${active.offsetWidth}px`;
-    indicator.style.transform = `translateX(${active.offsetLeft}px)`;
-  }
-
-  function fitPropPagesHeight() {
-    const wrap = document.getElementById('prop-pages');
-    if (wrap) wrap.style.height = '';
-  }
-
-  function bindPropModalChrome() {
-    if (_propUiBound) return;
-    _propUiBound = true;
-
-    document.getElementById('prop-btn-copy')?.addEventListener('click', () => {
-      const lat = document.getElementById('prop-field-lat')?.value;
-      const lon = document.getElementById('prop-field-lon')?.value;
-      if (!lat || !lon) return;
-      const text = `${Number(lat).toFixed(6)}, ${Number(lon).toFixed(6)}`;
-      const btn = document.getElementById('prop-btn-copy');
-      const label = document.getElementById('prop-copy-label');
-      const done = () => {
-        if (label) label.textContent = 'Copiado';
-        btn?.classList.add('copied');
-        setTimeout(() => {
-          if (label) label.textContent = 'Copiar';
-          btn?.classList.remove('copied');
-        }, 1600);
-      };
-      if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(text).then(done).catch(() => {
-          window.prompt('Copia las coordenadas:', text);
-        });
-      } else {
-        window.prompt('Copia las coordenadas:', text);
-      }
-    });
-
-    document.getElementById('prop-btn-maps')?.addEventListener('click', () => {
-      const lat = document.getElementById('prop-field-lat')?.value;
-      const lon = document.getElementById('prop-field-lon')?.value;
-      if (!lat || !lon) return;
-      window.open(`https://www.google.com/maps?q=${lat},${lon}`, '_blank');
-    });
-
-    document.getElementById('prop-btn-view-gallery')?.addEventListener('click', () => {
-      switchPropTab('photos');
-    });
-
-    window.addEventListener('resize', () => {
-      const modal = document.getElementById('element-properties-modal');
-      if (!modal || modal.classList.contains('hidden')) return;
-      placePropIndicator();
-      fitPropPagesHeight();
-    });
-
-    const tagsContainer = document.getElementById('prop-tags-selected');
-    tagsContainer?.addEventListener('click', (e) => {
-      const removeBtn = e.target.closest('[data-remove-tag]');
-      if (removeBtn) {
-        const tagToRemove = removeBtn.getAttribute('data-remove-tag');
-        _propEtiquetasSeleccionadas = _propEtiquetasSeleccionadas.filter(t => t !== tagToRemove);
-        _renderPropEtiquetasUI();
-      }
-    });
-
-    const selectorEtiquetas = document.getElementById('prop-field-etiquetas');
-    selectorEtiquetas?.addEventListener('change', (e) => {
-      const val = e.target.value;
-      if (val && !_propEtiquetasSeleccionadas.includes(val)) {
-        _propEtiquetasSeleccionadas.push(val);
-        _renderPropEtiquetasUI();
-      }
-    });
-
-    const btnNueva = document.getElementById('prop-btn-nueva-etiqueta');
-    const boxCreate = document.getElementById('prop-tag-create-box');
-    const inputName = document.getElementById('prop-new-tag-name');
-    const inputColor = document.getElementById('prop-new-tag-color');
-    const btnCancelTag = document.getElementById('prop-btn-tag-cancel');
-    const btnSaveTag = document.getElementById('prop-btn-tag-save');
-
-    btnNueva?.addEventListener('click', () => {
-      if (boxCreate) {
-        const isHidden = boxCreate.style.display === 'none' || !boxCreate.style.display;
-        boxCreate.style.display = isHidden ? 'flex' : 'none';
-        if (isHidden && inputName) inputName.focus();
-      }
-    });
-
-    btnCancelTag?.addEventListener('click', () => {
-      if (boxCreate) boxCreate.style.display = 'none';
-      if (inputName) inputName.value = '';
-    });
-
-    btnSaveTag?.addEventListener('click', async () => {
-      const nom = (inputName?.value || '').trim();
-      if (!nom) return;
-      const col = inputColor?.value || '#0284c7';
-      try {
-        const pid = window.currentProjectId || 1;
-        const res = await fetch(apiUrl('/api/etiquetas'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            nombre: nom,
-            color: col,
-            grupo: _propCurrentGrupo,
-            proyecto_id: pid
-          })
-        });
-        if (res.ok) {
-          const creada = await res.json();
-          _propCatalogoEtiquetas.push(creada);
-          if (!_propEtiquetasSeleccionadas.includes(creada.nombre)) {
-            _propEtiquetasSeleccionadas.push(creada.nombre);
-          }
-          if (boxCreate) boxCreate.style.display = 'none';
-          if (inputName) inputName.value = '';
-          _renderPropEtiquetasUI();
-          if (window.FTTHTipos && window.FTTHTipos.showToast) {
-            window.FTTHTipos.showToast(`✓ Etiqueta "${nom}" creada para grupo "${_propCurrentGrupo}"`, 'success');
-          }
-        } else {
-          const err = await res.json().catch(() => ({}));
-          alert(err.detail || 'Error al crear la etiqueta');
-        }
-      } catch (e) {
-        alert('Error de conexión al crear etiqueta');
-      }
-    });
-  }
-
-  /** Aviso visible al usuario por el canal habitual del mapa (toast) */
-  function _avisarAlUsuario(mensaje) {
-    if (window.FTTHTipos && window.FTTHTipos.showToast) {
-      FTTHTipos.showToast(mensaje, 'warning');
-      return;
-    }
-    console.warn('[mapa] ' + mensaje);
-  }
-
-  async function showPropertiesModalById(id, ev) {
-    if (ev) { try { ev.preventDefault(); ev.stopPropagation(); } catch (_) {} }
-    if (!id) return;
-    if (_activePopup) _activePopup.remove();
-    try {
-      const res = await fetch(apiUrl(`/api/elementos/${id}`));
-      if (!res.ok) {
-        // Antes esto no avisaba de nada: el botón «Propiedades» del diagrama
-        // parecía no responder (el endpoint GET /api/elementos/{id} no existía).
-        _avisarAlUsuario(`No se pudieron abrir las propiedades del elemento #${id} (la API respondió ${res.status}).`);
-        return;
-      }
-      const fetched = await res.json();
-      showPropertiesModal(fetched.properties || fetched, fetched.geometry);
-    } catch (e) {
-      console.warn("Error loading element properties:", e);
-      _avisarAlUsuario(`No se pudieron abrir las propiedades del elemento #${id}: ${e.message}`);
-    }
-  }
-
-  function showPropertiesModal(props, geometry) {
-    if (props && String(props.categoria || '').toLowerCase() === 'cables' && window.FTTHFibraInspector && window.FTTHFibraInspector.abrir) {
-      window.FTTHFibraInspector.abrir(props.id, { properties: props, geometry });
-      return;
-    }
-    const catLower = String(props && props.categoria || '').toLowerCase();
-    if (['armario', 'pop'].includes(catLower) && window.FTTHArmarioPropsModal && window.FTTHArmarioPropsModal.abrir) {
-      window.FTTHArmarioPropsModal.abrir(props.id, { properties: props, geometry });
-      return;
-    }
-    if (window.ShadcnIslands && typeof window.ShadcnIslands.openElementProperties === 'function') {
-      window.ShadcnIslands.openElementProperties(props, geometry);
-      return;
-    }
-    const modal = document.getElementById('element-properties-modal');
-    const extra = document.getElementById('element-properties-fields');
-    const title = document.getElementById('prop-modal-title');
-    const badge = document.getElementById('prop-header-badge');
-    if (!modal) return;
-
-    bindPropModalChrome();
-    _activePropElemId = props.id;
-
-    const instProps = parseInstProps(props.propiedades_instancia);
-    const cat = props.categoria || 'elemento';
-    const tipoNombre = props.tipo_nombre || CAT_LABELS[cat] || cat;
-    const displayName = instProps.name || instProps.nombre || `${tipoNombre} #${props.numero || props.id}`;
-
-    if (title) title.textContent = displayName;
-    if (badge) badge.textContent = instProps.estado || 'Activo';
-
-    const nameInput = document.getElementById('prop-field-name');
-    if (nameInput) nameInput.value = displayName;
-
-    _propCurrentGrupo = CATEGORIA_A_GRUPO[catLower] || 'general';
-
-    let currentTags = [];
-    if (Array.isArray(instProps.etiquetas)) {
-      currentTags = [...instProps.etiquetas];
-    } else if (typeof instProps.etiquetas === 'string' && instProps.etiquetas.trim()) {
-      currentTags = instProps.etiquetas.split(',').map(s => s.trim()).filter(Boolean);
-    } else if (typeof instProps.etiqueta === 'string' && instProps.etiqueta.trim()) {
-      currentTags = instProps.etiqueta.split(',').map(s => s.trim()).filter(Boolean);
-    } else if (typeof props.etiquetas === 'string' && props.etiquetas.trim()) {
-      currentTags = props.etiquetas.split(',').map(s => s.trim()).filter(Boolean);
-    }
-    _propEtiquetasSeleccionadas = currentTags;
-
-    const boxCreate = document.getElementById('prop-tag-create-box');
-    if (boxCreate) boxCreate.style.display = 'none';
-    const inputName = document.getElementById('prop-new-tag-name');
-    if (inputName) inputName.value = '';
-
-    _cargarCatalogoEtiquetasModal(_propCurrentGrupo).then(() => {
-      _renderPropEtiquetasUI();
-    });
-
-    const colorSelect = document.getElementById('prop-field-color');
-    const colorValue = String(instProps.color || props.color || '#3B82F6');
-    const colorOpts = [
-      { v: '#3B82F6', l: 'Azul (#3B82F6)' },
-      { v: '#9CA3AF', l: 'Gris (#9CA3AF)' },
-      { v: '#111111', l: 'Negro (#111111)' },
-      { v: '#8B4513', l: 'Café (#8B4513)' }
-    ];
-    if (colorSelect) {
-      const known = colorOpts.some((o) => o.v.toLowerCase() === colorValue.toLowerCase());
-      if (!known) colorOpts.unshift({ v: colorValue, l: colorValue });
-      colorSelect.innerHTML = colorOpts.map((o) => `<option value="${escapeHtml(o.v)}">${escapeHtml(o.l)}</option>`).join('');
-      colorSelect.value = colorValue;
-    }
-
-    const licencia = document.getElementById('prop-field-licencia');
-    if (licencia) licencia.value = instProps.licencia || 'Desconocido';
-
-    const notes = document.getElementById('prop-field-notes');
-    if (notes) notes.value = instProps.notes || instProps.observaciones || props.observaciones || '';
-
-    let lat = null;
-    let lon = null;
-    if (geometry && geometry.coordinates && geometry.type === 'Point') {
-      lon = Number(geometry.coordinates[0]);
-      lat = Number(geometry.coordinates[1]);
-    } else if (props.lat != null && props.lon != null) {
-      lat = Number(props.lat);
-      lon = Number(props.lon);
-    }
-
-    const latInput = document.getElementById('prop-field-lat');
-    const lonInput = document.getElementById('prop-field-lon');
-    const coordText = document.getElementById('prop-coord-text');
-    if (latInput) latInput.value = Number.isFinite(lat) ? lat.toFixed(6) : '';
-    if (lonInput) lonInput.value = Number.isFinite(lon) ? lon.toFixed(6) : '';
-    if (coordText) {
-      coordText.textContent = Number.isFinite(lat) && Number.isFinite(lon)
-        ? `${lat.toFixed(6)}, ${lon.toFixed(6)}`
-        : 'Sin coordenadas';
-    }
-
-    const extraKeys = ['material', 'tipo_poste', 'altura', 'altura_m', 'height'];
-    const extraRows = extraKeys
-      .filter((key) => instProps[key] != null && instProps[key] !== '')
-      .map((key) => {
-        const labels = { material: 'Material', tipo_poste: 'Tipo de poste', altura: 'Altura', altura_m: 'Altura (m)', height: 'Altura' };
-        return `
-          <div class="prop-field">
-            <label>${labels[key] || key}</label>
-            <input data-prop-key="${key}" value="${escapeHtml(instProps[key])}">
-          </div>
-        `;
-      })
-      .join('');
-    if (extra) extra.innerHTML = extraRows;
-
-    const meta = document.getElementById('prop-meta-line');
-    if (meta) {
-      meta.innerHTML = `Registro — ID interno <b>#${props.id}</b> · ${escapeHtml(CAT_LABELS[cat] || cat)} · plantilla <b>${escapeHtml(tipoNombre)}</b>`;
-    }
-
-    const thumb = document.getElementById('prop-pole-thumbnail');
-    const thumbWrap = document.getElementById('prop-thumb-wrap');
-    const photoSrc = props.foto_url || props.foto || instProps.image || '';
-    if (thumb) {
-      thumb.src = photoSrc;
-      thumbWrap?.classList.toggle('has-photo', Boolean(photoSrc));
-    }
-    const poleTitle = document.getElementById('prop-pole-info-title');
-    const poleDesc = document.getElementById('prop-pole-info-desc');
-    if (poleTitle) poleTitle.textContent = `Vista de Terreno (${tipoNombre})`;
-    if (poleDesc) poleDesc.textContent = instProps.notes || 'Captura adjunta durante levantamiento de red física.';
-
-    loadPropHistory(props.id);
-    loadPropPhotos(props.id);
-
-    // Capa lógica (F2): pestaña "Hilos". Se oculta sola si el objeto no es un cable.
-    if (window.FTTHHilos && window.FTTHHilos.cargar) window.FTTHHilos.cargar(props);
-
-    modal.onclick = (e) => {
-      if (e.target === modal) modal.classList.add('hidden');
-    };
-
-    modal.classList.remove('hidden');
-    switchPropTab('info', true);
-    requestAnimationFrame(() => {
-      placePropIndicator();
-      fitPropPagesHeight();
-    });
-  }
-
-  function switchPropTab(tabId, instant) {
-    const tabs = Array.from(document.querySelectorAll('#element-properties-modal .prop-tab-button'));
-    const pages = Array.from(document.querySelectorAll('#element-properties-modal .prop-page'));
-    const wrap = document.getElementById('prop-pages');
-    const nextIndex = tabs.findIndex((t) => t.dataset.propTab === tabId);
-    if (nextIndex < 0 || !wrap) return;
-
-    const currentIndex = tabs.findIndex((t) => t.dataset.propTab === _propTabId);
-    if (!instant && (tabId === _propTabId || _propTabAnimating)) return;
-
-    tabs.forEach((t) => t.classList.toggle('active', t.dataset.propTab === tabId));
-    placePropIndicator();
-
-    if (instant || currentIndex < 0) {
-      pages.forEach((page, i) => {
-        page.classList.toggle('current', i === nextIndex);
-        page.style.display = i === nextIndex ? 'block' : 'none';
-        page.style.opacity = '1';
-        page.style.transform = 'none';
-      });
-      _propTabId = tabId;
-      fitPropPagesHeight();
-      return;
-    }
-
-    const out = pages[currentIndex];
-    const inn = pages[nextIndex];
-    if (!out || !inn) return;
-
-    _propTabAnimating = true;
-    _propTabId = tabId;
-    wrap.style.height = '';
-
-    out.style.transition = 'transform .22s cubic-bezier(.55,.06,.68,.19), opacity .22s';
-    out.style.transform = 'translateX(-48px)';
-    out.style.opacity = '0';
-
-    inn.style.display = 'block';
-    inn.style.transition = 'none';
-    inn.style.transform = 'translateX(48px)';
-    inn.style.opacity = '0';
-
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        inn.style.transition = 'transform .22s cubic-bezier(.22,.8,.3,1), opacity .22s';
-        inn.style.transform = 'translateX(0)';
-        inn.style.opacity = '1';
-      });
-    });
-
-    setTimeout(() => {
-      out.classList.remove('current');
-      inn.classList.add('current');
-      out.style.display = 'none';
-      out.style.transition = 'none';
-      out.style.transform = 'none';
-      out.style.opacity = '1';
-      fitPropPagesHeight();
-      _propTabAnimating = false;
-    }, 240);
-  }
-
-  async function loadPropHistory(elemId) {
-    const list = document.getElementById('prop-timeline-list');
-    const count = document.getElementById('prop-history-count');
-    if (!list) return;
-    const empty = '<li><span class="prop-dot"></span><div>Sin historial<div class="prop-when">Aún no hay cambios registrados.</div></div></li>';
-    try {
-      const res = await fetch(apiUrl(`/api/elementos/${elemId}/historial`));
-      const data = await res.json();
-      if (!Array.isArray(data) || !data.length) {
-        list.innerHTML = empty;
-        if (count) count.textContent = '0';
-        return;
-      }
-      if (count) count.textContent = String(data.length);
-      list.innerHTML = data.map((h) => `
-        <li>
-          <span class="prop-dot"></span>
-          <div>${escapeHtml(h.accion || h.title || 'Actualización')}
-            <div class="prop-when">${escapeHtml(h.fecha || h.date || '')}${h.dispositivo || h.user ? ' · ' + escapeHtml(h.dispositivo || h.user) : ''}</div>
-          </div>
-        </li>
-      `).join('');
-    } catch (e) {
-      list.innerHTML = empty;
-      if (count) count.textContent = '0';
-    }
-    fitPropPagesHeight();
-  }
-
-  async function loadPropPhotos(elemId) {
-    const grid = document.getElementById('prop-photos-grid');
-    const count = document.getElementById('prop-photos-count');
-    const files = document.getElementById('prop-preview-files');
-    if (!grid) return;
-    const addTile = '<div class="prop-photo add"><span>+ Adjuntar foto</span></div>';
-    try {
-      const res = await fetch(apiUrl(`/api/elementos/${elemId}/fotos`));
-      const data = await res.json();
-      if (!Array.isArray(data) || !data.length) {
-        grid.innerHTML = addTile;
-        if (count) count.textContent = '0';
-        if (files) files.textContent = 'Sin archivos fotográficos';
-        return;
-      }
-      if (count) count.textContent = String(data.length);
-      if (files) files.textContent = `${data.length} archivo${data.length === 1 ? '' : 's'} fotográfico${data.length === 1 ? '' : 's'} disponible${data.length === 1 ? '' : 's'}`;
-      grid.innerHTML = data.map((url) => `
-        <div class="prop-photo"><img src="${escapeHtml(url)}" alt=""></div>
-      `).join('') + addTile;
-    } catch (e) {
-      grid.innerHTML = addTile;
-      if (count) count.textContent = '0';
-      if (files) files.textContent = 'Sin archivos fotográficos';
-    }
-    fitPropPagesHeight();
-  }
-
-  async function guardarPropiedadesElemento() {
-    if (!_activePropElemId) return;
-    const esFtth = _currentFeatures.some(f => f.properties && f.properties.id === _activePropElemId);
-    if (!esFtth) return;
-    const modal = document.getElementById('element-properties-modal');
-    const fields = document.querySelectorAll('#element-properties-modal [data-prop-key]');
-
-    let lat = null;
-    let lon = null;
-    const instProps = {};
-
-    fields.forEach(input => {
-      const key = input.dataset.propKey;
-      const val = input.value.trim();
-
-      if (!key) return;
-      if (key === 'lat') lat = Number(val);
-      else if (key === 'lon') lon = Number(val);
-      else if (key !== 'id' && key !== 'categoria' && key !== 'tipo_nombre') {
-        instProps[key.replace(/^inst_/, '')] = val;
-      }
-    });
-
-    instProps.etiquetas = [..._propEtiquetasSeleccionadas];
-    instProps.etiqueta = _propEtiquetasSeleccionadas.join(', ');
-    const tagCols = {};
-    _propEtiquetasSeleccionadas.forEach(t => {
-      tagCols[t] = _getColorEtiquetaModal(t);
-    });
-    instProps.etiquetas_colores = tagCols;
-
-    const body = {};
-    if (lat !== null && !isNaN(lat)) body.lat = lat;
-    if (lon !== null && !isNaN(lon)) body.lon = lon;
-    if (Object.keys(instProps).length) body.propiedades_instancia = instProps;
-
-    try {
-      if (window.FTTHTipos) FTTHTipos.showToast('Guardando propiedades...', 'info');
-
-      const res = await fetch(apiUrl(`/api/elementos/${_activePropElemId}`), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-
-      if (!res.ok) throw new Error(`Error ${res.status}`);
-
-      if (modal) modal.classList.add('hidden');
-      if (window.FTTHCarpetas) FTTHCarpetas.loadCarpetas();
-      if (window.FTTHTipos) FTTHTipos.showToast('✓ Propiedades guardadas', 'success');
-      await cargarTodosElementos();
-    } catch (err) {
-      if (window.FTTHTipos) FTTHTipos.showToast('Error guardando: ' + err.message, 'error');
-    }
   }
 
   // ── Inicialización ────────────────────────────────────────────────────────
@@ -2463,7 +1443,7 @@ const FTTHMapa = (() => {
 
     console.log('FTTHMapa.init(): inicializando handlers de clic...');
 
-    bindPropModalChrome();
+    _propiedadesMapa.bindPropModalChrome();
 
     // Registrar eventos de clic y movimiento en MapLibre
     map.off('click', handleMapClick);
@@ -2495,16 +1475,9 @@ const FTTHMapa = (() => {
       e.preventDefault();
     }, { capture: false });
 
-    // ESC para cancelar trazado de cable
+    // ESC para cancelar trazado de cable (lo resuelve ftth-colocacion.js)
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape' && _modoActivo && _modoActivo.categoria === 'cables') {
-        _removeDuctPreview();
-        _pendingLine = [];
-        _postesIntermedios = [];
-        _rutaTrazo = [];
-        desactivarModoColocacion();
-        if (window.FTTHTipos) FTTHTipos.showToast('Trazado de cable cancelado', 'info');
-      }
+      if (e.key === 'Escape') _colocacionMapa.cancelarTrazadoCable();
     });
 
     document.removeEventListener('project-changed', cargarTodosElementos);
@@ -2518,11 +1491,6 @@ const FTTHMapa = (() => {
     } else {
       map.once('load', cargarTodosElementos);
     }
-  }
-
-  // ── Modo de colocación del panel ("UNO" = uno solo · "VARIOS" = ilimitados) ─
-  function setModoSimple(soloUno) {
-    _modoSimple = !!soloUno;
   }
 
   // Botón "Guardar" del panel: manda al servidor TODOS los objetos pendientes de
