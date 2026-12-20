@@ -268,15 +268,15 @@
               ];
               // El círculo o poste cuadrado está EXACTAMENTE en el punto del poste;
               // el ícono se dibuja por encima, así que se consultan las tres capas.
-              const nearby = map.queryRenderedFeatures(bbox, {
-                layers: [
-                  'ftth-puntos-layer',
-                  'ftth-cajas-mangas-layer',
-                  'ftth-postes-layer',
-                  'ftth-labels-layer',
-                  'ftth-cajas-mangas-labels-layer',
-                ]
-              });
+              const capasVecinas = [
+                'ftth-puntos-layer',
+                'ftth-cajas-mangas-layer',
+                'ftth-postes-layer',
+                'ftth-labels-layer',
+                'ftth-cajas-mangas-labels-layer',
+              ];
+              if (map.getLayer('ftth-tiles-points-layer')) capasVecinas.push('ftth-tiles-points-layer');
+              const nearby = map.queryRenderedFeatures(bbox, { layers: capasVecinas });
               // Si hay varias, se prefiere un poste o armario (es lo que ata el trazado)
               feat = nearby.find((f) => esCategoriaPoste((f.properties || {}).categoria)
                   || String((f.properties || {}).categoria).toLowerCase() === 'armario')
@@ -362,15 +362,15 @@
           [e.point.x - 14, e.point.y - 14],
           [e.point.x + 14, e.point.y + 14]
         ];
-        const nearby = map.queryRenderedFeatures(bbox, {
-          layers: [
-            'ftth-labels-layer',
-            'ftth-cajas-mangas-labels-layer',
-            'ftth-cajas-mangas-layer',
-            'ftth-postes-layer',
-            'ftth-puntos-layer',
-          ]
-        });
+        const capasHover = [
+          'ftth-labels-layer',
+          'ftth-cajas-mangas-labels-layer',
+          'ftth-cajas-mangas-layer',
+          'ftth-postes-layer',
+          'ftth-puntos-layer',
+        ];
+        if (map.getLayer('ftth-tiles-points-layer')) capasHover.push('ftth-tiles-points-layer');
+        const nearby = map.queryRenderedFeatures(bbox, { layers: capasHover });
         const feat = nearby.length ? nearby[0] : null;
 
         if (feat && feat.properties) {

@@ -133,6 +133,53 @@ const FTTHMapa = (() => {
     abrirModalOtdrCable: (props, inst) => abrirModalOtdrCable(props, inst),
   });
 
+  // ── Tiles/clusters opcionales (js/mapa/ftth-tiles.js y ftth-clusters.js) ──
+  const _tilesMapa = window.FTTHTilesMapa.crear({
+    getMap: () => getMap(),
+    getFlags: () => window.FTTH_FLAGS || {},
+  });
+  const _clustersMapa = window.FTTHClustersMapa.crear({
+    getMap: () => getMap(),
+    getFlags: () => window.FTTH_FLAGS || {},
+  });
+
+  function _hidratarFeatureEvento(feature) {
+    const props = (feature && feature.properties) || {};
+    const id = Number(props.id != null ? props.id : feature && feature.id);
+    if (!Number.isFinite(id)) return feature;
+    const completa = (_currentFeatures || []).find(
+      f => f && f.properties && Number(f.properties.id) === id
+    );
+    return completa || feature;
+  }
+
+  function _actualizarEscalaMapa(map, features) {
+    if (!map) return;
+    try {
+      if (_tilesMapa.asegurar(map)) {
+        _bindLayerInteractions(map, _tilesMapa.capas);
+      }
+    } catch (e) {
+      console.warn('[mapa] teselas vectoriales:', e && e.message);
+    }
+    try {
+      if (_clustersMapa.habilitado()) {
+        _clustersMapa.actualizar(map, features || _currentFeatures || []);
+      }
+    } catch (e) {
+      console.warn('[mapa] clustering:', e && e.message);
+    }
+    try {
+      if (_tilesMapa.habilitado() && _tilesMapa.estado(map).activo) {
+        _aplicarFiltrosCarpetasMapa();
+      }
+    } catch (_) {}
+  }
+
+  function _alCambiarFlagsEscala() {
+    _actualizarEscalaMapa(getMap(), _currentFeatures);
+  }
+
   // ── Colocación/trazado (módulo js/mapa/ftth-colocacion.js) ───────────────
   const _colocacionMapa = window.FTTHColocacionMapa.crear({
     estado: _estadoColocacion,
@@ -486,8 +533,10 @@ const FTTHMapa = (() => {
         console.warn('[mapa] interacciones de etiquetas FTTH:', e && e.message);
       }
       _aplicarFiltrosCarpetasMapa();
+      _actualizarEscalaMapa(map, (geojson && geojson.features) || _currentFeatures || []);
     });
     _aplicarFiltrosCarpetasMapa();
+    _actualizarEscalaMapa(map, (geojson && geojson.features) || _currentFeatures || []);
   }
 
   // ── Prompt para finalizar cable ───────────────────────────────────────────
@@ -577,7 +626,7 @@ const FTTHMapa = (() => {
           } catch (_) {}
         }
         _estadoColocacion.contextMenuHandled = true;
-        _ctxFeature = e.features && e.features[0];
+        _ctxFeature = _hidratarFeatureEvento(e.features && e.features[0]);
 
         // Un objeto que TODAVÍA no se ha guardado no existe en el servidor (su id
         // es provisional): no se puede mover ni borrar. Se avisa y no se abre menú.
@@ -648,7 +697,7 @@ const FTTHMapa = (() => {
       map.on('mouseenter', layerId, e => {
         if (!_estadoColocacion.modoActivo) {
           map.getCanvas().style.cursor = 'pointer';
-          const feat = e.features && e.features[0];
+          const feat = _hidratarFeatureEvento(e.features && e.features[0]);
           if (feat && feat.properties) {
             const props = feat.properties;
             const cat = String(props.categoria || '').toLowerCase();
@@ -676,11 +725,11 @@ const FTTHMapa = (() => {
       map.on('click', layerId, e => {
         if (_colocacionMapa.estaMoviendo()) return;
         if (_estadoColocacion.modoActivo) {
-          e._layerFeature = e.features && e.features[0];
+          e._layerFeature = _hidratarFeatureEvento(e.features && e.features[0]);
           handleMapClick(e);
           return;
         }
-        const feature = e.features && e.features[0];
+        const feature = _hidratarFeatureEvento(e.features && e.features[0]);
         if (!feature || !feature.properties) return;
         
         showPropertiesPopup(feature, e.lngLat);
@@ -1132,6 +1181,7 @@ const FTTHMapa = (() => {
     });
     if (!encontrada) _currentFeatures.push(feature);
     _setFeatureData();
+    _actualizarEscalaMapa(getMap(), _currentFeatures);
     _updateStats();
   }
 
@@ -1139,6 +1189,7 @@ const FTTHMapa = (() => {
   function _quitarFeature(tempId) {
     _currentFeatures = _currentFeatures.filter(f => !(f.properties && f.properties.id === tempId));
     _setFeatureData();
+    _actualizarEscalaMapa(getMap(), _currentFeatures);
     _updateStats();
   }
 
@@ -1148,6 +1199,7 @@ const FTTHMapa = (() => {
     _currentFeatures.push(feature);
     if (map.getSource('ftth-elementos')) {
       _setFeatureData();
+      _actualizarEscalaMapa(map, _currentFeatures);
     } else {
       _ensureFTTHLayers(map, { type: 'FeatureCollection', features: _currentFeatures });
     }
@@ -1482,9 +1534,12 @@ const FTTHMapa = (() => {
 
     document.removeEventListener('project-changed', cargarTodosElementos);
     document.addEventListener('project-changed', cargarTodosElementos);
+    window.removeEventListener('ftth:flags', _alCambiarFlagsEscala);
+    window.addEventListener('ftth:flags', _alCambiarFlagsEscala);
 
     // Restaurar el borrador local antes de cargar la red del servidor.
     _restaurarPendientes();
+    _actualizarEscalaMapa(map, _currentFeatures);
 
     if (map && typeof map.isStyleLoaded === 'function' && map.isStyleLoaded()) {
       cargarTodosElementos();

@@ -80,3 +80,7 @@ VERSION_CONTRATO_DIAGRAMA = 1
 
 # URL del servidor de teselas vectoriales (Martin/pg_tileserv). Vacío = sin tiles.
 TILES_URL = (os.getenv("TILES_URL") or "").strip()
+# Activa el modo teselas vectoriales solo si hay URL configurada.
+TILES_ENABLED = bool(TILES_URL) and bandera("TILES_ENABLED", True)
+# Clustering nativo de puntos en el mapa (opt-in; por defecto el mapa usa GeoJSON).
+CLUSTERING_ENABLED = bandera("CLUSTERING_ENABLED", False)

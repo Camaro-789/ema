@@ -376,6 +376,10 @@ const FTTHCarpetas = (() => {
     const filterBaseCajasMangas = ['in', ['downcase', ['get', 'categoria']], ['literal', catsCajaManga]];
     const filterBaseLabels = ['in', ['downcase', ['get', 'categoria']], ['literal', catsOtrosNodos]];
     const filterDisabled = ['all', ['==', '1', '2']];
+    // Teselas vectoriales opcionales: mismos filtros de categoría por capa.
+    const filtroTileDuctos = ['==', ['get', 'categoria'], 'ducto'];
+    const filtroTileCables = ['==', ['get', 'categoria'], 'cables'];
+    const filtroTilePuntos = ['!', ['in', ['get', 'categoria'], ['literal', ['cables', 'ducto']]]];
 
     if (!allHidden.size) {
       if (map.getLayer('ftth-ductos-layer')) map.setFilter('ftth-ductos-layer', filterBaseDuctos);
@@ -386,6 +390,9 @@ const FTTHCarpetas = (() => {
       if (map.getLayer('ftth-cajas-mangas-layer')) map.setFilter('ftth-cajas-mangas-layer', filterBaseCajasMangas);
       if (map.getLayer('ftth-cajas-mangas-labels-layer')) map.setFilter('ftth-cajas-mangas-labels-layer', filterBaseCajasMangas);
       if (map.getLayer('ftth-labels-layer')) map.setFilter('ftth-labels-layer', filterBaseLabels);
+      if (map.getLayer('ftth-tiles-ductos-layer')) map.setFilter('ftth-tiles-ductos-layer', filtroTileDuctos);
+      if (map.getLayer('ftth-tiles-cables-layer')) map.setFilter('ftth-tiles-cables-layer', filtroTileCables);
+      if (map.getLayer('ftth-tiles-points-layer')) map.setFilter('ftth-tiles-points-layer', filtroTilePuntos);
       return;
     }
 
@@ -400,6 +407,10 @@ const FTTHCarpetas = (() => {
     if (map.getLayer('ftth-cajas-mangas-layer')) map.setFilter('ftth-cajas-mangas-layer', ['all', filterBaseCajasMangas, hideCondition]);
     if (map.getLayer('ftth-cajas-mangas-labels-layer')) map.setFilter('ftth-cajas-mangas-labels-layer', ['all', filterBaseCajasMangas, hideCondition]);
     if (map.getLayer('ftth-labels-layer')) map.setFilter('ftth-labels-layer', ['all', filterBaseLabels, hideCondition]);
+
+    if (map.getLayer('ftth-tiles-ductos-layer')) map.setFilter('ftth-tiles-ductos-layer', ['all', filtroTileDuctos, hideCondition]);
+    if (map.getLayer('ftth-tiles-cables-layer')) map.setFilter('ftth-tiles-cables-layer', ['all', filtroTileCables, hideCondition]);
+    if (map.getLayer('ftth-tiles-points-layer')) map.setFilter('ftth-tiles-points-layer', ['all', filtroTilePuntos, hideCondition]);
   }
 
   // ── CRUD de carpetas ──────────────────────────────────────────────────────

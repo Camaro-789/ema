@@ -24,6 +24,8 @@ from app.config import (
     POP_V25_ENABLED,
     POP_NATIVO_EN_ARMARIO,
     REPORTES_SCHEDULER_ENABLED,
+    CLUSTERING_ENABLED,
+    TILES_ENABLED,
     TILES_URL,
     VERSION_CONTRATO_DIAGRAMA,
 )
@@ -264,6 +266,8 @@ async def config_flags():
         "version_contrato_diagrama": VERSION_CONTRATO_DIAGRAMA,
         "auth_enabled": AUTH_ENABLED,
         "tiles_url": TILES_URL,
+        "tiles_enabled": TILES_ENABLED,
+        "clustering_enabled": CLUSTERING_ENABLED,
     }
 
 

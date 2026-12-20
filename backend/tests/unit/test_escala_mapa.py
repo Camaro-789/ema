@@ -1,0 +1,84 @@
+"""Fase 4B: soporte opcional de teselas vectoriales y clustering en el mapa."""
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+import httpx
+
+from app.main import app
+
+RAIZ = Path(__file__).resolve().parents[3]
+
+
+def _texto(rel: str) -> str:
+    return (RAIZ / rel).read_text(encoding="utf-8")
+
+
+def peticion(metodo: str, ruta: str, **kwargs):
+    async def _hacer():
+        transporte = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transporte, base_url="http://prueba") as cliente:
+            return await cliente.request(metodo, ruta, **kwargs)
+    return asyncio.run(_hacer())
+
+
+def test_flags_de_escala_expuestos_por_la_api():
+    res = peticion("GET", "/api/config/flags")
+    assert res.status_code == 200, res.text
+    datos = res.json()
+    assert isinstance(datos.get("tiles_url"), str)
+    assert isinstance(datos.get("tiles_enabled"), bool)
+    assert isinstance(datos.get("clustering_enabled"), bool)
+    # Por defecto el clustering es opt-in y no altera el mapa GeoJSON.
+    assert datos["clustering_enabled"] is False
+
+
+def test_modulo_teselas_vectoriales_opcional_y_gated():
+    tiles = _texto("frontend/js/mapa/ftth-tiles.js")
+    assert "global.FTTHTilesMapa = Object.freeze" in tiles
+    assert "SOURCE_ID = 'ftth-tiles'" in tiles
+    assert "`${base}/${FUENTE_CAPA}/{z}/{x}/{y}`" in tiles
+    assert "const FUENTE_CAPA = 'ftth_elementos'" in tiles
+    assert "tiles_enabled === true" in tiles
+    assert "LAYER_DUCTOS = 'ftth-tiles-ductos-layer'" in tiles
+    assert "LAYER_CABLES = 'ftth-tiles-cables-layer'" in tiles
+    assert "LAYER_POINTS = 'ftth-tiles-points-layer'" in tiles
+    assert "'source-layer': FUENTE_CAPA" in tiles
+    assert "map.setLayoutProperty(id, 'visibility', 'none')" in tiles
+    assert "tiles:[plantilla()]" in tiles or "tiles: [plantilla()]" in tiles
+
+
+def test_modulo_clusters_opcional_y_gated():
+    clusters = _texto("frontend/js/mapa/ftth-clusters.js")
+    assert "global.FTTHClustersMapa = Object.freeze" in clusters
+    assert "SOURCE_ID = 'ftth-elementos-cluster'" in clusters
+    assert "cluster: true" in clusters
+    assert "clusterMaxZoom: CLUSTER_MAX_ZOOM" in clusters
+    assert "clustering_enabled === true" in clusters
+    assert "tiles_enabled === true" in clusters
+    assert "LAYER_CLUSTERS = 'ftth-clusters-layer'" in clusters
+    assert "LAYER_COUNT = 'ftth-clusters-count-layer'" in clusters
+    assert "setLayerZoomRange(id, 'minzoom', CLUSTER_MAX_ZOOM)" in clusters
+    assert "getClusterExpansionZoom" in clusters
+
+
+def test_mapa_integra_tiles_clusters_y_hidrata_features():
+    mapa = _texto("frontend/js/mapa/ftth-mapa.js")
+    flags = _texto("frontend/js/ftth-flags.js")
+    index = _texto("frontend/index.html")
+    carpetas = _texto("frontend/js/ftth-carpetas.js")
+    assert "window.FTTHTilesMapa.crear({" in mapa
+    assert "window.FTTHClustersMapa.crear({" in mapa
+    assert "function _hidratarFeatureEvento" in mapa
+    assert "_actualizarEscalaMapa(" in mapa
+    assert "window.addEventListener('ftth:flags', _alCambiarFlagsEscala)" in mapa
+    assert "_tilesMapa.capas" in mapa
+    assert "_clustersMapa.actualizar(map" in mapa
+    assert "tiles_url: ''" in flags and "tiles_enabled: false" in flags
+    assert "clustering_enabled: false" in flags
+    assert "window.dispatchEvent(new CustomEvent('ftth:flags'" in flags
+    assert "ftth-tiles-ductos-layer" in carpetas
+    assert "ftth-tiles-points-layer" in carpetas
+    for mod in ("ftth-tiles.js", "ftth-clusters.js"):
+        assert index.index(f"js/mapa/{mod}") < index.index("js/mapa/ftth-mapa.js")

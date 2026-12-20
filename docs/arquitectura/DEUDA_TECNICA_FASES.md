@@ -161,15 +161,40 @@ y los IDs de capas/fuentes:
 - Pruebas nuevas en `backend/tests/unit/test_espacial.py` y ampliaciones en
   `test_paginacion.py`/`test_webhooks.py`.
 
-## Fase 4B — Tiles vectoriales, clustering y carga real (próxima)
+## Fase 4B — Teselas vectoriales y clustering (completada, opt-in)
 
-- Conectar el mapa a Martin (`TILES_URL`) con fuente vectorial y capas
-  activables cuando haya servidor de teselas; mantener el flujo de edición por
-  GeoJSON/endpoints actuales.
-- Clustering/simplificación en capas de puntos y viewport loading cuando el
-  proyecto supere miles de elementos.
-- Ejecutar `EXPLAIN ANALYZE` y el benchmark sobre PostgreSQL/PostGIS real;
-  añadir prueba de carga en CI y observabilidad de colas/DB.
+- **`frontend/js/mapa/ftth-tiles.js`** (`FTTHTilesMapa.crear(deps)`):
+  - Activa el modo teselas solo si `/api/config/flags` devuelve `tiles_url` y
+    `tiles_enabled=true` (`TILES_ENABLED` / `TILES_URL` en backend).
+  - Crea la fuente vectorial `ftth-tiles` (`<url>/ftth_elementos/{z}/{x}/{y}`)
+    y las capas `ftth-tiles-ductos-layer`, `ftth-tiles-cables-layer` y
+    `ftth-tiles-points-layer`.
+  - Oculta las capas visuales GeoJSON mientras las teselas pintan el mapa; el
+    flujo de edición sigue usando `ftth-elementos` y los endpoints actuales.
+    Las interacciones sobre capas vectoriales hidratan la feature completa por
+    `id` desde `_currentFeatures`; los filtros de carpetas también se aplican a
+    las capas vectoriales.
+  - Expone `activar`/`desactivar`/`refrescar`/`estado` para rollback y pruebas.
+- **`frontend/js/mapa/ftth-clusters.js`** (`FTTHClustersMapa.crear(deps)`):
+  - Clustering nativo de puntos (fuente `ftth-elementos-cluster`, radio 50,
+    `clusterMaxZoom=14`) con capas `ftth-clusters-layer` y
+    `ftth-clusters-count-layer`; click en cluster expande el zoom.
+  - Opt-in con `clustering_enabled=true` (`CLUSTERING_ENABLED`), desactivado por
+    defecto y excluyente con el modo teselas. Las capas individuales pasan a
+    `minzoom=14` cuando se habilita.
+- `/api/config/flags` expone `tiles_url`, `tiles_enabled` y
+  `clustering_enabled`; `frontend/js/ftth-flags.js` publica el evento
+  `ftth:flags` para activar/desactivar la escala en caliente.
+- Pruebas en `backend/tests/unit/test_escala_mapa.py` y validación con sintaxis
+  Node de los módulos nuevos.
+
+### Pendiente de infraestructura (no bloquea el código)
+
+- Ejecutar `EXPLAIN ANALYZE` y el benchmark contra PostgreSQL/PostGIS y Martin
+  reales; con `TILES_URL` configurado, activar `tiles_enabled`. El mapa sigue
+  funcionando en SQLite/GeoJSON sin esas variables.
+- Simplificación de geometrías y viewport loading incremental cuando un
+  proyecto supere decenas de miles de elementos.
 - Si se requieren decenas de pulsos simultáneos, evaluar pasar el motor de
   pulsos de GeoJSON por frame a propiedades GPU dedicadas; hoy ya está acotado
   a 24.

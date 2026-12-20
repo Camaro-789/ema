@@ -86,22 +86,32 @@ La migración `0021`:
 - mantiene `geom` al día con un trigger;
 - crea índice **GiST**.
 
-## 4. Conectar el mapa a las teselas (paso final)
+## 4. Conectar el mapa a las teselas (implementado en Fase 4B)
 
-Cuando Martin responda, se añade al mapa MapLibre una fuente vectorial:
+Cuando Martin responda (`TILES_URL` definido y `TILES_ENABLED=1`, que es el
+valor por defecto si hay URL), `/api/config/flags` devuelve
+`tiles_url`/`tiles_enabled=true` y el m?dulo `frontend/js/mapa/ftth-tiles.js`
+agrega autom?ticamente la fuente vectorial:
 
 ```js
 map.addSource('ftth-tiles', {
   type: 'vector',
   tiles: [`${TILES_URL}/ftth_elementos/{z}/{x}/{y}`],
   minzoom: 0,
-  maxzoom: 14,
+  maxzoom: 18,
 });
 ```
 
-Y capas `circle`/`line` con `source-layer: 'ftth_elementos'`.
-Se usa para **pintar** a gran escala; la edición sigue con los endpoints actuales
-(GeoJSON) hasta migrar el flujo de escritura.
+y las capas `ftth-tiles-ductos-layer`, `ftth-tiles-cables-layer` y
+`ftth-tiles-points-layer`. En ese modo se ocultan las capas visuales GeoJSON
+equivalentes; clics, men? contextual, tooltip, trazado y filtros de carpetas
+siguen funcionando (las features de tesela se hidratan por `id` con
+`_currentFeatures`). La edici?n contin?a por los endpoints GeoJSON actuales.
+
+Si adem?s quieres clustering nativo de puntos en modo GeoJSON (sin teselas),
+activa `CLUSTERING_ENABLED=1` (por defecto est? apagado): el m?dulo
+`ftth-clusters.js` agrupa puntos hasta zoom 14 y deja las capas individuales a
+partir de ese zoom.
 
 ## 5. Alternativas
 

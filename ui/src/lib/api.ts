@@ -32,6 +32,9 @@ export interface SystemFlags {
   pop_v25_enabled: boolean
   pop_nativo_en_armario: boolean
   version_contrato_diagrama: number
+  tiles_url?: string
+  tiles_enabled?: boolean
+  clustering_enabled?: boolean
 }
 
 export interface MapProject {

@@ -14,7 +14,14 @@
 (function () {
   'use strict';
 
-  const POR_DEFECTO = { pop_v25_enabled: true, pop_nativo_en_armario: true, version_contrato_diagrama: 1 };
+  const POR_DEFECTO = {
+    pop_v25_enabled: true,
+    pop_nativo_en_armario: true,
+    version_contrato_diagrama: 1,
+    tiles_url: '',
+    tiles_enabled: false,
+    clustering_enabled: false,
+  };
 
   window.FTTH_FLAGS = Object.assign({}, POR_DEFECTO, window.FTTH_FLAGS || {});
 
@@ -28,6 +35,9 @@
       if (datos[clave] !== undefined) window.FTTH_FLAGS[clave] = datos[clave];
     });
     marcarDocumento();
+    try {
+      window.dispatchEvent(new CustomEvent('ftth:flags', { detail: window.FTTH_FLAGS }));
+    } catch (_) {}
   }
 
   async function cargar() {
