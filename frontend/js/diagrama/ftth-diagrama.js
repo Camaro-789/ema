@@ -272,18 +272,6 @@ const FTTHDiagrama = (() => {
    * en la caja. El lado es una decisión del usuario y se guarda en el propio cable
    * (`propiedades_instancia.lado_A` / `lado_B`): NO cambia la nomenclatura A/B.
    */
-  function _botonLado(g, lado) {
-    const tipo = g.tipo || {};
-    const extremoAqui = Number(tipo.extremo_A_id) === Number(_boxId) ? 'A' : 'B';
-    const nuevo = lado === 'entrada' ? 'salida' : 'entrada';
-    const etiqueta = nuevo === 'entrada' ? 'Entrada' : 'Salida';
-    return `<button type="button" class="btn-lado" data-cable-id="${g.cable_id}" `
-      + `data-extremo="${extremoAqui}" data-lado="${nuevo}" title="Marcar la punta ${extremoAqui} como ${etiqueta}" `
-      + `style="margin-top:6px;width:100%;padding:5px 10px;background:#f0fdf4;color:#15803d;`
-      + `border:1px solid #bbf7d0;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;">`
-      + `⇄ Marcar como ${etiqueta}</button>`;
-  }
-
   /**
    * Columna de hilos de UN lado del nodo (entrada = izquierda, salida = derecha).
    *
@@ -349,37 +337,6 @@ const FTTHDiagrama = (() => {
     return h;
   }
 
-
-  function colBandejas(d) {
-    const bandejas = d.bandejas || [];
-    if (!bandejas.length) return '';
-    let h = `<div class="diag-col-title">Bandejas <span>(${bandejas.length})</span></div>`;
-    bandejas.forEach((b) => {
-      const slots = b.slots || 0;
-      const ocupados = b.ocupados || 0;
-      h += `<div class="diag-bandeja" data-borrar="bandeja:${b.id}">`;
-      h += `<div class="diag-bandeja-cab">🧰 <strong>Bandeja ${String(b.bandeja_no).padStart(2, '0')}</strong>`
-        + `<span class="diag-bandeja-info">${escapeHtml(b.tipo)} · ${ocupados}/${slots} posiciones</span></div>`;
-      if (slots) {
-        h += '<div class="diag-slots">';
-        for (let i = 1; i <= slots; i++) {
-          const emp = (b.empalmes || []).find((e) => e.slot === i);
-          if (emp) {
-            const esPicado = !emp.hilo_b || emp.tipo === 'sangrado';
-            const desc = `${emp.hilo_a ? emp.hilo_a.nombre : '?'} `
-              + (emp.hilo_b ? `↔ ${emp.hilo_b.nombre}` : '· PICADO (libre, para derivar)');
-            const clase = 'diag-slot diag-slot--ocupado' + (esPicado ? ' diag-slot--sangrado' : '');
-            h += `<div class="${clase}" title="${escapeHtml('Posición ' + i + ': ' + desc)}">${i}</div>`;
-          } else {
-            h += `<div class="diag-slot" title="${escapeHtml('Posición ' + i + ' libre')}">${i}</div>`;
-          }
-        }
-        h += '</div>';
-      }
-      h += '</div>';
-    });
-    return h;
-  }
 
   /**
    * Columna de aparatos: un área libre donde cada splitter/adaptador tiene su

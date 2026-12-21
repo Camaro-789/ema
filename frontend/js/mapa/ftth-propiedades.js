@@ -98,21 +98,6 @@
       return instProps;
     }
 
-    function fillSelect(select, options, current) {
-      if (!select) return;
-      const seen = new Set();
-      const list = [];
-      options.forEach((opt) => {
-        const value = String(opt || '').trim();
-        if (!value || seen.has(value)) return;
-        seen.add(value);
-        list.push(value);
-      });
-      if (current && !seen.has(String(current))) list.unshift(String(current));
-      select.innerHTML = list.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
-      if (current) select.value = String(current);
-    }
-
     function escapeHtml(str) {
       return String(str)
         .replace(/&/g, '&amp;')

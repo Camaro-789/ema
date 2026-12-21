@@ -310,13 +310,6 @@ const FTTHMapa = (() => {
    * Si la categoría no está en el catálogo de íconos devuelve '' (nunca un ícono
    * equivocado).
    */
-  function iconoHTML(categoria, size = 15, extraStyle = 'vertical-align:-3px;margin-right:5px;') {
-    const cat = String(categoria || '').toLowerCase();
-    const iconos = (window.FTTHIconos && window.FTTHIconos.ICONOS) || null;
-    if (!iconos || !iconos[cat]) return '';
-    return window.FTTHIconos.imgHtml(cat, size, '', extraStyle);
-  }
-
   // ── Carga y renderizado de capas en MapLibre ──────────────────────────────
   async function cargarTodosElementos() {
     const map = getMap();

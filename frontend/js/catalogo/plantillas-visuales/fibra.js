@@ -153,15 +153,6 @@ const FTTHPlantillaFibra = (() => {
       });
   }
 
-  /** Chip de resumen de ocupación. */
-  function chipOcupacion(usadas, total) {
-    const pct = total > 0 ? Math.round((usadas / total) * 100) : 0;
-    const clase = pct >= 90 ? 'pv-fibra__chip--rojo'
-      : pct >= 60 ? 'pv-fibra__chip--naranja'
-      : 'pv-fibra__chip--verde';
-    return `<span class="pv-fibra__chip ${clase}">${usadas}/${total} hilos</span>`;
-  }
-
   // ── Geometría del dibujo (posiciones del viewBox, NO cantidades de hilos) ──
   const HILO_SEP = 22;            // separación vertical entre hilos
   const VIEW_W = 380;
