@@ -22,7 +22,7 @@ def test_index_sin_script_inline():
 
 def test_index_declara_acciones_delegadas():
     texto = INDEX.read_text(encoding="utf-8")
-    for accion in (
+    acciones_legacy = (
         "dashboard",
         "clientes",
         "reportes",
@@ -32,15 +32,29 @@ def test_index_declara_acciones_delegadas():
         "toggle-panel-objetos",
         "toggle-ilimitado",
         "guardar-objetos",
+        "dashboard-cerrar",
+    )
+    acciones_tipos = (
         "tipos-refrescar",
         "tipos-crear",
         "tipos-maximizar",
         "tipos-ocultar-form",
         "tipos-cerrar",
         "tipos-guardar",
-        "dashboard-cerrar",
-    ):
+    )
+    for accion in acciones_legacy:
         assert f'data-action="{accion}"' in texto, f"Falta data-action={accion}"
+    if 'id="ftth-tipos-modal"' in texto:
+        for accion in acciones_tipos:
+            assert f'data-action="{accion}"' in texto, f"Falta data-action={accion}"
+    else:
+        # El catálogo de Tipos migrado a React (TiposCatalogIsland) ya no usa
+        # data-action del host legacy para sus botones internos.
+        catalogo = RAIZ / "ui" / "src" / "islands" / "TiposCatalogIsland.tsx"
+        assert catalogo.exists(), "Falta TiposCatalogIsland.tsx tras retirar el modal legacy"
+        codigo = catalogo.read_text(encoding="utf-8")
+        for texto_boton in ("Refrescar lista", "Guardar Plantilla", "Crear Nuevo"):
+            assert texto_boton in codigo, f"El catálogo React no conserva '{texto_boton}'"
     assert 'data-cat="poste"' in texto
     assert 'id="objectGroup"' in texto
 

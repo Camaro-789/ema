@@ -954,6 +954,31 @@ select {
 
 }
 
+/* El árbol legacy queda como marcador de estado cuando la isla React está
+   montada: conserva el contrato #folders-panel (clase hidden / activo del rail)
+   sin duplicar visualmente el panel ni reservar ancho extra. */
+#folders-panel.layers-island-host {
+
+    width: 0;
+
+    min-width: 0;
+
+    border-left: 0;
+
+    box-shadow: none;
+
+    background: transparent;
+
+    overflow: visible;
+
+}
+
+#folders-panel.layers-island-host > * {
+
+    display: none !important;
+
+}
+
 
 
 .map-basemap-menu {

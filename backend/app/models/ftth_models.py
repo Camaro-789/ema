@@ -84,6 +84,7 @@ class CarpetaElemento(Base):
     id = Column(Integer, primary_key=True, index=True)
     carpeta_id = Column(Integer, ForeignKey("ftth_carpetas.id", ondelete="CASCADE"))
     elemento_id = Column(Integer, ForeignKey("ftth_elementos.id", ondelete="CASCADE"))
+    orden = Column(Integer, nullable=False, default=0, server_default="0")
     
     carpeta = relationship("Carpeta", back_populates="elementos")
     elemento = relationship("FtthElemento")

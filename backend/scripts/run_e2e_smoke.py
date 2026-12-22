@@ -35,6 +35,7 @@ SUITE = [
     ("smoke_armario_funcional.py", ["--armario", "3"]),
     ("verificar_armario_props.py", ["--armario", "3"]),
     ("verificar_estados_ozmap.py", []),
+    ("verificar_panel_capas.py", []),
 ]
 
 

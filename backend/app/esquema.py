@@ -363,6 +363,20 @@ def _paso_7_reversa(engine) -> None:
     quitar_tabla(engine, "ftth_cliente_puertos")
 
 
+def paso_orden_carpeta_elementos(engine) -> None:
+    """Orden persistente de elementos dentro de cada carpeta."""
+    agregar_columna(
+        engine,
+        "ftth_carpeta_elementos",
+        "orden",
+        "orden INTEGER NOT NULL DEFAULT 0",
+    )
+
+
+def paso_orden_carpeta_elementos_reversa(engine) -> None:
+    quitar_columna(engine, "ftth_carpeta_elementos", "orden")
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Nombres públicos que usan las revisiones de Alembic
 # (una sola fuente de DDL: las revisiones solo llaman a estas funciones)

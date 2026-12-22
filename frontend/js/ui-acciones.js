@@ -23,6 +23,7 @@
     },
     reportes: () => {
       ocultarCarpetas();
+      window.FTTHCarpetas?.close?.();
       window.ShadcnIslands?.openReportes?.();
     },
     "personalizacion-colores": () => window.FTTHPersonalizacion?.open?.("colores"),

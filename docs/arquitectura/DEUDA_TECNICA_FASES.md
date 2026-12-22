@@ -6,7 +6,7 @@
 
 ## Estado de migraciones pendientes (aclaración)
 
-- **Base de datos (Alembic):** al día en `0023_eventos_otdr`. No hay migración
+- **Base de datos (Alembic):** al día en `0024_orden_carpetas`. No hay migración
   pendiente en el código; `app.main` aplica `upgrade head` al arrancar.
 - **Migración Strangler Fig del host legacy a islas/tokens (Fase F):** completada
   en la Fase 3 (geometría de fibra compartida + limpieza de `host-legacy.js`);
@@ -228,6 +228,39 @@ y los IDs de capas/fuentes:
   - `EXPLAIN` con datos reales usa `Bitmap Index Scan on ix_ftth_elementos_geom`.
   - Benchmark real del proyecto 5: **60/60 peticiones 200**, 0 errores,
     ~78 req/s.
+
+## Panel derecho de capas/carpetas (estilo Google Earth)
+
+- **`ui/src/islands/LayersIsland.tsx`**: la isla React reemplaza visualmente al
+  árbol legacy (`#folders-panel` queda como proxy de estado para el rail y
+  `FTTHSidebar`). El panel se ancla bajo el topbar y se pliega/despliega
+  completo con el botón de cabecera (`layers-panel-collapse` /
+  `layers-panel-expand`).
+- **Carpetas**: desplegar/replegar (`folder-toggle`) funciona con el candado
+  cerrado y el estado de cada carpeta se conserva al recargar. Se puede anidar
+  una carpeta soltándola en el centro de otra, reordenar hermanas soltando en
+  el borde superior/inferior, devolver a la raíz soltando en el área raíz.
+- **Elementos**: traslado a carpetas y a "sin carpeta", inserción antes/después
+  al soltar sobre otro elemento, selección múltiple con Ctrl/Mayús y
+  reordenación dentro de la carpeta. Mover/reordenar no depende del candado
+  (sólo se valida el rol de escritura); el candado protege crear/renombrar/
+  eliminar.
+- **Backend** (`backend/app/api/ftth_carpetas.py`):
+  - `PUT /api/carpetas/reordenar` reordena/mueve carpetas en lote y rechaza
+    ciclos; `PUT /api/carpetas/{id}` acepta `carpeta_padre_id: null` para
+    devolver a la raíz (antes se ignoraba).
+  - `PUT /api/carpetas/elementos/mover-lote` mueve elementos a una carpeta o
+    los deja sin carpeta e inserta en la posición `indice`; el orden queda
+    persistido en `ftth_carpeta_elementos.orden` (migración
+    `0024_orden_carpetas`). `PUT /api/carpetas/{id}/elementos/orden` mantiene
+    el contrato de orden explícito.
+- **Filtro**: el icono de filtro muestra los 12 tipos del catálogo real
+  "Tipos de objetos" (`FTTHTipos.getCategorias()`), no sólo las categorías
+  presentes en el proyecto; acepta alias de categoría (`post`, `caja`, etc.).
+- **Pruebas**: `backend/tests/unit/test_carpetas_panel.py` (API de orden,
+  movimiento a raíz, ciclos, inserción y contrato de la isla) y
+  `backend/tests/e2e/herramientas/verificar_panel_capas.py` (plegado sin
+  candado, catálogo completo en filtro y botón de panel completo).
 
 ### Pendiente de infraestructura / mejoras futuras
 

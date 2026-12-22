@@ -12,6 +12,7 @@ const FTTHCarpetas = (() => {
   // ── Estado ────────────────────────────────────────────────────────────────
 
   let _carpetasData = [];    // árbol completo recibido de la API
+  let _ultimoPayload = { carpetas: [], sinAsignar: [] };
   let _dragSrc = null;       // { tipo: 'carpeta'|'elemento', id, elementoTipo?, elementoId? }
 
   // ── Helpers ───────────────────────────────────────────────────────────────
@@ -91,6 +92,20 @@ const FTTHCarpetas = (() => {
       const sinAsignar = features.filter(f => !asignados.has(Number(f.properties.id)));
 
       renderArbol(sinAsignar);
+      _ultimoPayload = {
+        carpetas: _carpetasData,
+        sinAsignar: sinAsignar.map(f => ({
+          elemento_tipo: f.properties.categoria,
+          elemento_id: f.properties.id,
+          numero: f.properties.numero,
+          tipo_nombre: f.properties.tipo_nombre,
+          propiedades_instancia: f.properties.propiedades_instancia,
+          orden: f.properties.orden
+        }))
+      };
+      window.dispatchEvent(new CustomEvent('ftth:carpetas-actualizadas', {
+        detail: _ultimoPayload
+      }));
       updateMapFilter();
     } catch (err) {
       console.error('Error cargando capas:', err);
@@ -498,7 +513,8 @@ const FTTHCarpetas = (() => {
   // ── Init público ──────────────────────────────────────────────────────────
 
   function init() {
-    // Habilitar el panel derecho (estaba con display:none)
+    // Habilitar el panel derecho legacy solo como contenedor de compatibilidad.
+    // La isla React reemplaza su contenido visual sin duplicar el ?rbol.
     const panel = document.getElementById('folders-panel');
     if (panel) panel.style.display = '';
 
@@ -520,7 +536,39 @@ const FTTHCarpetas = (() => {
     loadCarpetas();
   }
 
-  return { init, loadCarpetas, updateMapFilter };
+  function getPayload() {
+    return _ultimoPayload;
+  }
+
+  function togglePanel() {
+    const island = window.FTTHLayersIsland;
+    if (island?.toggle) {
+      island.toggle();
+      return;
+    }
+    if (island?.open && island?.close) {
+      if (typeof island.isOpen === 'function') {
+        if (island.isOpen()) island.close(); else island.open();
+        return;
+      }
+      const reactPanel = document.querySelector('[data-layers-island="true"]');
+      if (reactPanel) island.close(); else island.open();
+      return;
+    }
+    document.getElementById('folders-panel')?.classList.toggle('hidden');
+  }
+
+  function close() {
+    if (window.FTTHLayersIsland?.close) window.FTTHLayersIsland.close();
+    else document.getElementById('folders-panel')?.classList.add('hidden');
+  }
+
+  function open() {
+    if (window.FTTHLayersIsland?.open) window.FTTHLayersIsland.open();
+    else document.getElementById('folders-panel')?.classList.remove('hidden');
+  }
+
+  return { init, loadCarpetas, updateMapFilter, togglePanel, close, open, getPayload };
 
 })();
 

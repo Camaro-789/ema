@@ -53,6 +53,7 @@ import {
 } from "@/islands/CableExtremosModalIsland"
 import { TypePickerIsland, type TypePickerPayload } from "@/islands/TypePickerIsland"
 import { ProjectManagerIsland } from "@/islands/ProjectManagerIsland"
+import { LayersIsland } from "@/islands/LayersIsland"
 
 interface ProjectMeta {
   id: number | null
@@ -543,6 +544,7 @@ const IslandsHost: React.FC = () => {
         payload={typePickerPayload}
         onClose={() => setTypePickerPayload(null)}
       />
+      <LayersIsland />
     </>
   )
 }

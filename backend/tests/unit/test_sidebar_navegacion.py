@@ -35,12 +35,22 @@ def test_rail_estructura_semantica_y_accesos():
         assert re.search(patron, html), f"Falta botón directo {clave}"
 
     # Grupos: trigger <button> con ARIA y panel identificado.
-    for grupo in ["tipos", "personalizacion", "capas"]:
+    # "Tipos de Objetos" puede vivir en el HTML legacy (flyout-tipos) o en la
+    # isla React LeftRailIsland montada en #left-rail-types-mount.
+    if 'data-rail-flyout="tipos"' in html:
+        assert 'id="flyout-tipos"' in html
+        assert 'aria-controls="flyout-tipos"' in html
+        assert html.count('aria-expanded="false"') >= 3
+    else:
+        assert 'id="left-rail-types-mount"' in html, "Falta el mount de LeftRailIsland o el flyout legacy de Tipos"
+        left_rail = _texto(RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx")
+        assert "Tipos de Objetos" in left_rail and "openTipos" in left_rail
+    for grupo in ["personalizacion", "capas"]:
         assert f'data-rail-flyout="{grupo}"' in html
         assert f'id="flyout-{grupo}"' in html
-    for control in ["flyout-tipos", "flyout-personalizacion", "flyout-capas"]:
+    for control in ["flyout-personalizacion", "flyout-capas"]:
         assert f'aria-controls="{control}"' in html
-    assert html.count('aria-expanded="false"') >= 3
+    assert html.count('aria-expanded="false"') >= 2
 
 
 def test_css_no_abre_flyout_por_hover():

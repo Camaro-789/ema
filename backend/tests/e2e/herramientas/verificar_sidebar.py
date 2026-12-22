@@ -103,6 +103,10 @@ def main() -> int:
         consola.clear()
         pageerrors.clear()
 
+        # "Tipos de Objetos" puede estar en el flyout legacy o en la isla React
+        # LeftRailIsland (#left-rail-types-mount).
+        tipos_react = pagina.locator('#left-rail-types-mount button[aria-label="Tipos de Objetos"]').count() > 0
+
         # 1. Estructura: accesos directos = button; grupos = trigger button + panel.
         estructura = pagina.evaluate(
             """() => {
@@ -126,8 +130,10 @@ def main() -> int:
         )
         esperados = {
             "dashboard", "clientes", "reportes", "operaciones", "olt",
-            "tipos", "personalizacion", "capas",
+            "personalizacion", "capas",
         }
+        if not tipos_react:
+            esperados.add("tipos")
         claves = {e.get("rail") for e in estructura}
         if claves != esperados:
             fallos.append(f"Accesos del rail inesperados: {sorted(x for x in claves if x)}")
@@ -168,66 +174,103 @@ def main() -> int:
         pagina.wait_for_timeout(300)
 
         # 2b. Hover-intent en grupo: despliega el flyout, no abre el modulo.
-        pagina.locator('#btn-menu-tipos .oz-rail-trigger').hover()
-        pagina.wait_for_timeout(450)
-        est = _estado(pagina)
-        if not _flyout_visible(est, "tipos"):
-            fallos.append(f"El hover-intent no desplego Tipos: {est['visibles'].get('tipos')}")
-        if "CATÁLOGO DE TIPOS DE OBJETOS" in texto_visible():
-            fallos.append("El hover sobre Tipos abrio el modulo en vez de solo el flyout")
-        # Entrar al panel con el cursor debe mantenerlo abierto.
-        pagina.locator('#flyout-tipos .sub-tipo-btn[data-clave="poste"]').hover()
-        pagina.wait_for_timeout(350)
-        if not _flyout_visible(_estado(pagina), "tipos"):
-            fallos.append("El flyout se cerro al mover el cursor hacia el panel")
-        # Salir al mapa lo cierra tras el pequeno retardo.
-        pagina.mouse.move(900, 300)
-        pagina.wait_for_timeout(500)
-        est = _estado(pagina)
-        if _flyout_visible(est, "tipos") or est["abiertos"]:
-            fallos.append(f"El flyout de hover no cerro al salir el cursor: {est['abiertos']}")
-        notas.append("Hover: tooltip en accesos directos; hover-intent abre flyout, se mantiene al entrar al panel y cierra al salir")
+        if tipos_react:
+            trigger_react = pagina.locator('#left-rail-types-mount button[aria-label="Tipos de Objetos"]')
+            opcion_poste = pagina.locator('#left-rail-types-mount button').filter(has_text="Poste").first
+            trigger_react.hover()
+            pagina.wait_for_timeout(500)
+            if not opcion_poste.is_visible():
+                fallos.append("El hover-intent no desplego el menu React de Tipos")
+            if "CATÁLOGO DE TIPOS DE OBJETOS" in texto_visible():
+                fallos.append("El hover sobre Tipos abrio el modulo en vez de solo el flyout")
+            opcion_poste.hover()
+            pagina.wait_for_timeout(350)
+            if not opcion_poste.is_visible():
+                fallos.append("El menu React de Tipos se cerro al mover el cursor hacia el panel")
+            pagina.mouse.move(900, 300)
+            pagina.wait_for_timeout(500)
+            if opcion_poste.is_visible():
+                fallos.append("El menu React de Tipos no cerro al salir el cursor")
+            notas.append("Hover: tooltip en accesos directos; menu React de Tipos abre al entrar y cierra al salir")
+        else:
+            pagina.locator('#btn-menu-tipos .oz-rail-trigger').hover()
+            pagina.wait_for_timeout(450)
+            est = _estado(pagina)
+            if not _flyout_visible(est, "tipos"):
+                fallos.append(f"El hover-intent no desplego Tipos: {est['visibles'].get('tipos')}")
+            if "CATÁLOGO DE TIPOS DE OBJETOS" in texto_visible():
+                fallos.append("El hover sobre Tipos abrio el modulo en vez de solo el flyout")
+            # Entrar al panel con el cursor debe mantenerlo abierto.
+            pagina.locator('#flyout-tipos .sub-tipo-btn[data-clave="poste"]').hover()
+            pagina.wait_for_timeout(350)
+            if not _flyout_visible(_estado(pagina), "tipos"):
+                fallos.append("El flyout se cerro al mover el cursor hacia el panel")
+            # Salir al mapa lo cierra tras el pequeno retardo.
+            pagina.mouse.move(900, 300)
+            pagina.wait_for_timeout(500)
+            est = _estado(pagina)
+            if _flyout_visible(est, "tipos") or est["abiertos"]:
+                fallos.append(f"El flyout de hover no cerro al salir el cursor: {est['abiertos']}")
+            notas.append("Hover: tooltip en accesos directos; hover-intent abre flyout, se mantiene al entrar al panel y cierra al salir")
 
         # 3. El clic fija la vista previa abierta por hover y un segundo clic cierra.
-        trigger_tipos = pagina.locator('#btn-menu-tipos .oz-rail-trigger')
-        trigger_tipos.hover()
-        pagina.wait_for_timeout(400)
-        if not _flyout_visible(_estado(pagina), "tipos"):
-            fallos.append("Repeticion hover-intent no abrio Tipos")
-        trigger_tipos.click()
-        pagina.wait_for_timeout(180)
-        est = _estado(pagina)
-        if not _flyout_visible(est, "tipos"):
-            fallos.append(f"El clic sobre la vista previa cerro el flyout en vez de fijarlo: {est['visibles'].get('tipos')}")
-        if any(_flyout_visible(est, k) for k in ("personalizacion", "capas")):
-            fallos.append("Se abrio mas de un flyout a la vez")
-        pagina.screenshot(path=str(salida / "01_rail_flyout_tipos.jpg"), type="jpeg", quality=88)
+        if tipos_react:
+            # En la variante React los grupos Personalizacion/Capas siguen en el
+            # controlador legacy; comprobamos apertura exclusiva y cierre fuera.
+            pagina.locator('#btn-menu-personalizacion .oz-rail-trigger').click()
+            pagina.wait_for_timeout(200)
+            if not _flyout_visible(_estado(pagina), "personalizacion"):
+                fallos.append("Personalizacion no abrio su flyout con clic")
+            pagina.locator('#btn-menu-capas .oz-rail-trigger').click()
+            pagina.wait_for_timeout(200)
+            est = _estado(pagina)
+            if _flyout_visible(est, "personalizacion") or not _flyout_visible(est, "capas"):
+                fallos.append(f"Cambio de grupo no dejo solo Capas abierto: {est['visibles']}")
+            pagina.locator("#map").click(position={"x": 420, "y": 300})
+            pagina.wait_for_timeout(250)
+            est = _estado(pagina)
+            if _flyout_visible(est, "capas") or est["abiertos"]:
+                fallos.append(f"Clic fuera no cerro el flyout: {est['abiertos']}")
+        else:
+            trigger_tipos = pagina.locator('#btn-menu-tipos .oz-rail-trigger')
+            trigger_tipos.hover()
+            pagina.wait_for_timeout(400)
+            if not _flyout_visible(_estado(pagina), "tipos"):
+                fallos.append("Repeticion hover-intent no abrio Tipos")
+            trigger_tipos.click()
+            pagina.wait_for_timeout(180)
+            est = _estado(pagina)
+            if not _flyout_visible(est, "tipos"):
+                fallos.append(f"El clic sobre la vista previa cerro el flyout en vez de fijarlo: {est['visibles'].get('tipos')}")
+            if any(_flyout_visible(est, k) for k in ("personalizacion", "capas")):
+                fallos.append("Se abrio mas de un flyout a la vez")
+            pagina.screenshot(path=str(salida / "01_rail_flyout_tipos.jpg"), type="jpeg", quality=88)
 
-        pagina.mouse.move(900, 300)
-        pagina.wait_for_timeout(450)
-        if not _flyout_visible(_estado(pagina), "tipos"):
-            fallos.append("El flyout fijado con clic se cerro al salir el cursor")
-        trigger_tipos.click()
-        pagina.wait_for_timeout(200)
-        est = _estado(pagina)
-        if _flyout_visible(est, "tipos") or est["visibles"]["tipos"]["expanded"] != "false":
-            fallos.append(f"Segundo clic no cerro el flyout de Tipos: {est['visibles'].get('tipos')}")
+            pagina.mouse.move(900, 300)
+            pagina.wait_for_timeout(450)
+            if not _flyout_visible(_estado(pagina), "tipos"):
+                fallos.append("El flyout fijado con clic se cerro al salir el cursor")
+            trigger_tipos.click()
+            pagina.wait_for_timeout(200)
+            est = _estado(pagina)
+            if _flyout_visible(est, "tipos") or est["visibles"]["tipos"]["expanded"] != "false":
+                fallos.append(f"Segundo clic no cerro el flyout de Tipos: {est['visibles'].get('tipos')}")
 
-        # Cambiar de grupo: solo uno abierto.
-        pagina.locator('#btn-menu-tipos .oz-rail-trigger').click()
-        pagina.wait_for_timeout(150)
-        pagina.locator('#btn-menu-personalizacion .oz-rail-trigger').click()
-        pagina.wait_for_timeout(200)
-        est = _estado(pagina)
-        if _flyout_visible(est, "tipos") or not _flyout_visible(est, "personalizacion"):
-            fallos.append(f"Cambio de grupo no dejo solo Personalizacion abierto: {est['visibles']}")
+            # Cambiar de grupo: solo uno abierto.
+            pagina.locator('#btn-menu-tipos .oz-rail-trigger').click()
+            pagina.wait_for_timeout(150)
+            pagina.locator('#btn-menu-personalizacion .oz-rail-trigger').click()
+            pagina.wait_for_timeout(200)
+            est = _estado(pagina)
+            if _flyout_visible(est, "tipos") or not _flyout_visible(est, "personalizacion"):
+                fallos.append(f"Cambio de grupo no dejo solo Personalizacion abierto: {est['visibles']}")
 
-        # Clic fuera: cierra.
-        pagina.locator("#map").click(position={"x": 420, "y": 300})
-        pagina.wait_for_timeout(250)
-        est = _estado(pagina)
-        if _flyout_visible(est, "personalizacion") or est["abiertos"]:
-            fallos.append(f"Clic fuera no cerro el flyout: {est['abiertos']}")
+            # Clic fuera: cierra.
+            pagina.locator("#map").click(position={"x": 420, "y": 300})
+            pagina.wait_for_timeout(250)
+            est = _estado(pagina)
+            if _flyout_visible(est, "personalizacion") or est["abiertos"]:
+                fallos.append(f"Clic fuera no cerro el flyout: {est['abiertos']}")
         notas.append("Clic: abre/cierra grupos, uno solo a la vez, clic fuera cierra")
 
         # 4. Teclado: Enter abre, flecha entra, Escape cierra y devuelve foco.
@@ -295,21 +338,34 @@ def main() -> int:
         notas.append("Accesos directos: abren su isla, marcan activo y lo limpian al cerrar")
 
         # 6. Tipos: abrir flyout -> elegir opcion -> abre modulo y cierra flyout.
-        pagina.locator('#btn-menu-tipos .oz-rail-trigger').click()
-        pagina.wait_for_timeout(200)
-        pagina.locator('.sub-tipo-btn[data-clave="poste"]').click()
-        pagina.wait_for_timeout(800)
-        est = _estado(pagina)
-        if _flyout_visible(est, "tipos"):
-            fallos.append("Elegir Poste no cerro el flyout de Tipos")
-        if "tipos" not in est["activos"]:
-            fallos.append(f"Tipos no quedo activo con la isla abierta: {est['activos']}")
-        if "CATÁLOGO DE TIPOS DE OBJETOS" not in texto_visible():
-            fallos.append("Elegir Poste no abrio la isla del catalogo de Tipos")
-        pagina.evaluate("() => window.ShadcnIslands?.closeTipos?.()")
-        pagina.wait_for_timeout(300)
-        if "tipos" in _estado(pagina)["activos"]:
-            fallos.append("Tipos siguio activo tras cerrar el catalogo")
+        if tipos_react:
+            pagina.locator('#left-rail-types-mount button[aria-label="Tipos de Objetos"]').click()
+            pagina.wait_for_timeout(250)
+            pagina.locator('#left-rail-types-mount button').filter(has_text="Poste").first.click()
+            pagina.wait_for_timeout(800)
+            if "CATÁLOGO DE TIPOS DE OBJETOS" not in texto_visible():
+                fallos.append("Elegir Poste no abrio la isla del catalogo de Tipos")
+            pagina.evaluate("() => window.ShadcnIslands?.closeTipos?.()")
+            pagina.wait_for_timeout(300)
+            if "CATÁLOGO DE TIPOS DE OBJETOS" in texto_visible():
+                fallos.append("Tipos siguio visible tras cerrar el catalogo")
+            notas.append("Tipos (React): elegir Poste abre el catalogo y closeTipos lo cierra")
+        else:
+            pagina.locator('#btn-menu-tipos .oz-rail-trigger').click()
+            pagina.wait_for_timeout(200)
+            pagina.locator('.sub-tipo-btn[data-clave="poste"]').click()
+            pagina.wait_for_timeout(800)
+            est = _estado(pagina)
+            if _flyout_visible(est, "tipos"):
+                fallos.append("Elegir Poste no cerro el flyout de Tipos")
+            if "tipos" not in est["activos"]:
+                fallos.append(f"Tipos no quedo activo con la isla abierta: {est['activos']}")
+            if "CATÁLOGO DE TIPOS DE OBJETOS" not in texto_visible():
+                fallos.append("Elegir Poste no abrio la isla del catalogo de Tipos")
+            pagina.evaluate("() => window.ShadcnIslands?.closeTipos?.()")
+            pagina.wait_for_timeout(300)
+            if "tipos" in _estado(pagina)["activos"]:
+                fallos.append("Tipos siguio activo tras cerrar el catalogo")
 
         # 7. Personalizacion: abrir flyout -> elegir opcion -> abre modulo.
         pagina.locator('#btn-menu-personalizacion .oz-rail-trigger').click()
