@@ -36,17 +36,12 @@ function initMap() {
         if (window.FTTHMapa && window.FTTHMapa.init) {
             window.FTTHMapa.init();
         }
-        // El mapa abre en híbrido y recuerda la última vista.
-        try {
-            setBasemap(localStorage.getItem('fibermap-basemap') || 'hybrid');
-        } catch (_) {
-            setBasemap('hybrid');
-        }
+        // El mapa abre en vista satelital simple de Google.
+        setBasemap('satellite');
     };
     map.on('load', initializeMapLayers);
     map.on('style.load', initializeMapLayers);
     setupMapTools();
-    setupMapSearch();
 }
 
 function normalizarBasemap(type) {
@@ -75,42 +70,6 @@ function setupMapTools() {
     if (mapLayersButton) mapLayersButton.addEventListener('click', toggleBasemapMenu);
     if (mapZoomOutButton) mapZoomOutButton.addEventListener('click', () => map.zoomOut());
     if (mapGeolocateButton) mapGeolocateButton.addEventListener('click', locateUser);
-}
-
-function setupMapSearch() {
-    const input = document.getElementById('map-search-input');
-    const button = document.getElementById('btn-map-search');
-    if (!input || !button) return;
-    const search = () => searchPlace(input.value.trim());
-    button.addEventListener('click', search);
-    input.addEventListener('keydown', event => {
-        if (event.key === 'Enter') search();
-    });
-}
-async function searchPlace(query) {
-    if (!query) return;
-    const button = document.getElementById('btn-map-search');
-    if (button) button.disabled = true;
-    try {
-        const response = await fetch(
-            `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&q=${encodeURIComponent(query)}`,
-            { headers: { Accept: 'application/json' } }
-        );
-        if (!response.ok) throw new Error(`Servicio de búsqueda respondió ${response.status}`);
-        const results = await response.json();
-        if (!results.length) {
-            alert('No se encontró ese lugar.');
-            return;
-        }
-        const result = results[0];
-        const center = [Number(result.lon), Number(result.lat)];
-        map.flyTo({ center, zoom: Math.max(map.getZoom(), 16) });
-        new maplibregl.Popup().setLngLat(center).setHTML(`<strong>${result.display_name}</strong>`).addTo(map);
-    } catch (error) {
-        alert(`Error buscando lugar: ${error.message}`);
-    } finally {
-        if (button) button.disabled = false;
-    }
 }
 
 function locateUser() {
