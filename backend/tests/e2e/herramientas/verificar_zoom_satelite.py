@@ -19,7 +19,7 @@ try:
 except Exception:
     pass
 
-RE_TESELA = re.compile(r"/tile/(\d+)/")
+RE_TESELA = re.compile(r"[?&]z=(\d+)")
 
 
 def _login(pagina, url: str, usuario: str, password: str) -> None:
@@ -65,7 +65,7 @@ def main() -> int:
         pagina.on("pageerror", lambda exc: pageerrors.append(str(exc)))
 
         def registrar_solicitud(req) -> None:
-            if "arcgisonline.com" not in req.url or "/tile/" not in req.url:
+            if "mt1.google.com/vt" not in req.url and "mt0.google.com/vt" not in req.url and "mt2.google.com/vt" not in req.url and "mt3.google.com/vt" not in req.url:
                 return
             match = RE_TESELA.search(req.url)
             if match:
@@ -74,6 +74,8 @@ def main() -> int:
         pagina.on("request", registrar_solicitud)
 
         _login(pagina, args.url, args.username, args.password)
+        pagina.evaluate("() => { if (typeof window.setBasemap === 'function') window.setBasemap('satellite'); }")
+        pagina.wait_for_timeout(1200)
         # Los 401 de la pantalla de acceso previa al login no son del mapa.
         consola.clear()
         pageerrors.clear()
@@ -87,9 +89,9 @@ def main() -> int:
             })"""
         )
         notas.append(f"Estado inicial: {estado}")
-        if estado["sourceMaxZoom"] != 18:
+        if estado["sourceMaxZoom"] != 19:
             fallos.append(
-                f"El source satellite debe tener maxzoom 18; tiene {estado['sourceMaxZoom']}"
+                f"El source satellite debe tener maxzoom 19; tiene {estado['sourceMaxZoom']}"
             )
         if estado["mapMaxZoom"] < 19:
             fallos.append(f"maxZoom del mapa demasiado bajo: {estado['mapMaxZoom']}")
@@ -109,13 +111,13 @@ def main() -> int:
                 fallos.append(f"El mapa no alcanzó el zoom {zoom} (quedó en {actual})")
 
         niveles = sorted({z for z, _ in teselas})
-        notas.append(f"Niveles de tesela Esri solicitados: {niveles} ({len(teselas)} teselas)")
+        notas.append(f"Niveles de tesela Google solicitados: {niveles} ({len(teselas)} teselas)")
         if not teselas:
-            fallos.append("No se observaron solicitudes de teselas Esri al hacer zoom")
-        altos = [(z, u) for z, u in teselas if z > 18]
+            fallos.append("No se observaron solicitudes de teselas Google al hacer zoom")
+        altos = [(z, u) for z, u in teselas if z > 19]
         if altos:
             fallos.append(
-                f"Se solicitaron {len(altos)} teselas Esri por encima de z18: "
+                f"Se solicitaron {len(altos)} teselas Google por encima de z19: "
                 f"{[u for _, u in altos[:3]]}"
             )
 
@@ -134,7 +136,7 @@ def main() -> int:
         print("\nFALLOS:")
         print("\n".join(f"- {f}" for f in fallos))
         return 1
-    print("OK: zoom alto con overzoom z18, sin teselas Esri ausentes ni errores.")
+    print("OK: zoom alto con overzoom z19, sin teselas Google ausentes ni errores.")
     return 0
 
 

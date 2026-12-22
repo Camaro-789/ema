@@ -1,6 +1,6 @@
 // Táchira Map System - Main Application (MapLibre GL JS)
-// Núcleo del mapa: inicialización, mapas base, controles rápidos, búsqueda en
-// OpenStreetMap y herramientas de importar/exportar.
+// Núcleo del mapa: inicialización, mapas base (teselas Google), controles
+// rápidos, búsqueda de lugares y herramientas de importar/exportar.
 // Los objetos FTTH (colocación, propiedades y guardado) viven en js/ftth-mapa.js.
 
 let map = null;
@@ -23,7 +23,7 @@ function initMap() {
     map.on('error', event => console.error('MapLibre error:', event.error || event));
     map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
     map.addControl(new maplibregl.AttributionControl({
-        customAttribution: '© OpenStreetMap contributors | Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community'
+        customAttribution: '© Google'
     }));
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: 'metric' }), 'bottom-left');
     let layersInitialized = false;
@@ -36,11 +36,11 @@ function initMap() {
         if (window.FTTHMapa && window.FTTHMapa.init) {
             window.FTTHMapa.init();
         }
-        // El mapa abre en satélite (lo que pidió el usuario) y recuerda la última vista.
+        // El mapa abre en híbrido y recuerda la última vista.
         try {
-            setBasemap(localStorage.getItem('fibermap-basemap') || 'satellite');
+            setBasemap(localStorage.getItem('fibermap-basemap') || 'hybrid');
         } catch (_) {
-            setBasemap('satellite');
+            setBasemap('hybrid');
         }
     };
     map.on('load', initializeMapLayers);
@@ -49,14 +49,20 @@ function initMap() {
     setupMapSearch();
 }
 
+function normalizarBasemap(type) {
+    const valor = String(type || '').toLowerCase();
+    if (valor === 'osm') return 'street';
+    if (['hybrid', 'satellite', 'street', 'terrain'].includes(valor)) return valor;
+    return 'hybrid';
+}
+
 function setBasemap(type) {
     if (!map) return;
-    try { localStorage.setItem('fibermap-basemap', type); } catch (_) { /* sin storage */ }
-    ['osm', 'satellite', 'terrain'].forEach(layer => {
+    const vista = normalizarBasemap(type);
+    try { localStorage.setItem('fibermap-basemap', vista); } catch (_) { /* sin storage */ }
+    ['hybrid', 'satellite', 'street', 'terrain'].forEach(layer => {
         if (map.getLayer(`${layer}-tiles`)) {
-            map.setLayoutProperty(`${layer}-tiles`, 'visibility',
-                (type === layer || (type === 'hybrid' && layer === 'satellite') || (type === 'hybrid' && layer === 'osm')) ? 'visible' : 'none');
-            if (layer === 'osm') map.setPaintProperty('osm-tiles', 'raster-opacity', type === 'hybrid' ? 0.35 : 1);
+            map.setLayoutProperty(`${layer}-tiles`, 'visibility', vista === layer ? 'visible' : 'none');
         }
     });
 }
@@ -75,13 +81,13 @@ function setupMapSearch() {
     const input = document.getElementById('map-search-input');
     const button = document.getElementById('btn-map-search');
     if (!input || !button) return;
-    const search = () => searchOpenStreetMap(input.value.trim());
+    const search = () => searchPlace(input.value.trim());
     button.addEventListener('click', search);
     input.addEventListener('keydown', event => {
         if (event.key === 'Enter') search();
     });
 }
-async function searchOpenStreetMap(query) {
+async function searchPlace(query) {
     if (!query) return;
     const button = document.getElementById('btn-map-search');
     if (button) button.disabled = true;
@@ -90,10 +96,10 @@ async function searchOpenStreetMap(query) {
             `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&addressdetails=1&q=${encodeURIComponent(query)}`,
             { headers: { Accept: 'application/json' } }
         );
-        if (!response.ok) throw new Error(`OpenStreetMap respondió ${response.status}`);
+        if (!response.ok) throw new Error(`Servicio de búsqueda respondió ${response.status}`);
         const results = await response.json();
         if (!results.length) {
-            alert('No se encontró ese lugar en OpenStreetMap.');
+            alert('No se encontró ese lugar.');
             return;
         }
         const result = results[0];
@@ -101,7 +107,7 @@ async function searchOpenStreetMap(query) {
         map.flyTo({ center, zoom: Math.max(map.getZoom(), 16) });
         new maplibregl.Popup().setLngLat(center).setHTML(`<strong>${result.display_name}</strong>`).addTo(map);
     } catch (error) {
-        alert(`Error buscando en OpenStreetMap: ${error.message}`);
+        alert(`Error buscando lugar: ${error.message}`);
     } finally {
         if (button) button.disabled = false;
     }
@@ -136,10 +142,10 @@ function toggleBasemapMenu() {
         basemapMenu.className = 'map-basemap-menu';
         basemapMenu.innerHTML = `
             <strong>Vista del mapa</strong>
-            <button type="button" data-basemap="osm">🛣️ Calles</button>
+            <button type="button" data-basemap="street">🛣️ Calles</button>
             <button type="button" data-basemap="satellite">🛰️ Satélite</button>
-            <button type="button" data-basemap="terrain">⛰️ Relieve</button>
-            <button type="button" data-basemap="hybrid">🌐 Híbrida</button>
+            <button type="button" data-basemap="terrain">⛰️ Terreno</button>
+            <button type="button" data-basemap="hybrid">🌐 Híbrido</button>
         `;
         document.getElementById('map-container').appendChild(basemapMenu);
         basemapMenu.querySelectorAll('[data-basemap]').forEach(button => {

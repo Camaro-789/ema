@@ -44,7 +44,7 @@
 
   <div class="preview-card">
     <b>Vista previa con Leaflet</b>
-    <small>Leaflet 1.9 + imagen satelital Esri. Es una prueba visual: el mapa actual sigue funcionando igual.</small>
+    <small>Leaflet 1.9 + teselas de Google. Es una prueba visual: el mapa actual sigue funcionando igual.</small>
     <span class="badge">Prototipo</span>
   </div>
 
@@ -65,21 +65,26 @@
       preferCanvas: true,
     });
 
-    const satelite = L.tileLayer(
-      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      {
-        maxNativeZoom: 18, maxZoom: 21,
-        attribution: 'Imagery © Esri, Maxar, Earthstar Geographics | © OpenStreetMap',
-      }
+    const hibrido = L.tileLayer(
+      'https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+      { maxNativeZoom: 19, maxZoom: 21, attribution: '© Google' }
     ).addTo(map);
 
-    const calles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '© OpenStreetMap contributors',
+    const satelite = L.tileLayer(
+      'https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+      { maxNativeZoom: 19, maxZoom: 21, attribution: '© Google' }
+    );
+
+    const calles = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+      maxNativeZoom: 19, maxZoom: 21, attribution: '© Google',
+    });
+
+    const terreno = L.tileLayer('https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}', {
+      maxNativeZoom: 19, maxZoom: 21, attribution: '© Google',
     });
 
     L.control.layers(
-      { 'Satélite (Esri)': satelite, 'Calles (OSM)': calles },
+      { 'Híbrido': hibrido, 'Satélite': satelite, 'Calles': calles, 'Terreno': terreno },
       {},
       { position: 'topright', collapsed: false }
     ).addTo(map);

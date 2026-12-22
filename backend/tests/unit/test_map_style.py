@@ -1,4 +1,4 @@
-"""El estilo del mapa mantiene el satélite vivo y es JSON válido."""
+"""El estilo del mapa usa teselas de Google y mantiene el satélite vivo."""
 import json
 from pathlib import Path
 
@@ -17,15 +17,34 @@ def test_estilo_mapa_valido_y_satelite_vivo():
     assert paint.get("raster-contrast", 0) > 0
 
 
-def test_satelite_limita_zoom_nativo_para_no_pedir_teselas_ausentes():
-    """Esri sirve 'Map data not yet available' a z19+ en Táchira.
-
-    El source debe pedir como máximo z18 para que MapLibre haga overzoom
-    (escale la tesela existente) en lugar de solicitar niveles sin imagen.
-    """
+def test_mapa_base_google_sin_osm_ni_esri():
     datos = json.loads(ESTILO.read_text(encoding="utf-8"))
-    satelite = datos["sources"]["satellite"]
-    assert "World_Imagery" in satelite["tiles"][0]
-    assert satelite["maxzoom"] == 18
-    for nombre, source in datos["sources"].items():
-        assert source.get("maxzoom", 0) <= 19, nombre
+    fuentes = datos["sources"]
+    assert "osm" not in fuentes
+    assert set(fuentes) == {"hybrid", "satellite", "street", "terrain"}
+    for nombre, source in fuentes.items():
+        url = source["tiles"][0]
+        assert "mt1.google.com/vt" in url, nombre
+        assert "lyrs=" in url, nombre
+        assert source["maxzoom"] == 19, nombre
+        assert "OpenStreetMap" not in url and "arcgisonline" not in url
+
+    ids = {l["id"]: l for l in datos["layers"]}
+    for layer_id in ("hybrid-tiles", "satellite-tiles", "street-tiles", "terrain-tiles"):
+        assert layer_id in ids, layer_id
+    assert ids["hybrid-tiles"]["layout"]["visibility"] == "visible"
+    assert "osm-tiles" not in ids
+
+
+def test_app_js_usa_google_y_selectores_sin_google():
+    app = (RAIZ / "frontend" / "js" / "app.js").read_text(encoding="utf-8")
+    assert "mt1.google.com/vt" not in app  # las URLs viven en map-style.json
+    assert "OpenStreetMap contributors" not in app
+    assert "World_Imagery" not in app
+    assert "customAttribution: '© Google'" in app
+    assert "searchOpenStreetMap" not in app
+    for label in ("Calles", "Satélite", "Terreno", "Híbrido"):
+        assert label in app
+    for vista in ("street", "satellite", "terrain", "hybrid"):
+        assert f'data-basemap="{vista}"' in app
+    assert 'data-basemap="osm"' not in app

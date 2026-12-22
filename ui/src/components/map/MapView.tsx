@@ -36,21 +36,19 @@ export const MapView: React.FC = () => {
       style: {
         version: 8,
         sources: {
-          osm: {
+          googleHybrid: {
             type: "raster",
-            tiles: [
-              "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png",
-              "https://b.tile.openstreetmap.org/{z}/{x}/{y}.png",
-            ],
+            tiles: ["https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"],
             tileSize: 256,
-            attribution: "&copy; OpenStreetMap Contributors",
+            maxzoom: 19,
+            attribution: "&copy; Google",
           },
         },
         layers: [
           {
-            id: "osm-tiles",
+            id: "hybrid-tiles",
             type: "raster",
-            source: "osm",
+            source: "googleHybrid",
             minzoom: 0,
             maxzoom: 19,
           },

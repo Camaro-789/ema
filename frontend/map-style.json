@@ -1,21 +1,27 @@
 {
   "version": 8,
   "sources": {
-    "osm": {
+    "hybrid": {
       "type": "raster",
-      "tiles": ["https://a.tile.openstreetmap.org/{z}/{x}/{y}.png"],
+      "tiles": ["https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}"],
       "tileSize": 256,
       "maxzoom": 19
     },
     "satellite": {
       "type": "raster",
-      "tiles": ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
+      "tiles": ["https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}"],
       "tileSize": 256,
-      "maxzoom": 18
+      "maxzoom": 19
+    },
+    "street": {
+      "type": "raster",
+      "tiles": ["https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}"],
+      "tileSize": 256,
+      "maxzoom": 19
     },
     "terrain": {
       "type": "raster",
-      "tiles": ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}"],
+      "tiles": ["https://mt1.google.com/vt/lyrs=p&x={x}&y={y}&z={z}"],
       "tileSize": 256,
       "maxzoom": 19
     }
@@ -24,17 +30,17 @@
   "transition": { "duration": 0, "delay": 0 },
   "layers": [
     {
-      "id": "osm-tiles",
+      "id": "hybrid-tiles",
       "type": "raster",
-      "source": "osm",
-      "layout": { "visibility": "none" },
+      "source": "hybrid",
+      "layout": { "visibility": "visible" },
       "paint": { "raster-opacity": 1, "raster-fade-duration": 0 }
     },
     {
       "id": "satellite-tiles",
       "type": "raster",
       "source": "satellite",
-      "layout": { "visibility": "visible" },
+      "layout": { "visibility": "none" },
       "paint": {
         "raster-opacity": 1,
         "raster-fade-duration": 0,
@@ -43,6 +49,13 @@
         "raster-brightness-min": 0.04,
         "raster-brightness-max": 1
       }
+    },
+    {
+      "id": "street-tiles",
+      "type": "raster",
+      "source": "street",
+      "layout": { "visibility": "none" },
+      "paint": { "raster-opacity": 1, "raster-fade-duration": 0 }
     },
     {
       "id": "terrain-tiles",
