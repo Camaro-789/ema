@@ -130,10 +130,12 @@ def main() -> int:
         )
         esperados = {
             "dashboard", "clientes", "reportes", "operaciones", "olt",
-            "personalizacion", "capas",
+            "tipos", "personalizacion", "capas",
         }
-        if not tipos_react:
-            esperados.add("tipos")
+        if pagina.locator('#herramientas-red-mount .oz-rail-item').count() > 0:
+            esperados.add("herramientas")
+        if pagina.locator('#object-dock-mount .oz-rail-item').count() > 0:
+            esperados.add("objetos")
         claves = {e.get("rail") for e in estructura}
         if claves != esperados:
             fallos.append(f"Accesos del rail inesperados: {sorted(x for x in claves if x)}")

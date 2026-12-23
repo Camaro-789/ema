@@ -72,6 +72,9 @@
       estado.pendingLine = [];
       estado.postesIntermedios = [];      // ruta nueva: se arranca sin postes
       estado.rutaTrazo = [];
+      window.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
+        detail: { categoria },
+      }));
 
       console.log('Modo colocación activado:', estado.modoActivo);
 
@@ -101,9 +104,9 @@
       const map = getMap();
       if (map) map.getCanvas().style.cursor = '';
       hidePlacementHint();
-      document.querySelectorAll('.sub-obj-btn').forEach(b => b.classList.remove('active'));
-      // Se suelta también la celda marcada en el panel técnico
-      document.querySelectorAll('#techPanel .cell[data-cat]').forEach(c => c.classList.remove('active'));
+      window.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
+        detail: { categoria: null },
+      }));
     }
 
     function showPlacementHint(msg, iconCat) {

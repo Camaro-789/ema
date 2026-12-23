@@ -38,9 +38,6 @@
       }
       window.FTTHSidebar?.refresh?.();
     },
-    "toggle-panel-objetos": () => window.togglePanelObjetos?.(),
-    "toggle-ilimitado": () => window.toggleIlimitado?.(),
-    "guardar-objetos": () => window.guardarObjetosDock?.(),
     "tipos-refrescar": () => window.FTTHTipos?.refrescar?.(),
     "tipos-crear": () => window.FTTHTipos?.showCreateForm?.(),
     "tipos-maximizar": () => window.FTTHTipos?.toggleMaximize?.(),
@@ -51,7 +48,7 @@
   };
 
   // Acciones que modifican datos: bloqueadas para el rol de solo lectura.
-  const SOLO_ESCRITURA = new Set(["guardar-objetos", "tipos-crear", "tipos-guardar"]);
+  const SOLO_ESCRITURA = new Set(["tipos-crear", "tipos-guardar"]);
 
   const puedeEscribir = () =>
     typeof window.FTTHAuth?.canWrite === "function" ? window.FTTHAuth.canWrite() : true;
@@ -76,13 +73,6 @@
         }
         accion();
       }
-      return;
-    }
-
-    const catEl = objetivo.closest("#objectGroup [data-cat]");
-    if (catEl) {
-      event.preventDefault();
-      window.elegirObjetoPanel?.(catEl.dataset.cat);
       return;
     }
 

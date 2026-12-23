@@ -58,7 +58,7 @@ def main() -> int:
               return {modal: m?getComputedStyle(m).display:null, form: f?getComputedStyle(f).display:null};
             }"""
         )
-        if estado_legacy["modal"] != "none" or estado_legacy["form"] != "none":
+        if estado_legacy["modal"] not in (None, "none") or estado_legacy["form"] not in (None, "none"):
             fallos.append(f"El modal legacy de tipos sigue visible: {estado_legacy}")
         texto = pagina.evaluate(
             "() => (document.querySelector('#shadcn-islands-root')?.innerText || '')"

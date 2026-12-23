@@ -53,6 +53,9 @@ import {
 } from "@/islands/CableExtremosModalIsland"
 import { TypePickerIsland, type TypePickerPayload } from "@/islands/TypePickerIsland"
 import { ProjectManagerIsland } from "@/islands/ProjectManagerIsland"
+import { HerramientasRedIsland } from "@/islands/HerramientasRedIsland"
+import { LeftRailIsland } from "@/islands/LeftRailIsland"
+import { ObjectDockIsland } from "@/islands/ObjectDockIsland"
 import { LayersIsland } from "@/islands/LayersIsland"
 
 interface ProjectMeta {
@@ -289,6 +292,20 @@ const IslandsHost: React.FC = () => {
       closeReservaPrompt: () => setReservaPromptPayload(null),
       openTypePicker: (payload: TypePickerPayload) => setTypePickerPayload(payload),
       closeTypePicker: () => setTypePickerPayload(null),
+      // Ventana "Informe" (herramientas de red): la abre la isla HerramientasRedIsland.
+      openInforme: (payload?: { poligono?: any; demo?: boolean }) => {
+        syncProject()
+        window.dispatchEvent(
+          new CustomEvent("ftth:informe-abrir", { detail: payload || {} })
+        )
+      },
+      openInformeDemo: () => {
+        syncProject()
+        window.dispatchEvent(new CustomEvent("ftth:informe-abrir", { detail: { demo: true } }))
+      },
+      closeInforme: () => {
+        window.dispatchEvent(new CustomEvent("ftth:informe-cerrar"))
+      },
     }
 
     const win = window as any
@@ -307,6 +324,9 @@ const IslandsHost: React.FC = () => {
     win.closeOperacionesModal = apiBridge.closeOperaciones
     win.openOltModal = apiBridge.openOlt
     win.closeOltModal = apiBridge.closeOlt
+    win.openInformeModal = apiBridge.openInforme
+    win.openInformeDemoModal = apiBridge.openInformeDemo
+    win.closeInformeModal = apiBridge.closeInforme
 
     const btnImportarRed = document.getElementById("btn-import-red")
     const handleImportarRed = () => apiBridge.openImportarRed()
@@ -592,6 +612,40 @@ function mountShadcnIslands() {
     createRoot(authMount).render(
       <React.StrictMode>
         <AuthUserIsland />
+      </React.StrictMode>
+    )
+  }
+
+  // Accesos React del rail izquierdo (Tipos, Agregar objetos, Herramientas).
+  const leftRailMount = document.getElementById("left-rail-types-mount")
+  if (leftRailMount && !leftRailMount.dataset.mounted) {
+    leftRailMount.dataset.mounted = "true"
+    leftRailMount.className = "shadcn-island"
+    createRoot(leftRailMount).render(
+      <React.StrictMode>
+        <LeftRailIsland />
+      </React.StrictMode>
+    )
+  }
+
+  const objectDockMount = document.getElementById("object-dock-mount")
+  if (objectDockMount && !objectDockMount.dataset.mounted) {
+    objectDockMount.dataset.mounted = "true"
+    objectDockMount.className = "shadcn-island"
+    createRoot(objectDockMount).render(
+      <React.StrictMode>
+        <ObjectDockIsland />
+      </React.StrictMode>
+    )
+  }
+
+  const herramientasMount = document.getElementById("herramientas-red-mount")
+  if (herramientasMount && !herramientasMount.dataset.mounted) {
+    herramientasMount.dataset.mounted = "true"
+    herramientasMount.className = "shadcn-island"
+    createRoot(herramientasMount).render(
+      <React.StrictMode>
+        <HerramientasRedIsland />
       </React.StrictMode>
     )
   }

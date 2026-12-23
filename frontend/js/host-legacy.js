@@ -12,45 +12,33 @@
 (() => {
   'use strict';
 
-  // -- Panel tecnico de objetos: barra recogida, modo ilimitado y GUARDAR ----
-  let _panelAbierto = false;    // la barra arranca recogida: solo se ve el boton (+)
+  // -- Contratos del dock de objetos (la UI vive en ObjectDockIsland) ---------
   let _ilimitado = null;        // null = ninguno seleccionado; true = ∞ Varios; false = uno solo
-  let _pendientesPanel = 0;     // ultima cuenta de pendientes que anuncio el mapa
 
-  function techHint(msg) {
-    const el = document.getElementById('techHint');
-    if (el) el.textContent = msg;
+  function anunciarModo() {
+    document.dispatchEvent(new CustomEvent('ftth:modo-ilimitado', {
+      detail: { ilimitado: _ilimitado },
+    }));
   }
 
   // Limpia el modo de colocacion: ni (+) ni (∞) quedan marcados como activos
   function resetModoPanel() {
     _ilimitado = null;
-    const celda = document.getElementById('techIlimitado');
-    if (celda) celda.classList.remove('active');
     // Por defecto: UNA colocación. Ilimitado solo si el usuario lo elige.
     if (window.FTTHMapa && FTTHMapa.setModoSimple) FTTHMapa.setModoSimple(true);
+    anunciarModo();
   }
 
-  // (+) recoge / despliega la barra horizontal con todos los elementos
+  // (+) abre/cierra el flyout de objetos del rail izquierdo.
   function togglePanelObjetos() {
-    const panel = document.getElementById('techPanel');
-    if (!panel) return;
-    _panelAbierto = !_panelAbierto;
-    panel.classList.toggle('min', !_panelAbierto);
-    if (_panelAbierto) {
-      techHint(_ilimitado === true
-        ? 'Ilimitados: elige un tipo y sigue haciendo clic en el mapa'
-        : _ilimitado === false
-          ? 'Uno solo: elige un tipo y se coloca un objeto'
-          : 'Elige modo: ∞ Varios o una sola colocación');
-    } else {
-      // Al cerrar el panel sin guardar: resetear el modo
-      resetModoPanel();
-      techHint('Pulsa + para agregar objetos');
-    }
+    const sidebar = window.FTTHSidebar;
+    if (!sidebar) return;
+    if (sidebar.isFlyoutOpen && sidebar.isFlyoutOpen('objetos')) sidebar.closeFlyouts?.();
+    else sidebar.openFlyout?.('objetos');
   }
 
-  // Elegir tipo: el resaltado negro de la celda lo hace FTTHMapa.seleccionarObjeto
+  // Elegir tipo: la isla ObjectDockIsland resalta la categoría con el evento
+  // que emite FTTHMapa.seleccionarObjeto.
   function elegirObjetoPanel(categoria) {
     if (window.FTTHMapa && FTTHMapa.seleccionarObjeto) FTTHMapa.seleccionarObjeto(categoria);
   }
@@ -59,16 +47,17 @@
   function aplicarIlimitado() {
     if (_ilimitado === null) return;  // sin modo seleccionado: no tocar nada
     if (window.FTTHMapa && FTTHMapa.setModoSimple) FTTHMapa.setModoSimple(!_ilimitado);
-    const celda = document.getElementById('techIlimitado');
-    if (celda) celda.classList.toggle('active', _ilimitado);
+    anunciarModo();
   }
 
   function toggleIlimitado() {
     _ilimitado = (_ilimitado !== true);  // null/false → true; true → false
     aplicarIlimitado();
-    techHint(_ilimitado
-      ? 'Ilimitados: sigue colocando el mismo tipo hasta que lo sueltes'
-      : 'Uno solo: se coloca un objeto y se suelta el tipo');
+    if (window.FTTHTipos && FTTHTipos.showToast) {
+      FTTHTipos.showToast(_ilimitado
+        ? 'Ilimitados: sigue colocando el mismo tipo hasta que lo sueltes'
+        : 'Uno solo: se coloca un objeto y se suelta el tipo', 'info');
+    }
   }
 
   // GUARDAR: manda al servidor TODO lo que quedo pendiente en esta sesion
@@ -76,40 +65,11 @@
     if (window.FTTHMapa && FTTHMapa.guardarObjetos) {
       await FTTHMapa.guardarObjetos();
     }
-    // Tras guardar: cerrar la barra y resetear modo
-    const panel = document.getElementById('techPanel');
-    if (panel) panel.classList.add('min');
-    _panelAbierto = false;
     resetModoPanel();
-    techHint('Pulsa + para agregar objetos');
+    window.FTTHSidebar?.closeFlyouts?.();
   }
 
-  // El mapa avisa cuantos objetos estan pendientes: badge y boton encendido
-  document.addEventListener('ftth-pendientes', (ev) => {
-    _pendientesPanel = Number(ev.detail && ev.detail.n) || 0;
-    const boton = document.getElementById('techGuardar');
-    const badge = document.getElementById('techBadge');
-    const badgeMin = document.getElementById('techBadgeMin');
-    if (badge) {
-      badge.textContent = String(_pendientesPanel);
-      badge.style.display = _pendientesPanel > 0 ? 'flex' : 'none';
-    }
-    if (badgeMin) {
-      badgeMin.textContent = String(_pendientesPanel);
-      badgeMin.classList.toggle('mostrar', _pendientesPanel > 0);
-    }
-    if (boton) {
-      boton.classList.toggle('ready', _pendientesPanel > 0);
-      boton.classList.toggle('disabled', _pendientesPanel === 0);
-    }
-    if (_pendientesPanel > 0) {
-      techHint(`${_pendientesPanel} objeto(s) sin guardar · pulsa + y luego GUARDAR`);
-    }
-  });
-
-  // El modo arranca sin seleccionar: el usuario elige en cada apertura del panel
-
-  // Contratos globales vivos que consume ui-acciones.js (delegación data-action)
+  // Contratos globales vivos que consume ui-acciones.js / islas React
   window.togglePanelObjetos = togglePanelObjetos;
   window.elegirObjetoPanel = elegirObjetoPanel;
   window.toggleIlimitado = toggleIlimitado;

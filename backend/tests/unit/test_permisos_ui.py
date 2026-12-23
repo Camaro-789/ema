@@ -40,4 +40,4 @@ def test_islas_principales_usan_el_hook():
 
 def test_dock_de_objetos_oculto_en_lectura():
     texto = (RAIZ / "frontend" / "css" / "style.css").read_text(encoding="utf-8")
-    assert 'html[data-rol="lectura"] #techDock' in texto
+    assert 'html[data-rol="lectura"] #object-dock-mount' in texto

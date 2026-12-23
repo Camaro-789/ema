@@ -262,6 +262,33 @@ y los IDs de capas/fuentes:
   `backend/tests/e2e/herramientas/verificar_panel_capas.py` (plegado sin
   candado, catálogo completo en filtro y botón de panel completo).
 
+## Rail izquierdo: Tipos, Herramientas de red y Agregar objetos en React
+
+- **Motor único del rail:** `LeftRailIsland`, `HerramientasRedIsland` y
+  `ObjectDockIsland` se montan dentro de `#sidebar-navy` y usan las mismas
+  clases/estado que el resto de accesos: `.oz-rail-item`, `.oz-rail-trigger`,
+  `.oz-simple-tooltip` y `.oz-flyout-panel`, controlados por
+  `frontend/js/ui-sidebar.js`. Los flyouts se abren a la derecha de la barra
+  (sin recortarse por el ancho de 38 px) y respetan hover-intent, clic, Escape
+  y cierre al elegir una opción.
+- **Textos completos y sin estética de dock flotante:** se retiraron borde negro
+  duro, sombra `5px 5px 0` y filas horizontales de los antiguos
+  `ObjectDockIsland`/`HerramientasRedIsland`; las opciones muestran “Medir
+  distancia”, “Informe de área”, el catálogo completo de objetos y los botones
+  “Modo ilimitado” / “Guardar objetos” con el sistema visual OZMap.
+- **Sin HTML legacy del dock:** se eliminó `#techDock/#techPanel/#objectGroup`
+  de `frontend/index.html` y sus estilos; el “+” y las herramientas viven en el
+  rail. `host-legacy.js` conserva los contratos globales (`togglePanelObjetos`,
+  `elegirObjetoPanel`, `toggleIlimitado`, `guardarObjetosDock`) sin depender del
+  DOM retirado.
+- **Eventos de estado:** `ftth:objeto-seleccionado` (mapa/colocación),
+  `ftth:modo-ilimitado` y `ftth-pendientes` mantienen sincronizados los iconos
+  activos, la categoría seleccionada y el contador de pendientes; el rol
+  `lectura` mantiene visible Herramientas de red y oculta `#object-dock-mount`.
+- **Pruebas:** `test_herramientas_red_ui.py`, `test_host_sin_onclick.py`,
+  `test_permisos_ui.py` y el E2E `verificar_rail_izquierda.py` (tamaño 32x32,
+  ausencia de `#techDock`, flyouts sin recortes, estados activos y delegación).
+
 ### Pendiente de infraestructura / mejoras futuras
 
 - Repetir `EXPLAIN ANALYZE` y benchmark con datos reales de producción

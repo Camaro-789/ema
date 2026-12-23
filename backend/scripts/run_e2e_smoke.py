@@ -36,6 +36,7 @@ SUITE = [
     ("verificar_armario_props.py", ["--armario", "3"]),
     ("verificar_estados_ozmap.py", []),
     ("verificar_panel_capas.py", []),
+    ("verificar_rail_izquierda.py", []),
 ]
 
 

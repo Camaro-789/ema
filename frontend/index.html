@@ -414,181 +414,6 @@
         display: none;
       }
 
-      .tech-dock {
-        position: absolute;
-        top: 16px;
-        left: 16px;
-        z-index: 30;
-        display: flex;
-        flex-direction: column;
-        align-items: flex-start;
-      }
-
-      .tech-panel {
-        display: flex;
-        align-items: stretch;
-        background: #ffffff;
-        border: 1px solid #000000;
-        box-shadow: 5px 5px 0 #000000;
-      }
-
-      /* Regla 1: sin bordes redondeados, ni en el panel ni en sus hijos */
-      .tech-panel,
-      .tech-panel * { border-radius: 0; }
-
-      /* Regla 3: gap 0; las celdas se separan con linea vertical gris */
-      .tech-panel .cell {
-        position: relative;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 2px;
-        width: 40px;
-        padding: 6px 3px;
-        border-right: 1px solid #E5E5EA;
-        background: #ffffff;
-        cursor: pointer;
-        user-select: none;
-        transition: background-color 0.1s ease;
-      }
-
-      /* Barra recogida: se queda SOLO el boton (+) */
-      .tech-panel.min .cell:not(.toggle),
-      .tech-panel.min .section-gap { display: none; }
-
-      .tech-panel .cell.toggle { width: 26px; padding-top: 5px; padding-bottom: 5px; }
-
-      .tech-panel .cell:last-child { border-right: none; }
-      .tech-panel .cell:hover { background: #F5F5F5; }
-      .tech-panel .cell img { width: 12px; height: 12px; display: block; filter: brightness(0); }
-      .tech-panel .cell i { font-size: 12px; color: #000000; }
-      .tech-panel .cell.toggle i { font-size: 11px; }
-      .tech-panel .cell.modo i { font-size: 14px; }
-      .tech-panel .cell span {
-        font-size: 9px;
-        font-weight: 600;
-        color: #000000;
-        letter-spacing: 0;
-        white-space: nowrap;
-      }
-
-      /* Regla 2: activo = negro solido; icono (SVG oscuro) a blanco */
-      .tech-panel .cell.active { background: #000000; }
-      .tech-panel .cell.active span { color: #ffffff; }
-      .tech-panel .cell.active img { filter: brightness(0) invert(1); }
-      .tech-panel .cell.active i { color: #ffffff; }
-
-      .tech-panel .group { display: flex; }
-
-      /* Separador de seccion: linea recta (sin blur ni curva) */
-      .tech-panel .section-gap {
-        width: 5px;
-        background: #FAFAFA;
-        border-left: 1px solid #E5E5EA;
-        border-right: 1px solid #E5E5EA;
-      }
-
-      /* GUARDAR: mismo sistema, apagado hasta que haya algo pendiente */
-      .tech-panel .cell.guardar { width: 56px; }
-      .tech-panel .cell.guardar.disabled { cursor: not-allowed; }
-      .tech-panel .cell.guardar.disabled i,
-      .tech-panel .cell.guardar.disabled span { color: #B0B0B0; }
-      .tech-panel .cell.guardar.ready { background: #000000; }
-      .tech-panel .cell.guardar.ready i,
-      .tech-panel .cell.guardar.ready span { color: #ffffff; }
-      .tech-panel .cell.guardar.ready:hover { background: #1a1a1a; }
-
-      /* Contador de pendientes: en GUARDAR y, con la barra recogida, en el (+) */
-      .tech-panel .badge-count {
-        position: absolute;
-        top: -5px;
-        right: -5px;
-        width: 14px;
-        height: 14px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background: #000000;
-        color: #ffffff;
-        font-size: 8px;
-        font-weight: 700;
-        border: 1px solid #ffffff;
-      }
-
-      .tech-panel .cell.toggle .badge-count { display: none; }
-      .tech-panel.min .cell.toggle .badge-count.mostrar { display: flex; }
-
-      /* Tooltip del boton (+): solo visible al pasar el cursor por encima */
-      .tech-hint {
-        position: absolute;
-        top: calc(100% + 8px);
-        left: 0;
-        white-space: nowrap;
-        padding: 5px 8px;
-        background: #ffffff;
-        border: 1px solid #000000;
-        box-shadow: 3px 3px 0 #000000;
-        font-size: 10px;
-        font-weight: 600;
-        color: #000000;
-        pointer-events: none;
-        opacity: 0;
-        transition: opacity 0.15s ease;
-        z-index: 31;
-      }
-
-      /* Solo mostrar cuando el panel est?? recogido (min) y el cursor est?? en el toggle */
-      .tech-panel.min #techToggle:hover ~ * .tech-hint,
-      .tech-dock:has(.tech-panel.min #techToggle:hover) .tech-hint {
-        opacity: 1;
-      }
-
-      .objects-submenu {
-        display: none;
-        padding: 4px 0 6px 12px;
-        flex-direction: column;
-        gap: 2px;
-      }
-
-      .objects-submenu.open {
-        display: flex;
-      }
-
-      #sidebar-navy.collapsed .objects-submenu {
-        display: none !important;
-      }
-
-      .sub-obj-btn {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 6px 8px;
-        border-radius: 6px;
-        background: transparent;
-        border: none;
-        color: #64748b;
-        font-size: 11.5px;
-        cursor: pointer;
-        transition: all 0.15s ease;
-        text-align: left;
-      }
-
-      .sub-obj-btn:hover {
-        background: #f8fafc;
-        color: #1d68bd;
-      }
-
-      .sub-obj-btn.active {
-        background: #e2e8f0 !important;
-        color: #0f172a !important;
-        font-weight: 600;
-      }
-
-      .sub-obj-btn svg {
-        flex-shrink: 0;
-      }
-
       /* Submen??? desplegable de Tipos de Objetos */
       .sub-tipo-btn {
         display: flex;
@@ -1016,8 +841,6 @@
       .brand-title span::after { color: var(--mono-ink); }
       .sidebar-nav-btn:hover,
       .sidebar-nav-btn.active { background: var(--mono-gray-2); color: var(--mono-ink); }
-      .sub-obj-btn:hover { color: var(--mono-ink); }
-      .sub-obj-btn.active { background: var(--mono-gray-2) !important; color: var(--mono-ink) !important; }
       .sub-tipo-btn:hover { color: var(--mono-ink); }
       .sub-tipo-btn.active { background: var(--mono-gray-2) !important; color: var(--mono-ink) !important; }
       .nav-badge { background: var(--mono-gray-2); color: var(--mono-muted); }
@@ -1139,66 +962,9 @@
                     <span class="oz-simple-tooltip" aria-hidden="true">OLT / ONT</span>
                 </button>
 
-                <!-- 2. Tipos de Objetos (Llave Inglesa) -->
-                <div class="oz-rail-item oz-has-flyout" id="btn-menu-tipos" data-rail="tipos" data-rail-flyout="tipos" title="Tipos de Objetos">
-                    <button type="button" class="oz-rail-trigger" aria-label="Tipos de Objetos" aria-haspopup="true" aria-expanded="false" aria-controls="flyout-tipos">
-                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                    </button>
-                    <span class="oz-simple-tooltip" aria-hidden="true">Tipos de Objetos</span>
-                    <div class="oz-flyout-panel" id="flyout-tipos" role="group" aria-label="Tipos de Objetos">
-                        <div class="oz-flyout-header">Tipos de Objetos</div>
-                        <div class="oz-flyout-list">
-                            <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="poste">
-                                <span class="oz-icon"><img src="assets/icons/poste.svg" alt="Poste"></span>
-                                <span class="oz-label">Poste</span>
-                            </button>
-                            <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="cajanap">
-                                <span class="oz-icon"><img src="assets/icons/cajanap.svg" alt="Caja NAP"></span>
-                                <span class="oz-label">Caja NAP</span>
-                            </button>
-                            <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="manga">
-                                <span class="oz-icon"><img src="assets/icons/manga.svg" alt="Manga"></span>
-                                <span class="oz-label">Manga</span>
-                            </button>
-                            <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="armario">
-                                <span class="oz-icon"><img src="assets/icons/armario.svg" alt="Armario"></span>
-                                <span class="oz-label">Armario</span>
-                            </button>
-                            <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="cables">
-                                <span class="oz-icon"><img src="assets/icons/cables.svg" alt="Cable"></span>
-                                <span class="oz-label">Cable</span>
-                            </button>
-                            <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="ducto">
-                                <span class="oz-icon"><img src="assets/icons/ducto.svg" alt="Ducto"></span>
-                                <span class="oz-label">Ducto</span>
-                            </button>
-                            <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="luminaria">
-                                <span class="oz-icon"><img src="assets/icons/luminaria.svg" alt="Luminaria"></span>
-                                <span class="oz-label">Luminaria</span>
-                            </button>
-                            <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="odf">
-                                <span class="oz-icon"><img src="assets/icons/odf.svg" alt="ODF"></span>
-                                <span class="oz-label">ODF</span>
-                            </button>
-                            <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="olt">
-                                <span class="oz-icon"><img src="assets/icons/olt.svg" alt="OLT"></span>
-                                <span class="oz-label">OLT</span>
-                            </button>
-                            <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="switches">
-                                <span class="oz-icon"><img src="assets/icons/switches.svg" alt="Switch"></span>
-                                <span class="oz-label">Switch</span>
-                            </button>
-                            <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="splitter">
-                                <span class="oz-icon"><img src="assets/icons/splitter.svg" alt="Splitter"></span>
-                                <span class="oz-label">Splitter</span>
-                            </button>
-                            <button type="button" class="oz-flyout-link sub-tipo-btn" data-clave="fusion">
-                                <span class="oz-icon"><img src="assets/icons/fusion.svg" alt="Fusión"></span>
-                                <span class="oz-label">Fusión</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <div id="left-rail-types-mount"></div>
+
+                <!-- Tipos de Objetos migrado a React: LeftRailIsland -->
 
                 <!-- 3. Personalización (Icono de Lápiz) -->
                 <div class="oz-rail-item oz-has-flyout" id="btn-menu-personalizacion" data-rail="personalizacion" data-rail-flyout="personalizacion" title="Personalización">
@@ -1239,6 +1005,12 @@
                         </div>
                     </div>
                 </div>
+
+                <div class="oz-rail-divider"></div>
+
+                <!-- 5. Herramientas de red y Agregar objetos (islas React sobre el rail) -->
+                <div id="herramientas-red-mount"></div>
+                <div id="object-dock-mount"></div>
             </nav>
         </aside>
 
@@ -1247,51 +1019,7 @@
         <div id="map-container">
             <div id="map"></div>
 
-            <!-- --- Panel tecnico de agregar objetos (arranca recogido en el (+)) --- -->
-            <div class="tech-dock" id="techDock">
-                <div class="tech-panel min" id="techPanel">
-                    <div class="cell toggle" id="techToggle" data-action="toggle-panel-objetos" title="Agregar objetos al mapa">
-                        <i class="fa-solid fa-plus"></i>
-                        <span class="badge-count" id="techBadgeMin">0</span>
-                    </div>
-
-                    <div class="section-gap"></div>
-
-                    <div class="group" id="modeGroup">
-                        <div class="cell modo" id="techIlimitado" data-action="toggle-ilimitado" title="Ilimitados: sigue colocando el mismo tipo. Pulsa para colocar uno solo."><i class="fa-solid fa-infinity"></i></div>
-                    </div>
-
-                    <div class="section-gap"></div>
-
-                    <div class="group" id="objectGroup">
-                        <div class="cell" data-cat="poste"><img src="assets/icons/poste.svg" alt=""><span>POSTE</span></div>
-                        <div class="cell" data-cat="cajanap"><img src="assets/icons/cajanap.svg" alt=""><span>CAJA</span></div>
-                        <div class="cell" data-cat="manga"><img src="assets/icons/manga.svg" alt=""><span>MANGA</span></div>
-                        <div class="cell" data-cat="ducto"><img src="assets/icons/ducto.svg" alt=""><span>DUCTO</span></div>
-                        <div class="cell" data-cat="splitter"><img src="assets/icons/splitter.svg" alt=""><span>SPLIT</span></div>
-                        <div class="cell" data-cat="switches"><img src="assets/icons/switches.svg" alt=""><span>SWITCH</span></div>
-                        <div class="cell" data-cat="odf"><img src="assets/icons/odf.svg" alt=""><span>ODF</span></div>
-                        <div class="cell" data-cat="fusion"><img src="assets/icons/fusion.svg" alt=""><span>FUSION</span></div>
-                        <div class="cell" data-cat="luminaria"><img src="assets/icons/luminaria.svg" alt=""><span>LUMIN.</span></div>
-                        <div class="cell" data-cat="armario" title="Armario"><img src="assets/icons/armario.svg" alt=""><span>ARM.</span></div>
-                        <div class="cell" data-cat="olt"><img src="assets/icons/olt.svg" alt=""><span>OLT</span></div>
-                        <div class="cell" data-cat="cables"><img src="assets/icons/cables.svg" alt=""><span>CABLE</span></div>
-                        <div class="cell" data-cat="cliente" title="Cliente / Inmueble"><img src="assets/icons/cliente.svg" alt=""><span>CLIENTE</span></div>
-                    </div>
-
-                    <div class="section-gap"></div>
-
-                    <div class="cell guardar disabled" id="techGuardar" data-action="guardar-objetos">
-                        <i class="fa-solid fa-floppy-disk"></i>
-                        <span>GUARDAR</span>
-                        <span class="badge-count" id="techBadge" style="display:none;">0</span>
-                    </div>
-                </div>
-
-                <div class="tech-hint" id="techHint">Pulsa + para agregar objetos</div>
-            </div>
             <div id="map-quick-controls" class="map-quick-controls">
-                <button type="button" id="btn-map-layers" class="map-quick-button">📚 Capas</button>
                 <button type="button" id="btn-map-zoom-out" class="map-quick-button">- Zoom</button>
                 <button type="button" id="btn-map-geolocate" class="map-quick-button">?? Mi ubicaci�n</button>
             </div>
@@ -1314,123 +1042,7 @@
         </aside>
     </div>
 
-    <!-- -----------------------------------------------------------
-         Ventana Emergente: Tipos de Objetos (Plantillas de Red)
-         Panel horizontal: tabla con las columnas del tipo de objeto +
-         formulario plegable. Los tipos se eligen en el despliegue
-         "Tipos de Objetos" de la barra lateral izquierda.
-         La ventana se adapta al layout (--tipos-left / --tipos-top).
-         ----------------------------------------------------------- -->
-        <div id="ftth-tipos-modal" class="tipos-overlay hidden">
-        <div class="tipos-shell" id="tipos-shell-window">
-            <!-- Handles de redimensionamiento de ventana por bordes -->
-            <div class="tipos-win-resizer resizer-r" data-dir="r"></div>
-            <div class="tipos-win-resizer resizer-b" data-dir="b"></div>
-            <div class="tipos-win-resizer resizer-l" data-dir="l"></div>
-            <div class="tipos-win-resizer resizer-t" data-dir="t"></div>
-            <div class="tipos-win-resizer resizer-rb" data-dir="rb"></div>
-            <div class="tipos-win-resizer resizer-lb" data-dir="lb"></div>
-            <div class="tipos-win-resizer resizer-rt" data-dir="rt"></div>
-            <div class="tipos-win-resizer resizer-lt" data-dir="lt"></div>
-
-            <!-- Cabecera Oscura Estilo OLT con Drag y Maximize -->
-            <div class="tipos-modal-header" id="tipos-shell-header">
-                <div class="tipos-header-left-title">
-                    <svg viewBox="0 0 24 24" class="tipos-header-svg"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z"/></svg>
-                    <div>
-                        <h2>Plantillas de Red</h2>
-                        <span id="tipos-subtitle">Tipos de objetos registrados por categoría</span>
-                    </div>
-                </div>
-                <div class="tipos-modal-header-actions">
-                    <button type="button" class="tipos-win-btn" id="btn-maximize-shell" title="Maximizar / Restaurar" data-action="tipos-maximizar-shell">&#9633;</button>
-                    <button type="button" class="tipos-win-btn tipos-win-btn-close" title="Cerrar panel" data-action="tipos-cerrar">&times;</button>
-                </div>
-            </div>
-
-            <!-- Cuerpo Split: Columna Izquierda de Categorías con Íconos + Columna Derecha con Tabla -->
-            <div class="tipos-shell-body">
-                <div class="tipos-sidebar-cats" id="tipos-categorias"></div>
-                <div class="tipos-main">
-
-            <div class="tipos-modal-body">
-
-                <!-- Objetos registrados -->
-                <div class="table-section">
-                    <div class="table-section-header">
-                        <span class="table-title">Objetos Registrados</span>
-                        <div class="filter-tabs">
-                            <button type="button" class="tab-btn active">Todos</button>
-                            <button type="button" class="tab-btn">Activos</button>
-                            <button type="button" class="tab-btn">Borradores</button>
-                        </div>
-                    </div>
-
-                    <div class="data-table-wrapper">
-                        <table class="data-table">
-                            <thead>
-                                <!-- Las columnas se generan desde el tipo de objeto -->
-                                <tr id="tipos-table-head"></tr>
-                            </thead>
-                            <tbody id="tipos-table-body"></tbody>
-                        </table>
-                    </div>
-
-                    <div class="table-pagination">
-                        <button type="button" class="page-btn" title="Primera p�gina">&laquo;</button>
-                        <button type="button" class="page-btn" title="P�gina anterior">&lsaquo;</button>
-                        <span class="page-info">P�gina <input type="number" class="page-input" value="1" min="1"> de 1</span>
-                        <button type="button" class="page-btn" title="P�gina siguiente">&rsaquo;</button>
-                        <button type="button" class="page-btn" title="�ltima p�gina">&raquo;</button>
-                        <button type="button" class="page-btn" title="Refrescar" data-action="tipos-refrescar">&#10227;</button>
-
-                        <div class="create-object-card" data-action="tipos-crear">
-                            <span>+</span> <span id="tipos-create-label">Nuevo objeto</span>
-                        </div>
-
-                        <span class="page-count" id="tipos-page-count">Mostrando 0 - 0 de 0</span>
-                    </div>
-                </div>
-
-                <!-- Formulario de creaci�n / edici�n (oculto hasta pulsar crear o editar) -->
-                <!-- Ventana Flotante / Modal Libre de Creación y Edición de Tipos (Estilo OLT Cuadrado) -->
-                <div class="form-section tipos-free-window" id="tipos-form-section">
-                    <!-- Handles de redimensionamiento libre pasando el cursor por los bordes -->
-                    <div class="tipos-resizer tipos-resizer-r" data-dir="r"></div>
-                    <div class="tipos-resizer tipos-resizer-b" data-dir="b"></div>
-                    <div class="tipos-resizer tipos-resizer-l" data-dir="l"></div>
-                    <div class="tipos-resizer tipos-resizer-t" data-dir="t"></div>
-                    <div class="tipos-resizer tipos-resizer-rb" data-dir="rb"></div>
-                    <div class="tipos-resizer tipos-resizer-lb" data-dir="lb"></div>
-                    <div class="tipos-resizer tipos-resizer-rt" data-dir="rt"></div>
-                    <div class="tipos-resizer tipos-resizer-lt" data-dir="lt"></div>
-
-                    <div class="form-section-header" id="tipos-form-header">
-                        <div class="tipos-header-left">
-                            <svg class="tipos-header-icon" viewBox="0 0 24 24">
-                                <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
-                            </svg>
-                            <span class="form-section-title" id="tipos-form-title">Crear Nuevo Tipo</span>
-                        </div>
-                        <div class="tipos-header-actions">
-                            <button type="button" class="tipos-win-btn" id="btn-maximize-tipos" title="Maximizar / Restaurar" data-action="tipos-maximizar">&#9633;</button>
-                            <button type="button" class="tipos-win-btn tipos-win-btn-close" title="Cancelar / Ocultar" data-action="tipos-ocultar-form">&times;</button>
-                        </div>
-                    </div>
-
-                    <div class="tipos-form-body" id="dynamic-form"></div>
-
-                    <!-- Footer unificado tipo OLT con botones Cancelar y Guardar -->
-                    <div class="tipos-form-footer">
-                        <button type="button" class="btn-tipo-cancel" data-action="tipos-ocultar-form">CANCELAR / OCULTAR</button>
-                        <button type="button" class="btn-tipo-save" data-action="tipos-guardar">GUARDAR</button>
-                    </div>
-                </div>
-            </div>
-            </div>
-            </div>
-        </div>
-    </div>
+    <!-- Catálogo de Tipos migrado completamente al motor React: TiposCatalogIsland -->
 
     <!-- Toast flotante compartido (Tipos, Carpetas y Mapa) -->
     <div id="toast" class="toast">�Cambios aplicados correctamente!</div>
@@ -1801,22 +1413,22 @@
 <script src="js/ftth-flags.js?v=202611230030"></script>
 <script src="js/trazabilidad/ftth-luz-global.js?v=202611291305"></script>
 <script src="js/mapa/ftth-categorias.js?v=202612190002"></script>
-<script src="js/mapa/ftth-capas.js?v=202612190003"></script>
+<script src="js/mapa/ftth-capas.js?v=202612220002"></script>
 <script src="js/mapa/ftth-pulsos.js?v=202612190002"></script>
 <script src="js/mapa/ftth-otdr.js?v=202612190003"></script>
 <script src="js/mapa/ftth-trazado.js?v=202612190004"></script>
 <script src="js/mapa/ftth-seleccion-elemento.js?v=202612190004"></script>
 <script src="js/mapa/ftth-propiedades.js?v=202612190005"></script>
-<script src="js/mapa/ftth-tiles.js?v=202612190007"></script>
+<script src="js/mapa/ftth-tiles.js?v=202612220002"></script>
 <script src="js/mapa/ftth-clusters.js?v=202612190007"></script>
 <script src="js/mapa/ftth-colocacion.js?v=202612190005"></script>
-<script src="js/mapa/ftth-mapa.js?v=202612190007"></script>
+<script src="js/mapa/ftth-mapa.js?v=202612220002"></script>
 <script src="js/ftth-pop-papel.js?v=202611291235"></script>
 <script src="js/diagrama/ftth-hilos.js?v=202611230030"></script>
 <script src="js/catalogo/plantillas-visuales/splitter.js?v=202611230030"></script>
 <script src="js/catalogo/plantillas-visuales/fibra.js?v=202611230030"></script>
 <script src="js/diagrama/ftth-fibra-geometria.js?v=202612190006"></script>
-<script src="js/diagrama/ftth-fibra-inspector.js?v=202612190006"></script>
+<script src="js/diagrama/ftth-fibra-inspector.js?v=202612220001"></script>
 <script src="js/diagrama/ftth-splitter-inspector.js?v=202611291235"></script>
 <script src="js/diagrama/ftth-fusiones.js?v=202611230030"></script>
 <script src="js/diagrama/ftth-diagrama.js?v=202611230030"></script>

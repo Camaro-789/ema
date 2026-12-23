@@ -87,7 +87,7 @@ def main() -> int:
             """() => ({
               rol: document.documentElement.dataset.rol,
               canWrite: window.FTTHAuth && window.FTTHAuth.canWrite ? window.FTTHAuth.canWrite() : null,
-              dock: getComputedStyle(document.getElementById('techDock')).display,
+              dock: getComputedStyle(document.getElementById('object-dock-mount')).display,
             })"""
         )
         if estado.get("rol") != "lectura":
@@ -95,7 +95,7 @@ def main() -> int:
         if estado.get("canWrite") is not False:
             fallos.append(f"canWrite esperado false, hay {estado.get('canWrite')}")
         if estado.get("dock") != "none":
-            fallos.append(f"#techDock debería ocultarse, display={estado.get('dock')}")
+            fallos.append(f"#object-dock-mount debería ocultarse, display={estado.get('dock')}")
         notas.append(f"Lectura: rol={estado.get('rol')} canWrite={estado.get('canWrite')} dock={estado.get('dock')}")
 
         # Catálogo: sin botón Nuevo y con aviso de solo lectura.
@@ -169,13 +169,13 @@ def main() -> int:
             """() => ({
               rol: document.documentElement.dataset.rol,
               canWrite: window.FTTHAuth && window.FTTHAuth.canWrite ? window.FTTHAuth.canWrite() : null,
-              dock: getComputedStyle(document.getElementById('techDock')).display,
+              dock: getComputedStyle(document.getElementById('object-dock-mount')).display,
             })"""
         )
         if admin_estado.get("canWrite") is not True:
             fallos.append(f"Admin debería poder escribir: {admin_estado}")
         if admin_estado.get("dock") == "none":
-            fallos.append("El dock de objetos no debería ocultarse al admin")
+            fallos.append("El acceso de objetos del rail no debería ocultarse al admin")
         notas.append(f"Admin: rol={admin_estado.get('rol')} canWrite={admin_estado.get('canWrite')}")
 
         if usuario_id:

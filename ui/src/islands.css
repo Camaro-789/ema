@@ -20,6 +20,23 @@
   -webkit-font-smoothing: antialiased;
 }
 
+/* Rail izquierdo: las islas React (Tipos, Herramientas, Objetos) usan el mismo
+   motor visual .oz-rail-item / .oz-flyout-panel del host; aquí sólo se ajusta
+   el ancho de sus flyouts y el color de los iconos lucide. */
+.shadcn-island .oz-flyout-panel.rail-flyout-herramientas {
+  width: 252px;
+}
+
+.shadcn-island .oz-flyout-panel.rail-flyout-objetos {
+  width: 268px;
+}
+
+.shadcn-island .oz-rail-item .oz-flyout-link .oz-icon svg {
+  width: 14px;
+  height: 14px;
+  color: currentColor;
+}
+
 /* Reset completo de preflight con especificidad 0 (:where) dentro de .shadcn-island */
 :where(.shadcn-island *, .shadcn-island *::before, .shadcn-island *::after) {
   box-sizing: border-box;

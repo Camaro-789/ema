@@ -2797,7 +2797,7 @@ select {
   display: none !important;
 }
 
-/* Rol de solo lectura: oculta el dock de creación/edición de objetos del mapa. */
-html[data-rol="lectura"] #techDock {
+/* Rol de solo lectura: oculta el acceso de creación/edición de objetos del rail. */
+html[data-rol="lectura"] #object-dock-mount {
   display: none !important;
 }

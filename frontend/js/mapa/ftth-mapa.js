@@ -1217,15 +1217,11 @@ const FTTHMapa = (() => {
       return;
     }
 
-    // Resaltar botón activo en la barra lateral
-    document.querySelectorAll('.sub-obj-btn').forEach(b => {
-      b.classList.toggle('active', b.dataset.cat === categoria);
-    });
-
-    // Resaltar la misma celda en el panel técnico del mapa
-    document.querySelectorAll('#techPanel .cell[data-cat]').forEach(c => {
-      c.classList.toggle('active', c.dataset.cat === categoria);
-    });
+    // Las islas del rail izquierdo (ObjectDockIsland) resaltan la categoria
+    // activa escuchando este evento; ya no se toca el DOM del panel tecnico.
+    window.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
+      detail: { categoria },
+    }));
 
     let tipos = [];
     try {

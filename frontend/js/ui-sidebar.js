@@ -307,6 +307,7 @@
   }
 
   function itemActivo(item) {
+    if (item.getAttribute("data-rail-activo") === "true") return true;
     const key = item.getAttribute("data-rail");
     if (!key) return false;
     if (abiertos.has(key)) return true;

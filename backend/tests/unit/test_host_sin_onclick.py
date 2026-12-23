@@ -29,9 +29,6 @@ def test_index_declara_acciones_delegadas():
         "personalizacion-colores",
         "personalizacion-etiquetas",
         "carpetas",
-        "toggle-panel-objetos",
-        "toggle-ilimitado",
-        "guardar-objetos",
         "dashboard-cerrar",
     )
     acciones_tipos = (
@@ -55,22 +52,27 @@ def test_index_declara_acciones_delegadas():
         codigo = catalogo.read_text(encoding="utf-8")
         for texto_boton in ("Refrescar lista", "Guardar Plantilla", "Crear Nuevo"):
             assert texto_boton in codigo, f"El catálogo React no conserva '{texto_boton}'"
-    assert 'data-cat="poste"' in texto
-    assert 'id="objectGroup"' in texto
+    # El dock legacy de objetos se retiró: "+" y herramientas viven en islas React
+    # dentro del rail izquierdo.
+    assert 'id="techDock"' not in texto
+    assert 'id="object-dock-mount"' in texto
+    assert 'id="herramientas-red-mount"' in texto
 
 
 def test_acciones_conecta_contratos_globales():
     js = ACCIONES.read_text(encoding="utf-8")
     assert "js/ui-acciones.js" in INDEX.read_text(encoding="utf-8")
     assert '[data-action]' in js
-    assert "#objectGroup [data-cat]" in js
     assert "[data-etiqueta-id]" in js
     for contrato in (
-        "window.togglePanelObjetos",
-        "window.toggleIlimitado",
-        "window.elegirObjetoPanel",
+        "window.FTTHPersonalizacion",
+        "window.FTTHCarpetas",
         "window.eliminarEtiquetaModal",
         "window.FTTHTipos",
         "window.ShadcnIslands",
     ):
         assert contrato in js, f"ui-acciones.js no llama a {contrato}"
+    objetos = (RAIZ / "ui" / "src" / "islands" / "ObjectDockIsland.tsx").read_text(encoding="utf-8")
+    assert "data-cat" in objetos
+    assert "elegirObjetoPanel" in objetos
+    assert "setModoSimple" in objetos
