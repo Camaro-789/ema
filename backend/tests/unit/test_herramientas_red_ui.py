@@ -184,3 +184,64 @@ def test_dataset_usa_rutas_existentes_y_bbox():
     assert "bbox=" in dataset
     assert "/api/clientes" in dataset
     assert "/api/reportes/ocupacion" in dataset
+
+
+def test_ventana_flotante_compartida_y_popups_herramientas():
+    popup = _leer("ui/src/components/ui/tool-popup.tsx")
+    assert "ShellHeader" in popup
+    assert "data-shell={shell}" in popup
+    assert "innerHTML" not in popup
+
+    isla = _leer("ui/src/islands/HerramientasRedIsland.tsx")
+    for token in (
+        "ToolPopup",
+        'shell="medicion-window"',
+        'shell="informe-zona-window"',
+        'shell="zona-dibujo-window"',
+        "Ver informe de zona",
+        "Superficie estimada",
+        "Cerrar y limpiar",
+        "Esc retrocede",
+    ):
+        assert token in isla, f"HerramientasRedIsland no contiene {token}"
+    # El informe ya no se abre automáticamente al cerrar el polígono: primero
+    # aparece la ventana técnica con el botón "Ver informe de zona".
+    assert "onFinalizar: (poligono, areaM2, puntos)" in isla
+    assert "setInformeZona({ poligono, areaM2, puntos })" in isla
+    assert 'data-action="ver-informe-zona"' in isla
+
+
+def test_esc_retrocede_puntos_en_motor_de_dibujo():
+    motor = _leer("ui/src/lib/informe/map-draw.ts")
+    assert "deshacer: () => boolean" in motor
+    assert "function deshacer(): boolean" in motor
+    assert motor.count("puntos.pop()") >= 2
+    assert "if (!deshacer()) cancelar()" in motor
+    assert "onFinalizar?.(total, cantidad)" in motor
+    assert "opciones.onFinalizar(poligono, area, puntos.length)" in motor
+
+
+def test_resumen_colocacion_y_descarte_de_provisionales():
+    objetos = _leer("ui/src/islands/ObjectDockIsland.tsx")
+    for token in (
+        'shell="colocacion-window"',
+        "Objetos colocados",
+        "En esta sesión",
+        "Finalizar colocación",
+        'data-action="descartar-lote"',
+        'data-action="guardar-lote"',
+        "descartarPendientes",
+        "ftth:colocacion-resumen",
+    ):
+        assert token in objetos, f"ObjectDockIsland no contiene {token}"
+
+    mapa = _leer("frontend/js/mapa/ftth-mapa.js")
+    assert "function descartarPendientes(tempIds)" in mapa
+    assert "descartarPendientes," in mapa
+    assert "getPendientes: () => _pendientesGuardar" in mapa
+    assert "cancelarColocacionPorEscape" in mapa
+    colocacion = _leer("frontend/js/mapa/ftth-colocacion.js")
+    assert "ftth:colocacion-resumen" in colocacion
+    assert "document.dispatchEvent(new CustomEvent('ftth:colocacion-resumen'" in colocacion
+    assert "loteColocado" in colocacion
+    assert "cancelarColocacionPorEscape" in colocacion

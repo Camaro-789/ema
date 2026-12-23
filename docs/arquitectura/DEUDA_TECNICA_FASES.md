@@ -289,6 +289,36 @@ y los IDs de capas/fuentes:
   `test_permisos_ui.py` y el E2E `verificar_rail_izquierda.py` (tamaño 32x32,
   ausencia de `#techDock`, flyouts sin recortes, estados activos y delegación).
 
+## Ventanas flotantes de herramientas y resumen de colocación
+
+- **`ToolPopup` compartido:** `ui/src/components/ui/tool-popup.tsx` reutiliza
+  `ShellHeader` y la jerarquía visual fija abajo-derecha de la linterna/OTDR
+  (`z-[560000]`, cabecera navy, cuerpo blanco, botón cerrar estándar). Se
+  renderiza por portal React al `#shadcn-portal-root`; no usa `innerHTML`.
+- **Medición de distancia:** al activar la herramienta aparece la ventana
+  `medicion-window` con longitud acumulada, número de vértices e instrucciones.
+  Se actualiza en vivo; Enter/doble clic finaliza y conserva el resultado;
+  el cierre (X o botón) limpia el trazado. Mientras está activa, `Esc` retrocede
+  el último punto; cuando no quedan puntos, cierra la herramienta.
+- **Informe de área:** durante el trazado se muestra `zona-dibujo-window`; al
+  cerrar el polígono ya no se abre el informe automáticamente, sino la ventana
+  técnica `informe-zona-window` con superficie estimada, vértices, WGS84,
+  método geodésico y el botón **Ver informe de zona** (además de Cerrar).
+  `Esc` retrocede el último vértice y, sin vértices, cierra la delimitación.
+  Al abrir/cerrar el informe, la ventana de zona se oculta/reaparece.
+- **Motor de dibujo:** `map-draw.ts` añade `deshacer()` a `ControlHerramienta` y
+  los callbacks de finalización informan la cantidad de puntos/vértices.
+- **Resumen de colocación de objetos:** `ftth-colocacion.js` agrupa el lote
+  colocado (`loteColocado`), emite `ftth:colocacion-resumen` en modo uno a uno,
+  ilimitado (en vivo con `Finalizar colocación`) y al soltar el modo con `Esc`;
+  `ObjectDockIsland` lo muestra en `colocacion-window` con cantidad, detalle,
+  **Guardar**, **Cancelar** y cerrar (conservando el borrador). Cancelar llama a
+  `FTTHMapa.descartarPendientes(tempIds)`, que retira los provisionales del mapa,
+  la cola y el borrador local; Guardar usa el flujo existente de
+  `guardarObjetosDock`.
+- **Pruebas:** `backend/tests/unit/test_herramientas_red_ui.py` y el E2E
+  `backend/tests/e2e/herramientas/verificar_popups_herramientas.py`.
+
 ### Pendiente de infraestructura / mejoras futuras
 
 - Repetir `EXPLAIN ANALYZE` y benchmark con datos reales de producción

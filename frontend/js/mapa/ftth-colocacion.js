@@ -31,6 +31,57 @@
     let maplibreClickHandled = false;
     let modoMover = null;         // { id, categoria, nombre, numero }
     let hoveredNodeId = null;
+    let loteColocado = [];        // tempIds colocados en el lote/sesión actual
+
+    function _getPendientes() {
+      try {
+        if (typeof d.getPendientes === 'function') return d.getPendientes() || [];
+        return window.FTTHMapa?.getPendientes?.() || [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function _detalleLote(tempIds) {
+      const pendientes = _getPendientes();
+      const porId = new Map(pendientes.map(item => [String(item.tempId), item]));
+      const items = (tempIds || []).map(tempId => {
+        const item = porId.get(String(tempId));
+        if (!item) return null;
+        return {
+          tempId: item.tempId,
+          etiqueta: item.etiqueta || '',
+          categoria: (item.body && item.body.categoria) || null,
+        };
+      }).filter(Boolean);
+      return { items, totalPendientes: pendientes.length };
+    }
+
+    function _avisarResumenColocacion(fase, sigueActiva, tempIds = loteColocado) {
+      const { items, totalPendientes } = _detalleLote(tempIds);
+      if (!items.length) return;
+      document.dispatchEvent(new CustomEvent('ftth:colocacion-resumen', {
+        detail: {
+          fase,
+          modalidad: modoSimple ? 'simple' : 'ilimitado',
+          cantidad: items.length,
+          tempIds: items.map(item => item.tempId),
+          items,
+          totalPendientes,
+          sigueActiva: Boolean(sigueActiva),
+        },
+      }));
+    }
+
+    function _cerrarLoteColocacion() {
+      if (!loteColocado.length) return;
+      const lote = loteColocado;
+      loteColocado = [];
+      const pendientes = _getPendientes();
+      const vigentes = new Set(pendientes.map(item => String(item.tempId)));
+      const idsVigentes = lote.filter(tempId => vigentes.has(String(tempId)));
+      if (idsVigentes.length) _avisarResumenColocacion('final', false, idsVigentes);
+    }
 
     function finishCableTraceAtPoint(coords, targetNodeId = null, pasoFinal = null,
                                      targetNodeCategoria = null) {
@@ -68,11 +119,13 @@
 
     // ── Modo Colocación ───────────────────────────────────────────────────────
     function activarModoColocacion(categoria, tipoId, tipoNombre, color = '#1d68bd') {
+      // Si venía un lote ilimitado abierto, se cierra y su resumen queda visible.
+      if (loteColocado.length) _cerrarLoteColocacion();
       estado.modoActivo = { categoria, tipoId, tipoNombre, color };
       estado.pendingLine = [];
       estado.postesIntermedios = [];      // ruta nueva: se arranca sin postes
       estado.rutaTrazo = [];
-      window.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
+      document.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
         detail: { categoria },
       }));
 
@@ -104,9 +157,10 @@
       const map = getMap();
       if (map) map.getCanvas().style.cursor = '';
       hidePlacementHint();
-      window.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
+      document.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
         detail: { categoria: null },
       }));
+      _cerrarLoteColocacion();
     }
 
     function showPlacementHint(msg, iconCat) {
@@ -453,13 +507,16 @@
       // 2) QUEDA PENDIENTE: se pinta como provisional y el POST real lo hace el
       //    boton GUARDAR, con TODOS los objetos de esta sesion.
       _encolarPendiente(tempId, body, tipoNombre, null, null, color);
+      loteColocado.push(tempId);
       const ancladoMsg = posteRefId ? ` (anclado al poste #${posteRefId})` : '';
       if (window.FTTHTipos) {
         FTTHTipos.showToast(`✓ ${tipoNombre} colocado${ancladoMsg} · pendiente de guardar`, 'success');
       }
 
-      // Modo "UNO": se suelta el tipo (el panel es fijo, no se cierra)
+      // Modo "UNO": se suelta el tipo y se muestra el resumen del lote.
+      // Modo ilimitado: el resumen se actualiza en vivo y sigue la colocación.
       if (modoSimple) desactivarModoColocacion();
+      else _avisarResumenColocacion('progreso', true);
     }
 
     async function colocarDucto(tipoId, tipoNombre, coords, color, cat_override = 'ducto',
@@ -527,12 +584,15 @@
         cat_override === 'cables' ? _crearAlGuardarCable(meta) : null,
         meta,
         color);
+      loteColocado.push(tempId);
       if (window.FTTHTipos) {
         FTTHTipos.showToast(`✓ ${cat_override === 'cables' ? 'Cable' : 'Ducto'} "${tipoNombre}" colocado · pendiente de guardar`, 'success');
       }
 
-      // Modo "UNO": se suelta el tipo (el panel es fijo, no se cierra)
+      // Modo "UNO": se suelta el tipo y se muestra el resumen del lote.
+      // Modo ilimitado: el resumen se actualiza en vivo y sigue la colocación.
       if (modoSimple) desactivarModoColocacion();
+      else _avisarResumenColocacion('progreso', true);
     }
 
     async function agregarObjetoAlPoste(categoriaTarget, posteId, geometry, reservaM) {
@@ -583,12 +643,20 @@
   // ── Cancelación de trazado (Escape) ──────────────────────────────────────
   function cancelarTrazadoCable() {
     if (!estado.modoActivo || estado.modoActivo.categoria !== 'cables') return;
+    if (estado.pendingLine.length === 0) return;
     _removeDuctPreview();
     estado.pendingLine = [];
     estado.postesIntermedios = [];
     estado.rutaTrazo = [];
     desactivarModoColocacion();
     if (window.FTTHTipos) FTTHTipos.showToast('Trazado de cable cancelado', 'info');
+  }
+
+  // Escape en colocación: suelta el modo activo y cierra el lote actual.
+  function cancelarColocacionPorEscape() {
+    if (!estado.modoActivo) return false;
+    desactivarModoColocacion();
+    return true;
   }
 
   function estaMoviendo() {
@@ -609,6 +677,7 @@
     agregarObjetoAlPoste,
     setModoSimple,
     cancelarTrazadoCable,
+    cancelarColocacionPorEscape,
     estaMoviendo,
   };
   }

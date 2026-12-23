@@ -16,9 +16,11 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { Ruler, Shapes, Wrench } from "lucide-react"
+import { FileText, MapPin, Ruler, Shapes, Wrench } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { ToolPopup } from "@/components/ui/tool-popup"
 import { InformeModal } from "@/components/informe/InformeModal"
-import { formatearDistancia, type InformePolygon, type LngLat } from "@/lib/informe/geo"
+import { formatearArea, formatearDistancia, type InformePolygon, type LngLat } from "@/lib/informe/geo"
 import { cargarDatasetProyecto, leerProyectoActivo, type ProyectoInforme } from "@/lib/informe/dataset"
 import { construirDatasetDemo, MOCK_INFORME_POLIGONO } from "@/lib/informe/mock"
 import { datasetInformeVacio, type InformeDataset } from "@/lib/informe/types"
@@ -51,10 +53,16 @@ function avisar(texto: string, tipo: "info" | "error" | "success" = "info"): voi
 export const HerramientasRedIsland: React.FC = () => {
   const [herramienta, setHerramienta] = useState<HerramientaRed>("ninguna")
   const [medida, setMedida] = useState<{ totalM: number; puntos: number }>({ totalM: 0, puntos: 0 })
+  const [medicionFinal, setMedicionFinal] = useState<{ totalM: number; puntos: number } | null>(null)
   const [poligonoEnCurso, setPoligonoEnCurso] = useState<{ puntos: number; areaM2: number }>({
     puntos: 0,
     areaM2: 0,
   })
+  const [informeZona, setInformeZona] = useState<{
+    poligono: InformePolygon
+    areaM2: number
+    puntos: number
+  } | null>(null)
   const [informe, setInforme] = useState<EstadoInforme | null>(null)
   const [cargando, setCargando] = useState(false)
   const [proyecto, setProyecto] = useState<ProyectoInforme>(() => leerProyectoActivo())
@@ -75,7 +83,12 @@ export const HerramientasRedIsland: React.FC = () => {
       const control = controlRef.current
       controlRef.current = null
       if (control) control.cancelar()
+      limpiarDibujo(obtenerMapa())
       setHerramienta("ninguna")
+      setMedida({ totalM: 0, puntos: 0 })
+      setMedicionFinal(null)
+      setPoligonoEnCurso({ puntos: 0, areaM2: 0 })
+      setInformeZona(null)
     }
     document.addEventListener("ftth:objeto-seleccionado", onSeleccion)
     return () => document.removeEventListener("ftth:objeto-seleccionado", onSeleccion)
@@ -137,8 +150,19 @@ export const HerramientasRedIsland: React.FC = () => {
     if (control) control.limpiar()
     limpiarDibujo(obtenerMapa())
     setPoligonoEnCurso({ puntos: 0, areaM2: 0 })
+    setInformeZona(null)
     setHerramienta("ninguna")
     setInforme((prev) => (prev ? { ...prev, poligono: null } : prev))
+  }, [])
+
+  const cerrarMedicion = useCallback(() => {
+    const control = controlRef.current
+    controlRef.current = null
+    if (control) control.limpiar()
+    limpiarDibujo(obtenerMapa())
+    setHerramienta("ninguna")
+    setMedida({ totalM: 0, puntos: 0 })
+    setMedicionFinal(null)
   }, [])
 
   const activarMedicion = useCallback(() => {
@@ -155,14 +179,24 @@ export const HerramientasRedIsland: React.FC = () => {
       controlRef.current.cancelar()
       controlRef.current = null
     }
+    limpiarDibujo(map)
+    setInformeZona(null)
+    setPoligonoEnCurso({ puntos: 0, areaM2: 0 })
+    setMedicionFinal(null)
     setHerramienta("medir")
     setMedida({ totalM: 0, puntos: 0 })
     controlRef.current = iniciarMedicion(map, {
       onCambio: (totalM, puntos) => setMedida({ totalM, puntos }),
-      onFinalizar: () => setHerramienta("ninguna"),
+      onFinalizar: (totalM, puntos) => {
+        controlRef.current = null
+        setHerramienta("ninguna")
+        setMedida({ totalM, puntos })
+        setMedicionFinal({ totalM, puntos })
+      },
       onCancelar: () => {
         setHerramienta("ninguna")
         setMedida({ totalM: 0, puntos: 0 })
+        setMedicionFinal(null)
       },
     })
   }, [])
@@ -181,44 +215,43 @@ export const HerramientasRedIsland: React.FC = () => {
       controlRef.current.cancelar()
       controlRef.current = null
     }
+    limpiarDibujo(map)
+    setMedicionFinal(null)
+    setMedida({ totalM: 0, puntos: 0 })
+    setInformeZona(null)
     setHerramienta("poligono")
     setPoligonoEnCurso({ puntos: 0, areaM2: 0 })
     controlRef.current = iniciarPoligono(map, {
       onProgreso: (puntos, areaM2) => setPoligonoEnCurso({ puntos, areaM2 }),
-      onFinalizar: (poligono) => {
+      onFinalizar: (poligono, areaM2, puntos) => {
+        controlRef.current = null
         setHerramienta("ninguna")
-        void cargarInforme(poligono, false)
+        setPoligonoEnCurso({ puntos, areaM2 })
+        setInformeZona({ poligono, areaM2, puntos })
       },
       onCancelar: () => {
         setHerramienta("ninguna")
         setPoligonoEnCurso({ puntos: 0, areaM2: 0 })
+        setInformeZona(null)
       },
     })
-  }, [cargarInforme])
+  }, [])
 
   const alPulsarMedir = useCallback(() => {
     if (herramienta === "medir") {
-      const control = controlRef.current
-      controlRef.current = null
-      if (control) control.cancelar()
-      setHerramienta("ninguna")
-      setMedida({ totalM: 0, puntos: 0 })
+      cerrarMedicion()
       return
     }
     activarMedicion()
-  }, [herramienta, activarMedicion])
+  }, [herramienta, activarMedicion, cerrarMedicion])
 
   const alPulsarInforme = useCallback(() => {
     if (herramienta === "poligono") {
-      const control = controlRef.current
-      controlRef.current = null
-      if (control) control.cancelar()
-      setHerramienta("ninguna")
-      setPoligonoEnCurso({ puntos: 0, areaM2: 0 })
+      limpiarPoligono()
       return
     }
     activarPoligono()
-  }, [herramienta, activarPoligono])
+  }, [herramienta, activarPoligono, limpiarPoligono])
 
   // API pública del puente (eventos): abrir con polígono, demo y cerrar.
   useEffect(() => {
@@ -289,6 +322,32 @@ export const HerramientasRedIsland: React.FC = () => {
     ;(window as any).FTTHSidebar?.refresh?.()
   }, [activo])
 
+  // Con la herramienta inactiva (resultado final visible), Escape cierra la
+  // ventana flotante y limpia el dibujo. Mientras está activa, Escape lo
+  // gestiona map-draw.ts para retroceder el último punto/vértice.
+  useEffect(() => {
+    const onKey = (evento: KeyboardEvent) => {
+      if (evento.key !== "Escape") return
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+      if (controlRef.current?.activa()) return
+      if (medicionFinal) {
+        evento.preventDefault()
+        cerrarMedicion()
+      } else if (informeZona) {
+        evento.preventDefault()
+        limpiarPoligono()
+      }
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [medicionFinal, informeZona, cerrarMedicion, limpiarPoligono])
+
+  const popupMedicionAbierto = !informe && (activoMedir || Boolean(medicionFinal))
+  const datosMedicion = medicionFinal || medida
+  const esMedicionFinal = Boolean(medicionFinal)
+  const popupZonaAbierto = !informe && (activoInforme || Boolean(informeZona))
+  const esZonaFinal = Boolean(informeZona)
+
   return (
     <>
       <div
@@ -324,7 +383,7 @@ export const HerramientasRedIsland: React.FC = () => {
               type="button"
               data-rail-tool="medir"
               aria-pressed={activoMedir}
-              title={`Medir distancia en línea (clic: punto · doble clic/Enter: terminar · Esc: cancelar)${tooltipMedida}`}
+              title={`Medir distancia en línea (clic: punto · doble clic/Enter: terminar · Esc: deshacer último punto)${tooltipMedida}`}
               onClick={alPulsarMedir}
               className={`oz-flyout-link${activoMedir ? " activo" : ""}`}
             >
@@ -342,7 +401,7 @@ export const HerramientasRedIsland: React.FC = () => {
               type="button"
               data-rail-tool="informe"
               aria-pressed={activoInforme}
-              title={`Generar área de informe (clic: vértice · doble clic/Enter: cerrar · Esc: cancelar)${tooltipArea}`}
+              title={`Generar área de informe (clic: vértice · doble clic/Enter: cerrar · Esc: deshacer último vértice)${tooltipArea}`}
               onClick={alPulsarInforme}
               className={`oz-flyout-link${activoInforme ? " activo" : ""}`}
             >
@@ -359,6 +418,232 @@ export const HerramientasRedIsland: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {popupMedicionAbierto && portalDestino &&
+        createPortal(
+          <ToolPopup
+            shell="medicion-window"
+            icon={<Ruler className="w-3.5 h-3.5" />}
+            eyebrow={esMedicionFinal ? "Medición finalizada" : "Herramienta activa · Medición"}
+            title="Medición de distancia"
+            statusBadge={
+              <span
+                className={`px-1.5 py-0.5 text-[9.5px] font-bold uppercase border shrink-0 ${
+                  esMedicionFinal
+                    ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/30"
+                    : "bg-cyan-500/20 text-cyan-200 border-cyan-400/30"
+                }`}
+              >
+                {esMedicionFinal ? "Finalizada" : "Activa"}
+              </span>
+            }
+            onClose={cerrarMedicion}
+            closeTitle="Cerrar y limpiar medición (Esc)"
+            footer={
+              esMedicionFinal ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={cerrarMedicion}
+                  className="w-full h-8 text-[10.5px] font-bold uppercase"
+                >
+                  Cerrar y limpiar
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-action="finalizar-medicion"
+                    onClick={() => controlRef.current?.finalizar()}
+                    disabled={datosMedicion.puntos < 2}
+                    className="flex-1 h-8 text-[10.5px] font-bold uppercase"
+                  >
+                    Finalizar
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    data-action="cerrar-medicion"
+                    onClick={cerrarMedicion}
+                    className="flex-1 h-8 text-[10.5px] font-bold uppercase"
+                  >
+                    Detener y limpiar
+                  </Button>
+                </>
+              )
+            }
+          >
+            <div className="flex items-end justify-between gap-3 border border-slate-200 bg-slate-50 px-2.5 py-2">
+              <div className="min-w-0">
+                <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                  Longitud acumulada
+                </div>
+                <div className="font-mono text-2xl font-bold text-slate-900 leading-tight">
+                  {formatearDistancia(datosMedicion.totalM)}
+                </div>
+              </div>
+              <div className="text-right shrink-0">
+                <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                  Vértices
+                </div>
+                <div className="font-mono text-lg font-bold text-[#0085c8]">
+                  {datosMedicion.puntos}
+                </div>
+              </div>
+            </div>
+            <div className="text-[10.5px] leading-relaxed text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-2">
+              {esMedicionFinal
+                ? "Trazado de medición finalizado. La polilínea permanece visible hasta cerrar esta ventana o iniciar otra herramienta."
+                : "Haz clic en el mapa para agregar vértices. Enter o doble clic finaliza el trazado; Esc retrocede el último punto y, si no quedan puntos, cierra la herramienta."}
+            </div>
+          </ToolPopup>,
+          portalDestino
+        )}
+
+      {popupZonaAbierto && portalDestino &&
+        createPortal(
+          esZonaFinal && informeZona ? (
+            <ToolPopup
+              shell="informe-zona-window"
+              icon={<Shapes className="w-3.5 h-3.5" />}
+              eyebrow="Informe técnico de zona"
+              title="Zona delimitada"
+              statusBadge={
+                <span className="px-1.5 py-0.5 text-[9.5px] font-bold uppercase bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 shrink-0">
+                  Polígono cerrado
+                </span>
+              }
+              onClose={limpiarPoligono}
+              closeTitle="Cerrar y limpiar zona (Esc)"
+              footer={
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={limpiarPoligono}
+                    className="h-8 text-[10.5px] font-bold uppercase"
+                  >
+                    Cerrar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    data-action="ver-informe-zona"
+                    onClick={() => void cargarInforme(informeZona.poligono, false)}
+                    className="flex-1 h-8 text-[10.5px] font-bold uppercase gap-1.5"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    Ver informe de zona
+                  </Button>
+                </>
+              }
+            >
+              <div className="border border-slate-200 bg-slate-50 px-2.5 py-2 flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                    Superficie estimada
+                  </div>
+                  <div className="font-mono text-2xl font-bold text-slate-900 leading-tight">
+                    {formatearArea(informeZona.areaM2)}
+                  </div>
+                </div>
+                <div className="text-[10px] text-right text-slate-500 leading-relaxed shrink-0">
+                  <div>WGS84 · EPSG:4326</div>
+                  <div>
+                    <b className="text-slate-700">{informeZona.puntos}</b> vértices
+                  </div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 text-[10.5px] text-slate-600">
+                <div className="border border-slate-200 bg-slate-50 px-2 py-1.5">
+                  <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                    Geometría
+                  </div>
+                  <div className="font-semibold text-slate-800">Polígono cerrado</div>
+                </div>
+                <div className="border border-slate-200 bg-slate-50 px-2 py-1.5">
+                  <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                    Método
+                  </div>
+                  <div className="font-semibold text-slate-800">Área geodésica</div>
+                </div>
+              </div>
+              <div className="flex items-start gap-1.5 text-[10.5px] leading-relaxed text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-2">
+                <MapPin className="w-3.5 h-3.5 text-[#0085c8] shrink-0 mt-0.5" />
+                <span>
+                  Polígono cerrado correctamente. El informe técnico cruza los elementos de red
+                  contenidos e interceptados por la zona delimitada.
+                </span>
+              </div>
+            </ToolPopup>
+          ) : (
+            <ToolPopup
+              shell="zona-dibujo-window"
+              icon={<Shapes className="w-3.5 h-3.5" />}
+              eyebrow="Informe de área · Delimitación"
+              title="Delimitando zona"
+              statusBadge={
+                <span className="px-1.5 py-0.5 text-[9.5px] font-bold uppercase bg-cyan-500/20 text-cyan-200 border border-cyan-400/30 shrink-0">
+                  Activa
+                </span>
+              }
+              onClose={limpiarPoligono}
+              closeTitle="Cerrar y limpiar zona (Esc)"
+              footer={
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={limpiarPoligono}
+                    className="h-8 text-[10.5px] font-bold uppercase"
+                  >
+                    Cancelar
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    data-action="cerrar-poligono"
+                    onClick={() => controlRef.current?.finalizar()}
+                    disabled={poligonoEnCurso.puntos < 3}
+                    className="flex-1 h-8 text-[10.5px] font-bold uppercase"
+                  >
+                    Cerrar polígono
+                  </Button>
+                </>
+              }
+            >
+              <div className="border border-slate-200 bg-slate-50 px-2.5 py-2 flex items-end justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                    Superficie acumulada
+                  </div>
+                  <div className="font-mono text-2xl font-bold text-slate-900 leading-tight">
+                    {formatearArea(poligonoEnCurso.areaM2)}
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                    Vértices
+                  </div>
+                  <div className="font-mono text-lg font-bold text-[#0085c8]">
+                    {poligonoEnCurso.puntos}
+                  </div>
+                </div>
+              </div>
+              <div className="text-[10.5px] leading-relaxed text-slate-600 bg-slate-50 border border-slate-200 px-2.5 py-2">
+                Haz clic en el mapa para agregar vértices. Doble clic, Enter o clic en el primer
+                vértice cierra el polígono; Esc retrocede el último vértice y, si no quedan
+                vértices, cierra la herramienta.
+              </div>
+            </ToolPopup>
+          ),
+          portalDestino
+        )}
 
       {informe && portalDestino &&
         createPortal(

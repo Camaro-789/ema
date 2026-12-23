@@ -51,6 +51,8 @@ export interface ControlHerramienta {
   cancelar: () => void
   /** Limpia el dibujo ya finalizado (no dispara callbacks). */
   limpiar: () => void
+  /** Retrocede el último punto/vértice; devuelve false si no había puntos. */
+  deshacer: () => boolean
   activa: () => boolean
 }
 
@@ -334,7 +336,7 @@ function escucharTeclado(manejador: (e: KeyboardEvent) => void): () => void {
 
 export interface OpcionesMedicion {
   onCambio?: (totalM: number, puntos: number) => void
-  onFinalizar?: (totalM: number) => void
+  onFinalizar?: (totalM: number, puntos: number) => void
   onCancelar?: () => void
 }
 
@@ -384,10 +386,11 @@ export function iniciarMedicion(map: any, opciones: OpcionesMedicion = {}): Cont
   function finalizar(): void {
     if (!activa) return
     const total = totalDe(puntos)
+    const cantidad = puntos.length
     desactivar()
     cursor = null
     repintar()
-    opciones.onFinalizar?.(total)
+    opciones.onFinalizar?.(total, cantidad)
   }
 
   function cancelar(): void {
@@ -403,6 +406,14 @@ export function iniciarMedicion(map: any, opciones: OpcionesMedicion = {}): Cont
     limpiarDibujo(map)
     puntos.length = 0
     cursor = null
+  }
+
+  function deshacer(): boolean {
+    if (!activa || puntos.length === 0) return false
+    puntos.pop()
+    cursor = null
+    repintar()
+    return true
   }
 
   asegurarFuente(map)
@@ -428,7 +439,8 @@ export function iniciarMedicion(map: any, opciones: OpcionesMedicion = {}): Cont
   soltarTeclado = escucharTeclado((e) => {
     if (e.key === "Escape") {
       e.preventDefault()
-      cancelar()
+      // Esc retrocede el último punto; si ya no quedan puntos cierra la herramienta.
+      if (!deshacer()) cancelar()
     } else if (e.key === "Enter") {
       e.preventDefault()
       finalizar()
@@ -439,6 +451,7 @@ export function iniciarMedicion(map: any, opciones: OpcionesMedicion = {}): Cont
     finalizar,
     cancelar,
     limpiar,
+    deshacer,
     activa: () => activa,
   }
 }
@@ -447,7 +460,7 @@ export function iniciarMedicion(map: any, opciones: OpcionesMedicion = {}): Cont
 
 export interface OpcionesPoligono {
   onProgreso?: (puntos: number, areaM2: number) => void
-  onFinalizar: (poligono: InformePolygon, areaM2: number) => void
+  onFinalizar: (poligono: InformePolygon, areaM2: number, puntos: number) => void
   onCancelar?: () => void
 }
 
@@ -505,7 +518,7 @@ export function iniciarPoligono(map: any, opciones: OpcionesPoligono): ControlHe
     const area = areaAnilloM2(anillo)
     const centro = centroidePoligono(poligono)
     if (centro) crearEtiqueta(map, formatearArea(area), centro, "area")
-    opciones.onFinalizar(poligono, area)
+    opciones.onFinalizar(poligono, area, puntos.length)
   }
 
   function cancelar(): void {
@@ -521,6 +534,14 @@ export function iniciarPoligono(map: any, opciones: OpcionesPoligono): ControlHe
     limpiarDibujo(map)
     puntos.length = 0
     cursor = null
+  }
+
+  function deshacer(): boolean {
+    if (!activa || puntos.length === 0) return false
+    puntos.pop()
+    cursor = null
+    repintar()
+    return true
   }
 
   asegurarFuente(map)
@@ -555,7 +576,8 @@ export function iniciarPoligono(map: any, opciones: OpcionesPoligono): ControlHe
   soltarTeclado = escucharTeclado((e) => {
     if (e.key === "Escape") {
       e.preventDefault()
-      cancelar()
+      // Esc retrocede el último vértice; si ya no quedan vértices cierra la herramienta.
+      if (!deshacer()) cancelar()
     } else if (e.key === "Enter") {
       e.preventDefault()
       finalizar()
@@ -566,6 +588,7 @@ export function iniciarPoligono(map: any, opciones: OpcionesPoligono): ControlHe
     finalizar,
     cancelar,
     limpiar,
+    deshacer,
     activa: () => activa,
   }
 }

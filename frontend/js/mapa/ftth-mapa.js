@@ -203,6 +203,7 @@ const FTTHMapa = (() => {
     featureProvisional: (...args) => _featureProvisional(...args),
     addFeatureToMap: (feat) => _addFeatureToMap(feat),
     encolarPendiente: (...args) => _encolarPendiente(...args),
+    getPendientes: () => _pendientesGuardar,
     crearAlGuardarCable: (meta) => _crearAlGuardarCable(meta),
   });
 
@@ -1029,6 +1030,19 @@ const FTTHMapa = (() => {
     return _pendientesGuardar.length;
   }
 
+  // Descarta del mapa y de la cola (y del borrador local) los objetos
+  // provisionales indicados. Lo usa la ventana de resumen de colocación.
+  function descartarPendientes(tempIds) {
+    const ids = new Set((Array.isArray(tempIds) ? tempIds : []).map(id => String(id)));
+    if (!ids.size) return 0;
+    const antes = _pendientesGuardar.length;
+    _pendientesGuardar = _pendientesGuardar.filter(item => !ids.has(String(item.tempId)));
+    const eliminados = antes - _pendientesGuardar.length;
+    ids.forEach(tempId => _quitarFeature(tempId));
+    _avisarPendientes();
+    return eliminados;
+  }
+
   // Recrea el pos-proceso de un cable pendiente (materializar hilos y anclar
   // sus extremos) a partir de metadatos serializables, no de un closure.
   function _crearAlGuardarCable(meta) {
@@ -1217,9 +1231,9 @@ const FTTHMapa = (() => {
       return;
     }
 
-    // Las islas del rail izquierdo (ObjectDockIsland) resaltan la categoria
-    // activa escuchando este evento; ya no se toca el DOM del panel tecnico.
-    window.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
+    // Las islas del rail izquierdo (ObjectDockIsland) resaltan la categoría
+    // activa escuchando este evento; ya no se toca el DOM del panel técnico.
+    document.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
       detail: { categoria },
     }));
 
@@ -1516,9 +1530,13 @@ const FTTHMapa = (() => {
       e.preventDefault();
     }, { capture: false });
 
-    // ESC para cancelar trazado de cable (lo resuelve ftth-colocacion.js)
+    // ESC cancela trazado de cable o suelta la colocación activa (lo resuelve ftth-colocacion.js)
     document.addEventListener('keydown', e => {
-      if (e.key === 'Escape') _colocacionMapa.cancelarTrazadoCable();
+      if (e.key !== 'Escape') return;
+      const target = e.target;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
+      _colocacionMapa.cancelarTrazadoCable();
+      _colocacionMapa.cancelarColocacionPorEscape();
     });
 
     document.removeEventListener('project-changed', cargarTodosElementos);
@@ -1809,6 +1827,8 @@ const FTTHMapa = (() => {
     setModoSimple,
     guardarObjetos,
     pendientesCount,
+    descartarPendientes,
+    getPendientes: () => _pendientesGuardar,
     cerrarPickerModal,
     mostrarPickerDeTipos,
     eliminarElementoDirecto,
