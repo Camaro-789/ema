@@ -229,10 +229,11 @@
           // vuelve con la lista de cables recalculados.
           const data = await res.json().catch(() => ({}));
           const seguidos = (data && data.cables_recalculados) || [];
+          const puntosSeguidos = (data && data.elementos_recalculados) || [];
           console.log('[geometria] al mover el objeto #' + etiqueta + ' el servidor recalculó:',
-            seguidos);
+            seguidos, puntosSeguidos);
 
-          // 1) El poste movido, con su coordenada nueva
+          // 1) El objeto movido, con su coordenada nueva
           let featuresNuevas = d.getFeatures().map(f => {
             if (f.properties && f.properties.id === elemId) {
               return {
@@ -242,6 +243,30 @@
             }
             return f;
           });
+
+          // 1b) Cajas/mangas que el servidor recolocó (p. ej. las montadas en un
+          //     poste movido): se parchean ya en el mapa, sin esperar al refresco.
+          if (Array.isArray(puntosSeguidos) && puntosSeguidos.length) {
+            const porId = new Map();
+            puntosSeguidos.forEach(p => {
+              const id = Number(p && (p.elemento_id != null ? p.elemento_id : p.id));
+              const lon = Number(p && p.lon);
+              const lat = Number(p && p.lat);
+              if (id && Number.isFinite(lon) && Number.isFinite(lat)) porId.set(id, [lon, lat]);
+            });
+            if (porId.size) {
+              featuresNuevas = featuresNuevas.map(f => {
+                const id = Number(f.properties && f.properties.id);
+                const coord = porId.get(id);
+                if (!coord) return f;
+                return {
+                  ...f,
+                  geometry: { type: 'Point', coordinates: coord },
+                  properties: { ...f.properties, lon: coord[0], lat: coord[1] }
+                };
+              });
+            }
+          }
 
           // 2) Los cables que el servidor recalculó se parchean YA con la geometría
           //    que viene en ESTA respuesta (campo `coords`): la línea se repinta sin
@@ -267,7 +292,7 @@
           // 3) Y además se refresca todo desde el servidor (por si hubo más cambios:
           //    numeración, postes_intermedios, etc.). Es un respaldo: si falla, la
           //    línea ya quedó bien pintada en el paso 2.
-          if (seguidos.length) {
+          if (seguidos.length || puntosSeguidos.length) {
             try {
               await cargarTodosElementos();
             } catch (e) {
@@ -282,7 +307,8 @@
           if (window.FTTHTipos) {
             FTTHTipos.showToast(
               `✓ Objeto ${nombre} #${etiqueta} movido` +
-              (seguidos.length ? ` · ${seguidos.length} cable(s) siguieron al poste` : ''),
+              (seguidos.length ? ` · ${seguidos.length} cable(s) siguieron al elemento` : '') +
+              (puntosSeguidos.length ? ` · ${puntosSeguidos.length} elemento(s) anclado(s) reubicado(s)` : ''),
               'success');
           }
         } catch (err) {

@@ -270,6 +270,7 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     # Posición ANTERIOR: la necesita el recálculo de los cables que pasan por este
     # poste para saber qué vértices eran suyos (y moverlos a la posición nueva).
     lat_antes, lon_antes = el.lat, el.lon
+    coords_antes = [list(c) for c in el.coords_json] if isinstance(el.coords_json, list) else None
 
     # Actualización de tipo_id (plantilla)
     tipo_cambiado = False
@@ -415,12 +416,60 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
         else:
             logica_router.sincronizar_extremos_cable_a_hilos(db, el)
 
+    # ── Sincronización bidireccional de anclajes ─────────────────────────────
+    # - Mover un poste/armario: los cables que pasan por él se rehacen y las
+    #   cajas/mangas montadas en él lo acompañan (y sus cables también).
+    # - Mover una caja/manga: los cables anclados a ella se arrastran hacia su
+    #   nueva posición.
+    # - Editar la geometría de un cable: las cajas/mangas ancladas quedan sobre
+    #   la línea nueva (nunca fuera).
+    recalculados: List[Dict[str, Any]] = []
+    elementos_recalculados: List[Dict[str, Any]] = []
+    categoria_norm = (el.categoria or "").strip().lower()
+    es_punto_movido = ("lat" in payload and "lon" in payload) and not es_lineal
+    boxes_montadas: List[Dict[str, Any]] = []
+
+    def _agregar_cable(entrada):
+        cid = _entero(entrada.get("cable_id"))
+        for i, previo in enumerate(recalculados):
+            if _entero(previo.get("cable_id")) == cid:
+                fusion = dict(entrada)
+                puntos = list(previo.get("puntos_anclados") or []) + list(entrada.get("puntos_anclados") or [])
+                if puntos:
+                    fusion["puntos_anclados"] = puntos
+                recalculados[i] = fusion
+                return
+        recalculados.append(entrada)
+
+    def _agregar_elementos(puntos):
+        for p in (puntos or []):
+            if not isinstance(p, dict):
+                continue
+            eid = _entero(p.get("elemento_id", p.get("id")))
+            reemplazado = False
+            for i, previo in enumerate(elementos_recalculados):
+                if _entero(previo.get("elemento_id", previo.get("id"))) == eid:
+                    elementos_recalculados[i] = p
+                    reemplazado = True
+                    break
+            if not reemplazado:
+                elementos_recalculados.append(p)
+
+    if es_punto_movido:
+        db.flush()
+        # 1) Las cajas/mangas montadas en el elemento movido siguen al elemento.
+        boxes_montadas = logica.mover_puntos_anclados_al_poste(db, el, lon_antes, lat_antes)
+        _agregar_elementos([logica._info_punto_movido(item["elemento"]) for item in boxes_montadas])
+        if boxes_montadas:
+            db.flush()
+
     # ¿Se movió un POSTE o ARMARIO? Entonces los cables que pasan por él o anclan en él
     # se rehacen para que su línea siga al elemento.
-    recalculados: List[Dict[str, Any]] = []
-    if ("lat" in payload or "lon" in payload) and (el.categoria or "").lower() in ("poste", "postes", "armario"):
+    if ("lat" in payload or "lon" in payload) and categoria_norm in ("poste", "postes", "armario"):
         db.flush()
         recalculados = logica.recalcular_cables_del_poste(db, el, lon_antes, lat_antes)
+        for c in recalculados:
+            _agregar_elementos(c.get("puntos_anclados"))
         # Log de servidor: deja ver que el recálculo está disparando y a qué cables
         print(f"[geometria] {el.categoria} #{nuevo_propiedades.get('numero')} (id {el.id}) movido "
               f"({lon_antes},{lat_antes}) -> ({el.lon},{el.lat}) · "
@@ -430,14 +479,43 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
                   f"({c['vertices_movidos']} movidos, modo {c['modo']}) · "
                   f"postes_intermedios={c['postes_intermedios']}", flush=True)
 
+    if es_punto_movido:
+        # 2) Si se movió una caja/manga, los cables anclados la siguen.
+        if categoria_norm in logica.CATS_CAJA_MANGA:
+            for c in logica.actualizar_cables_por_punto_movido(db, el, lon_antes, lat_antes):
+                _agregar_elementos(c.get("puntos_anclados"))
+                _agregar_cable(c)
+        # 3) Los cables anclados a las cajas que se movieron con el poste también
+        #    se actualizan (p. ej. si el trazado usaba un punto libre en la caja).
+        for item in boxes_montadas:
+            box = item["elemento"]
+            for c in logica.actualizar_cables_por_punto_movido(
+                db, box, item["lon_antes"], item["lat_antes"]
+            ):
+                _agregar_elementos(c.get("puntos_anclados"))
+                _agregar_cable(c)
+
     if es_lineal and isinstance(el.coords_json, list) and len(el.coords_json) >= 2:
-        recalculados.append({
+        nuevas_norm = logica._coords_normalizadas(el.coords_json)
+        vertices_movidos = []
+        if coords_antes and len(coords_antes) == len(nuevas_norm):
+            for viejo, nuevo in zip(logica._coords_normalizadas(coords_antes), nuevas_norm):
+                if abs(viejo[0] - nuevo[0]) > 1e-10 or abs(viejo[1] - nuevo[1]) > 1e-10:
+                    vertices_movidos.append([viejo, nuevo])
+        puntos_anclados = []
+        if categoria_norm == "cables":
+            puntos_anclados = logica.sincronizar_puntos_anclados_al_cable(
+                db, el, coords_anteriores=coords_antes, vertices_movidos=vertices_movidos
+            )
+            _agregar_elementos(puntos_anclados)
+        _agregar_cable({
             "cable_id": el.id,
             "coords": el.coords_json,
             "vertices": len(el.coords_json),
             "vertices_movidos": 1,
             "modo": "vertice_cable",
             "postes_intermedios": nuevo_propiedades.get("postes_intermedios") or [],
+            "puntos_anclados": puntos_anclados,
         })
 
     encolar_evento(db, tenant_de(usuario), "elemento.actualizado", {
@@ -454,6 +532,7 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     return {
         "status": "ok",
         "cables_recalculados": recalculados,
+        "elementos_recalculados": elementos_recalculados,
         "coords": el.coords_json if es_lineal else None,
         "tipo_id": el.tipo_id,
         "numero": (el.propiedades_instancia or {}).get("numero"),

@@ -319,6 +319,35 @@ y los IDs de capas/fuentes:
 - **Pruebas:** `backend/tests/unit/test_herramientas_red_ui.py` y el E2E
   `backend/tests/e2e/herramientas/verificar_popups_herramientas.py`.
 
+## Anclaje bidireccional cable ↔ cajas/mangas
+
+- **Regla geométrica:** una caja/manga está anclada a un cable cuando es su
+  extremo lógico A/B, cuando cuelga de un poste/nodo de la ruta
+  (`poste_ref_id` dentro de `postes_intermedios` / `trazado_ruta` / geometría) o
+  cuando estaba sobre la línea anterior. En cualquiera de los casos su posición
+  debe quedar siempre sobre la línea del cable.
+- **Mover un poste/armario:** además de recalcular los cables que pasan por él
+  (`recalcular_cables_del_poste`), las cajas/mangas montadas en ese poste lo
+  acompañan y los cables anclados a ellas se actualizan aunque su trazado use un
+  punto libre. Tras cada recálculo las cajas/mangas ancladas se proyectan sobre
+  la geometría nueva (`sincronizar_puntos_anclados_al_cable`).
+- **Mover una caja/manga (clic derecho → Mover Objeto):**
+  `actualizar_cables_por_punto_movido` arrastra la punta o el vértice del cable
+  hacia la nueva posición; `trazado_ruta` pasa a apuntar al elemento vivo
+  (`{"elemento": id}`) para que futuros movimientos sigan a la caja/manga y no
+  reviertan su posición.
+- **Editar la geometría de un cable:** si se mueve un vértice o se envía
+  `coords_json`, las cajas/mangas ancladas se recolocan sobre la línea nueva (y
+  lo que estaba en el vértice movido sigue a ese vértice).
+- **Respuesta del PUT `/api/elementos/{id}`:** conserva `cables_recalculados`
+  (con `coords` para repintar de inmediato) y añade `elementos_recalculados`
+  (`elemento_id`, `categoria`, `lat`, `lon`) para que
+  `frontend/js/mapa/ftth-colocacion.js` parchee en el mapa las cajas/mangas
+  reubicadas sin esperar al refresco completo.
+- **Pruebas:** `backend/tests/unit/test_anclaje_caja_cable.py` y el E2E
+  `backend/tests/e2e/herramientas/verificar_anclaje_caja_cable.py` (en
+  `run_e2e_smoke.py`).
+
 ### Pendiente de infraestructura / mejoras futuras
 
 - Repetir `EXPLAIN ANALYZE` y benchmark con datos reales de producción

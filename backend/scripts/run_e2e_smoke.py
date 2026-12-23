@@ -38,6 +38,7 @@ SUITE = [
     ("verificar_panel_capas.py", []),
     ("verificar_rail_izquierda.py", []),
     ("verificar_popups_herramientas.py", []),
+    ("verificar_anclaje_caja_cable.py", []),
 ]
 
 
