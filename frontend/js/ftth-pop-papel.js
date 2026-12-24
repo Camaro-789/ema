@@ -48,6 +48,31 @@ const FTTHPopPapel = (() => {
   const nodeCache = new Map();
   let cachedCatalogPromise = null;
 
+  function popOpt(valor, texto, seleccionado) {
+    const o = document.createElement('option');
+    o.value = String(valor);
+    o.textContent = String(texto ?? '');
+    if (seleccionado) o.selected = true;
+    return o;
+  }
+  function popEl(tag, props, ...hijos) {
+    const el = document.createElement(tag);
+    if (props) {
+      for (const k of Object.keys(props)) {
+        const v = props[k];
+        if (v == null || v === false) continue;
+        if (k === 'class') el.className = v;
+        else if (k === 'style') el.style.cssText = v;
+        else if (k === 'text') el.textContent = String(v);
+        else if (k === 'attrs') { for (const [a, val] of Object.entries(v)) { if (val != null && val !== false) el.setAttribute(a, String(val)); } }
+        else if (k in el && k !== 'list') { try { el[k] = v; } catch (_) { el.setAttribute(k, String(v)); } }
+        else el.setAttribute(k, String(v));
+      }
+    }
+    for (const h of hijos.flat()) { if (h == null || h === false) continue; el.append(h instanceof Node ? h : document.createTextNode(String(h))); }
+    return el;
+  }
+
   // Pila de Deshacer y Rehacer (Undo / Redo)
   const undoStack = [];
   const redoStack = [];
@@ -157,12 +182,10 @@ const FTTHPopPapel = (() => {
       const urlTipos = apiUrl(`/api/tipos/${cat}?proyecto_id=${pid}`);
       fetch(urlTipos).then(r => r.ok ? r.json() : []).then(tipos => {
         const list = Array.isArray(tipos) ? tipos : [];
-        let h = '';
-        list.forEach(t => {
+        inpTipo.replaceChildren(...list.map(t => {
           const tName = t.nombre_id || t.nombre || `Tipo #${t.id}`;
-          h += `<option value="${t.id}">${esc(tName)}</option>`;
-        });
-        inpTipo.innerHTML = h;
+          return popOpt(t.id, tName, false);
+        }));
         if (boxPropsData.tipo_id) {
           inpTipo.value = String(boxPropsData.tipo_id);
         } else {
@@ -209,22 +232,23 @@ const FTTHPopPapel = (() => {
       ];
     }
 
-    listEl.innerHTML = entries.slice(0, 15).map(item => {
+    const fragHist = document.createDocumentFragment();
+    entries.slice(0, 15).forEach(item => {
       const user = item.usuario || item.user || 'admin';
       const acc = item.accion || item.action || item.tipo || 'Modificación';
       const fec = item.fecha || item.created_at || item.cambiado_en || '';
       const det = item.detalle || item.actualizacion || item.descripcion || '';
-      return `
-        <div style="padding:8px 10px; background:#f8fafc; border:1px solid #cbd5e1; border-left:3px solid #0284c7; margin-bottom:6px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
-            <span style="font-size:11px; font-weight:800; color:#0f172a;">${esc(acc)}</span>
-            <span style="font-size:9.5px; font-weight:700; color:#0284c7; background:#e0f2fe; padding:1px 6px;">${esc(user)}</span>
-          </div>
-          ${det ? `<div style="font-size:10.5px; color:#334155; margin-top:3px;">${esc(typeof det === 'object' ? JSON.stringify(det) : det)}</div>` : ''}
-          ${fec ? `<div style="font-size:9.5px; color:#64748b; margin-top:3px;">🕒 ${esc(fec)}</div>` : ''}
-        </div>
-      `;
-    }).join('');
+      const card = popEl('div', { style: 'padding:8px 10px; background:#f8fafc; border:1px solid #cbd5e1; border-left:3px solid #0284c7; margin-bottom:6px;' },
+        popEl('div', { style: 'display:flex; justify-content:space-between; align-items:center; gap:6px;' },
+          popEl('span', { style: 'font-size:11px; font-weight:800; color:#0f172a;', text: acc }),
+          popEl('span', { style: 'font-size:9.5px; font-weight:700; color:#0284c7; background:#e0f2fe; padding:1px 6px;', text: user })
+        )
+      );
+      if (det) card.append(popEl('div', { style: 'font-size:10.5px; color:#334155; margin-top:3px;', text: typeof det === 'object' ? JSON.stringify(det) : det }));
+      if (fec) card.append(popEl('div', { style: 'font-size:9.5px; color:#64748b; margin-top:3px;', text: `🕒 ${fec}` }));
+      fragHist.appendChild(card);
+    });
+    listEl.replaceChildren(fragHist);
   }
 
   function renderizarEtiquetasCajaV7() {
@@ -235,22 +259,21 @@ const FTTHPopPapel = (() => {
 
     const tags = boxPropsData.etiquetas || [];
     if (!tags.length) {
-      wrap.innerHTML = '<span style="color:#94a3b8; font-style:italic; font-size:11px;">Sin etiquetas asignadas</span>';
+      wrap.replaceChildren(popEl('span', { style: 'color:#94a3b8; font-style:italic; font-size:11px;', text: 'Sin etiquetas asignadas' }));
     } else {
-      wrap.innerHTML = tags.map(t => {
+      wrap.replaceChildren(...tags.map(t => {
         const found = (boxCatalogoTags || []).find(e => String(e.nombre || '').toLowerCase() === String(t).toLowerCase());
         const col = (found && found.color) || (boxPropsData.etiquetas_colores && boxPropsData.etiquetas_colores[t]) || '#0284c7';
-        return `<span style="display:inline-flex; align-items:center; gap:5px; padding:2px 7px; font-size:10.5px; font-weight:700; color:#fff; background:${col};">` +
-               `<span>${esc(t)}</span>` +
-               `<span data-v7-rem-tag="${esc(t)}" style="cursor:pointer; font-weight:800; opacity:0.9;">&times;</span>` +
-               `</span>`;
-      }).join('');
+        return popEl('span', { style: `display:inline-flex; align-items:center; gap:5px; padding:2px 7px; font-size:10.5px; font-weight:700; color:#fff; background:${col};` },
+          popEl('span', { text: t }),
+          popEl('span', { attrs: { 'data-v7-rem-tag': String(t) }, style: 'cursor:pointer; font-weight:800; opacity:0.9;', text: '×' })
+        );
+      }));
     }
 
     const used = new Set(tags.map(t => String(t).toLowerCase()));
     const avail = (boxCatalogoTags || []).filter(e => e && e.nombre && !used.has(String(e.nombre).toLowerCase()));
-    sel.innerHTML = '<option value="">+ Seleccionar etiqueta...</option>' +
-      avail.map(e => `<option value="${esc(e.nombre)}">${esc(e.nombre)}</option>`).join('');
+    sel.replaceChildren(popOpt('', '+ Seleccionar etiqueta...', false), ...avail.map(e => popOpt(e.nombre, e.nombre, false)));
   }
 
   function renderizarImagenesCajaV7() {
@@ -259,19 +282,17 @@ const FTTHPopPapel = (() => {
     if (!listEl) return;
     const imgs = boxPropsData.imagenes || [];
     if (!imgs.length) {
-      listEl.innerHTML = '<div style="padding:12px; text-align:center; color:#94a3b8; font-size:11px; background:#f8fafc; border:1px solid #e2e8f0;">No hay imágenes cargadas en esta caja.</div>';
+      listEl.replaceChildren(popEl('div', { style: 'padding:12px; text-align:center; color:#94a3b8; font-size:11px; background:#f8fafc; border:1px solid #e2e8f0;', text: 'No hay imágenes cargadas en esta caja.' }));
       return;
     }
-    listEl.innerHTML = imgs.map(img => `
-      <div style="display:flex; align-items:center; gap:8px; padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:6px;">
-        <img src="${esc(img.dataUrl || '')}" alt="${esc(img.nombre)}" style="width:42px; height:42px; object-fit:cover; border:1px solid #94a3b8; flex-shrink:0; background:#fff;">
-        <div style="flex:1; min-width:0;">
-          <div style="font-size:11px; font-weight:700; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(img.nombre || 'Imagen')}</div>
-          <div style="font-size:9.5px; color:#64748b;">${esc(img.fecha || '')}</div>
-        </div>
-        <button type="button" data-v7-del-img="${esc(img.id)}" title="Eliminar imagen" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; width:24px; height:24px; font-weight:800; cursor:pointer;">&times;</button>
-      </div>
-    `).join('');
+    listEl.replaceChildren(...imgs.map(img => popEl('div', { style: 'display:flex; align-items:center; gap:8px; padding:6px 8px; background:#f8fafc; border:1px solid #cbd5e1; margin-bottom:6px;' },
+      popEl('img', { src: img.dataUrl || '', alt: img.nombre || '', style: 'width:42px; height:42px; object-fit:cover; border:1px solid #94a3b8; flex-shrink:0; background:#fff;' }),
+      popEl('div', { style: 'flex:1; min-width:0;' },
+        popEl('div', { style: 'font-size:11px; font-weight:700; color:#0f172a; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;', text: img.nombre || 'Imagen' }),
+        popEl('div', { style: 'font-size:9.5px; color:#64748b;', text: img.fecha || '' })
+      ),
+      popEl('button', { type: 'button', attrs: { 'data-v7-del-img': String(img.id ?? '') }, title: 'Eliminar imagen', style: 'background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; width:24px; height:24px; font-weight:800; cursor:pointer;', text: '×' })
+    )));
   }
 
   function renderizarPendientesCajaV7() {
@@ -280,19 +301,17 @@ const FTTHPopPapel = (() => {
     if (!listEl) return;
     const pends = boxPropsData.pendientes || [];
     if (!pends.length) {
-      listEl.innerHTML = '<div style="padding:12px; text-align:center; color:#94a3b8; font-size:11px; background:#f8fafc; border:1px solid #e2e8f0;">Sin pendientes registrados.</div>';
+      listEl.replaceChildren(popEl('div', { style: 'padding:12px; text-align:center; color:#94a3b8; font-size:11px; background:#f8fafc; border:1px solid #e2e8f0;', text: 'Sin pendientes registrados.' }));
       return;
     }
-    listEl.innerHTML = pends.map(p => `
-      <div style="display:flex; align-items:flex-start; gap:8px; padding:7px 8px; background:${p.completado ? '#f0fdf4' : '#f8fafc'}; border:1px solid ${p.completado ? '#86efac' : '#cbd5e1'}; margin-bottom:6px;">
-        <input type="checkbox" data-v7-toggle-pend="${esc(p.id)}" ${p.completado ? 'checked' : ''} style="margin-top:2px; cursor:pointer;">
-        <div style="flex:1; min-width:0;">
-          <div style="font-size:11.5px; font-weight:600; color:${p.completado ? '#15803d' : '#0f172a'}; ${p.completado ? 'text-decoration:line-through;' : ''}">${esc(p.texto)}</div>
-          <div style="font-size:9.5px; color:#64748b; margin-top:2px;">${esc(p.fecha || '')}</div>
-        </div>
-        <button type="button" data-v7-del-pend="${esc(p.id)}" title="Eliminar pendiente" style="background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; width:22px; height:22px; font-weight:800; cursor:pointer; line-height:1;">&times;</button>
-      </div>
-    `).join('');
+    listEl.replaceChildren(...pends.map(p => popEl('div', { style: `display:flex; align-items:flex-start; gap:8px; padding:7px 8px; background:${p.completado ? '#f0fdf4' : '#f8fafc'}; border:1px solid ${p.completado ? '#86efac' : '#cbd5e1'}; margin-bottom:6px;` },
+      popEl('input', { type: 'checkbox', attrs: { 'data-v7-toggle-pend': String(p.id ?? '') }, checked: !!p.completado, style: 'margin-top:2px; cursor:pointer;' }),
+      popEl('div', { style: 'flex:1; min-width:0;' },
+        popEl('div', { style: `font-size:11.5px; font-weight:600; color:${p.completado ? '#15803d' : '#0f172a'}; ${p.completado ? 'text-decoration:line-through;' : ''}`, text: p.texto }),
+        popEl('div', { style: 'font-size:9.5px; color:#64748b; margin-top:2px;', text: p.fecha || '' })
+      ),
+      popEl('button', { type: 'button', attrs: { 'data-v7-del-pend': String(p.id ?? '') }, title: 'Eliminar pendiente', style: 'background:#fee2e2; color:#b91c1c; border:1px solid #fca5a5; width:22px; height:22px; font-weight:800; cursor:pointer; line-height:1;', text: '×' })
+    )));
   }
 
   function leerInputsPropiedadesCajaV7() {
@@ -368,16 +387,18 @@ const FTTHPopPapel = (() => {
       const picker = document.createElement('div');
       picker.className = 'pop-paper-splitter-picker pop-paper-switch-picker';
       modal.querySelector('.pop-paper-shell').appendChild(picker);
-      const opts = disponibles.length
-        ? disponibles.map(t => `<option value="${t.id}">${esc(t.nombre_id || t.nombre || `Switch #${t.id}`)}</option>`).join('')
-        : `<option value="0">Switch Óptico / Ethernet 8 Puertos (Estándar)</option>`;
-      picker.innerHTML = `<b>Agregar Switch al diagrama</b>
-        <label>Modelo de Switch</label>
-        <select data-switch-type>${opts}</select>
-        <div class="pop-paper-picker-actions">
-          <button type="button" data-switch-cancel>Cancelar</button>
-          <button type="button" class="is-dark" data-switch-add>Añadir</button>
-        </div>`;
+      const opcionesSwitch = disponibles.length
+        ? disponibles.map(t => popOpt(t.id, t.nombre_id || t.nombre || `Switch #${t.id}`, false))
+        : [popOpt('0', 'Switch Óptico / Ethernet 8 Puertos (Estándar)', false)];
+      picker.replaceChildren(
+        popEl('b', { text: 'Agregar Switch al diagrama' }),
+        popEl('label', { text: 'Modelo de Switch' }),
+        popEl('select', { attrs: { 'data-switch-type': '' } }, ...opcionesSwitch),
+        popEl('div', { class: 'pop-paper-picker-actions' },
+          popEl('button', { type: 'button', attrs: { 'data-switch-cancel': '' }, text: 'Cancelar' }),
+          popEl('button', { type: 'button', class: 'is-dark', attrs: { 'data-switch-add': '' }, text: 'Añadir' })
+        )
+      );
       picker.querySelector('[data-switch-cancel]').onclick = () => picker.remove();
       picker.querySelector('[data-switch-add]').onclick = async () => {
         const tipoId = Number(picker.querySelector('[data-switch-type]').value);
@@ -555,14 +576,14 @@ const FTTHPopPapel = (() => {
         const cId = parseInt(selCab?.value, 10);
         const d = parseFloat(inpDist?.value);
         if (!cId || isNaN(d) || d <= 0) {
-          prevBox.innerHTML = '💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.';
+          prevBox.textContent = '💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.';
           return;
         }
         if (window.FTTHMapa && typeof window.FTTHMapa.calcularEventoOTDR === 'function') {
           const calc = window.FTTHMapa.calcularEventoOTDR(cId, d, current.id, dir);
           if (calc) {
             let vano = calc.postePrev ? `Cerca de Poste #${calc.postePrev.numero}` : 'Sobre el cable';
-            prevBox.innerHTML = `📍 <b>Punto a ${d.toFixed(1)} m</b> (Total cable: ${calc.totalM.toFixed(1)} m) · ${vano} · Pérdida est.: -${calc.atenuacionEstimadaDb} dB`;
+            prevBox.replaceChildren('📍 ', popEl('b', { text: `Punto a ${d.toFixed(1)} m` }), ` (Total cable: ${calc.totalM.toFixed(1)} m) · ${vano} · Pérdida est.: -${calc.atenuacionEstimadaDb} dB`);
           }
         }
       };
@@ -3500,22 +3521,21 @@ const FTTHPopPapel = (() => {
       if (!wrap || !sel) return;
 
       if (!selectedSplitterTags.length) {
-        wrap.innerHTML = '<span style="color:#94a3b8; font-style:italic; font-size:11px;">Sin etiquetas asignadas</span>';
+        wrap.replaceChildren(popEl('span', { style: 'color:#94a3b8; font-style:italic; font-size:11px;', text: 'Sin etiquetas asignadas' }));
       } else {
-        wrap.innerHTML = selectedSplitterTags.map(t => {
+        wrap.replaceChildren(...selectedSplitterTags.map(t => {
           const enc = catalogoSplitterTags.find(e => (e.nombre || '').toLowerCase() === t.toLowerCase());
           const col = enc ? (enc.color || '#0284c7') : '#0284c7';
-          return `<span style="display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:10px; font-size:10px; font-weight:600; color:#fff; background:${col};">` +
-                 `<span>${esc(t)}</span>` +
-                 `<span style="cursor:pointer; opacity:0.8; font-size:11px;" data-remove-splitter-tag="${esc(t)}">&times;</span>` +
-                 `</span>`;
-        }).join('');
+          return popEl('span', { style: `display:inline-flex; align-items:center; gap:4px; padding:2px 7px; border-radius:10px; font-size:10px; font-weight:600; color:#fff; background:${col};` },
+            popEl('span', { text: t }),
+            popEl('span', { style: 'cursor:pointer; opacity:0.8; font-size:11px;', attrs: { 'data-remove-splitter-tag': String(t) }, text: '×' })
+          );
+        }));
       }
 
       const selSet = new Set(selectedSplitterTags.map(t => t.toLowerCase()));
       const avail = catalogoSplitterTags.filter(e => !selSet.has((e.nombre || '').toLowerCase()));
-      sel.innerHTML = '<option value="">+ Seleccionar etiqueta de splitter...</option>' +
-        avail.map(e => `<option value="${esc(e.nombre)}">${esc(e.nombre)}</option>`).join('');
+      sel.replaceChildren(popOpt('', '+ Seleccionar etiqueta de splitter...', false), ...avail.map(e => popOpt(e.nombre, e.nombre, false)));
     }
 
     renderSplitterTagsUI();
@@ -3726,34 +3746,30 @@ const FTTHPopPapel = (() => {
 
         if (counter) counter.textContent = `${entries.length} registro${entries.length === 1 ? '' : 's'}`;
 
-        tbody.innerHTML = entries.map((it, idx) => {
-          const user = esc(it.usuario || it.user || it.autor || 'Admin');
-          const acc = esc(it.accion || it.action || it.title || 'Actualización');
-          const when = esc(it.cambiado_en || it.fecha || it.date || it.created_at || actualizadoFmt || '-');
-          const upd = esc(it.actualizacion || it.detalle || it.descripcion || (typeof it.cambios === 'object' ? JSON.stringify(it.cambios) : 'Actualización de configuración'));
+        tbody.replaceChildren(...entries.map((it, idx) => {
+          const user = String(it.usuario || it.user || it.autor || 'Admin');
+          const acc = String(it.accion || it.action || it.title || 'Actualización');
+          const when = String(it.cambiado_en || it.fecha || it.date || it.created_at || actualizadoFmt || '-');
+          const upd = String(it.actualizacion || it.detalle || it.descripcion || (typeof it.cambios === 'object' ? JSON.stringify(it.cambios) : 'Actualización de configuración'));
           const detalleJson = JSON.stringify(it.detalles || it, null, 2);
-
-          return `
-            <tr class="fsi-history-row ${idx % 2 === 0 ? 'fsi-row-even' : 'fsi-row-odd'}" style="border-bottom:1px solid #f1f5f9; transition:background 0.15s ease;">
-              <td style="padding:8px 10px; border-right:1px solid #f1f5f9; font-weight:600; color:#334155;">
-                <div style="display:flex; align-items:center; gap:6px;">
-                  <span style="display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:700;">${user.charAt(0).toUpperCase()}</span>
-                  <span>${user}</span>
-                </div>
-              </td>
-              <td style="padding:8px 10px; border-right:1px solid #f1f5f9; color:#0f172a; font-weight:500;">${acc}</td>
-              <td style="padding:8px 10px; border-right:1px solid #f1f5f9; color:#64748b; font-size:10.5px; white-space:nowrap;">
-                <i class="fa-regular fa-clock" style="margin-right:4px; opacity:0.6;"></i>${when}
-              </td>
-              <td style="padding:8px 10px; border-right:1px solid #f1f5f9; color:#475569; font-family:monospace; font-size:10.5px; word-break:break-word;">${upd}</td>
-              <td style="padding:8px 10px; text-align:center;">
-                <button type="button" class="fsi-btn-ver-solicitud" data-json="${esc(detalleJson)}" style="padding:3px 8px; font-size:10px; font-weight:600; color:#0284c7; background:#e0f2fe; border:1px solid #bae6fd; border-radius:4px; cursor:pointer; text-decoration:none;">
-                  Visualizar solicitud compl...
-                </button>
-              </td>
-            </tr>
-          `;
-        }).join('');
+          return popEl('tr', { class: `fsi-history-row ${idx % 2 === 0 ? 'fsi-row-even' : 'fsi-row-odd'}`, style: 'border-bottom:1px solid #f1f5f9; transition:background 0.15s ease;' },
+            popEl('td', { style: 'padding:8px 10px; border-right:1px solid #f1f5f9; font-weight:600; color:#334155;' },
+              popEl('div', { style: 'display:flex; align-items:center; gap:6px;' },
+                popEl('span', { style: 'display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:700;', text: user.charAt(0).toUpperCase() }),
+                popEl('span', { text: user })
+              )
+            ),
+            popEl('td', { style: 'padding:8px 10px; border-right:1px solid #f1f5f9; color:#0f172a; font-weight:500;', text: acc }),
+            popEl('td', { style: 'padding:8px 10px; border-right:1px solid #f1f5f9; color:#64748b; font-size:10.5px; white-space:nowrap;' },
+              popEl('i', { class: 'fa-regular fa-clock', style: 'margin-right:4px; opacity:0.6;' }),
+              when
+            ),
+            popEl('td', { style: 'padding:8px 10px; border-right:1px solid #f1f5f9; color:#475569; font-family:monospace; font-size:10.5px; word-break:break-word;', text: upd }),
+            popEl('td', { style: 'padding:8px 10px; text-align:center;' },
+              popEl('button', { type: 'button', class: 'fsi-btn-ver-solicitud', attrs: { 'data-json': detalleJson }, style: 'padding:3px 8px; font-size:10px; font-weight:600; color:#0284c7; background:#e0f2fe; border:1px solid #bae6fd; border-radius:4px; cursor:pointer; text-decoration:none;', text: 'Visualizar solicitud compl...' })
+            )
+          );
+        }));
 
         // Eventos en botones de "Visualizar solicitud completa"
         tbody.querySelectorAll('.fsi-btn-ver-solicitud').forEach(btn => {
@@ -3879,7 +3895,7 @@ const FTTHPopPapel = (() => {
         .filter(p => String(p.direccion || '').toUpperCase() === 'OUT')
         .sort((a,b) => (a.puerto_no || 0) - (b.puerto_no || 0));
 
-      tbody.innerHTML = outPorts.map(p => {
+      tbody.replaceChildren(...outPorts.map(p => {
         const numDisplay = p.puerto_no;
         const attVal = p.atenuacion_db != null ? Number(p.atenuacion_db).toFixed(1) : (device.atenuacion_db != null ? Number(device.atenuacion_db).toFixed(1) : '10.5');
         const potInstVal = p.potencia_instalacion != null ? `${Number(p.potencia_instalacion).toFixed(2)}` : '-';
@@ -3887,24 +3903,20 @@ const FTTHPopPapel = (() => {
         const bloqVal = p.bloqueado ? 'Sí' : 'No';
         const tagsVal = p.etiquetas ? p.etiquetas : '-';
         const obsVal = p.observacion ? p.observacion : '-';
-
-        return `
-          <tr class="fsi-port-row" style="border-bottom:1px solid #f1f5f9; transition:background 0.15s;">
-            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; font-weight:700; color:#0f172a;">${numDisplay}</td>
-            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#475569;">${attVal}</td>
-            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#64748b;">${potInstVal}</td>
-            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#64748b;">${potActVal}</td>
-            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#475569;">${bloqVal}</td>
-            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#64748b; font-size:10px;">${esc(tagsVal)}</td>
-            <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#64748b; font-size:10px; max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(obsVal)}</td>
-            <td style="padding:6px 4px;">
-              <button type="button" class="fsi-btn-edit-puerto" data-puerto-id="${p.id}" title="Editar puerto OUT ${numDisplay}" style="background:transparent; border:1px solid #94a3b8; border-radius:3px; padding:1px 4px; cursor:pointer; color:#0284c7; font-size:12px; line-height:1;">
-                ✏️
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join('');
+        const tdBase = 'padding:6px 4px; border-right:1px solid #f1f5f9;';
+        return popEl('tr', { class: 'fsi-port-row', style: 'border-bottom:1px solid #f1f5f9; transition:background 0.15s;' },
+          popEl('td', { style: `${tdBase} font-weight:700; color:#0f172a;`, text: numDisplay }),
+          popEl('td', { style: `${tdBase} color:#475569;`, text: attVal }),
+          popEl('td', { style: `${tdBase} color:#64748b;`, text: potInstVal }),
+          popEl('td', { style: `${tdBase} color:#64748b;`, text: potActVal }),
+          popEl('td', { style: `${tdBase} color:#475569;`, text: bloqVal }),
+          popEl('td', { style: `${tdBase} color:#64748b; font-size:10px;`, text: tagsVal }),
+          popEl('td', { style: `${tdBase} color:#64748b; font-size:10px; max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;`, text: obsVal }),
+          popEl('td', { style: 'padding:6px 4px;' },
+            popEl('button', { type: 'button', class: 'fsi-btn-edit-puerto', attrs: { 'data-puerto-id': String(p.id ?? '') }, title: `Editar puerto OUT ${numDisplay}`, style: 'background:transparent; border:1px solid #94a3b8; border-radius:3px; padding:1px 4px; cursor:pointer; color:#0284c7; font-size:12px; line-height:1;', text: '✏️' })
+          )
+        );
+      }));
 
       tbody.querySelectorAll('.fsi-btn-edit-puerto').forEach(btn => {
         btn.onclick = () => abrirModalEditarPuerto(btn.dataset.puertoId);
@@ -4130,14 +4142,21 @@ const FTTHPopPapel = (() => {
       const picker = document.createElement('div');
       picker.className = 'pop-paper-splitter-picker';
       modal.querySelector('.pop-paper-shell').appendChild(picker);
-      const opciones = (grupo, titulo) => `
-        <optgroup label="${titulo}">
-          ${grupo.length ? grupo.map(tipo => `<option value="${tipo.id}">${esc(tipo.nombre_id)}${divisionTipo(tipo) ? ` · ${esc(divisionTipo(tipo))}` : ''}</option>`).join('') : '<option disabled>(sin tipos configurados)</option>'}
-        </optgroup>`;
-      picker.innerHTML = `<b>Agregar splitter al diagrama</b>
-        <label>Modelo AC o AF</label>
-        <select data-splitter-type>${opciones(af, 'SPLITTER AF · PRIMARIO')}${opciones(ac, 'SPLITTER AC · CLIENTES')}</select>
-        <div class="pop-paper-picker-actions"><button type="button" data-splitter-cancel>Cancelar</button><button type="button" class="is-dark" data-splitter-add>Añadir</button></div>`;
+      const opciones = (grupo, titulo) => {
+        const hijos = grupo.length
+          ? grupo.map(tipo => popOpt(tipo.id, `${tipo.nombre_id || ''}${divisionTipo(tipo) ? ` · ${divisionTipo(tipo)}` : ''}`, false))
+          : [Object.assign(popOpt('', '(sin tipos configurados)', false), { disabled: true })];
+        return popEl('optgroup', { label: titulo }, ...hijos);
+      };
+      picker.replaceChildren(
+        popEl('b', { text: 'Agregar splitter al diagrama' }),
+        popEl('label', { text: 'Modelo AC o AF' }),
+        popEl('select', { attrs: { 'data-splitter-type': '' } }, opciones(af, 'SPLITTER AF · PRIMARIO'), opciones(ac, 'SPLITTER AC · CLIENTES')),
+        popEl('div', { class: 'pop-paper-picker-actions' },
+          popEl('button', { type: 'button', attrs: { 'data-splitter-cancel': '' }, text: 'Cancelar' }),
+          popEl('button', { type: 'button', class: 'is-dark', attrs: { 'data-splitter-add': '' }, text: 'Añadir' })
+        )
+      );
       picker.querySelector('[data-splitter-cancel]').onclick = () => picker.remove();
       picker.querySelector('[data-splitter-add]').onclick = async () => {
         const tipoId = Number(picker.querySelector('[data-splitter-type]').value);
@@ -4261,9 +4280,20 @@ const FTTHPopPapel = (() => {
       : '(No hay cables disponibles para este nodo)';
     const selector = document.createElement('div');
     selector.className = 'pop-paper-splitter-picker pop-paper-cable-picker';
-    selector.innerHTML = `<b>Agregar cable de ${lado.toUpperCase()}</b><label>Seleccione un cable real existente</label>
-      <select data-cable-id>${candidatos.map(item => `<option value="${item.cable_id}">${esc(item.nombre || `Cable #${item.cable_id}`)}</option>`).join('') || `<option disabled selected>${mensajeVacio}</option>`}</select>
-      <div class="pop-paper-picker-actions"><button type="button" data-cable-cancel>Cancelar</button><button type="button" class="is-dark" data-cable-add ${candidatos.length ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'}>Añadir</button></div>`;
+    const opcionesCable = candidatos.length
+      ? candidatos.map(item => popOpt(item.cable_id, item.nombre || `Cable #${item.cable_id}`, false))
+      : [Object.assign(popOpt('', mensajeVacio, true), { disabled: true })];
+    const btnAddCable = popEl('button', { type: 'button', class: 'is-dark', attrs: { 'data-cable-add': '' }, text: 'Añadir' });
+    if (!candidatos.length) { btnAddCable.disabled = true; btnAddCable.style.cssText = 'opacity:0.5;cursor:not-allowed;'; }
+    selector.replaceChildren(
+      popEl('b', { text: `Agregar cable de ${lado.toUpperCase()}` }),
+      popEl('label', { text: 'Seleccione un cable real existente' }),
+      popEl('select', { attrs: { 'data-cable-id': '' } }, ...opcionesCable),
+      popEl('div', { class: 'pop-paper-picker-actions' },
+        popEl('button', { type: 'button', attrs: { 'data-cable-cancel': '' }, text: 'Cancelar' }),
+        btnAddCable
+      )
+    );
     modal.querySelector('.pop-paper-shell').appendChild(selector);
     selector.querySelector('[data-cable-cancel]').onclick = () => selector.remove();
     selector.querySelector('[data-cable-add]').onclick = async () => {
@@ -4298,11 +4328,25 @@ const FTTHPopPapel = (() => {
     const catalogos = ['olt', 'odf', 'switches', 'splitter'];
     const selector = document.createElement('div');
     selector.className = 'pop-paper-splitter-picker pop-paper-equipment-picker';
-    const opciones = catalogos.flatMap(categoria => (catalogTypes[categoria] || []).map(tipo =>
-      `<option value="${tipo.id}" data-categoria="${categoria}">${esc(tipo.nombre_id || tipo.nombre || categoria.toUpperCase())}</option>`)).join('');
-    selector.innerHTML = `<b>Agregar equipo al POP</b><label>Tipo de objeto</label>
-      <select data-equipment-type>${opciones || '<option disabled>(cree primero tipos OLT, ODF o Switches)</option>'}</select>
-      <div class="pop-paper-picker-actions"><button type="button" data-equipment-cancel>Cancelar</button><button type="button" class="is-dark" data-equipment-add>Añadir</button></div>`;
+    const opciones = catalogos.flatMap(categoria => (catalogTypes[categoria] || []).map(tipo => {
+      const op = popOpt(tipo.id, tipo.nombre_id || tipo.nombre || categoria.toUpperCase(), false);
+      op.setAttribute('data-categoria', categoria);
+      return op;
+    }));
+    if (!opciones.length) {
+      const vacio = popOpt('', '(cree primero tipos OLT, ODF o Switches)', false);
+      vacio.disabled = true;
+      opciones.push(vacio);
+    }
+    selector.replaceChildren(
+      popEl('b', { text: 'Agregar equipo al POP' }),
+      popEl('label', { text: 'Tipo de objeto' }),
+      popEl('select', { attrs: { 'data-equipment-type': '' } }, ...opciones),
+      popEl('div', { class: 'pop-paper-picker-actions' },
+        popEl('button', { type: 'button', attrs: { 'data-equipment-cancel': '' }, text: 'Cancelar' }),
+        popEl('button', { type: 'button', class: 'is-dark', attrs: { 'data-equipment-add': '' }, text: 'Añadir' })
+      )
+    );
     modal.querySelector('.pop-paper-shell').appendChild(selector);
     selector.querySelector('[data-equipment-cancel]').onclick = () => selector.remove();
     selector.querySelector('[data-equipment-add]').onclick = async () => {
@@ -4922,7 +4966,7 @@ const FTTHPopPapel = (() => {
     const world = modal && modal.querySelector('#pop-paper-world');
     const svg = world && world.querySelector('.pop-paper-connections');
     if (!world || !svg) return;
-    svg.innerHTML = '';
+    svg.replaceChildren();
     const worldRect = world.getBoundingClientRect();
     const scale = zoom || 1;
     const punto = element => {
