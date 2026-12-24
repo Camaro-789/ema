@@ -66,6 +66,41 @@ function v25eDespachar(ev){
   if(stopEl){ev.stopPropagation();ev.stopImmediatePropagation();}
 }
 ['click','keydown','input'].forEach(tipo=>document.addEventListener(tipo,v25eDespachar,true));
+function v25eOpcion(valor,texto,seleccionado){
+  const o=document.createElement('option');
+  o.value=String(valor);
+  o.textContent=String(texto??'');
+  if(seleccionado)o.selected=true;
+  return o;
+}
+function v25eFijarBoton(btn,icono,texto){
+  const s=document.createElement('span');
+  s.textContent=icono;
+  btn.replaceChildren(s,document.createTextNode(' '+texto));
+}
+function v25eEl(tag,props,...hijos){
+  const el=document.createElement(tag);
+  if(props){
+    for(const k of Object.keys(props)){
+      const v=props[k];
+      if(v==null||v===false)continue;
+      if(k==='class')el.className=v;
+      else if(k==='style')el.style.cssText=v;
+      else if(k==='text')el.textContent=String(v);
+      else if(k==='attrs'){for(const [a,val] of Object.entries(v)){if(val!=null&&val!==false)el.setAttribute(a,String(val));}}
+      else if(k in el&&k!=='list'){try{el[k]=v;}catch(_){el.setAttribute(k,String(v));}}
+      else el.setAttribute(k,String(v));
+    }
+  }
+  for(const h of hijos.flat()){if(h==null||h===false)continue;el.append(h instanceof Node?h:document.createTextNode(String(h)));}
+  return el;
+}
+function v25eSvgEl(tag,attrs){
+  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
+  if(attrs)for(const [k,v] of Object.entries(attrs)){if(v!=null&&v!==false)el.setAttribute(k,String(v));}
+  return el;
+}
+
 
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
@@ -781,11 +816,22 @@ function showLineMenu(id,x,y){
 
   const en=energy.get(id);
 
-  $('lineMenuTxt').innerHTML=`${epLabel(c.from)}<br><span style="color:#888">↓</span><br>${epLabel(c.to)}`+
+  const lmTxt=$('lineMenuTxt');
+  if(lmTxt){
+    lmTxt.replaceChildren(
+      document.createTextNode(epLabel(c.from)),
+      document.createElement('br'),
+      Object.assign(document.createElement('span'),{style:'color:#888',textContent:'↓'}),
+      document.createElement('br'),
+      document.createTextNode(epLabel(c.to))
+    );
+    const pot=document.createElement('div');
+    pot.style.cssText=en?'margin-top:6px;font-weight:700;color:#0a74ff':'margin-top:6px;color:#888';
+    pot.textContent=en?`${en.copper?'Enlace de datos (cobre)':`Potencia que llega al destino: ${fmt(en.power)} dBm`} · ${(DOMAIN[en.domain]||{label:''}).label}`:'Sin origen aguas arriba: sin potencia';
+    lmTxt.appendChild(pot);
+  }
 
-    (en?`<div style="margin-top:6px;font-weight:700;color:#0a74ff">${en.copper?'Enlace de datos (cobre)':`Potencia que llega al destino: ${fmt(en.power)} dBm`} · ${(DOMAIN[en.domain]||{label:''}).label}</div>`:`<div style="margin-top:6px;color:#888">Sin origen aguas arriba: sin potencia</div>`);
-
-  const ex=$('lineMenuExtra');ex.innerHTML='';
+  const ex=$('lineMenuExtra');if(ex)ex.replaceChildren();
 
   if(c.origin){
 
@@ -1167,13 +1213,17 @@ document.addEventListener('keydown',e=>{
 
 function cableDestinations(k){
 
+  const frag=document.createDocumentFragment();
+
   const m=new Map();
 
   connections.forEach(c=>{[[c.from,c.to],[c.to,c.from]].forEach(([a,b])=>{
 
     if(a.type==='CABLE'&&String(a.eqId)===String(k.id)&&b.type!=='CABLE'){const e=eqOf(b);if(!e)return;const nm=e.cabId===k.cabId?e.nombre:`${cabNameOf(e.cabId)} › ${e.nombre}`;m.set(nm,(m.get(nm)||0)+1);}});});
 
-  return[...m.entries()].map(([n,c])=>`<span class="dchip">${escapeMatrixText(n)} × ${c}</span>`).join('');
+  [...m.entries()].forEach(([n,c])=>{const sp=document.createElement('span');sp.className='dchip';sp.textContent=`${n} × ${c}`;frag.appendChild(sp);});
+
+  return frag;
 
 }
 
@@ -1181,11 +1231,11 @@ function cableDestinations(k){
 
 function hiloChip(ep){
 
-  const c=connOf(ep);if(!c)return '';
+  const c=connOf(ep);if(!c)return null;
 
-  const peer=c.from.key===ep.key?c.to:c.from;if(peer.type==='CABLE')return '';
+  const peer=c.from.key===ep.key?c.to:c.from;if(peer.type==='CABLE')return null;
 
-  const eq=eqOf(peer);if(!eq)return '';
+  const eq=eqOf(peer);if(!eq)return null;
 
   const own=cableById(ep.eqId),inter=own&&own.cabId!==eq.cabId;
 
@@ -1195,7 +1245,12 @@ function hiloChip(ep){
 
   const txt=`${inter?'↗ '+short(cabNameOf(eq.cabId))+' ➔ ':'➔ '}${eq.nombre.replace(/\s*\(.*\)$/,'')}:${port}`;
 
-  return `<em class="hchip${inter?' x':''}" title="${escapeMatrixText(cabNameOf(eq.cabId)+' › '+eq.nombre+' · '+peer.port)}" data-v25e-click="go-cab" data-v25e-arg="${escapeMatrixText(eq.cabId)}" data-v25e-stop="1">${escapeMatrixText(txt)}</em>`;
+  const em=document.createElement('em');
+  em.className=`hchip${inter?' x':''}`;
+  em.title=`${cabNameOf(eq.cabId)} › ${eq.nombre} · ${peer.port}`;
+  em.setAttribute('data-v25e-click','go-cab');em.setAttribute('data-v25e-arg',String(eq.cabId));em.setAttribute('data-v25e-stop','1');
+  em.textContent=txt;
+  return em;
 
 }
 
@@ -1209,25 +1264,52 @@ function renderCables(){
 
   if(!mine.find(c=>c.id===currentCableId))currentCableId=mine[0]?mine[0].id:null;
 
-  $('cablesHead').innerHTML=`<span>Cables · ${esc(cab.nombre)}</span><button class="btn sm" data-v25e-click="open-cable-modal">+ CABLE</button>`;
+  const cHead=$('cablesHead');
+  if(cHead){
+    const headSpan=document.createElement('span');headSpan.textContent=`Cables · ${cab.nombre}`;
+    const headBtn=document.createElement('button');headBtn.className='btn sm';headBtn.setAttribute('data-v25e-click','open-cable-modal');headBtn.textContent='+ CABLE';
+    cHead.replaceChildren(headSpan,headBtn);
+  }
 
-  if(!mine.length){list.innerHTML=`<div class="cable"><small>Este gabinete no tiene cables de entrada. Crea uno con + CABLE, o mueve un equipo que esté conectado a un cable.</small></div>`;return;}
+  if(!mine.length){const emptyCable=document.createElement('div');emptyCable.className='cable';const emptySmall=document.createElement('small');emptySmall.textContent='Este gabinete no tiene cables de entrada. Crea uno con + CABLE, o mueve un equipo que esté conectado a un cable.';emptyCable.appendChild(emptySmall);list.replaceChildren(emptyCable);return;}
 
   const cur=cableById(currentCableId);
 
-  const tabs=mine.map(c=>`<button class="ctab ${c.id===currentCableId?'on':''}${torchLock&&torchLock.cableIds.has(String(c.id))?' tlit':''}" data-v25e-click="select-cable" data-v25e-arg="${escapeMatrixText(c.id)}">${esc(c.nombre)}<i>${cableUsedCount(c)}/${c.hilos}</i></button>`).join('');
-
-  const rows=Array.from({length:cur.hilos},(_,i)=>{const h=hiloInfo(cur,i),ep=hiloEp(cur,i);
-
-    return `<div class="hl ${selCls(ep)}" data-ep="${ep.key}" data-ctx="rack" style="${lcStyle(ep)}"><span class="sw" style="background:${h.hex}"></span><span class="hlt"><span>Hilo ${i+1} · ${h.nombre}</span>${hiloChip(ep)}</span><span class="pp"></span></div>`;}).join('');
-
-  list.innerHTML=`<div class="ctabs">${tabs}</div><div class="cable"><b>${esc(cur.nombre)}</b><small>${esc(cur.sub||'Cable de entrada')} · ${cur.hilos} hilos</small>
-
-    <div class="cdest"><small>VA A:</small> ${cableDestinations(cur)||'<em>sin conexiones todavía</em>'}</div>
-
-    <div class="cact"><button data-v25e-click="move-cable" data-v25e-arg="${escapeMatrixText(cur.id)}">⇄ MOVER</button><button data-v25e-click="delete-cable" data-v25e-arg="${escapeMatrixText(cur.id)}">✕ ELIMINAR</button></div>
-
-    <div class="hilos">${rows}</div></div>`;
+  const ctabs=document.createElement('div');ctabs.className='ctabs';
+  mine.forEach(c=>{
+    const b=document.createElement('button');
+    b.className=`ctab ${c.id===currentCableId?'on':''}${torchLock&&torchLock.cableIds.has(String(c.id))?' tlit':''}`;
+    b.setAttribute('data-v25e-click','select-cable');b.setAttribute('data-v25e-arg',String(c.id));
+    b.appendChild(document.createTextNode(c.nombre));
+    const cnt=document.createElement('i');cnt.textContent=`${cableUsedCount(c)}/${c.hilos}`;b.appendChild(cnt);
+    ctabs.appendChild(b);
+  });
+  const cableBox=document.createElement('div');cableBox.className='cable';
+  const cbName=document.createElement('b');cbName.textContent=cur.nombre;
+  const cbSub=document.createElement('small');cbSub.textContent=`${cur.sub||'Cable de entrada'} · ${cur.hilos} hilos`;
+  const cdest=document.createElement('div');cdest.className='cdest';
+  const cdestLbl=document.createElement('small');cdestLbl.textContent='VA A:';
+  cdest.appendChild(cdestLbl);
+  const destinos=cableDestinations(cur);
+  if(destinos.childNodes.length)cdest.appendChild(destinos);
+  else{const em=document.createElement('em');em.textContent='sin conexiones todavía';cdest.appendChild(em);}
+  const cact=document.createElement('div');cact.className='cact';
+  [['move-cable','⇄ MOVER'],['delete-cable','✕ ELIMINAR']].forEach(([accion,txt])=>{
+    const b=document.createElement('button');b.setAttribute('data-v25e-click',accion);b.setAttribute('data-v25e-arg',String(cur.id));b.textContent=txt;cact.appendChild(b);
+  });
+  const hilos=document.createElement('div');hilos.className='hilos';
+  for(let i=0;i<cur.hilos;i++){
+    const h=hiloInfo(cur,i),ep=hiloEp(cur,i);
+    const row=document.createElement('div');row.className=`hl ${selCls(ep)}`;row.setAttribute('data-ep',ep.key);row.setAttribute('data-ctx','rack');row.style.cssText=lcStyle(ep);
+    const sw=document.createElement('span');sw.className='sw';sw.style.background=h.hex;
+    const hlt=document.createElement('span');hlt.className='hlt';
+    const hltTxt=document.createElement('span');hltTxt.textContent=`Hilo ${i+1} · ${h.nombre}`;hlt.appendChild(hltTxt);
+    const chip=hiloChip(ep);if(chip)hlt.appendChild(chip);
+    const pp=document.createElement('span');pp.className='pp';
+    row.append(sw,hlt,pp);hilos.appendChild(row);
+  }
+  cableBox.append(cbName,cbSub,cdest,cact,hilos);
+  list.replaceChildren(ctabs,cableBox);
 
   list.scrollTop=prev;
 
@@ -1241,9 +1323,23 @@ function renderCabBar(){
 
   const esc=escapeMatrixText;
 
-  $('cabBar').innerHTML=`<div class="cabtabs">${cabinets.map((c,i)=>{const u=cabUsed(c.id);return `<button class="cabtab ${c.id===currentCabId?'on':''}${torchLock&&torchLock.cabIds.has(c.id)?' tlit':''}" style="--cc:${CAB_COLORS[i%CAB_COLORS.length]}" data-v25e-click="select-cab" data-v25e-arg="${escapeMatrixText(c.id)}"><b>${esc(c.nombre)}</b><i class="${u>c.u?'over':''}">${u}/${c.u}U</i></button>`;}).join('')}</div>
-
-   <div class="cabact"><button class="btn sm dark" data-v25e-click="open-cab-modal">+ GABINETE</button><button class="btn sm" data-v25e-click="edit-current-cab">EDITAR</button><button class="btn sm red" data-v25e-click="delete-current-cab">ELIMINAR</button></div>`;
+  const cabBar=$('cabBar');if(!cabBar)return;
+  const cabTabs=document.createElement('div');cabTabs.className='cabtabs';
+  cabinets.forEach((c,i)=>{
+    const u=cabUsed(c.id);
+    const btn=document.createElement('button');
+    btn.className=`cabtab ${c.id===currentCabId?'on':''}${torchLock&&torchLock.cabIds.has(c.id)?' tlit':''}`;
+    btn.style.setProperty('--cc',CAB_COLORS[i%CAB_COLORS.length]);
+    btn.setAttribute('data-v25e-click','select-cab');btn.setAttribute('data-v25e-arg',String(c.id));
+    const b=document.createElement('b');b.textContent=c.nombre;
+    const it=document.createElement('i');it.className=u>c.u?'over':'';it.textContent=`${u}/${c.u}U`;
+    btn.append(b,it);cabTabs.appendChild(btn);
+  });
+  const cabAct=document.createElement('div');cabAct.className='cabact';
+  [['btn sm dark','open-cab-modal','+ GABINETE'],['btn sm','edit-current-cab','EDITAR'],['btn sm red','delete-current-cab','ELIMINAR']].forEach(([cls,act,txt])=>{
+    const b=document.createElement('button');b.className=cls;b.setAttribute('data-v25e-click',act);b.textContent=txt;cabAct.appendChild(b);
+  });
+  cabBar.replaceChildren(cabTabs,cabAct);
 
 }
 
@@ -1269,7 +1365,15 @@ function renderRackView(){
 
   $('rackUnitsList').innerHTML=html;
 
-  $('rackHead').innerHTML=`<b><span class="led"></span>${esc(cab.nombre)} · ${esc(cab.tipo)} · ${cab.u}U</b><small${used>cab.u?' style="color:#dc2626;font-weight:800"':''}>${used}/${cab.u}U en uso${used>cab.u?` · ⚠ excede ${used-cab.u}U`:''}</small>`;
+  const rh=$('rackHead');
+  if(rh){
+    const rb=document.createElement('b');const led=document.createElement('span');led.className='led';
+    rb.append(led,document.createTextNode(`${cab.nombre} · ${cab.tipo} · ${cab.u}U`));
+    const rs=document.createElement('small');
+    if(used>cab.u)rs.style.cssText='color:#dc2626;font-weight:800';
+    rs.textContent=`${used}/${cab.u}U en uso${used>cab.u?` · ⚠ excede ${used-cab.u}U`:''}`;
+    rh.replaceChildren(rb,rs);
+  }
 
 }
 
@@ -2198,7 +2302,14 @@ function renderDyn(){
   loadWaypoints();
   loadDynLayout();
   loadBandejas();
-  if($('dynCabs'))$('dynCabs').innerHTML=`<button class="dcab ${dynCab==='all'?'on':''}" data-v25e-click="select-dyn-cab" data-v25e-arg="all">Todos</button>`+cabinets.map((c,i)=>`<button class="dcab ${dynCab===c.id?'on':''}" style="--cc:${CAB_COLORS[i%CAB_COLORS.length]}" data-v25e-click="select-dyn-cab" data-v25e-arg="${escapeMatrixText(c.id)}">${escapeMatrixText(c.nombre)}</button>`).join('');
+  const dynCabsEl=$('dynCabs');
+  if(dynCabsEl){
+    dynCabsEl.replaceChildren();
+    const todos=document.createElement('button');todos.className=`dcab ${dynCab==='all'?'on':''}`;todos.setAttribute('data-v25e-click','select-dyn-cab');todos.setAttribute('data-v25e-arg','all');todos.textContent='Todos';dynCabsEl.appendChild(todos);
+    cabinets.forEach((c,i)=>{
+      const b=document.createElement('button');b.className=`dcab ${dynCab===c.id?'on':''}`;b.style.setProperty('--cc',CAB_COLORS[i%CAB_COLORS.length]);b.setAttribute('data-v25e-click','select-dyn-cab');b.setAttribute('data-v25e-arg',String(c.id));b.textContent=c.nombre;dynCabsEl.appendChild(b);
+    });
+  }
   const world=$('dynWorld');if(!world)return;
   world.querySelectorAll('.dnode').forEach(n=>n.remove());
   let html='';
@@ -2329,10 +2440,11 @@ function showOzDynNodeMenu(nodeId,x,y){
   const m=document.createElement('div');
   m.id='ozDynNodeMenu';
   const title=k?`${k.nombre} (${k.hilos}H)`:`${eq.nombre} (${eq.tipo})`;
-  m.innerHTML=`<div class="oz-ctx-hdr">${escapeMatrixText(title)}</div>`+
-    `<button type="button" id="ozCtxEdit">✎ Propiedades y Etiquetas</button>`+
-    `<button type="button" id="ozCtxMove">⇄ Mover / Ordenar</button>`+
-    `<button type="button" class="danger" id="ozCtxDel">✂ Eliminar</button>`;
+  const hdr=document.createElement('div');hdr.className='oz-ctx-hdr';hdr.textContent=String(title??'');
+  const bEdit=document.createElement('button');bEdit.type='button';bEdit.id='ozCtxEdit';bEdit.textContent='✎ Propiedades y Etiquetas';
+  const bMove=document.createElement('button');bMove.type='button';bMove.id='ozCtxMove';bMove.textContent='⇄ Mover / Ordenar';
+  const bDel=document.createElement('button');bDel.type='button';bDel.className='danger';bDel.id='ozCtxDel';bDel.textContent='✂ Eliminar';
+  m.append(hdr,bEdit,bMove,bDel);
   document.body.appendChild(m);
   m.style.left=Math.max(8,Math.min(x+6,window.innerWidth-210))+'px';
   m.style.top=Math.max(8,Math.min(y+6,window.innerHeight-150))+'px';
@@ -3307,7 +3419,7 @@ function hoverEl(){let d=$('hoverTrace');if(!d){d=document.createElement('div');
 
 function hideHoverTrace(){const d=$('hoverTrace');if(d)d.classList.add('hidden');hov.key=null;}
 
-function showHoverMsg(msg){const d=hoverEl();d.innerHTML=`<div class="ht-msg">${escapeMatrixText(msg)}</div>`;d.classList.remove('hidden');hov.key='msg';placeHover(hov.x,hov.y);}
+function showHoverMsg(msg){const d=hoverEl();const c=document.createElement('div');c.className='ht-msg';c.textContent=String(msg??'');d.replaceChildren(c);d.classList.remove('hidden');hov.key='msg';placeHover(hov.x,hov.y);}
 
 const hov={key:null,x:0,y:0};
 
@@ -3808,13 +3920,11 @@ function showCableConnMenu(ep,x,y){
 
   m.style.cssText=`position:fixed;z-index:130050;background:#fff;border:1px solid #000;box-shadow:5px 5px 0 #000;padding:9px;width:238px;font-size:11px;left:${Math.max(6,Math.min(x+8,innerWidth-256))}px;top:${Math.max(6,Math.min(y+8,innerHeight-176))}px`;
 
-  m.innerHTML=`<b style="display:block;margin-bottom:4px;line-height:1.3">${escapeMatrixText(epLabel(ep))}</b>
-
-    <small style="display:block;color:#555;margin-bottom:8px">${t&&t.id!=='—'?`Trazabilidad #${t.id}${dom?' · '+escapeMatrixText(dom):''}`:'Conexión sin trazabilidad'}</small>
-
-    <button class="btn sm red" style="width:100%;margin-bottom:6px" data-v25e-click="eliminar-conexion-menu">ELIMINAR CONEXIÓN</button>
-
-    <button class="btn sm dark" style="width:100%" data-v25e-click="editar-trazabilidad-menu">EDITAR TRAZABILIDAD</button>`;
+  const cbTitle=document.createElement('b');cbTitle.style.cssText='display:block;margin-bottom:4px;line-height:1.3';cbTitle.textContent=epLabel(ep);
+  const cbSub=document.createElement('small');cbSub.style.cssText='display:block;color:#555;margin-bottom:8px';cbSub.textContent=t&&t.id!=='—'?`Trazabilidad #${t.id}${dom?' · '+dom:''}`:'Conexión sin trazabilidad';
+  const cbDel=document.createElement('button');cbDel.className='btn sm red';cbDel.style.cssText='width:100%;margin-bottom:6px';cbDel.setAttribute('data-v25e-click','eliminar-conexion-menu');cbDel.textContent='ELIMINAR CONEXIÓN';
+  const cbEdit=document.createElement('button');cbEdit.className='btn sm dark';cbEdit.style.cssText='width:100%';cbEdit.setAttribute('data-v25e-click','editar-trazabilidad-menu');cbEdit.textContent='EDITAR TRAZABILIDAD';
+  m.replaceChildren(cbTitle,cbSub,cbDel,cbEdit);
 
   document.body.appendChild(m);
 
@@ -4594,17 +4704,24 @@ function askSignal(ep,cb){
 
   const m=document.createElement('div');m.id='sigModal';m.className='ov';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:510000 !important;display:flex;align-items:center;justify-content:center;';
 
-  m.innerHTML=`<div class="modal" style="width:470px"><div class="sh">Origen en ${escapeMatrixText(epLabel(ep))}</div><div style="padding:14px;display:flex;flex-direction:column;gap:10px;font-size:11px">
-
-    <b style="font-size:12px">¿Qué señal entra por este hilo?</b>
-
-    <label class="sg"><input type="radio" name="sg" value="ENLACE" checked><span><b>ENLACE de datos</b><br><small>Viene de un SFP (OLT, switch o core). Podrá conectarse a puertos de switch, core u OLT.</small></span></label>
-
-    <label class="sg"><input type="radio" name="sg" value="ACCESO"><span><b>ACCESO (PON)</b><br><small>Señal de la red de acceso. Podrá terminar en una PON (vista de subida), pero nunca en un puerto de enlace (switch/core).</small></span></label>
-
-    <label><b>POTENCIA QUE LLEGA AL HILO (dBm, + o −)</b><input id="sgTx" type="number" step="0.1" value="-2" style="width:100%;border:1px solid #000;padding:7px;margin-top:5px"></label>
-
-    <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" id="sgNo">CANCELAR</button><button class="btn dark" id="sgOk">EMPEZAR</button></div></div></div>`;
+  const sgTitle=epLabel(ep);
+  const opcionSenal=(value,checked,titulo,desc)=>{
+    const r=v25eEl('input',{type:'radio',name:'sg',value,checked});
+    return v25eEl('label',{class:'sg'},r,v25eEl('span',null,v25eEl('b',{text:titulo}),v25eEl('br'),v25eEl('small',{text:desc})));
+  };
+  m.appendChild(v25eEl('div',{class:'modal',style:'width:470px'},
+    v25eEl('div',{class:'sh',text:`Origen en ${sgTitle}`}),
+    v25eEl('div',{style:'padding:14px;display:flex;flex-direction:column;gap:10px;font-size:11px'},
+      v25eEl('b',{style:'font-size:12px',text:'¿Qué señal entra por este hilo?'}),
+      opcionSenal('ENLACE',true,'ENLACE de datos','Viene de un SFP (OLT, switch o core). Podrá conectarse a puertos de switch, core u OLT.'),
+      opcionSenal('ACCESO',false,'ACCESO (PON)','Señal de la red de acceso. Podrá terminar en una PON (vista de subida), pero nunca en un puerto de enlace (switch/core).'),
+      v25eEl('label',null,v25eEl('b',{text:'POTENCIA QUE LLEGA AL HILO (dBm, + o −)'}),v25eEl('input',{id:'sgTx',type:'number',step:'0.1',value:'-2',style:'width:100%;border:1px solid #000;padding:7px;margin-top:5px'})),
+      v25eEl('div',{style:'display:flex;gap:8px;justify-content:flex-end'},
+        v25eEl('button',{class:'btn',id:'sgNo',text:'CANCELAR'}),
+        v25eEl('button',{class:'btn dark',id:'sgOk',text:'EMPEZAR'})
+      )
+    )
+  ));
 
   document.body.appendChild(m);
 
@@ -4689,7 +4806,11 @@ function openModal(){
 
   syncAddModal();
 
-  $('eqCab').innerHTML=cabinets.map(c=>`<option value="${c.id}" ${c.id===(currentView==='tree'&&matrixCab!=='all'?matrixCab:currentCabId)?'selected':''}>${escapeMatrixText(c.nombre)} · ${cabUsed(c.id)}/${c.u}U</option>`).join('');
+  const eqCabSel=$('eqCab');
+  if(eqCabSel){
+    const selCab=currentView==='tree'&&matrixCab!=='all'?matrixCab:currentCabId;
+    eqCabSel.replaceChildren(...cabinets.map(c=>v25eOpcion(c.id,`${c.nombre} · ${cabUsed(c.id)}/${c.u}U`,c.id===selCab)));
+  }
 
   $('equipmentModal').classList.remove('hidden');
 
@@ -4771,9 +4892,9 @@ function syncAddModal(){
 
   $('eqSplit').style.display=sp?'flex':'none';
 
-  if(!$('eqRatio').options.length)$('eqRatio').innerHTML=SPLIT_MODELS.map(n=>`<option value="${n}" ${n===8?'selected':''}>1:${n} · ${SPLIT_LOSS[n].toFixed(1)} dB</option>`).join('');
+  if(!$('eqRatio').options.length)$('eqRatio').replaceChildren(...SPLIT_MODELS.map(n=>v25eOpcion(n,`1:${n} · ${SPLIT_LOSS[n].toFixed(1)} dB`,n===8)));
 
-  if(!$('eqEstado').options.length)$('eqEstado').innerHTML=ESTADOS.map(x=>`<option>${x}</option>`).join('');
+  if(!$('eqEstado').options.length)$('eqEstado').replaceChildren(...ESTADOS.map(x=>v25eOpcion(x,x,false)));
 
   if(sp&&(!$('eqNombre').value||/^Splitter (AF|AC) 1:\d+$/.test($('eqNombre').value)))$('eqNombre').value=splitName($('eqClase').value,$('eqRatio').value);
 
@@ -4806,33 +4927,39 @@ function syncAddModal(){
         };
         const afList = list.filter(x => !isAC(x)).sort((a,b) => salidas(a) - salidas(b) || String(a.nombre_id).localeCompare(String(b.nombre_id)));
         const acList = list.filter(isAC).sort((a,b) => salidas(a) - salidas(b) || String(a.nombre_id).localeCompare(String(b.nombre_id)));
-        const optHtml = grupo => grupo.map(item => {
-          const p = item.propiedades || {};
-          const det = ` (${p.relacion_division || p.division || '1x8'})`;
-          return `<option value="${item.id}">${escapeMatrixText(item.nombre_id || p.codigo || `Tipo #${item.id}`)}${det}</option>`;
-        }).join('');
-        sel.innerHTML = '<option value="">-- Seleccionar plantilla de SPLITTER (' + list.length + ') --</option>'
-          + (afList.length ? `<optgroup label="SPLITTER AF · PRIMARIO">${optHtml(afList)}</optgroup>` : '')
-          + (acList.length ? `<optgroup label="SPLITTER AC · CLIENTES">${optHtml(acList)}</optgroup>` : '');
-      } else {
-        sel.innerHTML='<option value="">-- Seleccionar plantilla de ' + t + ' (' + list.length + ') --</option>'
-          + list.map(item=>{
+        const optGroup = (label,grupo) => {
+          const og=document.createElement('optgroup');og.label=label;
+          grupo.forEach(item=>{
             const p=item.propiedades||{};
-            let det='';
-            if(t==='OLT'){
-              det=` (${p.puertos_pon||8} PON, ${p.puertos_sfp||2} SFP · ${p.tamano||1}U)`;
-            } else if(t==='SWITCH'||t==='ODF'){
-              det=` (${p.puertos||24}P · ${p.tamano||1}U)`;
-            }
-            return `<option value="${item.id}">${escapeMatrixText(item.nombre_id||p.codigo||`Tipo #${item.id}`)}${det}</option>`;
-          }).join('');
+            const det=` (${p.relacion_division || p.division || '1x8'})`;
+            og.appendChild(v25eOpcion(item.id,`${item.nombre_id || p.codigo || `Tipo #${item.id}`}${det}`,false));
+          });
+          return og;
+        };
+        const nodos=[v25eOpcion('',`-- Seleccionar plantilla de SPLITTER (${list.length}) --`,false)];
+        if(afList.length)nodos.push(optGroup('SPLITTER AF · PRIMARIO',afList));
+        if(acList.length)nodos.push(optGroup('SPLITTER AC · CLIENTES',acList));
+        sel.replaceChildren(...nodos);
+      } else {
+        const nodos=[v25eOpcion('',`-- Seleccionar plantilla de ${t} (${list.length}) --`,false)];
+        list.forEach(item=>{
+          const p=item.propiedades||{};
+          let det='';
+          if(t==='OLT'){
+            det=` (${p.puertos_pon||8} PON, ${p.puertos_sfp||2} SFP · ${p.tamano||1}U)`;
+          } else if(t==='SWITCH'||t==='ODF'){
+            det=` (${p.puertos||24}P · ${p.tamano||1}U)`;
+          }
+          nodos.push(v25eOpcion(item.id,`${item.nombre_id||p.codigo||`Tipo #${item.id}`}${det}`,false));
+        });
+        sel.replaceChildren(...nodos);
       }
 
       $('eqCatalogoGroup').style.display='block';
 
     } else {
 
-      sel.innerHTML='<option value="">(No hay plantillas de ' + t + ' en Tipos de Objetos)</option>';
+      sel.replaceChildren(v25eOpcion('',`(No hay plantillas de ${t} en Tipos de Objetos)`,false));
 
       $('eqCatalogoGroup').style.display='block';
 
@@ -4918,7 +5045,7 @@ function askSelect(title,label,opts,noteFn,okLabel,cb){
 
   openDynModal(`<div class="modal" style="width:450px"><div class="sh">${escapeMatrixText(title)}</div><div style="padding:14px;font-size:11.5px;display:flex;flex-direction:column;gap:8px"><label><b>${label}</b></label><select id="dmSel" style="border:1px solid #000;padding:7px">${opts.map(o=>`<option value="${o.v}">${escapeMatrixText(o.t)}</option>`).join('')}</select><div id="dmNote" style="min-height:30px;font-size:10.5px;line-height:1.5"></div></div><div class="ft"><button class="btn" id="dmNo">CANCELAR</button><button class="btn dark" id="dmOk">${okLabel}</button></div></div>`);
 
-  const upd=()=>{$('dmNote').innerHTML=noteFn?noteFn($('dmSel').value):'';};$('dmSel').onchange=upd;upd();
+  const upd=()=>{const n=$('dmNote');if(n)n.textContent=noteFn?String(noteFn($('dmSel').value)??''):'';};$('dmSel').onchange=upd;upd();
 
   $('dmNo').onclick=closeDynModal;$('dmOk').onclick=()=>{const v=$('dmSel').value;closeDynModal();cb(v);};
 
@@ -5138,21 +5265,13 @@ function openEditModal(id){
 
       if(list&&list.length){
 
-        sel.innerHTML=list.map(item=>{
-
+        sel.replaceChildren(...list.map(item=>{
           const p=item.propiedades||{};
-
-          const selAttr=(String(item.id)===String(curTipoId))?'selected':'';
-
           const det=` (${p.puertos_pon||8} PON, ${p.puertos_sfp!==undefined?p.puertos_sfp:2} SFP · ${p.tamano||1}U)`;
-
-          return `<option value="${item.id}" ${selAttr}>${escapeMatrixText(item.nombre_id||p.codigo||('Tipo #'+item.id))}${det}</option>`;
-
-        }).join('');
-
+          return v25eOpcion(item.id,`${item.nombre_id||p.codigo||('Tipo #'+item.id)}${det}`,String(item.id)===String(curTipoId));
+        }));
       } else {
-
-        sel.innerHTML='<option value="">(No hay plantillas de OLT en catálogo)</option>';
+        sel.replaceChildren(v25eOpcion('','(No hay plantillas de OLT en catálogo)',false));
 
       }
 
@@ -5183,17 +5302,20 @@ function openEditModal(id){
     const cont = $('edTagBadges');
     if(!cont) return;
     if(!currentModalTags.length){
-      cont.innerHTML = '<span style="font-size:11px;color:#94a3b8;font-style:italic;">(Sin etiquetas)</span>';
+      const vacio=document.createElement('span');vacio.style.cssText='font-size:11px;color:#94a3b8;font-style:italic;';vacio.textContent='(Sin etiquetas)';
+      cont.replaceChildren(vacio);
       return;
     }
-    cont.innerHTML = currentModalTags.map((tagStr, idx) => {
+    cont.replaceChildren();
+    currentModalTags.forEach((tagStr, idx) => {
       const match = availableTagsList.find(t => t.nombre.toLowerCase() === tagStr.toLowerCase());
       const col = match ? match.color : '#0284c7';
-      return `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:12px;background:${col}22;color:${col};border:1px solid ${col}55;font-size:10.5px;font-weight:600;">` +
-        `<span>${escapeMatrixText(tagStr)}</span>` +
-        `<span style="cursor:pointer;font-weight:bold;margin-left:2px;" data-v25e-click="remove-modal-tag" data-v25e-arg="${escapeMatrixText(idx)}">×</span>` +
-      `</span>`;
-    }).join('');
+      const badge=document.createElement('span');
+      badge.style.cssText=`display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:12px;background:${col}22;color:${col};border:1px solid ${col}55;font-size:10.5px;font-weight:600;`;
+      const txt=document.createElement('span');txt.textContent=tagStr;
+      const x=document.createElement('span');x.style.cssText='cursor:pointer;font-weight:bold;margin-left:2px;';x.setAttribute('data-v25e-click','remove-modal-tag');x.setAttribute('data-v25e-arg',String(idx));x.textContent='×';
+      badge.append(txt,x);cont.appendChild(badge);
+    });
   }
 
   window._removeModalTag = function(idx){
@@ -5206,8 +5328,9 @@ function openEditModal(id){
     availableTagsList = Array.isArray(data) ? data : [];
     const sel = $('edTagSelect');
     if(sel){
-      sel.innerHTML = '<option value="">-- Seleccionar etiqueta existente --</option>' +
-        availableTagsList.map(t => `<option value="${escapeMatrixText(t.nombre)}" data-color="${t.color}">${escapeMatrixText(t.nombre)}</option>`).join('');
+      const opciones=[v25eOpcion('','-- Seleccionar etiqueta existente --',false)];
+      availableTagsList.forEach(t=>{const op=v25eOpcion(t.nombre,t.nombre,false);op.setAttribute('data-color',t.color||'');opciones.push(op);});
+      sel.replaceChildren(...opciones);
     }
     renderModalTagBadges();
   }).catch(() => { renderModalTagBadges(); });
@@ -5396,7 +5519,7 @@ function openCabModal(id){
 
   const fill=()=>{const t=CAB_CATALOG.find(x=>x.tipo===$('cbTipo').value),sizes=t?t.sizes:[12];
 
-    $('cbU').innerHTML=sizes.map(u=>`<option value="${u}">${u}U</option>`).join('')+'<option value="__o">Otro tamaño…</option>';
+    $('cbU').replaceChildren(...sizes.map(u=>v25eOpcion(u,`${u}U`,false)),v25eOpcion('__o','Otro tamaño…',false));
 
     $('cbTipoC').style.display=$('cbTipo').value==='__c'?'':'none';$('cbUC').style.display='none';};
 
@@ -5710,9 +5833,33 @@ function moveEquipment(id){
 
       const stay = cs.filter(k=>k.cabId!==v&&cableOtherUsers(k,eq).length);
 
-      $('dmNote').innerHTML = (ex>0?`<span style="color:#b91c1c"><b>⚠ Sin espacio suficiente:</b> quedará excedido por ${ex}U; se coloca igual.</span><br>`:`Espacio libre en destino: ${free}U.<br>`)+
-
-        (moved.length?`Se moverán también los cables: <b>${moved.map(k=>esc(k.nombre)).join(', ')}</b>.`:'No hay cables que mover con este equipo.')+(stay.length?`<br><span style="color:#92400e"><b>Cable compartido:</b> ${stay.map(k=>`${esc(k.nombre)} (también conecta con ${cableOtherUsers(k,eq).map(esc).join(', ')})`).join('; ')} se queda en su gabinete; esos hilos pasan a ser enlaces entre gabinetes.</span>`:'');
+      const nota=$('dmNote');
+      if(nota){
+        const nodos=[];
+        if(ex>0){
+          const sp=document.createElement('span');sp.style.color='#b91c1c';
+          const b=document.createElement('b');b.textContent='⚠ Sin espacio suficiente:';
+          sp.append(b,document.createTextNode(` quedará excedido por ${ex}U; se coloca igual.`));
+          nodos.push(sp,document.createElement('br'));
+        }else{
+          nodos.push(document.createTextNode(`Espacio libre en destino: ${free}U.`),document.createElement('br'));
+        }
+        if(moved.length){
+          const b=document.createElement('b');b.textContent=moved.map(k=>k.nombre).join(', ');
+          nodos.push(document.createTextNode('Se moverán también los cables: '),b,document.createTextNode('.'));
+        }else{
+          nodos.push(document.createTextNode('No hay cables que mover con este equipo.'));
+        }
+        if(stay.length){
+          nodos.push(document.createElement('br'));
+          const sp=document.createElement('span');sp.style.color='#92400e';
+          const b=document.createElement('b');b.textContent='Cable compartido:';
+          const det=stay.map(k=>`${k.nombre} (también conecta con ${cableOtherUsers(k,eq).join(', ')})`).join('; ');
+          sp.append(b,document.createTextNode(` ${det} se queda en su gabinete; esos hilos pasan a ser enlaces entre gabinetes.`));
+          nodos.push(sp);
+        }
+        nota.replaceChildren(...nodos);
+      }
 
     };
 
@@ -5884,7 +6031,24 @@ function renderCommLegend(){
 
   if(!w){w=document.createElement('div');w.id='commLegend';document.body.appendChild(w);}
   w.classList.remove('hidden');
-  w.innerHTML=`<div class="cl-h" style="display:flex;align-items:center;justify-content:space-between;"><span>COMUNICACIÓN · sentido de cada trazabilidad</span><button type="button" data-v25e-click="toggle-comm" title="Cerrar leyenda" style="background:none;border:none;color:#fff;cursor:pointer;font-weight:800;font-size:11px;padding:0 4px;">✕</button></div>${rows.length?rows.map(d=>`<div class="cl-r"><span class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</span><span class="cl-t">${escapeMatrixText(d.origin)} → ${escapeMatrixText(d.end)}</span></div>`).join(''):'<div class="cl-r"><span class="cl-t">Sin trazabilidades con señal.</span></div>'}`;
+  const clH=document.createElement('div');clH.className='cl-h';clH.style.cssText='display:flex;align-items:center;justify-content:space-between;';
+  const clTitle=document.createElement('span');clTitle.textContent='COMUNICACIÓN · sentido de cada trazabilidad';
+  const clClose=document.createElement('button');clClose.type='button';clClose.setAttribute('data-v25e-click','toggle-comm');clClose.title='Cerrar leyenda';clClose.style.cssText='background:none;border:none;color:#fff;cursor:pointer;font-weight:800;font-size:11px;padding:0 4px;';clClose.textContent='✕';
+  clH.append(clTitle,clClose);
+  const nodos=[clH];
+  if(rows.length){
+    rows.forEach(d=>{
+      const r=document.createElement('div');r.className='cl-r';
+      const badge=document.createElement('span');badge.className=`dirbadge ${d.kind==='PON'?'pon':'dat'}`;badge.textContent=d.txt;
+      const t=document.createElement('span');t.className='cl-t';t.textContent=`${d.origin} → ${d.end}`;
+      r.append(badge,t);nodos.push(r);
+    });
+  }else{
+    const r=document.createElement('div');r.className='cl-r';
+    const t=document.createElement('span');t.className='cl-t';t.textContent='Sin trazabilidades con señal.';
+    r.appendChild(t);nodos.push(r);
+  }
+  w.replaceChildren(...nodos);
 }
 
 function toggleComm(){
@@ -5962,45 +6126,27 @@ function editOltSlot(eqId, slotIdx){
 
   m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:510000 !important;display:flex;align-items:center;justify-content:center;';
 
-  m.innerHTML = `
-
-    <div style="background:#fff;border:2px solid #000;box-shadow:8px 8px 0 rgba(0,0,0,0.4);width:320px;padding:16px;">
-
-      <h3 style="font-size:13px;font-weight:700;margin-bottom:12px;border-bottom:1px solid #ddd;padding-bottom:6px;">Editar Propiedades Slot ${sNum}</h3>
-
-      <div style="margin-bottom:10px;">
-
-        <label style="display:block;font-size:10px;font-weight:700;color:#555;margin-bottom:3px;">Tarjeta / Modelo:</label>
-
-        <input type="text" id="slotTarjetaInput" value="${escapeMatrixText(s.tarjeta || 'GTGH 16P')}" style="width:100%;border:1px solid #000;padding:5px 7px;font-size:11px;">
-
-      </div>
-
-      <div style="margin-bottom:10px;">
-
-        <label style="display:block;font-size:10px;font-weight:700;color:#555;margin-bottom:3px;">Puertos PON del Slot:</label>
-
-        <input type="number" id="slotPuertosInput" value="${s.puertos !== undefined ? s.puertos : 16}" min="0" max="64" style="width:100%;border:1px solid #000;padding:5px 7px;font-size:11px;">
-
-      </div>
-
-      <div style="margin-bottom:14px;">
-
-        <label style="display:block;font-size:10px;font-weight:700;color:#555;margin-bottom:3px;">Potencia TX estándar (dBm):</label>
-
-        <input type="number" id="slotPotenciaInput" step="0.1" value="${s.potencia !== undefined ? s.potencia : 6}" style="width:100%;border:1px solid #000;padding:5px 7px;font-size:11px;">
-
-      </div>
-
-      <div style="display:flex;gap:8px;justify-content:flex-end;">
-
-        <button class="btn sm" data-v25e-click="remove-edit-slot-modal">Cancelar</button>
-
-        <button class="btn sm dark" id="btnGuardarSlot">Guardar Slot</button>
-
-      </div>
-
-    </div>`;
+  const styleLabel='display:block;font-size:10px;font-weight:700;color:#555;margin-bottom:3px;';
+  const styleInput='width:100%;border:1px solid #000;padding:5px 7px;font-size:11px;';
+  m.appendChild(v25eEl('div',{style:'background:#fff;border:2px solid #000;box-shadow:8px 8px 0 rgba(0,0,0,0.4);width:320px;padding:16px;'},
+    v25eEl('h3',{style:'font-size:13px;font-weight:700;margin-bottom:12px;border-bottom:1px solid #ddd;padding-bottom:6px;',text:`Editar Propiedades Slot ${sNum}`}),
+    v25eEl('div',{style:'margin-bottom:10px;'},
+      v25eEl('label',{style:styleLabel,text:'Tarjeta / Modelo:'}),
+      v25eEl('input',{type:'text',id:'slotTarjetaInput',value:s.tarjeta || 'GTGH 16P',style:styleInput})
+    ),
+    v25eEl('div',{style:'margin-bottom:10px;'},
+      v25eEl('label',{style:styleLabel,text:'Puertos PON del Slot:'}),
+      v25eEl('input',{type:'number',id:'slotPuertosInput',value:s.puertos !== undefined ? s.puertos : 16,min:'0',max:'64',style:styleInput})
+    ),
+    v25eEl('div',{style:'margin-bottom:14px;'},
+      v25eEl('label',{style:styleLabel,text:'Potencia TX estándar (dBm):'}),
+      v25eEl('input',{type:'number',id:'slotPotenciaInput',step:'0.1',value:s.potencia !== undefined ? s.potencia : 6,style:styleInput})
+    ),
+    v25eEl('div',{style:'display:flex;gap:8px;justify-content:flex-end;'},
+      v25eEl('button',{class:'btn sm','data-v25e-click':'remove-edit-slot-modal',text:'Cancelar'}),
+      v25eEl('button',{class:'btn sm dark',id:'btnGuardarSlot',text:'Guardar Slot'})
+    )
+  ));
 
   const parentContainer = document.getElementById('popModalV25Native') || document.body;
 
@@ -7238,10 +7384,10 @@ window.onload=()=>{switchView('dyn');updateUI();};
     const btn = document.getElementById('btnGuardarMapOlt');
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = ok ? '<span>✓</span> GUARDADO' : '<span>✗</span> NO GUARDADO';
+      v25eFijarBoton(btn,ok?'✓':'✗',ok?'GUARDADO':'NO GUARDADO');
       btn.style.background = ok ? '#059669' : '#dc2626';
       setTimeout(() => {
-        btn.innerHTML = '<span>💾</span> GUARDAR';
+        v25eFijarBoton(btn,'💾','GUARDAR');
         btn.style.background = '#16a34a';
       }, 2600);
     }
@@ -7267,7 +7413,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
       btn.disabled = true;
 
-      btn.innerHTML = '<span>⏳</span> Guardando...';
+      v25eFijarBoton(btn,'⏳','Guardando...');
 
       btn.style.background = '#ca8a04';
 
@@ -7315,7 +7461,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
     btn.style.cssText = 'background:#16a34a;border:1px solid #15803d;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:7px 10px;padding:6px 14px;letter-spacing:0.04em;';
 
-    btn.innerHTML = '<span>💾</span> GUARDAR';
+    v25eFijarBoton(btn,'💾','GUARDAR');
 
     btn.title = 'Guarda todas las conexiones y trazabilidad de este armario en Map OLT';
 
@@ -9398,9 +9544,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
     const numBuffers = Math.ceil(cur.hilos / bufferSize);
 
-    let buffersHtml = '';
-
-
+    const buffersFrag=document.createDocumentFragment();
 
     for (let b = 1; b <= numBuffers; b++) {
 
@@ -9408,77 +9552,55 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
       const key = cur.id + '-' + b;
 
-      // Buffers abiertos por defecto en Rack
-
       const isOpen = !window.rackClosedBuffers.has(key);
 
       const start = (b - 1) * bufferSize + 1;
 
       const end = Math.min(b * bufferSize, cur.hilos);
 
-
-
-      let rowsHtml = '';
-
-      if (isOpen) {
-
-        for (let i = start - 1; i < end; i++) {
-
-          const h = window.hiloInfo(cur, i);
-
-          const ep = hiloEp(cur, i);
-
-          const padB = String(b).padStart(2, '0');
-
-          const padH = String((i % 12) + 1).padStart(2, '0');
-
-          const chipHtml = (typeof hiloChip === 'function') ? hiloChip(ep) : '';
-
-          const selClass = (typeof selCls === 'function') ? selCls(ep) : '';
-
-          const lc = (typeof lcStyle === 'function') ? lcStyle(ep) : '';
-
-          rowsHtml += '<div class="hl ' + selClass + '" data-ep="' + ep.key + '" data-ctx="rack" style="' + lc + '">' +
-
-            '<span class="sw" style="background:' + h.hex + '"></span>' +
-
-            '<span class="hlt"><span>H' + (i + 1) + ' (B' + padB + '-H' + padH + ') \u00B7 ' + h.nombre.split(' ')[0] + '</span>' + chipHtml + '</span>' +
-
-            '<span class="pp"></span></div>';
-
-        }
-
-      }
-
-
-
       const borderBot = isOpen ? '1px solid #e2e8f0' : 'none';
 
-      buffersHtml += '<div style="border-left:6px solid ' + buf.hex + '; border-bottom:1px solid #222; background:#fff;">' +
-
-        '<div data-v25e-click="toggle-rack-buffer-ui" data-v25e-arg="' + escapeMatrixText(cur.id) + '" data-v25e-arg2="' + b + '" style="display:flex; align-items:center; justify-content:space-between; padding:5px 8px; background:#1a1a2e; cursor:pointer; user-select:none; border-bottom:' + borderBot + ';">' +
-
-          '<span style="font-size:10px; font-weight:800; display:flex; align-items:center; gap:5px; color:#fff;">' +
-
-            '<span style="font-size:9px;">' + (isOpen ? '\u25BC' : '\u25B6') + '</span>' +
-
-            ' BUFFER ' + b + ' \u00B7 ' + buf.name.toUpperCase() +
-
-          '</span>' +
-
-          '<span style="font-size:8.5px; background:#000; color:#fff; padding:1px 5px; border-radius:2px; border:1px solid #555;">H' + start + '\u2013H' + end + '</span>' +
-
-        '</div>' +
-
-        (isOpen ? '<div>' + rowsHtml + '</div>' : '') +
-
-      '</div>';
-
+      const wrapper=document.createElement('div');
+      wrapper.style.cssText=`border-left:6px solid ${buf.hex}; border-bottom:1px solid #222; background:#fff;`;
+      const header=document.createElement('div');
+      header.setAttribute('data-v25e-click','toggle-rack-buffer-ui');
+      header.setAttribute('data-v25e-arg',String(cur.id));
+      header.setAttribute('data-v25e-arg2',String(b));
+      header.style.cssText=`display:flex; align-items:center; justify-content:space-between; padding:5px 8px; background:#1a1a2e; cursor:pointer; user-select:none; border-bottom:${borderBot};`;
+      const left=document.createElement('span');
+      left.style.cssText='font-size:10px; font-weight:800; display:flex; align-items:center; gap:5px; color:#fff;';
+      const arrow=document.createElement('span');arrow.style.fontSize='9px';arrow.textContent=isOpen?'▼':'▶';
+      left.append(arrow,document.createTextNode(` BUFFER ${b} · ${buf.name.toUpperCase()}`));
+      const right=document.createElement('span');
+      right.style.cssText='font-size:8.5px; background:#000; color:#fff; padding:1px 5px; border-radius:2px; border:1px solid #555;';
+      right.textContent=`H${start}–H${end}`;
+      header.append(left,right);
+      wrapper.appendChild(header);
+      if (isOpen) {
+        const body=document.createElement('div');
+        for (let i = start - 1; i < end; i++) {
+          const h = window.hiloInfo(cur, i);
+          const ep = hiloEp(cur, i);
+          const padB = String(b).padStart(2, '0');
+          const padH = String((i % 12) + 1).padStart(2, '0');
+          const selClass = (typeof selCls === 'function') ? selCls(ep) : '';
+          const lc = (typeof lcStyle === 'function') ? lcStyle(ep) : '';
+          const row=document.createElement('div');
+          row.className=`hl ${selClass}`;
+          row.setAttribute('data-ep',ep.key);row.setAttribute('data-ctx','rack');row.style.cssText=lc;
+          const sw=document.createElement('span');sw.className='sw';sw.style.background=h.hex;
+          const hlt=document.createElement('span');hlt.className='hlt';
+          const hltTxt=document.createElement('span');hltTxt.textContent=`H${i+1} (B${padB}-H${padH}) · ${h.nombre.split(' ')[0]}`;hlt.appendChild(hltTxt);
+          const chip=(typeof hiloChip === 'function') ? hiloChip(ep) : null;if(chip)hlt.appendChild(chip);
+          const pp=document.createElement('span');pp.className='pp';
+          row.append(sw,hlt,pp);body.appendChild(row);
+        }
+        wrapper.appendChild(body);
+      }
+      buffersFrag.appendChild(wrapper);
     }
 
-
-
-    hilosDiv.innerHTML = buffersHtml;
+    hilosDiv.replaceChildren(buffersFrag);
 
     hilosDiv.style.border = '1px solid #000';
 
@@ -9791,62 +9913,48 @@ function triggerOtdrArmario(dir, connId, cableId) {
   const prevModal = document.getElementById('oz-pop-otdr-dialog');
   if (prevModal) prevModal.remove();
 
-  const cablesOpts = listaCables.map(c => {
-    const isSel = preId && c.id === preId;
-    return '<option value="' + c.id + '" ' + (isSel ? 'selected' : '') + '>' + esc(c.nombre) + ' (' + c.hilos + ' hilos)</option>';
-  }).join('');
-
   const dlg = document.createElement('div');
   dlg.id = 'oz-pop-otdr-dialog';
   dlg.style.cssText = 'position:fixed; inset:0; z-index:100050; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,0.65); backdrop-filter:blur(2px);';
-  dlg.innerHTML = `
-    <div style="background:#ffffff; border:1px solid #cbd5e1; box-shadow:0 20px 25px -5px rgba(0,0,0,0.3); width:90%; max-width:540px; border-radius:0; overflow:hidden; font-family:Inter,system-ui,sans-serif;">
-      <div style="background:#09192d; color:#ffffff; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #0085c8;">
-        <div style="font-weight:800; font-size:12px; display:flex; align-items:center; gap:8px; text-transform:uppercase; letter-spacing:0.5px;">
-          <svg viewBox="0 0 28 24" width="18" height="15" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <rect x="1.5" y="2" width="25" height="20" stroke-width="1.8"/>
-            <polyline points="5,5 5,18 23,18" stroke-width="1.1" opacity="0.5"/>
-            <path d="${isLeft ? 'M13 6H7M7 6L9.5 4M7 6L9.5 8' : 'M7 6h6M13 6l-2.5-2M13 6l-2.5 2'}" stroke-width="1.6"/>
-          </svg>
-          <span>OTDR — ${isLeft ? 'Sentido Izquierda (Hacia Origen/OLT)' : 'Sentido Derecha (Hacia Clientes/Red)'}</span>
-        </div>
-        <button type="button" id="oz-pop-otdr-close" style="background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer; line-height:1; font-weight:700;">✕</button>
-      </div>
-      <div style="padding:14px;">
-        <div style="background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; margin-bottom:12px; border-radius:0;">
-          <div style="font-size:11.5px; color:#991b1b; font-weight:700; margin-bottom:3px;">
-            Localizador Geográfico de Fallas en Red Óptica (OTDR)
-          </div>
-          <div style="font-size:11px; color:#7f1d1d;">
-            Ingresa los metros de distancia medidos desde el puerto/hilo para proyectar con precisión el punto sobre el cable en el mapa exterior.
-          </div>
-        </div>
 
-        <div style="margin-bottom:12px;">
-          <label style="display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;">1. Selecciona el Cable:</label>
-          <select id="oz-pop-otdr-sel" style="width:100%; padding:7px 10px; font-size:12px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:600; color:#0f172a;">
-            ${cablesOpts}
-          </select>
-        </div>
-
-        <div style="margin-bottom:12px;">
-          <label style="display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;">2. Distancia OTDR (metros):</label>
-          <input type="number" id="oz-pop-otdr-dist" placeholder="Ej: 420" min="0" step="1" style="width:100%; padding:7px 10px; font-size:13px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:800; color:#0f172a; box-sizing:border-box;">
-        </div>
-
-        <div id="oz-pop-otdr-prev" style="background:#f0f9ff; border:1px solid #bae6fd; padding:8px 10px; font-size:11px; color:#0369a1; border-radius:0; margin-bottom:14px;">
-          💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.
-        </div>
-
-        <div style="display:flex; justify-content:flex-end; gap:8px;">
-          <button type="button" id="oz-pop-otdr-cancel" style="padding:6px 14px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:11px; font-weight:700; cursor:pointer; border-radius:0; text-transform:uppercase;">Cancelar</button>
-          <button type="button" id="oz-pop-otdr-submit" style="padding:6px 16px; background:#dc2626; color:#ffffff; border:none; font-size:11px; font-weight:800; cursor:pointer; border-radius:0; text-transform:uppercase; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(0,0,0,0.2);">
-            🎯 Localizar en Mapa
-          </button>
-        </div>
-      </div>
-    </div>
-  `;
+  const svgOt=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  for(const [k,v] of Object.entries({viewBox:'0 0 28 24',width:'18',height:'15',fill:'none',stroke:'#38bdf8','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round'}))svgOt.setAttribute(k,v);
+  svgOt.append(
+    v25eSvgEl('rect',{x:'1.5',y:'2',width:'25',height:'20','stroke-width':'1.8'}),
+    v25eSvgEl('polyline',{points:'5,5 5,18 23,18','stroke-width':'1.1',opacity:'0.5'}),
+    v25eSvgEl('path',{d:isLeft ? 'M13 6H7M7 6L9.5 4M7 6L9.5 8' : 'M7 6h6M13 6l-2.5-2M13 6l-2.5 2','stroke-width':'1.6'})
+  );
+  const selOt=v25eEl('select',{id:'oz-pop-otdr-sel',style:'width:100%; padding:7px 10px; font-size:12px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:600; color:#0f172a;'},
+    ...listaCables.map(c=>v25eOpcion(c.id,`${c.nombre} (${c.hilos} hilos)`,Boolean(preId && c.id===preId)))
+  );
+  dlg.appendChild(v25eEl('div',{style:'background:#ffffff; border:1px solid #cbd5e1; box-shadow:0 20px 25px -5px rgba(0,0,0,0.3); width:90%; max-width:540px; border-radius:0; overflow:hidden; font-family:Inter,system-ui,sans-serif;'},
+    v25eEl('div',{style:'background:#09192d; color:#ffffff; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #0085c8;'},
+      v25eEl('div',{style:'font-weight:800; font-size:12px; display:flex; align-items:center; gap:8px; text-transform:uppercase; letter-spacing:0.5px;'},
+        svgOt,
+        v25eEl('span',{text:`OTDR — ${isLeft ? 'Sentido Izquierda (Hacia Origen/OLT)' : 'Sentido Derecha (Hacia Clientes/Red)'}`})
+      ),
+      v25eEl('button',{type:'button',id:'oz-pop-otdr-close',style:'background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer; line-height:1; font-weight:700;',text:'✕'})
+    ),
+    v25eEl('div',{style:'padding:14px;'},
+      v25eEl('div',{style:'background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; margin-bottom:12px; border-radius:0;'},
+        v25eEl('div',{style:'font-size:11.5px; color:#991b1b; font-weight:700; margin-bottom:3px;',text:'Localizador Geográfico de Fallas en Red Óptica (OTDR)'}),
+        v25eEl('div',{style:'font-size:11px; color:#7f1d1d;',text:'Ingresa los metros de distancia medidos desde el puerto/hilo para proyectar con precisión el punto sobre el cable en el mapa exterior.'})
+      ),
+      v25eEl('div',{style:'margin-bottom:12px;'},
+        v25eEl('label',{style:'display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;',text:'1. Selecciona el Cable:'}),
+        selOt
+      ),
+      v25eEl('div',{style:'margin-bottom:12px;'},
+        v25eEl('label',{style:'display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;',text:'2. Distancia OTDR (metros):'}),
+        v25eEl('input',{type:'number',id:'oz-pop-otdr-dist',placeholder:'Ej: 420',min:'0',step:'1',style:'width:100%; padding:7px 10px; font-size:13px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:800; color:#0f172a; box-sizing:border-box;'})
+      ),
+      v25eEl('div',{id:'oz-pop-otdr-prev',style:'background:#f0f9ff; border:1px solid #bae6fd; padding:8px 10px; font-size:11px; color:#0369a1; border-radius:0; margin-bottom:14px;',text:'💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.'}),
+      v25eEl('div',{style:'display:flex; justify-content:flex-end; gap:8px;'},
+        v25eEl('button',{type:'button',id:'oz-pop-otdr-cancel',style:'padding:6px 14px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:11px; font-weight:700; cursor:pointer; border-radius:0; text-transform:uppercase;',text:'Cancelar'}),
+        v25eEl('button',{type:'button',id:'oz-pop-otdr-submit',style:'padding:6px 16px; background:#dc2626; color:#ffffff; border:none; font-size:11px; font-weight:800; cursor:pointer; border-radius:0; text-transform:uppercase; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(0,0,0,0.2);',text:'🎯 Localizar en Mapa'})
+      )
+    )
+  ));
 
   document.body.appendChild(dlg);
 
@@ -9866,14 +9974,15 @@ function triggerOtdrArmario(dir, connId, cableId) {
     const cId = parseInt(sel?.value, 10);
     const d = parseFloat(inp?.value);
     if (!cId || isNaN(d) || d <= 0) {
-      prev.innerHTML = '💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.';
+      prev.textContent = '💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.';
       return;
     }
     if (window.FTTHMapa && typeof window.FTTHMapa.calcularEventoOTDR === 'function') {
       const calc = window.FTTHMapa.calcularEventoOTDR(cId, d, aid, dirNorm);
       if (calc) {
         const vano = calc.postePrev ? ('Cerca de Poste #' + calc.postePrev.numero) : 'Sobre el tendido del cable';
-        prev.innerHTML = '📍 <b>Punto a ' + d.toFixed(1) + ' m</b> (Total cable: ' + calc.totalM.toFixed(1) + ' m) · ' + vano + ' · Pérdida est.: -' + calc.atenuacionEstimadaDb + ' dB';
+        const negrita=document.createElement('b');negrita.textContent='Punto a ' + d.toFixed(1) + ' m';
+        prev.replaceChildren('📍 ',negrita,' (Total cable: ' + calc.totalM.toFixed(1) + ' m) · ' + vano + ' · Pérdida est.: -' + calc.atenuacionEstimadaDb + ' dB');
       }
     }
   };

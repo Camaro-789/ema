@@ -108,84 +108,144 @@ const FTTHLuzGlobal = (() => {
       return true;
     });
 
-    const saltosHtml = (items && items.length)
-      ? items.map((it, idx) => {
-          const rawName = String(it && (it.nombre || it.label) ? (it.nombre || it.label) : it);
-          const isNap = rawName.toUpperCase().includes('CAJA NAP') || rawName.toUpperCase().startsWith('NAP');
-          const isManga = rawName.toUpperCase().includes('MANGA');
-          const isSplitter = rawName.toLowerCase().includes('splitter');
-          const isIndented = rawName.startsWith('↳');
-          const isOlt = rawName.toLowerCase().startsWith('olt');
-          const isOdf = rawName.toLowerCase().includes('odf') || rawName.toLowerCase().startsWith('of');
-          const isCable = rawName.toLowerCase().includes('hilo') || rawName.toLowerCase().includes('cable') || rawName.toLowerCase().includes('troncal') || rawName.toLowerCase().includes('drop');
+    const filaPaso = (it, idx) => {
+      const rawName = String(it && (it.nombre || it.label) ? (it.nombre || it.label) : it);
+      const isNap = rawName.toUpperCase().includes('CAJA NAP') || rawName.toUpperCase().startsWith('NAP');
+      const isManga = rawName.toUpperCase().includes('MANGA');
+      const isSplitter = rawName.toLowerCase().includes('splitter');
+      const isIndented = rawName.startsWith('↳');
+      const isOlt = rawName.toLowerCase().startsWith('olt');
+      const isOdf = rawName.toLowerCase().includes('odf') || rawName.toLowerCase().startsWith('of');
+      const isCable = rawName.toLowerCase().includes('hilo') || rawName.toLowerCase().includes('cable') || rawName.toLowerCase().includes('troncal') || rawName.toLowerCase().includes('drop');
+      let iconText = '';
+      let iconStyle = '';
+      let rowStyle = '';
+      let numStyle = '';
+      let nameStyle = '';
+      if (isNap) {
+        iconText = 'NAP';
+        iconStyle = 'font-size:8.5px; background:#cffafe; color:#0e7490; border:1px solid #67e8f9; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;';
+        rowStyle = 'background:#f0fdfa; border:1px solid #99f6e4; font-weight:700; color:#0f766e;';
+        numStyle = 'background:#0d9488;';
+        nameStyle = 'font-weight:800; color:#115e59; font-size:10.5px;';
+      } else if (isManga) {
+        iconText = 'MGA';
+        iconStyle = 'font-size:8.5px; background:#f3e8ff; color:#7e22ce; border:1px solid #d8b4fe; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;';
+        rowStyle = 'background:#faf5ff; border:1px solid #e9d5ff; font-weight:700; color:#6b21a8;';
+        numStyle = 'background:#7e22ce;';
+        nameStyle = 'font-weight:800; color:#581c87; font-size:10.5px;';
+      } else if (isSplitter) {
+        iconText = 'SPL';
+        iconStyle = 'font-size:8.5px; background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;';
+        rowStyle = isIndented
+          ? 'background:#f0fdf4; border:1px solid #bbf7d0; margin-left:10px;'
+          : 'background:#f0fdf4; border:1px solid #bbf7d0;';
+        numStyle = 'background:#16a34a;';
+        nameStyle = 'font-weight:700; color:#14532d;';
+      } else if (isOlt) {
+        iconText = 'OLT';
+        iconStyle = 'font-size:8.5px; background:#e0e7ff; color:#4338ca; border:1px solid #a5b4fc; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;';
+      } else if (isOdf) {
+        iconText = 'ODF';
+        iconStyle = 'font-size:8.5px; background:#fef3c7; color:#b45309; border:1px solid #fde68a; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;';
+      } else if (isCable) {
+        iconText = 'FIB';
+        iconStyle = 'font-size:8.5px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;';
+      }
+      const row = document.createElement('div');
+      row.className = 'tw-step-item';
+      row.style.cssText = rowStyle;
+      const num = document.createElement('span');
+      num.className = 'tw-step-num';
+      num.style.cssText = numStyle;
+      num.textContent = String(idx + 1);
+      const name = document.createElement('span');
+      name.className = 'tw-step-name';
+      name.style.cssText = nameStyle;
+      if (iconText) {
+        const icon = document.createElement('span');
+        icon.style.cssText = iconStyle;
+        icon.textContent = iconText;
+        name.appendChild(icon);
+      }
+      name.appendChild(document.createTextNode(rawName));
+      row.append(num, name);
+      return row;
+    };
 
-          let iconHtml = '';
-          let rowStyle = '';
-          let numStyle = '';
-          let nameStyle = '';
+    const h = document.createElement('div');
+    h.className = 'tw-h';
+    h.style.cssText = 'display:flex; align-items:center; gap:6px; cursor:move;';
+    const ic = document.createElement('div');
+    ic.className = 'tw-ic';
+    const arrow = document.createElement('span');
+    arrow.className = 'tw-arrow';
+    arrow.textContent = dirFlecha;
+    ic.appendChild(arrow);
+    const title = document.createElement('b');
+    title.style.cssText = 'flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px;';
+    title.textContent = `TRAZABILIDAD EN CURSO · LINTERNA ${dirTexto}`;
+    const stopButton = document.createElement('button');
+    stopButton.type = 'button';
+    stopButton.className = 'tw-btn-detener';
+    stopButton.title = 'Detener el paso de luz';
+    stopButton.style.cssText = 'background:#ef4444; color:#ffffff; border:1px solid #b91c1c; border-radius:4px; font-weight:800; font-size:10px; padding:3px 9px; cursor:pointer; text-transform:uppercase; margin-left:6px; margin-right:4px; display:inline-flex; align-items:center; gap:4px; line-height:1.2; box-shadow:0 1px 3px rgba(0,0,0,0.25); flex-shrink:0;';
+    stopButton.textContent = '■ DETENER LUZ';
+    const closeButton = document.createElement('button');
+    closeButton.type = 'button';
+    closeButton.className = 'tw-close-btn';
+    closeButton.title = 'Apagar linterna y cerrar trazabilidad';
+    closeButton.textContent = '✕';
+    h.append(ic, title, stopButton, closeButton);
 
-          if (isNap) {
-            iconHtml = '<span style="font-size:8.5px; background:#cffafe; color:#0e7490; border:1px solid #67e8f9; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;">NAP</span>';
-            rowStyle = 'background:#f0fdfa; border:1px solid #99f6e4; font-weight:700; color:#0f766e;';
-            numStyle = 'background:#0d9488;';
-            nameStyle = 'font-weight:800; color:#115e59; font-size:10.5px;';
-          } else if (isManga) {
-            iconHtml = '<span style="font-size:8.5px; background:#f3e8ff; color:#7e22ce; border:1px solid #d8b4fe; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;">MGA</span>';
-            rowStyle = 'background:#faf5ff; border:1px solid #e9d5ff; font-weight:700; color:#6b21a8;';
-            numStyle = 'background:#7e22ce;';
-            nameStyle = 'font-weight:800; color:#581c87; font-size:10.5px;';
-          } else if (isSplitter) {
-            iconHtml = '<span style="font-size:8.5px; background:#dcfce7; color:#15803d; border:1px solid #86efac; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;">SPL</span>';
-            rowStyle = isIndented
-              ? 'background:#f0fdf4; border:1px solid #bbf7d0; margin-left:10px;'
-              : 'background:#f0fdf4; border:1px solid #bbf7d0;';
-            numStyle = 'background:#16a34a;';
-            nameStyle = 'font-weight:700; color:#14532d;';
-          } else if (isOlt) {
-            iconHtml = '<span style="font-size:8.5px; background:#e0e7ff; color:#4338ca; border:1px solid #a5b4fc; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;">OLT</span>';
-          } else if (isOdf) {
-            iconHtml = '<span style="font-size:8.5px; background:#fef3c7; color:#b45309; border:1px solid #fde68a; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;">ODF</span>';
-          } else if (isCable) {
-            iconHtml = '<span style="font-size:8.5px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; border-radius:3px; padding:0 3px; font-weight:800; margin-right:4px;">FIB</span>';
-          }
+    const body = document.createElement('div');
+    body.className = 'tw-b';
+    const head = document.createElement('div');
+    head.className = 'tw-row-head';
+    const headLbl = document.createElement('small');
+    headLbl.textContent = 'SEÑAL Y ORIGEN';
+    const badge = document.createElement('span');
+    badge.className = `tw-badge ${datos.potencia != null ? 'pon' : 'opt'}`;
+    badge.textContent = datos.potencia != null ? 'SEÑAL ACTIVA' : 'TRAZA ÓPTICA';
+    head.append(headLbl, badge);
+    const origin = document.createElement('b');
+    origin.className = 'tw-origin-title';
+    origin.style.color = colorHex;
+    origin.textContent = String(datos.origen || 'Hilo / Puerto óptico');
+    const meta = document.createElement('div');
+    meta.className = 'tw-meta-line';
+    const potEm = document.createElement('em');
+    potEm.append(document.createTextNode('Potencia: '));
+    const potStrong = document.createElement('strong');
+    potStrong.textContent = potStr;
+    potEm.appendChild(potStrong);
+    const pill = document.createElement('span');
+    pill.className = 'tw-color-pill';
+    pill.style.background = colorHex;
+    meta.append(potEm, pill);
+    const traj = document.createElement('div');
+    traj.className = 'tw-trajectory';
+    const trajLbl = document.createElement('small');
+    trajLbl.textContent = 'RECORRIDO ÓPTICO:';
+    const steps = document.createElement('div');
+    steps.className = 'tw-steps-list';
+    if (items && items.length) {
+      items.forEach((it, idx) => steps.appendChild(filaPaso(it, idx)));
+    } else {
+      const empty = document.createElement('div');
+      empty.className = 'tw-step-empty';
+      empty.textContent = 'Trazabilidad óptica directa';
+      steps.appendChild(empty);
+    }
+    traj.append(trajLbl, steps);
+    body.append(head, origin, meta, traj);
 
-          return `
-          <div class="tw-step-item" style="${rowStyle}">
-            <span class="tw-step-num" style="${numStyle}">${idx + 1}</span>
-            <span class="tw-step-name" style="${nameStyle}">
-              ${iconHtml}${rawName}
-            </span>
-          </div>
-          `;
-        }).join('')
-      : '<div class="tw-step-empty">Trazabilidad óptica directa</div>';
-
-    win.innerHTML = `
-      <div class="tw-h" style="display:flex; align-items:center; gap:6px; cursor:move;">
-        <div class="tw-ic"><span class="tw-arrow">${dirFlecha}</span></div>
-        <b style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px;">TRAZABILIDAD EN CURSO · LINTERNA ${dirTexto}</b>
-        <button type="button" class="tw-btn-detener" title="Detener el paso de luz" style="background:#ef4444; color:#ffffff; border:1px solid #b91c1c; border-radius:4px; font-weight:800; font-size:10px; padding:3px 9px; cursor:pointer; text-transform:uppercase; margin-left:6px; margin-right:4px; display:inline-flex; align-items:center; gap:4px; line-height:1.2; box-shadow:0 1px 3px rgba(0,0,0,0.25); flex-shrink:0;">■ DETENER LUZ</button>
-        <button type="button" class="tw-close-btn" title="Apagar linterna y cerrar trazabilidad">✕</button>
-      </div>
-      <div class="tw-b">
-        <div class="tw-row-head">
-          <small>SEÑAL Y ORIGEN</small>
-          <span class="tw-badge ${datos.potencia != null ? 'pon' : 'opt'}">${datos.potencia != null ? 'SEÑAL ACTIVA' : 'TRAZA ÓPTICA'}</span>
-        </div>
-        <b class="tw-origin-title" style="color: ${colorHex}">${datos.origen || 'Hilo / Puerto óptico'}</b>
-        <div class="tw-meta-line">
-          <em>Potencia: <strong>${potStr}</strong></em>
-          <span class="tw-color-pill" style="background: ${colorHex}"></span>
-        </div>
-        <div class="tw-trajectory">
-          <small>RECORRIDO ÓPTICO:</small>
-          <div class="tw-steps-list">
-            ${saltosHtml}
-          </div>
-        </div>
-      </div>
-      <div class="tw-resize-grip" title="Arrastrar para redimensionar" style="position:absolute; right:2px; bottom:2px; width:12px; height:12px; pointer-events:none; opacity:0.4; font-size:10px; line-height:10px; text-align:right;">◢</div>
-    `;
+    const grip = document.createElement('div');
+    grip.className = 'tw-resize-grip';
+    grip.title = 'Arrastrar para redimensionar';
+    grip.style.cssText = 'position:absolute; right:2px; bottom:2px; width:12px; height:12px; pointer-events:none; opacity:0.4; font-size:10px; line-height:10px; text-align:right;';
+    grip.textContent = '◢';
+    win.replaceChildren(h, body, grip);
 
     win.classList.remove('hidden');
 
