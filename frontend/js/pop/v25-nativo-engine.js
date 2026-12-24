@@ -2,6 +2,71 @@
 
 const $=id=>((document.getElementById("popModalV25Native")&&document.getElementById("popModalV25Native").querySelector("#"+id))||document.getElementById(id));
 
+
+const v25eNum=v=>{const s=String(v??'').trim();if(s!==''&&/^-?\d+$/.test(s)){const n=Number(s);if(Number.isSafeInteger(n))return n;}return v;};
+function v25eEjecutar(accion,el,ev,arg,arg2,arg3){
+  switch(accion){
+    case 'go-cab': goCab(arg); break;
+    case 'open-cable-modal': openCableModal(); break;
+    case 'select-cable': selectCable(arg); break;
+    case 'move-cable': moveCable(arg); break;
+    case 'delete-cable': deleteCable(arg); break;
+    case 'select-cab': selectCab(arg); break;
+    case 'open-cab-modal': openCabModal(); break;
+    case 'edit-current-cab': openCabModal(currentCabId); break;
+    case 'delete-current-cab': deleteCabinet(currentCabId); break;
+    case 'move-equipment': moveEquipment(v25eNum(arg)); break;
+    case 'delete-equipment': deleteEquipment(v25eNum(arg)); break;
+    case 'edit-olt-slot': editOltSlot(v25eNum(arg),v25eNum(arg2)); break;
+    case 'toggle-odf-tray': toggleDynBandejaOdf(v25eNum(arg),v25eNum(arg2)); break;
+    case 'toggle-odf-face-b': toggleODFFaceB(v25eNum(arg)); break;
+    case 'open-cable-props': openCablePropsModal(arg); break;
+    case 'toggle-all-odf-trays': toggleAllOdfTrays(v25eNum(arg),v25eNum(arg2)); break;
+    case 'select-dyn-cab': selectDynCab(arg); break;
+    case 'close-dyn-modal': closeDynModal(); break;
+    case 'torch-clear': torchClear(); break;
+    case 'matrix-cancel-selection': matrixCancelSelection(); break;
+    case 'eliminar-conexion-menu': eliminarConexionDelMenu(); break;
+    case 'editar-trazabilidad-menu': editarTrazabilidadDelMenu(); break;
+    case 'toggle-matrix-panel':
+      if(ev.type==='keydown'){if(ev.key!=='Enter'&&ev.key!==' ')break;ev.preventDefault();}
+      toggleMatrixPanel(arg); break;
+    case 'open-edit-modal': openEditModal(v25eNum(arg)); break;
+    case 'focus-matrix-panel': focusMatrixPanel(arg); break;
+    case 'set-matrix-cab': setMatrixCab(arg); break;
+    case 'toggle-matrix-cab': toggleMatrixCab(arg); break;
+    case 'torch-lock-cid': if(typeof torchSetLock==='function')torchSetLock({cid:v25eNum(arg)}); break;
+    case 'clear-history': clearHistory(); break;
+    case 'filter-matrix-items': filterMatrixItems(el.value); break;
+    case 'clear-matrix-search': {filterMatrixItems('');const i=document.getElementById('matrixSearchInput');if(i)i.value='';break;}
+    case 'set-matrix-status': setMatrixStatusFilter(arg); break;
+    case 'matrix-expand-all': matrixExpandAll(); break;
+    case 'matrix-collapse-all': matrixCollapseAll(); break;
+    case 'set-ed-tab': if(typeof window._setEdTab==='function')window._setEdTab(arg); break;
+    case 'remove-modal-tag': if(typeof window._removeModalTag==='function')window._removeModalTag(v25eNum(arg)); break;
+    case 'toggle-comm': toggleComm(); break;
+    case 'remove-edit-slot-modal': {const m=$('editSlotModal');if(m)m.remove();break;}
+    case 'matrix-expand-buffers': ev.preventDefault(); if(typeof window.matrixExpandBuffers==='function')window.matrixExpandBuffers(arg,v25eNum(arg2),arg3==='1'); break;
+    case 'toggle-matrix-buffer-ui': if(typeof window.toggleMatrixBufferUI==='function')window.toggleMatrixBufferUI(el,arg,v25eNum(arg2)); break;
+    case 'toggle-rack-buffer-ui': if(typeof window.toggleRackBufferUI==='function')window.toggleRackBufferUI(arg,v25eNum(arg2)); break;
+    default: break;
+  }
+}
+function v25eDespachar(ev){
+  const objetivo=ev.target instanceof Element?ev.target:null;
+  if(!objetivo||!objetivo.closest)return;
+  const attr='data-v25e-'+ev.type;
+  const stopEl=objetivo.closest('[data-v25e-stop]');
+  let accionEl=objetivo.closest('['+attr+']');
+  if(accionEl&&stopEl&&!stopEl.contains(accionEl))accionEl=null;
+  if(!accionEl&&!stopEl)return;
+  if(accionEl){
+    v25eEjecutar(accionEl.getAttribute(attr),accionEl,ev,accionEl.getAttribute('data-v25e-arg'),accionEl.getAttribute('data-v25e-arg2'),accionEl.getAttribute('data-v25e-arg3'));
+  }
+  if(stopEl){ev.stopPropagation();ev.stopImmediatePropagation();}
+}
+['click','keydown','input'].forEach(tipo=>document.addEventListener(tipo,v25eDespachar,true));
+
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 
 const FIBER_COLORS=[
@@ -1130,7 +1195,7 @@ function hiloChip(ep){
 
   const txt=`${inter?'↗ '+short(cabNameOf(eq.cabId))+' ➔ ':'➔ '}${eq.nombre.replace(/\s*\(.*\)$/,'')}:${port}`;
 
-  return `<em class="hchip${inter?' x':''}" title="${escapeMatrixText(cabNameOf(eq.cabId)+' › '+eq.nombre+' · '+peer.port)}" onclick="event.stopPropagation();goCab('${eq.cabId}')">${escapeMatrixText(txt)}</em>`;
+  return `<em class="hchip${inter?' x':''}" title="${escapeMatrixText(cabNameOf(eq.cabId)+' › '+eq.nombre+' · '+peer.port)}" data-v25e-click="go-cab" data-v25e-arg="${escapeMatrixText(eq.cabId)}" data-v25e-stop="1">${escapeMatrixText(txt)}</em>`;
 
 }
 
@@ -1144,13 +1209,13 @@ function renderCables(){
 
   if(!mine.find(c=>c.id===currentCableId))currentCableId=mine[0]?mine[0].id:null;
 
-  $('cablesHead').innerHTML=`<span>Cables · ${esc(cab.nombre)}</span><button class="btn sm" onclick="openCableModal()">+ CABLE</button>`;
+  $('cablesHead').innerHTML=`<span>Cables · ${esc(cab.nombre)}</span><button class="btn sm" data-v25e-click="open-cable-modal">+ CABLE</button>`;
 
   if(!mine.length){list.innerHTML=`<div class="cable"><small>Este gabinete no tiene cables de entrada. Crea uno con + CABLE, o mueve un equipo que esté conectado a un cable.</small></div>`;return;}
 
   const cur=cableById(currentCableId);
 
-  const tabs=mine.map(c=>`<button class="ctab ${c.id===currentCableId?'on':''}${torchLock&&torchLock.cableIds.has(String(c.id))?' tlit':''}" onclick="selectCable('${c.id}')">${esc(c.nombre)}<i>${cableUsedCount(c)}/${c.hilos}</i></button>`).join('');
+  const tabs=mine.map(c=>`<button class="ctab ${c.id===currentCableId?'on':''}${torchLock&&torchLock.cableIds.has(String(c.id))?' tlit':''}" data-v25e-click="select-cable" data-v25e-arg="${escapeMatrixText(c.id)}">${esc(c.nombre)}<i>${cableUsedCount(c)}/${c.hilos}</i></button>`).join('');
 
   const rows=Array.from({length:cur.hilos},(_,i)=>{const h=hiloInfo(cur,i),ep=hiloEp(cur,i);
 
@@ -1160,7 +1225,7 @@ function renderCables(){
 
     <div class="cdest"><small>VA A:</small> ${cableDestinations(cur)||'<em>sin conexiones todavía</em>'}</div>
 
-    <div class="cact"><button onclick="moveCable('${cur.id}')">⇄ MOVER</button><button onclick="deleteCable('${cur.id}')">✕ ELIMINAR</button></div>
+    <div class="cact"><button data-v25e-click="move-cable" data-v25e-arg="${escapeMatrixText(cur.id)}">⇄ MOVER</button><button data-v25e-click="delete-cable" data-v25e-arg="${escapeMatrixText(cur.id)}">✕ ELIMINAR</button></div>
 
     <div class="hilos">${rows}</div></div>`;
 
@@ -1176,9 +1241,9 @@ function renderCabBar(){
 
   const esc=escapeMatrixText;
 
-  $('cabBar').innerHTML=`<div class="cabtabs">${cabinets.map((c,i)=>{const u=cabUsed(c.id);return `<button class="cabtab ${c.id===currentCabId?'on':''}${torchLock&&torchLock.cabIds.has(c.id)?' tlit':''}" style="--cc:${CAB_COLORS[i%CAB_COLORS.length]}" onclick="selectCab('${c.id}')"><b>${esc(c.nombre)}</b><i class="${u>c.u?'over':''}">${u}/${c.u}U</i></button>`;}).join('')}</div>
+  $('cabBar').innerHTML=`<div class="cabtabs">${cabinets.map((c,i)=>{const u=cabUsed(c.id);return `<button class="cabtab ${c.id===currentCabId?'on':''}${torchLock&&torchLock.cabIds.has(c.id)?' tlit':''}" style="--cc:${CAB_COLORS[i%CAB_COLORS.length]}" data-v25e-click="select-cab" data-v25e-arg="${escapeMatrixText(c.id)}"><b>${esc(c.nombre)}</b><i class="${u>c.u?'over':''}">${u}/${c.u}U</i></button>`;}).join('')}</div>
 
-   <div class="cabact"><button class="btn sm dark" onclick="openCabModal()">+ GABINETE</button><button class="btn sm" onclick="openCabModal(currentCabId)">EDITAR</button><button class="btn sm red" onclick="deleteCabinet(currentCabId)">ELIMINAR</button></div>`;
+   <div class="cabact"><button class="btn sm dark" data-v25e-click="open-cab-modal">+ GABINETE</button><button class="btn sm" data-v25e-click="edit-current-cab">EDITAR</button><button class="btn sm red" data-v25e-click="delete-current-cab">ELIMINAR</button></div>`;
 
 }
 
@@ -1214,7 +1279,7 @@ const rail=(lbl,n)=>`<div class="rail"><span class="u">${lbl}</span><div class="
 
 const pwBtn=item=>'';   // el lápiz de potencia vive en el Panel dinámico y la Matriz
 
-const eqBtns=item=>`<span class="eqact">${pwBtn(item)}<button title="Mover a otro gabinete" onclick="moveEquipment(${item.id})">⇄</button><button title="Eliminar equipo" onclick="deleteEquipment(${item.id})">✕</button></span>`;
+const eqBtns=item=>`<span class="eqact">${pwBtn(item)}<button title="Mover a otro gabinete" data-v25e-click="move-equipment" data-v25e-arg="${escapeMatrixText(item.id)}">⇄</button><button title="Eliminar equipo" data-v25e-click="delete-equipment" data-v25e-arg="${escapeMatrixText(item.id)}">✕</button></span>`;
 
 function getOltSlots(item){
 
@@ -1396,7 +1461,7 @@ function oltChassis(item,lbl,tag,over){
 
     }
 
-    const editBtn = `<button class="olt-slot-edit" title="Editar propiedades del Slot ${sNum}" onclick="editOltSlot(${item.id}, ${idx})">✎</button>`;
+    const editBtn = `<button class="olt-slot-edit" title="Editar propiedades del Slot ${sNum}" data-v25e-click="edit-olt-slot" data-v25e-arg="${escapeMatrixText(item.id)}" data-v25e-arg2="${escapeMatrixText(idx)}">✎</button>`;
 
     traysHtml += `
 
@@ -1553,9 +1618,9 @@ function odfChassis(item,lbl,tag,over){
 
     if(!cT)break;
 
-    colsB+=`<div class="odf-tray"><div class="odf-tray-h" style="cursor:pointer" onclick="event.stopPropagation();toggleDynBandejaOdf(${item.id},${t})">${cerrada?'▸':'▾'} B${t} · P${desde}-P${hechos}</div>${cerrada?'':`<div class="grid16">${cT}</div>`}</div>`;
+    colsB+=`<div class="odf-tray"><div class="odf-tray-h" style="cursor:pointer" data-v25e-click="toggle-odf-tray" data-v25e-arg="${escapeMatrixText(item.id)}" data-v25e-arg2="${escapeMatrixText(t)}" data-v25e-stop="1">${cerrada?'▸':'▾'} B${t} · P${desde}-P${hechos}</div>${cerrada?'':`<div class="grid16">${cT}</div>`}</div>`;
 
-    strip+=`<div class="odf-tr"><span class="lb" style="cursor:pointer" onclick="event.stopPropagation();toggleDynBandejaOdf(${item.id},${t})">${cerrada?'▸':'▾'} B${t}</span>${cerrada?'':sT}</div>`;
+    strip+=`<div class="odf-tr"><span class="lb" style="cursor:pointer" data-v25e-click="toggle-odf-tray" data-v25e-arg="${escapeMatrixText(item.id)}" data-v25e-arg2="${escapeMatrixText(t)}" data-v25e-stop="1">${cerrada?'▸':'▾'} B${t}</span>${cerrada?'':sT}</div>`;
 
   }
 
@@ -1565,7 +1630,7 @@ function odfChassis(item,lbl,tag,over){
 
     <div class="odf-h">${tag}<span class="ename">${item.nombre}</span>${eqBadges(item)}${eqBtns(item)}<span class="cnt">${fused}/${rep.total} ENLAZADOS · ${rep.total*2} PUNTOS · ${rep.n}×${rep.por} · ${nU}U${ex?' · ▲ CARA B (cables) · ▼ CARA A (equipos)':''}</span><span class="sp"></span>
 
-      <button class="btn sm" onclick="toggleODFFaceB(${item.id})">${ex?'OCULTAR CARA B':'VER CARA B (CABLES)'}</button></div>
+      <button class="btn sm" data-v25e-click="toggle-odf-face-b" data-v25e-arg="${escapeMatrixText(item.id)}">${ex?'OCULTAR CARA B':'VER CARA B (CABLES)'}</button></div>
 
     ${ex?`<div class="odfx">${colsB}</div>`:`<div class="odf-strip"><span class="lb">CARA A</span>${strip}</div>`}
 
@@ -1839,8 +1904,8 @@ function renderOzDynCable(k){
       rowsHtml+=`<div class="drow oz-dyn-strand-row" data-oz-tip="${escapeMatrixText(tip)}">${isLeft?`${dotEl}${portEl}`:`${portEl}${dotEl}`}</div>`;
     }
     const subCode=`${bCount}-${escapeMatrixText(k.nombre)} ${b+1}`;
-    const acts=b===0?`<span class="dacts oz-dyn-acts"><button title="Editar nombre y etiquetas del cable" onclick="openCablePropsModal('${k.id}')">✎</button><button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Quitar cable" onclick="deleteCable('${k.id}')">✕</button></span>`:'';
-    const sheath=`<div class="oz-dyn-sheath ${isLeft?'is-left':'is-right'}" onclick="if(!event.target.closest('button'))openCablePropsModal('${k.id}')" title="Propiedades del cable" style="cursor:pointer;"><div class="oz-dyn-sheath-text"><b>${escapeMatrixText(k.nombre)}</b><small>${subCode}</small>${acts}</div></div>`;
+    const acts=b===0?`<span class="dacts oz-dyn-acts"><button title="Editar nombre y etiquetas del cable" data-v25e-click="open-cable-props" data-v25e-arg="${escapeMatrixText(k.id)}">✎</button><button title="Mover a otro gabinete" data-v25e-click="move-cable" data-v25e-arg="${escapeMatrixText(k.id)}">⇄</button><button title="Quitar cable" data-v25e-click="delete-cable" data-v25e-arg="${escapeMatrixText(k.id)}">✕</button></span>`:'';
+    const sheath=`<div class="oz-dyn-sheath ${isLeft?'is-left':'is-right'}" data-v25e-click="open-cable-props" data-v25e-arg="${escapeMatrixText(k.id)}" title="Propiedades del cable" style="cursor:pointer;"><div class="oz-dyn-sheath-text"><b>${escapeMatrixText(k.nombre)}</b><small>${subCode}</small>${acts}</div></div>`;
     const bar=`<div class="oz-dyn-buffer-bar" style="background:${bHex}"></div>`;
     const col=`<div class="oz-dyn-strands-col">${rowsHtml}</div>`;
     unitsHtml+=`<div class="oz-dyn-cable-unit">${isLeft?`${sheath}${bar}${col}`:`${col}${bar}${sheath}`}</div>`;
@@ -1924,7 +1989,7 @@ function renderOzDynOdf(eq){
   rows.forEach(r=>{
     if(r.kind==='hdr'){
       const tipHdr=`<b>${escapeMatrixText(eq.nombre)} · Slot ${r.t} (Puertos ${r.desde}–${r.hasta})</b> · Clic para ${r.cerrada?'desplegar':'plegar'}`;
-      svgInner+=`<g class="oz-dyn-slot-hit" onclick="event.stopPropagation();toggleDynBandejaOdf(${eq.id},${r.t})" data-oz-tip="${escapeMatrixText(tipHdr)}">`+
+      svgInner+=`<g class="oz-dyn-slot-hit" data-v25e-click="toggle-odf-tray" data-v25e-arg="${escapeMatrixText(eq.id)}" data-v25e-arg2="${escapeMatrixText(r.t)}" data-v25e-stop="1" data-oz-tip="${escapeMatrixText(tipHdr)}">`+
         `<rect x="2" y="${r.y}" width="${ODF_W-4}" height="10.5" rx="2" fill="${r.cerrada?'#f8fafc':'#e2e8f0'}" stroke="#cbd5e1" stroke-width="0.7"/>`+
         `<text x="${ODF_W/2}" y="${r.y+7.5}" text-anchor="middle" font-size="7" font-weight="800" fill="#0f172a">${r.cerrada?'▸':'▾'} S${r.t} · P${r.desde}–${r.hasta}</text>`+
       `</g>`;
@@ -1957,7 +2022,7 @@ function renderOzDynOdf(eq){
       <b>${escapeMatrixText(eq.nombre)}</b>
       <small>(ODF ${rep.total}P · ${rep.n} Slot${rep.n>1?'s':''})</small>
       <div class="oz-dyn-tags-row" style="display:flex;flex-wrap:wrap;gap:3px;align-items:center;margin-top:2px;">${eqTagsHtml(eq)}</div>
-      <span class="dacts oz-dyn-acts">${eqActions(eq)}<button type="button" class="btn sm" onclick="event.stopPropagation();toggleAllOdfTrays(${eq.id},${rep.n})" title="Plegar o desplegar todas las bandejas">Bandejas ${todasCerradas?'▸':'▾'}</button></span>
+      <span class="dacts oz-dyn-acts">${eqActions(eq)}<button type="button" class="btn sm" data-v25e-click="toggle-all-odf-trays" data-v25e-arg="${escapeMatrixText(eq.id)}" data-v25e-arg2="${escapeMatrixText(rep.n)}" data-v25e-stop="1" title="Plegar o desplegar todas las bandejas">Bandejas ${todasCerradas?'▸':'▾'}</button></span>
     </div>
   </div>`;
 }
@@ -2025,11 +2090,11 @@ function renderOzDynOlt(eq){
     if(r.kind==='slot_hdr'){
       const tipSlot=`<b>${escapeMatrixText(eq.nombre)} · Slot ${r.sNum} (${escapeMatrixText(r.sName)})</b> · Clic en la flechita para ${r.cerrada?'mostrar':'ocultar'} sus ${r.sPuertos} puertos PON`;
       const shortCard=r.sName.length>11?r.sName.slice(0,11):r.sName;
-      svgInner+=`<g class="oz-dyn-slot-hit" onclick="event.stopPropagation();toggleDynBandejaOdf('olt_${eq.id}',${r.sNum})" data-oz-tip="${escapeMatrixText(tipSlot)}">`+
+      svgInner+=`<g class="oz-dyn-slot-hit" data-v25e-click="toggle-odf-tray" data-v25e-arg="olt_${escapeMatrixText(eq.id)}" data-v25e-arg2="${escapeMatrixText(r.sNum)}" data-v25e-stop="1" data-oz-tip="${escapeMatrixText(tipSlot)}">`+
         `<rect x="12" y="${r.y-1}" width="${W-16}" height="11" rx="2.5" fill="${r.cerrada?'#f8fafc':'#f1f5f9'}" stroke="#cbd5e1" stroke-width="0.8"/>`+
         `<text x="15" y="${r.y+7.2}" font-size="7.2" font-weight="800" fill="#0f172a">${r.cerrada?'▸':'▾'} SLOT ${r.sNum} · ${escapeMatrixText(shortCard)}</text>`+
       `</g>`;
-      editBtnsHtml+=`<button type="button" class="oz-dyn-slot-edit-btn" style="left:${W-18}px;top:${r.y-1}px" title="Editar propiedades del Slot ${r.sNum}" onclick="event.stopPropagation();editOltSlot(${eq.id},${r.sIdx})">✎</button>`;
+      editBtnsHtml+=`<button type="button" class="oz-dyn-slot-edit-btn" style="left:${W-18}px;top:${r.y-1}px" title="Editar propiedades del Slot ${r.sNum}" data-v25e-click="edit-olt-slot" data-v25e-arg="${escapeMatrixText(eq.id)}" data-v25e-arg2="${escapeMatrixText(r.sIdx)}" data-v25e-stop="1">✎</button>`;
     }else if(r.kind==='pon'){
       const py=r.y+4.5;
       const lbl=r.esMod?`S${r.sNum} · PON ${r.pGlobal}`:`PON ${r.pGlobal}`;
@@ -2040,7 +2105,7 @@ function renderOzDynOlt(eq){
       portsHtml+=`<div class="dport right oz-dyn-olt-port ${r.c?'linked':''}${tl(r.ep)} ${isOriginEp(r.ep)?'is-origin':''} ${(forcedOrigin&&forcedOrigin.key===r.ep.key)||(session&&session.origin.key===r.ep.key&&!r.c)?'org':''}" data-ep="${r.ep.key}" data-ctx="dyn" data-side="right" data-oz-tip="${escapeMatrixText(tipPon)}" style="position:absolute;left:${W-6}px;top:${py-4}px;--pc:#fff"></div>`;
     }else if(r.kind==='uplink_hdr'){
       const tipUp=`<b>${escapeMatrixText(eq.nombre)} · Uplink / Datos / Control</b> · Clic para ${r.upCerrada?'desplegar':'plegar'} (${r.count} puertos)`;
-      svgInner+=`<g class="oz-dyn-slot-hit" onclick="event.stopPropagation();toggleDynBandejaOdf('olt_up_${eq.id}',1)" data-oz-tip="${escapeMatrixText(tipUp)}">`+
+      svgInner+=`<g class="oz-dyn-slot-hit" data-v25e-click="toggle-odf-tray" data-v25e-arg="olt_up_${escapeMatrixText(eq.id)}" data-v25e-arg2="1" data-v25e-stop="1" data-oz-tip="${escapeMatrixText(tipUp)}">`+
         `<rect x="12" y="${r.y-1}" width="${W-16}" height="11" rx="2.5" fill="${r.upCerrada?'#f8fafc':'#f1f5f9'}" stroke="#cbd5e1" stroke-width="0.8"/>`+
         `<text x="15" y="${r.y+7.2}" font-size="7.2" font-weight="800" fill="#334155">${r.upCerrada?'▸':'▾'} UPLINK / CTRL</text>`+
         `<text x="${W-7}" y="${r.y+7.2}" text-anchor="end" font-size="6.8" font-weight="700" fill="#64748b">${r.count}P</text>`+
@@ -2101,7 +2166,7 @@ function renderOzDynSwitch(eq){
   let portsHtml='';
   rows.forEach(r=>{
     if(r.kind==='hdr'){
-      svgInner+=`<g class="oz-dyn-slot-hit" onclick="event.stopPropagation();toggleDynBandejaOdf('${r.key}',${r.t})">`+
+      svgInner+=`<g class="oz-dyn-slot-hit" data-v25e-click="toggle-odf-tray" data-v25e-arg="${escapeMatrixText(r.key)}" data-v25e-arg2="${escapeMatrixText(r.t)}" data-v25e-stop="1">`+
         `<rect x="11" y="${r.y-1}" width="${W-15}" height="11" rx="2.5" fill="${r.cerrada?'#f8fafc':'#f1f5f9'}" stroke="#cbd5e1" stroke-width="0.8"/>`+
         `<text x="14" y="${r.y+7.2}" font-size="7.2" font-weight="800" fill="#0f172a">${r.cerrada?'▸':'▾'} ${r.lbl}</text>`+
       `</g>`;
@@ -2133,7 +2198,7 @@ function renderDyn(){
   loadWaypoints();
   loadDynLayout();
   loadBandejas();
-  if($('dynCabs'))$('dynCabs').innerHTML=`<button class="dcab ${dynCab==='all'?'on':''}" onclick="selectDynCab('all')">Todos</button>`+cabinets.map((c,i)=>`<button class="dcab ${dynCab===c.id?'on':''}" style="--cc:${CAB_COLORS[i%CAB_COLORS.length]}" onclick="selectDynCab('${c.id}')">${escapeMatrixText(c.nombre)}</button>`).join('');
+  if($('dynCabs'))$('dynCabs').innerHTML=`<button class="dcab ${dynCab==='all'?'on':''}" data-v25e-click="select-dyn-cab" data-v25e-arg="all">Todos</button>`+cabinets.map((c,i)=>`<button class="dcab ${dynCab===c.id?'on':''}" style="--cc:${CAB_COLORS[i%CAB_COLORS.length]}" data-v25e-click="select-dyn-cab" data-v25e-arg="${escapeMatrixText(c.id)}">${escapeMatrixText(c.nombre)}</button>`).join('');
   const world=$('dynWorld');if(!world)return;
   world.querySelectorAll('.dnode').forEach(n=>n.remove());
   let html='';
@@ -2287,12 +2352,12 @@ function openCablePropsModal(cableId){
     return;
   }
   const curTags=getEqTags(k);
-  openDynModal(`<div class="modal" style="width:410px"><h2><span>Propiedades · ${escapeMatrixText(k.nombre)}</span><span style="cursor:pointer" onclick="closeDynModal()">✕</span></h2>
+  openDynModal(`<div class="modal" style="width:410px"><h2><span>Propiedades · ${escapeMatrixText(k.nombre)}</span><span style="cursor:pointer" data-v25e-click="close-dyn-modal">✕</span></h2>
     <div class="bd">
       <div><label>Nombre del Cable</label><input id="edCabNombre" value="${escapeMatrixText(k.nombre)}"></div>
       <div><label>Etiquetas (separadas por coma)</label><input id="edCabTags" value="${escapeMatrixText(curTags.join(', '))}" placeholder="Ej. TRONCAL, NORTE"></div>
     </div>
-    <div class="ft"><button class="btn" onclick="closeDynModal()">CANCELAR</button><button class="btn dark" id="edCabOk">GUARDAR</button></div></div>`);
+    <div class="ft"><button class="btn" data-v25e-click="close-dyn-modal">CANCELAR</button><button class="btn dark" id="edCabOk">GUARDAR</button></div></div>`);
   $('edCabOk').onclick=async ()=>{
     const nv=($('edCabNombre').value||'').trim();
     if(!nv){toast('El nombre no puede estar vacío.','err');return;}
@@ -3217,7 +3282,7 @@ function renderTorchWin(){
 
   if (w) {
     w.classList.remove('hidden');
-    w.innerHTML=`<div class="tw-h"><span class="tw-ic">${torchSvg(L.dir||'R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · TRAMO EXACTO</b><button onclick="torchClear()" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Punto pulsado</small><b>${escapeMatrixText(L.label)}</b><small>Recorrido de la luz (solo esta fibra)</small><div class="tw-steps">${pasosHtml(L)}</div>${(()=>{const r=L.roots&&L.roots.size?[...L.roots][0]:null;const d=r!=null?chainDirection(r):null;return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${(L.fusionIds||new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)</em></div>`;
+    w.innerHTML=`<div class="tw-h"><span class="tw-ic">${torchSvg(L.dir||'R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · TRAMO EXACTO</b><button data-v25e-click="torch-clear" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Punto pulsado</small><b>${escapeMatrixText(L.label)}</b><small>Recorrido de la luz (solo esta fibra)</small><div class="tw-steps">${pasosHtml(L)}</div>${(()=>{const r=L.roots&&L.roots.size?[...L.roots][0]:null;const d=r!=null?chainDirection(r):null;return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${(L.fusionIds||new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)</em></div>`;
   }
   lightEnsure();
 }
@@ -3629,9 +3694,9 @@ function matrixConnectionPrompt(){
 
   if(session)return `<div class="mx-connect-prompt origin"><span class="mx-prompt-icon">✎</span><div><b>Trazabilidad #${session.trace.id} en curso · origen ${escapeMatrixText(epLabel(session.origin))}</b><small>Puertos verdes = destinos válidos · azul punteado = puntos libres de la cadena. FINALIZAR TRAZABILIDAD la cierra; CANCELAR la descarta (barra superior).</small></div></div>`;
 
-  if(forcedOrigin)return `<div class="mx-connect-prompt origin"><span class="mx-prompt-icon">1</span><div><b>Origen seleccionado</b><small>${escapeMatrixText(epLabel(forcedOrigin))} · Ahora selecciona el puerto de destino.</small></div><button class="btn sm" onclick="matrixCancelSelection()">Cancelar</button></div>`;
+  if(forcedOrigin)return `<div class="mx-connect-prompt origin"><span class="mx-prompt-icon">1</span><div><b>Origen seleccionado</b><small>${escapeMatrixText(epLabel(forcedOrigin))} · Ahora selecciona el puerto de destino.</small></div><button class="btn sm" data-v25e-click="matrix-cancel-selection">Cancelar</button></div>`;
 
-  if(selectedEndpoint)return `<div class="mx-connect-prompt selected"><span class="mx-prompt-icon">1</span><div><b>Primer puerto seleccionado</b><small>${escapeMatrixText(epLabel(selectedEndpoint))} · Ahora elige el segundo puerto compatible.</small></div><button class="btn sm" onclick="matrixCancelSelection()">Cancelar selección</button></div>`;
+  if(selectedEndpoint)return `<div class="mx-connect-prompt selected"><span class="mx-prompt-icon">1</span><div><b>Primer puerto seleccionado</b><small>${escapeMatrixText(epLabel(selectedEndpoint))} · Ahora elige el segundo puerto compatible.</small></div><button class="btn sm" data-v25e-click="matrix-cancel-selection">Cancelar selección</button></div>`;
 
   return `<div class="mx-connect-prompt"><span class="mx-prompt-icon">↔</span><div><b>Crear una conexión</b><small>Haz clic en un puerto libre y después en otro puerto compatible. Los puertos conectados muestran su destino.</small></div></div>`;
 
@@ -3747,9 +3812,9 @@ function showCableConnMenu(ep,x,y){
 
     <small style="display:block;color:#555;margin-bottom:8px">${t&&t.id!=='—'?`Trazabilidad #${t.id}${dom?' · '+escapeMatrixText(dom):''}`:'Conexión sin trazabilidad'}</small>
 
-    <button class="btn sm red" style="width:100%;margin-bottom:6px" onclick="eliminarConexionDelMenu()">ELIMINAR CONEXIÓN</button>
+    <button class="btn sm red" style="width:100%;margin-bottom:6px" data-v25e-click="eliminar-conexion-menu">ELIMINAR CONEXIÓN</button>
 
-    <button class="btn sm dark" style="width:100%" onclick="editarTrazabilidadDelMenu()">EDITAR TRAZABILIDAD</button>`;
+    <button class="btn sm dark" style="width:100%" data-v25e-click="editar-trazabilidad-menu">EDITAR TRAZABILIDAD</button>`;
 
   document.body.appendChild(m);
 
@@ -3783,11 +3848,11 @@ function editarTrazabilidadDelMenu(){
 
 function matrixPanelHeader(id,title,subtitle,type,count,open,actions,tagsHtml=''){
 
-  return `<div class="mx-accordion-head ${open?'open':''}" role="button" tabindex="0" onclick="toggleMatrixPanel('${id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleMatrixPanel('${id}')}" aria-expanded="${open?'true':'false'}"><span class="mx-acc-type" style="background:${TYPE_COLOR[type]||'#475569'};flex-shrink:0;">${type}</span><span class="mx-acc-title" style="display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0;overflow:hidden;"><b style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;">${title} ${tagsHtml}</b><small style="font-size:9.5px;opacity:0.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;">${subtitle}</small></span><span class="mx-acc-count" style="flex-shrink:0;white-space:nowrap;">${count}</span>${actions?`<span class="mx-acc-actions" style="flex-shrink:0;display:flex;gap:3px;" onclick="event.stopPropagation()">${actions}</span>`:''}<span class="mx-acc-chevron" style="flex-shrink:0;">${open?'−':'+'}</span></div>`;
+  return `<div class="mx-accordion-head ${open?'open':''}" role="button" tabindex="0" data-v25e-click="toggle-matrix-panel" data-v25e-keydown="toggle-matrix-panel" data-v25e-arg="${escapeMatrixText(id)}" aria-expanded="${open?'true':'false'}"><span class="mx-acc-type" style="background:${TYPE_COLOR[type]||'#475569'};flex-shrink:0;">${type}</span><span class="mx-acc-title" style="display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0;overflow:hidden;"><b style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;">${title} ${tagsHtml}</b><small style="font-size:9.5px;opacity:0.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;">${subtitle}</small></span><span class="mx-acc-count" style="flex-shrink:0;white-space:nowrap;">${count}</span>${actions?`<span class="mx-acc-actions" style="flex-shrink:0;display:flex;gap:3px;" data-v25e-stop="1">${actions}</span>`:''}<span class="mx-acc-chevron" style="flex-shrink:0;">${open?'−':'+'}</span></div>`;
 
 }
 
-const eqActions=eq=>`<button title="Editar nombre, etiqueta, estado y propiedades" onclick="openEditModal(${eq.id})">✎</button>`+`<button title="Mover a otro gabinete" onclick="moveEquipment(${eq.id})">⇄</button><button title="Eliminar equipo" onclick="deleteEquipment(${eq.id})">✕</button>`;
+const eqActions=eq=>`<button title="Editar nombre, etiqueta, estado y propiedades" data-v25e-click="open-edit-modal" data-v25e-arg="${escapeMatrixText(eq.id)}">✎</button>`+`<button title="Mover a otro gabinete" data-v25e-click="move-equipment" data-v25e-arg="${escapeMatrixText(eq.id)}">⇄</button><button title="Eliminar equipo" data-v25e-click="delete-equipment" data-v25e-arg="${escapeMatrixText(eq.id)}">✕</button>`;
 
 function matrixCableCard(k){
 
@@ -3795,7 +3860,7 @@ function matrixCableCard(k){
 
   const ports=Array.from({length:k.hilos},(_,i)=>{const h=hiloInfo(k,i);return matrixPort(hiloEp(k,i),`Hilo ${i+1} · ${h.nombre}`,h.hex);}).join('');
 
-  return `<section class="mx-accordion" id="mxpanel-${pid}" data-mx-linked="${linked>0?'true':'false'}">${matrixPanelHeader(pid,escapeMatrixText(k.nombre),`Cable de entrada · ${k.hilos} hilos · ${escapeMatrixText(cabNameOf(k.cabId))}`,'CABLE',`${linked} enlaces`,open,`<button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Eliminar cable" onclick="deleteCable('${k.id}')">✕</button>`)}<div class="mx-accordion-body ${open?'':'collapsed'}"><div class="mx-device-ports">${ports}</div></div></section>`;
+  return `<section class="mx-accordion" id="mxpanel-${pid}" data-mx-linked="${linked>0?'true':'false'}">${matrixPanelHeader(pid,escapeMatrixText(k.nombre),`Cable de entrada · ${k.hilos} hilos · ${escapeMatrixText(cabNameOf(k.cabId))}`,'CABLE',`${linked} enlaces`,open,`<button title="Mover a otro gabinete" data-v25e-click="move-cable" data-v25e-arg="${escapeMatrixText(k.id)}">⇄</button><button title="Eliminar cable" data-v25e-click="delete-cable" data-v25e-arg="${escapeMatrixText(k.id)}">✕</button>`)}<div class="mx-accordion-body ${open?'':'collapsed'}"><div class="mx-device-ports">${ports}</div></div></section>`;
 
 }
 
@@ -3841,7 +3906,7 @@ function matrixEquipmentCard(eq){
 
       const cerrada=dyn.bandejasCerradas.has(eq.id+':'+t);
 
-      const rot=`<span class="mx-tray" style="cursor:pointer" onclick="event.stopPropagation();toggleDynBandejaOdf(${eq.id},${t})">${cerrada?'▸':'▾'} B${t} · P${desde}–P${Math.min(rep.total,hechos+rep.por)}</span>`;
+      const rot=`<span class="mx-tray" style="cursor:pointer" data-v25e-click="toggle-odf-tray" data-v25e-arg="${escapeMatrixText(eq.id)}" data-v25e-arg2="${escapeMatrixText(t)}" data-v25e-stop="1">${cerrada?'▸':'▾'} B${t} · P${desde}–P${Math.min(rep.total,hechos+rep.por)}</span>`;
 
       let ca='',cb='';
 
@@ -3954,7 +4019,7 @@ function matrixEquipmentCard(eq){
 
               <span>SLOT ${sNum} · ${esc(sName)} (${sPuertos} PON)</span>
 
-              <button class="olt-slot-edit" onclick="editOltSlot(${eq.id}, ${sIdx})" title="Editar slot">✎</button>
+              <button class="olt-slot-edit" data-v25e-click="edit-olt-slot" data-v25e-arg="${escapeMatrixText(eq.id)}" data-v25e-arg2="${escapeMatrixText(sIdx)}" title="Editar slot">✎</button>
 
             </div>
 
@@ -4112,9 +4177,9 @@ function renderTreeView(){
 
     const items=eqs.map(eq=>{const count=connections.filter(c=>String(c.from.eqId)===String(eq.id)||String(c.to.eqId)===String(eq.id)).length;
 
-      return `<button class="mx-inventory-item" data-mx-linked="${count>0?'true':'false'}" onclick="focusMatrixPanel('${String(eq.id)}')"><span class="mx-inv-type" style="background:${TYPE_COLOR[eq.tipo]||'#475569'}">${esc(eq.tipo)}</span><span class="mx-inv-name">${esc(eq.nombre)}</span><span class="mx-inv-count" title="${count} conexiones">${count}</span><span class="mx-inv-arrow">›</span></button>`;}).join('');
+      return `<button class="mx-inventory-item" data-mx-linked="${count>0?'true':'false'}" data-v25e-click="focus-matrix-panel" data-v25e-arg="${escapeMatrixText(String(eq.id))}"><span class="mx-inv-type" style="background:${TYPE_COLOR[eq.tipo]||'#475569'}">${esc(eq.tipo)}</span><span class="mx-inv-name">${esc(eq.nombre)}</span><span class="mx-inv-count" title="${count} conexiones">${count}</span><span class="mx-inv-arrow">›</span></button>`;}).join('');
 
-    return `<div class="mx-cab ${act?'active':''}" style="--cc:${CAB_COLORS[ci%CAB_COLORS.length]}"><button class="mx-cab-h" onclick="setMatrixCab('${cab.id}')" title="Clic para ver solo este gabinete"><b>${esc(cab.nombre)}</b><small>${esc(cab.tipo)} · <span class="${u>cab.u?'over':''}">${u}/${cab.u}U</span></small><span class="mx-inv-count">${eqs.length}</span></button>${items||'<div class="mx-inv-footer">Sin equipos</div>'}</div>`;}).join('');
+    return `<div class="mx-cab ${act?'active':''}" style="--cc:${CAB_COLORS[ci%CAB_COLORS.length]}"><button class="mx-cab-h" data-v25e-click="set-matrix-cab" data-v25e-arg="${escapeMatrixText(cab.id)}" title="Clic para ver solo este gabinete"><b>${esc(cab.nombre)}</b><small>${esc(cab.tipo)} · <span class="${u>cab.u?'over':''}">${u}/${cab.u}U</span></small><span class="mx-inv-count">${eqs.length}</span></button>${items||'<div class="mx-inv-footer">Sin equipos</div>'}</div>`;}).join('');
 
   const deviceCards=(matrixCab==='all'?cabinets:cabinets.filter(c=>c.id===matrixCab)).map(cab=>{
 
@@ -4122,7 +4187,7 @@ function renderTreeView(){
 
     const open=matrixOpenCabs.has(cab.id),over=u>cab.u,nLink=eqs.reduce((n,e)=>n+connections.filter(c=>String(c.from.eqId)===String(e.id)||String(c.to.eqId)===String(e.id)).length,0);
 
-    return `<section class="mx-cabsec ${open?'open':''}" style="--cc:${cabColorOf(cab.id)}"><button type="button" class="mx-cab-title" onclick="toggleMatrixCab('${cab.id}')" aria-expanded="${open}"><span class="car">${open?'▾':'▸'}</span><b>${esc(cab.nombre)}</b><small>${esc(cab.tipo)} · <span class="${over?'over':''}">${u}/${cab.u}U${over?' · ⚠ excede '+(u-cab.u)+'U':''}</span></small><span class="sp"></span><em>${eqs.length} equipo(s) · ${nLink} enlaces</em></button>${open?`<div class="mx-cabbody">${eqs.length?eqs.map(matrixEquipmentCard).join(''):'<div class="mx-empty">Gabinete vacío. Usa + EQUIPO para agregar uno.</div>'}</div>`:''}</section>`;}).join('');
+    return `<section class="mx-cabsec ${open?'open':''}" style="--cc:${cabColorOf(cab.id)}"><button type="button" class="mx-cab-title" data-v25e-click="toggle-matrix-cab" data-v25e-arg="${escapeMatrixText(cab.id)}" aria-expanded="${open}"><span class="car">${open?'▾':'▸'}</span><b>${esc(cab.nombre)}</b><small>${esc(cab.tipo)} · <span class="${over?'over':''}">${u}/${cab.u}U${over?' · ⚠ excede '+(u-cab.u)+'U':''}</span></small><span class="sp"></span><em>${eqs.length} equipo(s) · ${nLink} enlaces</em></button>${open?`<div class="mx-cabbody">${eqs.length?eqs.map(matrixEquipmentCard).join(''):'<div class="mx-empty">Gabinete vacío. Usa + EQUIPO para agregar uno.</div>'}</div>`:''}</section>`;}).join('');
 
   const tm=d=>d.toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
 
@@ -4138,7 +4203,7 @@ function renderTreeView(){
 
     const last=nodes[nodes.length-1],foot=live?`<div class="tn-foot">${session.exit?'▸ Sale a la calle: agrega puntos en la barra superior':session.final?'▸ Puerto final alcanzado: pulsa FINALIZAR TRAZABILIDAD':session.cursor?'▸ Continúa desde '+esc(epLabel(session.cursor)):'▸ Elige un punto libre (azul punteado)'}</div>`:(last&&last.power!=null?`<div class="tn-foot end">Potencia al final: <b>${last.copper?'ETH':fmt(last.power)+' dBm'}</b></div>`:'');
 
-    const btnLuzTrace = (t.connIds && t.connIds.length) ? `<button class="btn sm" onclick="event.stopPropagation();if(typeof torchSetLock===\'function\')torchSetLock({cid:${t.connIds[0]}})" style="background:#f59e0b;color:#000;font-weight:800;font-size:9px;padding:2px 8px;margin-left:auto;border:1px solid #d97706;cursor:pointer" title="Pasar luz por esta trazabilidad">PASAR LUZ</button>` : '';
+    const btnLuzTrace = (t.connIds && t.connIds.length) ? `<button class="btn sm" data-v25e-click="torch-lock-cid" data-v25e-arg="${escapeMatrixText(t.connIds[0])}" data-v25e-stop="1" style="background:#f59e0b;color:#000;font-weight:800;font-size:9px;padding:2px 8px;margin-left:auto;border:1px solid #d97706;cursor:pointer" title="Pasar luz por esta trazabilidad">PASAR LUZ</button>` : '';
 
 
 
@@ -4152,9 +4217,9 @@ function renderTreeView(){
 
   const traceItems=items.length?items.map(x=>x.html).join(''):`<div class="mx-trace-empty"><span class="mx-trace-empty-icon">⇄</span><b>Sin trazabilidades todavía</b><p>Haz clic derecho en un origen (PON, SFP, RJ45 o hilo). La trazabilidad aparecerá aquí y crecerá con cada punto que agregues, hasta que pulses FINALIZAR.</p></div>`;
 
-  const tracePanel=`<aside class="mx-trace-panel"><div class="mx-trace-header"><div class="mx-trace-title"><span class="mx-trace-live-dot"></span><div><b>HISTORIAL Y TRAZABILIDAD</b><small>Se actualiza con cada conexión</small></div></div><span class="mx-trace-total" title="Trazabilidades">${traces.length}</span></div><div class="mx-trace-legend"><span><i class="mx-legend-origin"></i>Desde</span><span><i class="mx-legend-dest"></i>Hacia</span><span><i style="background:#d97706"></i>Calle</span><span><i style="background:#dc2626"></i>Desconectado</span></div><div class="mx-trace-list">${traceItems}</div><div class="mx-trace-footer"><span>${connections.length} enlaces activos</span><button class="mx-trace-clear" onclick="clearHistory()">Limpiar historial</button></div></aside>`;
+  const tracePanel=`<aside class="mx-trace-panel"><div class="mx-trace-header"><div class="mx-trace-title"><span class="mx-trace-live-dot"></span><div><b>HISTORIAL Y TRAZABILIDAD</b><small>Se actualiza con cada conexión</small></div></div><span class="mx-trace-total" title="Trazabilidades">${traces.length}</span></div><div class="mx-trace-legend"><span><i class="mx-legend-origin"></i>Desde</span><span><i class="mx-legend-dest"></i>Hacia</span><span><i style="background:#d97706"></i>Calle</span><span><i style="background:#dc2626"></i>Desconectado</span></div><div class="mx-trace-list">${traceItems}</div><div class="mx-trace-footer"><span>${connections.length} enlaces activos</span><button class="mx-trace-clear" data-v25e-click="clear-history">Limpiar historial</button></div></aside>`;
 
-  box.innerHTML=`<div class="mx-toolbar"><label class="mx-search"><span>⌕</span><input id="matrixSearchInput" type="search" placeholder="Buscar cable, equipo o puerto…" value="${escapeMatrixText(matrixSearch)}" oninput="filterMatrixItems(this.value)"><button type="button" onclick="filterMatrixItems('');const i=document.getElementById('matrixSearchInput');if(i)i.value='';" title="Limpiar búsqueda">×</button></label><div class="mx-filter-group"><button data-mx-filter="all" class="${matrixStatusFilter==='all'?'active':''}" onclick="setMatrixStatusFilter('all')">Todos</button><button data-mx-filter="connected" class="${matrixStatusFilter==='connected'?'active':''}" onclick="setMatrixStatusFilter('connected')">Con enlaces</button><button data-mx-filter="free" class="${matrixStatusFilter==='free'?'active':''}" onclick="setMatrixStatusFilter('free')">Sin enlaces</button></div><div class="mx-bulk-actions"><button class="btn sm" onclick="matrixExpandAll()">Abrir todos</button><button class="btn sm" onclick="matrixCollapseAll()">Cerrar todos</button></div></div><div class="mx-workspace"><aside class="mx-inventory"><div class="mx-inv-heading"><div><b>CABLES</b><small>${visCables.length} cable(s)${matrixCab!=='all'?' · '+esc(cabNameOf(matrixCab)):''}</small></div><button class="btn sm" onclick="openCableModal()">+ CABLE</button></div>${cablePanels||'<div class="mx-inv-footer">Este gabinete no tiene cables.</div>'}<div class="mx-inv-heading rack-heading"><div><b>GABINETES</b><small>${cabinets.length} · clic en uno para filtrar</small></div><button class="btn sm" onclick="openCabModal()">+ GABINETE</button></div>${cabList}<div class="mx-inv-footer">Pulsa un equipo para abrir su panel en el área de trabajo.</div></aside><main class="mx-workarea"><div class="mx-panels">${deviceCards}</div></main>${tracePanel}</div>`;
+  box.innerHTML=`<div class="mx-toolbar"><label class="mx-search"><span>⌕</span><input id="matrixSearchInput" type="search" placeholder="Buscar cable, equipo o puerto…" value="${escapeMatrixText(matrixSearch)}" data-v25e-input="filter-matrix-items"><button type="button" data-v25e-click="clear-matrix-search" title="Limpiar búsqueda">×</button></label><div class="mx-filter-group"><button data-mx-filter="all" class="${matrixStatusFilter==='all'?'active':''}" data-v25e-click="set-matrix-status" data-v25e-arg="all">Todos</button><button data-mx-filter="connected" class="${matrixStatusFilter==='connected'?'active':''}" data-v25e-click="set-matrix-status" data-v25e-arg="connected">Con enlaces</button><button data-mx-filter="free" class="${matrixStatusFilter==='free'?'active':''}" data-v25e-click="set-matrix-status" data-v25e-arg="free">Sin enlaces</button></div><div class="mx-bulk-actions"><button class="btn sm" data-v25e-click="matrix-expand-all">Abrir todos</button><button class="btn sm" data-v25e-click="matrix-collapse-all">Cerrar todos</button></div></div><div class="mx-workspace"><aside class="mx-inventory"><div class="mx-inv-heading"><div><b>CABLES</b><small>${visCables.length} cable(s)${matrixCab!=='all'?' · '+esc(cabNameOf(matrixCab)):''}</small></div><button class="btn sm" data-v25e-click="open-cable-modal">+ CABLE</button></div>${cablePanels||'<div class="mx-inv-footer">Este gabinete no tiene cables.</div>'}<div class="mx-inv-heading rack-heading"><div><b>GABINETES</b><small>${cabinets.length} · clic en uno para filtrar</small></div><button class="btn sm" data-v25e-click="open-cab-modal">+ GABINETE</button></div>${cabList}<div class="mx-inv-footer">Pulsa un equipo para abrir su panel en el área de trabajo.</div></aside><main class="mx-workarea"><div class="mx-panels">${deviceCards}</div></main>${tracePanel}</div>`;
 
   applyMatrixFilters();
 
@@ -4933,9 +4998,9 @@ function openEditModal(id){
 
     <div class="ed-tabs" style="display:flex;background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:0 12px;gap:6px;">
 
-      <button type="button" id="edTabGenBtn" onclick="window._setEdTab('gen')" style="padding:9px 14px;border:none;background:transparent;border-bottom:3px solid #0284c7;color:#0284c7;font-weight:700;font-size:12px;cursor:pointer;">⚙️ Propiedades Generales</button>
+      <button type="button" id="edTabGenBtn" data-v25e-click="set-ed-tab" data-v25e-arg="gen" style="padding:9px 14px;border:none;background:transparent;border-bottom:3px solid #0284c7;color:#0284c7;font-weight:700;font-size:12px;cursor:pointer;">⚙️ Propiedades Generales</button>
 
-      <button type="button" id="edTabPortsBtn" onclick="window._setEdTab('ports')" style="padding:9px 14px;border:none;background:transparent;border-bottom:3px solid transparent;color:#64748b;font-weight:600;font-size:12px;cursor:pointer;">🔌 Puertos y Potencias (${ports.length})</button>
+      <button type="button" id="edTabPortsBtn" data-v25e-click="set-ed-tab" data-v25e-arg="ports" style="padding:9px 14px;border:none;background:transparent;border-bottom:3px solid transparent;color:#64748b;font-weight:600;font-size:12px;cursor:pointer;">🔌 Puertos y Potencias (${ports.length})</button>
 
     </div>` : '';
 
@@ -4951,7 +5016,7 @@ function openEditModal(id){
 
       <span>✎ Editar · ${esc(eq.nombre)}</span>
 
-      <span style="cursor:pointer;font-size:16px;line-height:1;opacity:0.8;" title="Cerrar" onclick="closeDynModal()">✕</span>
+      <span style="cursor:pointer;font-size:16px;line-height:1;opacity:0.8;" title="Cerrar" data-v25e-click="close-dyn-modal">✕</span>
 
     </h2>
 
@@ -5126,7 +5191,7 @@ function openEditModal(id){
       const col = match ? match.color : '#0284c7';
       return `<span style="display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:12px;background:${col}22;color:${col};border:1px solid ${col}55;font-size:10.5px;font-weight:600;">` +
         `<span>${escapeMatrixText(tagStr)}</span>` +
-        `<span style="cursor:pointer;font-weight:bold;margin-left:2px;" onclick="window._removeModalTag(${idx})">×</span>` +
+        `<span style="cursor:pointer;font-weight:bold;margin-left:2px;" data-v25e-click="remove-modal-tag" data-v25e-arg="${escapeMatrixText(idx)}">×</span>` +
       `</span>`;
     }).join('');
   }
@@ -5319,7 +5384,7 @@ function openCabModal(id){
 
   const ed=id?cabById(id):null,esc=escapeMatrixText;
 
-  const m=openDynModal(`<div class="modal" style="width:450px"><h2><span>${ed?'Editar gabinete':'Nuevo gabinete'}</span><span style="cursor:pointer" onclick="closeDynModal()">✕</span></h2><div class="bd">
+  const m=openDynModal(`<div class="modal" style="width:450px"><h2><span>${ed?'Editar gabinete':'Nuevo gabinete'}</span><span style="cursor:pointer" data-v25e-click="close-dyn-modal">✕</span></h2><div class="bd">
 
     <div><label>Nombre</label><input id="cbNombre" value="${esc(ed?ed.nombre:'Gabinete '+(cabinets.length+1))}"></div>
 
@@ -5387,7 +5452,7 @@ function openCableModal(){
 
   const esc=escapeMatrixText;
 
-  openDynModal(`<div class="modal" style="width:450px"><h2><span>Nuevo cable de entrada</span><span style="cursor:pointer" onclick="closeDynModal()">✕</span></h2><div class="bd">
+  openDynModal(`<div class="modal" style="width:450px"><h2><span>Nuevo cable de entrada</span><span style="cursor:pointer" data-v25e-click="close-dyn-modal">✕</span></h2><div class="bd">
 
     <div><label>Nombre</label><input id="kNombre" value="Cable ${cables.length+1}"></div>
 
@@ -5819,7 +5884,7 @@ function renderCommLegend(){
 
   if(!w){w=document.createElement('div');w.id='commLegend';document.body.appendChild(w);}
   w.classList.remove('hidden');
-  w.innerHTML=`<div class="cl-h" style="display:flex;align-items:center;justify-content:space-between;"><span>COMUNICACIÓN · sentido de cada trazabilidad</span><button type="button" onclick="toggleComm()" title="Cerrar leyenda" style="background:none;border:none;color:#fff;cursor:pointer;font-weight:800;font-size:11px;padding:0 4px;">✕</button></div>${rows.length?rows.map(d=>`<div class="cl-r"><span class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</span><span class="cl-t">${escapeMatrixText(d.origin)} → ${escapeMatrixText(d.end)}</span></div>`).join(''):'<div class="cl-r"><span class="cl-t">Sin trazabilidades con señal.</span></div>'}`;
+  w.innerHTML=`<div class="cl-h" style="display:flex;align-items:center;justify-content:space-between;"><span>COMUNICACIÓN · sentido de cada trazabilidad</span><button type="button" data-v25e-click="toggle-comm" title="Cerrar leyenda" style="background:none;border:none;color:#fff;cursor:pointer;font-weight:800;font-size:11px;padding:0 4px;">✕</button></div>${rows.length?rows.map(d=>`<div class="cl-r"><span class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</span><span class="cl-t">${escapeMatrixText(d.origin)} → ${escapeMatrixText(d.end)}</span></div>`).join(''):'<div class="cl-r"><span class="cl-t">Sin trazabilidades con señal.</span></div>'}`;
 }
 
 function toggleComm(){
@@ -5929,7 +5994,7 @@ function editOltSlot(eqId, slotIdx){
 
       <div style="display:flex;gap:8px;justify-content:flex-end;">
 
-        <button class="btn sm" onclick="$('editSlotModal').remove()">Cancelar</button>
+        <button class="btn sm" data-v25e-click="remove-edit-slot-modal">Cancelar</button>
 
         <button class="btn sm dark" id="btnGuardarSlot">Guardar Slot</button>
 
@@ -7498,7 +7563,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
       options = unadded.map(c => `<option value="${c.id}">${escapeMatrixText(c.nombre)} · ${c.hilos} hilos</option>`).join('');
     }
 
-    openDynModal(`<div class="modal" style="width:450px"><h2><span>Cable real de Map OLT</span><span style="cursor:pointer" onclick="closeDynModal()">✕</span></h2>
+    openDynModal(`<div class="modal" style="width:450px"><h2><span>Cable real de Map OLT</span><span style="cursor:pointer" data-v25e-click="close-dyn-modal">✕</span></h2>
       <div class="bd"><div><label>Seleccione un cable ya existente</label>
       <select id="mapoltCableSelect">${options}</select></div>
       <div style="font-size:10px;color:#555">${unadded.length ? 'Selecciona un cable para incorporarlo al diagrama.' : 'No hay cables pendientes: todos los cables existentes ya forman parte del diagrama.'}</div></div>
@@ -8839,11 +8904,11 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
           <div style="display:flex; gap:8px;">
 
-            <a href="javascript:void(0)" onclick="window.matrixExpandBuffers('${k.id}', ${numBuffers}, true)" style="color:#2563eb; text-decoration:none; font-weight:700;">Expandir buffers</a>
+            <a href="#" data-v25e-click="matrix-expand-buffers" data-v25e-arg="${escapeMatrixText(k.id)}" data-v25e-arg2="${escapeMatrixText(numBuffers)}" data-v25e-arg3="1" style="color:#2563eb; text-decoration:none; font-weight:700;">Expandir buffers</a>
 
             <span>·</span>
 
-            <a href="javascript:void(0)" onclick="window.matrixExpandBuffers('${k.id}', ${numBuffers}, false)" style="color:#2563eb; text-decoration:none; font-weight:700;">Colapsar buffers</a>
+            <a href="#" data-v25e-click="matrix-expand-buffers" data-v25e-arg="${escapeMatrixText(k.id)}" data-v25e-arg2="${escapeMatrixText(numBuffers)}" data-v25e-arg3="0" style="color:#2563eb; text-decoration:none; font-weight:700;">Colapsar buffers</a>
 
           </div>
 
@@ -8903,7 +8968,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
           <div style="border-left: 6px solid ${buf.hex}; border-top: 1.5px solid #334155; border-bottom: 1.5px solid #334155; margin-bottom: -1.5px; background: #fff;">
 
-            <div class="mx-buffer-header" onclick="window.toggleMatrixBufferUI(this, '${k.id}', ${b})" style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#f8fafc; cursor:pointer; user-select:none; transition:background 0.15s; border-bottom: ${isBufferOpen ? '1px solid #e2e8f0' : 'none'};">
+            <div class="mx-buffer-header" data-v25e-click="toggle-matrix-buffer-ui" data-v25e-arg="${escapeMatrixText(k.id)}" data-v25e-arg2="${escapeMatrixText(b)}" style="display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#f8fafc; cursor:pointer; user-select:none; transition:background 0.15s; border-bottom: ${isBufferOpen ? '1px solid #e2e8f0' : 'none'};">
 
               <div style="display:flex; align-items:center; gap:8px;">
 
@@ -8951,7 +9016,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
     return `<section class="mx-accordion" id="mxpanel-${pid}" data-mx-linked="${linked > 0 ? 'true' : 'false'}">
 
-      ${matrixPanelHeader(pid, escapeMatrixText(k.nombre), `Cable de entrada · ${k.hilos} hilos (${numBuffers} Buffers) · ${escapeMatrixText(cabNameOf(k.cabId))}`, 'CABLE', `${linked} enlaces`, open, `<button title="Ver propiedades del cable" onclick="openCablePropsModal('${k.id}')">✎</button><button title="Mover a otro gabinete" onclick="moveCable('${k.id}')">⇄</button><button title="Eliminar cable" onclick="deleteCable('${k.id}')">✕</button>`)}
+      ${matrixPanelHeader(pid, escapeMatrixText(k.nombre), `Cable de entrada · ${k.hilos} hilos (${numBuffers} Buffers) · ${escapeMatrixText(cabNameOf(k.cabId))}`, 'CABLE', `${linked} enlaces`, open, `<button title="Ver propiedades del cable" data-v25e-click="open-cable-props" data-v25e-arg="${escapeMatrixText(k.id)}">✎</button><button title="Mover a otro gabinete" data-v25e-click="move-cable" data-v25e-arg="${escapeMatrixText(k.id)}">⇄</button><button title="Eliminar cable" data-v25e-click="delete-cable" data-v25e-arg="${escapeMatrixText(k.id)}">✕</button>`)}
 
       <div class="mx-accordion-body ${open ? '' : 'collapsed'}">
 
@@ -9391,7 +9456,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
       buffersHtml += '<div style="border-left:6px solid ' + buf.hex + '; border-bottom:1px solid #222; background:#fff;">' +
 
-        '<div onclick="window.toggleRackBufferUI(\'' + cur.id + '\', ' + b + ')" style="display:flex; align-items:center; justify-content:space-between; padding:5px 8px; background:#1a1a2e; cursor:pointer; user-select:none; border-bottom:' + borderBot + ';">' +
+        '<div data-v25e-click="toggle-rack-buffer-ui" data-v25e-arg="' + escapeMatrixText(cur.id) + '" data-v25e-arg2="' + b + '" style="display:flex; align-items:center; justify-content:space-between; padding:5px 8px; background:#1a1a2e; cursor:pointer; user-select:none; border-bottom:' + borderBot + ';">' +
 
           '<span style="font-size:10px; font-weight:800; display:flex; align-items:center; gap:5px; color:#fff;">' +
 

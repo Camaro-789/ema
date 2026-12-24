@@ -58,16 +58,14 @@ def test_eventos_internos_solo_por_app_events():
                 )
 
 
-def test_adaptador_inline_es_el_unico_borde_legacy():
+def test_ui_sin_new_function():
     infractores = []
     for path in _archivos_ui():
         rel = path.relative_to(RAIZ).as_posix()
-        if rel == "ui/src/lib/legacy/inlineHandlers.ts":
-            continue
         texto = path.read_text(encoding="utf-8")
         if "new Function(" in texto:
             infractores.append(rel)
-    assert not infractores, f"new Function solo permitido en inlineHandlers.ts: {infractores}"
+    assert not infractores, f"new Function prohibido en UI: {infractores}"
 
 
 def test_legacy_sin_identificadores_libres_de_adaptadores():
@@ -85,13 +83,10 @@ def test_legacy_sin_identificadores_libres_de_adaptadores():
             )
 
 
-def test_manejadores_inline_solo_en_motor_congelado():
-    """Solo el motor congelado v25 puede conservar atributos on* en sus plantillas."""
-    permitido = "frontend/js/pop/v25-nativo-engine.js"
+def test_sin_manejadores_inline_en_frontend():
+    """Los motores legacy tampoco pueden conservar atributos on* en sus plantillas."""
     patron = re.compile(r"\bon(?:click|input|change|keydown|keyup|mouseover|mouseout|mouseup|mousedown|submit|scroll)\s*=\s*[\"']")
     for path in FRONTEND_JS.rglob("*.js"):
         rel = path.relative_to(RAIZ).as_posix()
-        if rel == permitido:
-            continue
         texto = path.read_text(encoding="utf-8")
         assert not patron.search(texto), f"{rel} conserva manejadores inline; usa delegaci?n/event listeners"

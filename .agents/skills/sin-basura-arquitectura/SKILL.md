@@ -52,8 +52,8 @@ La deuda histórica se puede retirar por partes, pero **nunca se agrega basura n
   `ui/src/lib/app/appController.ts` y los stores de `ui/src/lib/**`.
 - **Motores legacy**: solo a través de los adaptadores tipados de
   `ui/src/lib/legacy/contracts.ts`; el facade interno es el único borde.
-  `inlineHandlers.ts` es el único lugar permitido para `new Function` y existe
-  solo para plantillas de motores congelados.
+  Los motores legacy usan delegación de eventos (`data-v25e-*`); prohibido
+  `new Function` y los atributos `onclick="..."` inline incluso en congelados.
 - **Proyecto activo**: `currentProject` es la fuente única; el facade delega
   `currentProjectId/currentProjectName` para los motores.
 - **UI**: shells compartidos (`WindowShell`, `PanelShell`, `ModalShell`,
@@ -75,8 +75,8 @@ python -m pytest backend/tests/unit/test_sin_basura_arquitectura.py `
 ```
 
 Ellas prohíben `@ts-nocheck`, `@ts-ignore`, diálogos nativos, `innerHTML` en
-islas/componentes, eventos internos por `document`, `new Function` fuera de
-`inlineHandlers.ts`, globals de aplicación y scripts legacy nuevos.
+islas/componentes, eventos internos por `document`, `new Function`, manejadores
+inline, globals de aplicación y scripts legacy nuevos.
 
 Comandos útiles de auditoría rápida:
 

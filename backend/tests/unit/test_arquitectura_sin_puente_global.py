@@ -45,7 +45,7 @@ def test_islas_y_servicios_no_usan_el_puente_global():
             continue
         rel = path.relative_to(RAIZ).as_posix()
         if rel in ("ui/src/lib/legacy/contracts.ts", "ui/src/lib/legacy/windowFacade.ts",
-                   "ui/src/lib/legacy/adapters.ts", "ui/src/lib/legacy/inlineHandlers.ts"):
+                   "ui/src/lib/legacy/adapters.ts"):
             continue
         texto = path.read_text(encoding="utf-8")
         for prohibido in (
