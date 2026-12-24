@@ -60,7 +60,7 @@ jobs:
 
       - name: Run Automated Test Suite (Domain, Vectors, API & Frontend Guards)
         run: |
-          python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario" -q
+          python -m pytest backend/tests -q
 
   e2e-smoke:
     name: "Gate 4: E2E Smoke (Playwright + copia sintética)"

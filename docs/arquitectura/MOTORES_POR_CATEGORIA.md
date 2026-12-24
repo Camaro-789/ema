@@ -104,11 +104,14 @@ abre con el motor nativo. Smoke de caja/manga/armario en verde tras la limpieza.
 
 ---
 
-## 5. Deuda visual pendiente (no bloquea Fase A)
+## 5. Estado actual de deuda visual
 
-- `frontend/index.html` conserva 43 `onclick` y ~2.067 líneas.
-- 12 archivos CSS legacy conviven con Tailwind.
+- `frontend/index.html` es un shell mínimo (~81 líneas), sin `onclick` ni
+  scripts clásicos: carga MapLibre y el bundle de islas.
+- No quedan `innerHTML`, `insertAdjacentHTML`, `outerHTML` ni handlers inline
+  `on*` en `frontend/js/` ni `ui/src/`; las guardias de arquitectura lo exigen.
+- Los motores legacy conservan plantillas HTML/SVG como strings que se insertan
+  como fragmentos DOM (`createContextualFragment`) y handlers por propiedad;
+  la deuda pendiente es migrarlas a DOM/React.
 - La regla vigente es: **toda UI nueva va a islas**; el host se migra por
   pantalla, no de golpe.
-- No se elimina HTML/CSS: se reemplaza la UI escrita a mano por componentes que
-  generan ese HTML/CSS desde datos y tokens.

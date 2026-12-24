@@ -55,4 +55,4 @@ Los motores legacy se empaquetan con `ui/vite-legacy-plugin.ts` dentro de `/ui-i
    * Reemplazar menús contextuales crudos (`innerHTML`) por componentes tipados con elevación limpia (`shadow-lg`, `rounded-lg`, iconos `lucide-react`, separadores sutiles).
 4. **Compilar y verificar:**
    * `cd ui && npm.cmd run build` $\rightarrow$ genera `ui/dist/islands.js` y `ui/dist/islands.css`.
-   * `python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario"` $\rightarrow$ 607/607 verde.
+   * `python -m pytest backend/tests` $\rightarrow$ toda la suite en verde.

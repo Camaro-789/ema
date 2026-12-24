@@ -99,7 +99,6 @@ export interface LegacyFusionesApi {
 
 export interface LegacyIconosApi {
   url?: (categoria: string) => string
-  imgHtml?: (categoria: string, tam?: number, cls?: string) => string
   [key: string]: any
 }
 

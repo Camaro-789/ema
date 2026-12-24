@@ -1,5 +1,9 @@
 # Deuda técnica: plan de fases
 
+> **Documento histórico:** refleja el estado y las cifras de la fecha indicada.
+> El estado vigente está en `ARQUITECTURA_FINAL.md`, `MOTORES_POR_CATEGORIA.md`
+> y las guardias de `backend/tests/unit/test_sin_basura_arquitectura.py`.
+>
 > **Fecha:** 2026-12-19
 > **Objetivo:** reducir deuda técnica sin romper contratos ni motores congelados.
 > Cada fase se entrega con pruebas y build en verde.
@@ -425,7 +429,7 @@ y los IDs de capas/fuentes:
 ## Comandos de verificación
 
 ```powershell
-python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario"
+python -m pytest backend/tests
 cd ui; npm.cmd run build; npm.cmd run lint
 python backend/scripts/run_e2e_smoke.py
 ```

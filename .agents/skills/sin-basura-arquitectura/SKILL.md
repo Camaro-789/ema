@@ -89,7 +89,7 @@ git grep -nE "prompt\(|confirm\(|alert\(" -- ui/src
 
 - `npm.cmd --prefix ui run build` → 0 errores.
 - `npm.cmd --prefix ui run lint` → 0 errores (warnings nuevos no aceptados).
-- `python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario" -q`
+- `python -m pytest backend/tests -q -q`
 - `python backend/scripts/run_e2e_smoke.py` (12/12).
 - `git status --porcelain backend/tachira_maps.db` vacío.
 - No commitear WIP ajeno; separar hunks propios si un archivo está compartido.

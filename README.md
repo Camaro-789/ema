@@ -56,7 +56,7 @@ python scripts/reset_admin_password.py --username admin
 ## Pruebas
 
 ```powershell
-python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario"
+python -m pytest backend/tests -q
 cd ui
 npm.cmd run build
 ```

@@ -9,7 +9,7 @@ description: >-
 
 ## Gates (de AGENTS.md)
 1. `cd ui && npm.cmd run build` → 0 errores.
-2. `python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario"` → todo en verde.
+2. `python -m pytest backend/tests` → todo en verde.
 3. `git status --porcelain backend/tachira_maps.db` → sin cambios.
 
 ## Verificación manual en el proyecto `sasa`

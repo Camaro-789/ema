@@ -718,7 +718,7 @@ clic izquierdo sobre la caja
 | `frontend/index.html:1229+` | modales | Nuevo `#ftth-diagrama-modal` siguiendo la estructura del modal de propiedades |
 | `frontend/index.html:13` | `<link>` de CSS | Añadir `css/diagrama.css?v=AAAA-MM-DD-diagrama` |
 | `frontend/index.html` | `<script type="module">` | Cargar un único `/ui-islands/islands.js`; el diagrama se empaqueta vía `ui/vite-legacy-plugin.ts` |
-| `frontend/js/app.js` / `ftth-iconos.js` | helpers | Reutilizar `FTTHIconos.imgHtml(categoria, size)` y `FTTHIconos.url(categoria)` para el diagrama |
+| `frontend/js/app.js` / `ftth-iconos.js` | helpers | Reutilizar `FTTHIconos.url(categoria)` para el diagrama |
 
 ### 8.3 Convenciones a respetar (extraídas del código actual)
 

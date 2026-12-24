@@ -142,7 +142,7 @@ persistentes para Postgres y evidencias.
 ## 6. Gate de entrega
 
 ```powershell
-python -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario"
+python -m pytest backend/tests
 cd ui; npm.cmd run build
 python backend/tests/e2e/herramientas/smoke_motores.py --url http://127.0.0.1:<puerto>/
 python backend/tests/e2e/herramientas/verificar_presets_olt_odf.py --url ...

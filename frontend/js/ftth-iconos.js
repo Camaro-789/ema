@@ -68,14 +68,6 @@ const FTTHIconos = (() => {
     return APP_BASE + 'assets/icons/' + ICONOS[normalizar(categoria)];
   }
 
-  /** Etiqueta <img> lista para insertar en HTML (panel derecho, listas, menús, etc.) */
-  function imgHtml(categoria, size = 16, extraClass = '', extraStyle = '') {
-    const cls = ('ftth-icono ' + extraClass).trim();
-    const estilo = `width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle;${extraStyle}`;
-    return `<img src="${url(categoria)}" alt="${normalizar(categoria)}" class="${cls}" `
-      + `width="${size}" height="${size}" style="${estilo}">`;
-  }
-
   /**
    * Carga todos los SVG como ImageData para poder registrarlos en MapLibre
    * con map.addImage(). Devuelve una Promesa con { categoria: ImageData }.
@@ -221,7 +213,6 @@ const FTTHIconos = (() => {
     ICONOS,
     normalizar,
     url,
-    imgHtml,
     cargarParaMapa,
     registrarEnMapa
   };

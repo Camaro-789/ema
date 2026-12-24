@@ -1,4 +1,4 @@
-<#
+﻿<#
     verificar_todo.ps1 — Chequeo real del proyecto (backend + islas React).
 
     Uso:
@@ -49,8 +49,8 @@ Write-Host "Python: $py" -ForegroundColor Green
 if (-not $SkipTests) {
     Titulo 'Backend: suite Pytest (BD sintética)'
     Push-Location $raiz
-    $log = Join-Path $raiz 'docs\fase0\ultima_verificacion.txt'
-    & $py -m pytest backend/tests -k "not test_etapa5_ui and not test_flujo_luz_caja_armario" 2>&1 |
+    $log = Join-Path $env:TEMP 'fibermap_ultima_verificacion.txt'
+    & $py -m pytest backend/tests 2>&1 |
         Tee-Object -FilePath $log |
         Select-Object -Last 8
     $code = $LASTEXITCODE
@@ -58,7 +58,7 @@ if (-not $SkipTests) {
     if ($code -eq 0) {
         Write-Host '  [OK ] Pytest' -ForegroundColor Green
     } else {
-        Write-Host '  [X]   Pytest (ver docs\fase0\ultima_verificacion.txt)' -ForegroundColor Red
+        Write-Host "  [X]   Pytest (ver $log)" -ForegroundColor Red
     }
     $resultados += [pscustomobject]@{ Prueba = 'pytest'; OK = ($code -eq 0) }
 }
@@ -73,7 +73,7 @@ if (-not $SkipBuild) {
         # Usamos cmd.exe para capturar stdout+stderr en archivo y evitar que
         # PowerShell pinte los avisos de Vite como errores rojos. El exit code
         # que se evalua es el real de npm.
-        $buildLog = Join-Path $raiz 'docs\fase0\ultimo_build.txt'
+        $buildLog = Join-Path $env:TEMP 'fibermap_ultimo_build.txt'
         & cmd.exe /c "chcp 65001 >nul & npm run build > `"$buildLog`" 2>&1"
         $code = $LASTEXITCODE
         Pop-Location
