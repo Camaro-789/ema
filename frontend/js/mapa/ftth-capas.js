@@ -65,13 +65,19 @@
       });
     }
 
-    // 1b. Capa Cables Implantados (Líneas sólidas)
+    // 1b. Cables SÓLIDOS (estilo de línea "sólido" en las propiedades)
+    // La estructura visual del cable sale de SUS PROPIEDADES (`rayado`), no del
+    // estado: un cable "No implantado" con línea sólida se dibuja sólido. El
+    // estado se refleja en el color del feature (colorNoImp si no hay color
+    // propio) y en el sufijo de la etiqueta.
     if (!map.getLayer('ftth-cables-layer')) {
       map.addLayer({
         id: 'ftth-cables-layer',
         type: 'line',
         source: srcId,
-        filter: ['all', ['==', ['get', 'categoria'], 'cables'], ['!=', ['get', 'implantado'], false]],
+        // MapLibre 4 no admite expresiones por feature en `line-dasharray`:
+        // los guiones se deciden por filtro de capa (capa aparte, ver 1b-bis).
+        filter: ['all', ['==', ['get', 'categoria'], 'cables'], ['!=', ['get', 'rayado'], true]],
         paint: {
           'line-color': ['coalesce', ['get', 'color'], '#0284c7'],
           'line-width': ['coalesce', ['get', 'grosor'], 4],
@@ -80,18 +86,18 @@
       });
     }
 
-    // 1c. Capa Cables No Implantados / En Proyecto (Líneas punteadas estilo OzMap)
-    if (!map.getLayer('ftth-cables-no-imp-layer')) {
+    // 1b-bis. Cables RAYADOS (estilo de línea "rayado" / Troncal)
+    if (!map.getLayer('ftth-cables-rayado-layer')) {
       map.addLayer({
-        id: 'ftth-cables-no-imp-layer',
+        id: 'ftth-cables-rayado-layer',
         type: 'line',
         source: srcId,
-        filter: ['all', ['==', ['get', 'categoria'], 'cables'], ['==', ['get', 'implantado'], false]],
+        filter: ['all', ['==', ['get', 'categoria'], 'cables'], ['==', ['get', 'rayado'], true]],
         paint: {
-          'line-color': ['coalesce', ['get', 'color'], '#4b5563'],
-          'line-width': ['coalesce', ['get', 'grosor'], 3.5],
+          'line-color': ['coalesce', ['get', 'color'], '#0284c7'],
+          'line-width': ['coalesce', ['get', 'grosor'], 4],
           'line-dasharray': [3, 2],
-          'line-opacity': 0.9,
+          'line-opacity': 1,
         },
       });
     }

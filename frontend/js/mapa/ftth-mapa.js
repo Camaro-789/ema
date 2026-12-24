@@ -461,6 +461,7 @@ const FTTHMapa = (() => {
       return finalId != null && f.id !== finalId ? { ...f, id: finalId } : f;
     });
     const coleccion = { type: 'FeatureCollection', features: normalizadas };
+    _currentFeatures = normalizadas;
     const src = map.getSource('ftth-elementos');
 
     if (src && typeof src.setData === 'function') {
@@ -516,7 +517,7 @@ const FTTHMapa = (() => {
       _bindLayerInteractions(map, [
         'ftth-ductos-layer',
         'ftth-cables-layer',
-        'ftth-cables-no-imp-layer',
+        'ftth-cables-rayado-layer',
         'ftth-puntos-layer',
         'ftth-cajas-mangas-layer',
       ]);
@@ -1303,7 +1304,6 @@ const FTTHMapa = (() => {
 
 
 
-
   // ── Modo Colocación / clic en mapa (módulo js/mapa/ftth-colocacion.js) ────
   function activarModoColocacion(categoria, tipoId, tipoNombre, color = '#1d68bd') {
     return _colocacionMapa.activarModoColocacion(categoria, tipoId, tipoNombre, color);
@@ -1378,7 +1378,7 @@ const FTTHMapa = (() => {
     }
   }
 
-// Propiedades: delegadas a las islas React (sin modal legacy)
+  // Propiedades: delegadas a las islas React (sin modal legacy)
   function parseInstProps(raw) {
     let instProps = raw;
     if (typeof instProps === 'string') {
@@ -1439,7 +1439,7 @@ const FTTHMapa = (() => {
   function switchPropTab() {}
   async function guardarPropiedadesElemento() {}
 
-  // Usado por el popup de clientes (mismo escape que el resto del mapa).
+// Usado por el popup de clientes (mismo escape que el resto del mapa).
   function escapeHtml(str) {
     return String(str)
       .replace(/&/g, '&amp;')
@@ -1466,7 +1466,6 @@ const FTTHMapa = (() => {
 
     console.log('FTTHMapa.init(): inicializando handlers de clic...');
 
-    _propiedadesMapa.bindPropModalChrome();
 
     // Registrar eventos de clic y movimiento en MapLibre
     map.off('click', handleMapClick);

@@ -64,8 +64,13 @@ Aclaraciones de la API:
   cajas, mangas, POP y nodos (excluye postes, que usan cuadrado propio con halo
   blanco y estado por color + sufijo; también excluye cables y ductos); las
   etiquetas añaden sufijo `EN PROYECTO`, `✓ CERTIFICADO`, `NO IMPLANTADO`,
-  `NO USABLE`, `LIC. EN REVISIÓN` o `LICENCIADO`; los cables usan el color y
-  grosor por estado (sólido implantado, punteado no implantado); los clientes
+  `NO USABLE`, `LIC. EN REVISIÓN` o `LICENCIADO`; los **cables** toman su
+  **color propio** (`propiedades_instancia.color`) siempre que exista —también
+  en `no_implantado`— y, si no lo tienen, el color del estado (`colorImp` /
+  `colorNoImp`); su **estructura** (sólida o rayada) la define la propiedad
+  `rayado` (`ftth-cables-layer` sólidos / `ftth-cables-rayado-layer` rayados),
+  no el estado; el grosor sale de `grosorImp`/`grosorNoImp` (si la plantilla no
+  define el del estado, usa el normal). Los clientes
   muestran borde verde si están certificados, gris si no implantados y un punto
   más transparente; el popup del cliente indica su estado de red.
 - **UI:** `ElementPropertiesIsland` tiene el bloque **Estado de Red (OZMap)**
@@ -84,6 +89,12 @@ de red del elemento contenedor (armario/POP, OLT, splitter, etc.) ya usa el
 modelo canónico.
 
 ## 2. Qué hace hoy FiberMap
+
+> Nota: las dos viñetas de capas de cables de esta sección describen el estado
+> **anterior** a la implementación (auditoría inicial). Hoy la estructura del
+> cable se decide por la propiedad `rayado` y su color propio manda; ver la
+> sección anterior.
+
 
 - `FtthElemento` guarda todo en `propiedades_instancia` (JSON libre), sin
   columnas tipadas de estado.

@@ -23,7 +23,7 @@
   const CAPAS_GEO_VISUALES = Object.freeze([
     'ftth-ductos-layer',
     'ftth-cables-layer',
-    'ftth-cables-no-imp-layer',
+    'ftth-cables-rayado-layer',
     'ftth-puntos-layer',
     'ftth-estado-halo-layer',
     'ftth-cajas-mangas-layer',

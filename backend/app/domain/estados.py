@@ -428,9 +428,13 @@ def color_para_estado(
 ) -> str:
     """Color del feature según estado y colores configurados en la plantilla."""
     tp = tipo_props if isinstance(tipo_props, dict) else {}
-    # El color personalizado del elemento se respeta en estado normal/implantado,
-    # pero los estados especiales (en proyecto, no implantado/no usable) deben
-    # verse con su color de estado aunque el elemento tenga color propio.
+    # Regla por familia:
+    #  - Cajas/POP y postes: el estado especial (en proyecto / no implantado /
+    #    no usable) pinta con el color de ese estado aunque el elemento tenga
+    #    color propio; en estado normal se respeta el color propio.
+    #  - Cables y demás elementos binarios (splitter, OLT, ODF, DIO, switch,
+    #    ducto): el color propio del elemento SIEMPRE manda; si no hay color
+    #    propio se usa el color del estado (colorNoImp para no implantado).
     if (
         isinstance(color_personalizado, str)
         and color_personalizado.strip()
@@ -468,6 +472,11 @@ def color_para_estado(
         return _color_tipo(tp, "colorImp", "colorImplantado", "color_implantado") or base
 
     # Cable / splitter / OLT / ODF / DIO / switch / ducto
+    # El color propio del elemento manda incluso en "No implantado": el estado
+    # se sigue viendo en el sufijo de la etiqueta y en el grosor, pero no pisa
+    # el color elegido en las propiedades.
+    if isinstance(color_personalizado, str) and color_personalizado.strip():
+        return color_personalizado.strip()
     if clave_estado == "no_implantado":
         return (
             _color_tipo(tp, "colorNoImp", "colorNoImplantado", "color_not_implanted", "colorNotImplanted", "color_no_implantado")
@@ -481,7 +490,10 @@ def grosor_para_estado(categoria: Any, estado: Dict[str, Any], tipo_props: Optio
         return None
     tp = tipo_props if isinstance(tipo_props, dict) else {}
     clave = "grosorImp" if estado.get("implantado", True) else "grosorNoImp"
-    raw = tp.get(clave) or tp.get("grosor")
+    # Si la plantilla no define el grosor del estado, se usa el grosor normal de
+    # la propia plantilla antes que un valor genérico: el cable conserva su
+    # estructura también cuando está "No implantado".
+    raw = tp.get(clave) or tp.get("grosor") or tp.get("grosorImp")
     if raw in (None, ""):
         return 4.0 if estado.get("implantado", True) else 3.5
     try:

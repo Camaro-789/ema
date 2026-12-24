@@ -1,3 +1,6 @@
+import { legacy } from "@/lib/legacy/contracts"
+import { currentProject } from "@/lib/project/currentProject"
+import { showToast } from "@/lib/ui/toast"
 import React, { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -26,9 +29,6 @@ import {
   Server,
   FileText,
 } from "lucide-react"
-import { legacy } from "@/lib/legacy/contracts"
-import { currentProject } from "@/lib/project/currentProject"
-import { showToast } from "@/lib/ui/toast"
 
 export interface TimelineNode {
   id: number
@@ -135,7 +135,17 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
         setEstiloLinea(
           instProps.rayado === true || instProps.estilo_linea === "rayado" ? "rayado" : "solido"
         )
-        setImplantado(instProps.implantado === true)
+        // El estado de red autoritativo vive en el FEATURE (nivel superior,
+        // `props.implantado`). `propiedades_instancia` puede no traer la bandera
+        // (p. ej. cables creados por el trazado, que sólo guardan extremos y
+        // postes): leer sólo la instancia dejaba el switch en "No implantado" y,
+        // al guardar el color, el cable pasaba a `no_implantado` y el mapa lo
+        // pintaba punteado con el color de estado en vez del color elegido.
+        const implantadoInicial =
+          typeof props.implantado === "boolean"
+            ? props.implantado
+            : instProps.implantado !== false
+        setImplantado(implantadoInicial)
         setObservaciones(instProps.notes || instProps.observaciones || props.observaciones || "")
 
         // Etiquetas
