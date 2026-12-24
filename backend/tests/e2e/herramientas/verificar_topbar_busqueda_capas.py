@@ -128,6 +128,22 @@ def main() -> int:
             )
             if controles.get("quick") or controles.get("zoom") or controles.get("geolocate"):
                 fallos.append(f"Siguen los controles flotantes manuales Zoom/Mi ubicación: {controles}")
+            nav_nativo = pagina.evaluate(
+                """() => {
+                  const topRight = document.querySelector('.maplibregl-ctrl-top-right');
+                  const botones = [...document.querySelectorAll('.maplibregl-ctrl-top-right button, .maplibregl-ctrl-group button')];
+                  return {
+                    zoom: !!document.querySelector('.maplibregl-ctrl-zoom-in, .maplibregl-ctrl-zoom-out'),
+                    compass: !!document.querySelector('.maplibregl-ctrl-compass'),
+                    topRightChildren: topRight ? topRight.childElementCount : 0,
+                    topRightButtons: botones.length,
+                  };
+                }"""
+            )
+            if nav_nativo.get("zoom") or nav_nativo.get("compass") or nav_nativo.get("topRightChildren") or nav_nativo.get("topRightButtons"):
+                fallos.append(f"Sigue visible el panel blanco de zoom/brújula detrás de Capas: {nav_nativo}")
+            else:
+                notas.append("Sin panel blanco de zoom/brújula detrás del botón Capas")
             if not controles.get("basemap"):
                 fallos.append(f"Falta el selector de vista React: {controles}")
             else:

@@ -51,6 +51,8 @@ def test_app_js_usa_google_y_selectores_sin_google():
     assert "innerHTML" not in app
     assert "importFile" not in app and "exportData" not in app
     assert "toggleBasemapMenu" not in app and "locateUser" not in app
+    # Sin control nativo de zoom/brújula (panel blanco detrás del botón Capas).
+    assert "NavigationControl" not in app
 
     # El selector de vistas (única herramienta flotante junto a Capas) es una isla React.
     isla = (RAIZ / "ui" / "src" / "islands" / "MapBasemapIsland.tsx").read_text(encoding="utf-8")

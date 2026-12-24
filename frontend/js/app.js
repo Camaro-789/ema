@@ -18,7 +18,6 @@ function initMap() {
         attributionControl: false
     });
     map.on('error', event => console.error('MapLibre error:', event.error || event));
-    map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right');
     map.addControl(new maplibregl.AttributionControl({
         customAttribution: 'MapLibre / Google'
     }));
