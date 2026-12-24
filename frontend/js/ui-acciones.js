@@ -1,43 +1,13 @@
 /**
  * Acciones del host legacy por delegación de eventos.
  *
- * El HTML ya no usa `onclick` inline: cada control declara `data-action` o
- * `data-cat` y este módulo llama al contrato global correspondiente.
- * No crea UI ni duplica reglas; solo conecta clics con funciones existentes.
+ * La barra lateral (rail izquierdo), la barra superior y el panel derecho ya
+ * son islas React con handlers propios; este archivo solo conserva acciones de
+ * compatibilidad de pantallas legacy que aún declaran `data-action`.
  */
 (() => {
-  const $ = (id) => document.getElementById(id);
-
-  const ocultarCarpetas = () => {
-    $("folders-panel")?.classList.add("hidden");
-  };
-
   const acciones = {
-    dashboard: () => window.openDashboardModal?.(),
     "dashboard-cerrar": () => window.closeDashboardModal?.(),
-    clientes: () => {
-      ocultarCarpetas();
-      window.FTTHCarpetas?.close?.();
-      window.FTTHSidebar?.refresh?.();
-      window.ShadcnIslands?.openClientes?.();
-    },
-    reportes: () => {
-      ocultarCarpetas();
-      window.FTTHCarpetas?.close?.();
-      window.ShadcnIslands?.openReportes?.();
-    },
-    "personalizacion-colores": () => window.FTTHPersonalizacion?.open?.("colores"),
-    "personalizacion-etiquetas": () => window.FTTHPersonalizacion?.open?.("etiquetas"),
-    operaciones: () => window.ShadcnIslands?.openOperaciones?.(),
-    olt: () => window.ShadcnIslands?.openOlt?.(),
-    carpetas: () => {
-      if (typeof window.FTTHCarpetas?.togglePanel === "function") {
-        window.FTTHCarpetas.togglePanel();
-      } else {
-        $("folders-panel")?.classList.toggle("hidden");
-      }
-      window.FTTHSidebar?.refresh?.();
-    },
     "tipos-refrescar": () => window.FTTHTipos?.refrescar?.(),
     "tipos-crear": () => window.FTTHTipos?.showCreateForm?.(),
     "tipos-maximizar": () => window.FTTHTipos?.toggleMaximize?.(),

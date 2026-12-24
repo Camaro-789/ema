@@ -16,7 +16,7 @@
  */
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { FileText, MapPin, Ruler, Shapes, Wrench } from "lucide-react"
+import { FileText, MapPin, Ruler, Shapes, Upload, Wrench } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ToolPopup } from "@/components/ui/tool-popup"
 import { InformeModal } from "@/components/informe/InformeModal"
@@ -414,6 +414,22 @@ export const HerramientasRedIsland: React.FC = () => {
                   {poligonoEnCurso.puntos > 0 ? `${poligonoEnCurso.puntos} vért.` : "activo"}
                 </span>
               )}
+            </button>
+            <button
+              type="button"
+              data-rail-tool="importar-red"
+              title="Importar un archivo y guardar sus elementos en la red del proyecto"
+              onClick={() => {
+                const w = window as any
+                w.FTTHSidebar?.closeFlyouts?.()
+                w.ShadcnIslands?.openImportarRed?.()
+              }}
+              className="oz-flyout-link"
+            >
+              <span className="oz-icon">
+                <Upload aria-hidden="true" />
+              </span>
+              <span className="oz-label">Importar a red</span>
             </button>
           </div>
         </div>

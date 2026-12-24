@@ -15,12 +15,23 @@ def _texto(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
-def test_rail_estructura_semantica_y_accesos():
+def _codigo_rail() -> str:
+    return _texto(RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx")
+
+
+def test_rail_markup_react_y_montajes_en_index():
     html = _texto(INDEX)
     assert '<aside id="sidebar-navy"' in html
     assert '<nav class="oz-rail-items"' in html
+    # La barra lateral es React: el HTML solo expone puntos de montaje.
+    for mount in ("left-rail-types-mount", "herramientas-red-mount", "object-dock-mount"):
+        assert f'id="{mount}"' in html
+    assert 'id="btn-menu-tipos"' not in html
+    assert 'id="btn-menu-personalizacion"' not in html
+    assert 'id="btn-menu-capas"' not in html
+    assert 'data-action="dashboard"' not in html
 
-    # Accesos directos: botones reales con data-action y data-rail.
+    rail = _codigo_rail()
     for clave, accion in [
         ("dashboard", "dashboard"),
         ("clientes", "clientes"),
@@ -28,29 +39,21 @@ def test_rail_estructura_semantica_y_accesos():
         ("operaciones", "operaciones"),
         ("olt", "olt"),
     ]:
-        patron = (
-            r'<button[^>]*class="oz-rail-item no-flyout"[^>]*'
-            rf'data-action="{accion}"[^>]*data-rail="{clave}"'
-        )
-        assert re.search(patron, html), f"Falta botón directo {clave}"
-
-    # Grupos: trigger <button> con ARIA y panel identificado.
-    # "Tipos de Objetos" puede vivir en el HTML legacy (flyout-tipos) o en la
-    # isla React LeftRailIsland montada en #left-rail-types-mount.
-    if 'data-rail-flyout="tipos"' in html:
-        assert 'id="flyout-tipos"' in html
-        assert 'aria-controls="flyout-tipos"' in html
-        assert html.count('aria-expanded="false"') >= 3
-    else:
-        assert 'id="left-rail-types-mount"' in html, "Falta el mount de LeftRailIsland o el flyout legacy de Tipos"
-        left_rail = _texto(RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx")
-        assert "Tipos de Objetos" in left_rail and "openTipos" in left_rail
-    for grupo in ["personalizacion", "capas"]:
-        assert f'data-rail-flyout="{grupo}"' in html
-        assert f'id="flyout-{grupo}"' in html
-    for control in ["flyout-personalizacion", "flyout-capas"]:
-        assert f'aria-controls="{control}"' in html
-    assert html.count('aria-expanded="false"') >= 2
+        assert f'"{clave}"' in rail, f"Falta acceso directo {clave} en LeftRailIsland"
+        assert f'action: "{accion}"' in rail
+    for grupo, flyout in [
+        ("tipos", "flyout-tipos"),
+        ("personalizacion", "flyout-personalizacion"),
+        ("capas", "flyout-capas"),
+    ]:
+        assert f'id="btn-menu-{grupo}"' in rail
+        assert f'data-rail-flyout="{grupo}"' in rail
+        assert f'id="{flyout}"' in rail
+    assert "Tipos de Objetos" in rail and "openTipos" in rail
+    assert "Personalización" in rail and "openPersonalizacion" in rail
+    assert "Capas del Proyecto" in rail and "Carpetas y Capas" in rail
+    assert "toggleCapas" in rail
+    assert "HerramientasRedIsland" not in html and 'id="herramientas-red-mount"' in html
 
 
 def test_css_no_abre_flyout_por_hover():
@@ -92,15 +95,26 @@ def test_controlador_unico_sidebar_registrado():
 
 
 def test_acciones_del_rail_centralizadas():
-    acciones = _texto(ACCIONES)
-    assert re.search(r"\boperaciones:\s*\(\)\s*=>\s*window\.ShadcnIslands\?\.openOperaciones", acciones)
-    assert re.search(r"\bolt:\s*\(\)\s*=>\s*window\.ShadcnIslands\?\.openOlt", acciones)
-    assert "FTTHSidebar?.refresh" in acciones
+    rail = _texto(RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx")
+    for contrato in (
+        "ShadcnIslands",
+        "openDashboard",
+        "openClientes",
+        "openReportes",
+        "openOperaciones",
+        "openOlt",
+        "openTipos",
+        "openPersonalizacion",
+        "toggleCapas",
+    ):
+        assert contrato in rail, f"LeftRailIsland no contiene {contrato}"
+    assert "aria-label" in rail and "oz-rail-trigger" in rail
+    assert "oz-simple-tooltip" in rail and "oz-flyout-panel" in rail
 
     entry = _texto(ENTRY)
-    # Ya no hay listeners directos duplicados para Operaciones/OLT.
+    # La barra lateral ya no registra listeners directos para módulos.
     assert 'getElementById("btn-operaciones")' not in entry
     assert 'getElementById("btn-olt")' not in entry
     # Estado activo del rail sincronizado con las ventanas abiertas.
     assert "setOpenModules" in entry
-    assert "closeFlyouts" in entry
+    assert "closeFlyouts" in rail

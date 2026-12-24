@@ -46,10 +46,28 @@ def test_app_js_usa_google_y_selectores_sin_google():
     assert "map-search-input" not in app
     assert "setupMapSearch" not in app
     assert "World_Imagery" not in app
-    assert "customAttribution: '© Google'" in app
+    assert "customAttribution" in app and "Google" in app
     assert "setBasemap('satellite')" in app
+    assert "innerHTML" not in app
+    assert "importFile" not in app and "exportData" not in app
+    assert "toggleBasemapMenu" not in app and "locateUser" not in app
+
+    # El selector de vistas (única herramienta flotante junto a Capas) es una isla React.
+    isla = (RAIZ / "ui" / "src" / "islands" / "MapBasemapIsland.tsx").read_text(encoding="utf-8")
     for label in ("Calles", "Satélite", "Terreno", "Híbrido"):
-        assert label in app
+        assert label in isla
     for vista in ("street", "satellite", "terrain", "hybrid"):
-        assert f'data-basemap="{vista}"' in app
-    assert 'data-basemap="osm"' not in app
+        assert f'data-basemap={{id}}' in isla and f'id: "{vista}"' in isla
+    assert 'data-basemap="osm"' not in isla
+    assert "innerHTML" not in isla
+
+    # La barra superior ya no tiene botones de importar/exportar/quitar capa:
+    # solo el buscador de coordenadas como isla React.
+    index = (RAIZ / "frontend" / "index.html").read_text(encoding="utf-8")
+    for viejo in ("btn-export", "btn-import", "btn-clear", "file-import", "btn-import-red",
+                  "map-quick-controls", "btn-map-zoom-out", "btn-map-geolocate"):
+        assert viejo not in index
+    assert 'id="coordinate-search-mount"' in index
+    busqueda = (RAIZ / "ui" / "src" / "islands" / "CoordinateSearchIsland.tsx").read_text(encoding="utf-8")
+    assert "parsearCoordenadas" in busqueda and "flyTo" in busqueda
+    assert "innerHTML" not in busqueda

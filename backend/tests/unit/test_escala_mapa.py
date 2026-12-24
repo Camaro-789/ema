@@ -69,7 +69,7 @@ def test_mapa_integra_tiles_clusters_y_hidrata_features():
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
     flags = _texto("frontend/js/ftth-flags.js")
     index = _texto("frontend/index.html")
-    carpetas = _texto("frontend/js/ftth-carpetas.js")
+    carpetas = _texto("ui/src/islands/LayersIsland.tsx")
     assert "window.FTTHTilesMapa.crear({" in mapa
     assert "window.FTTHClustersMapa.crear({" in mapa
     assert "function _hidratarFeatureEvento" in mapa

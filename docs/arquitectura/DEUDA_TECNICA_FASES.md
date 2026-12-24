@@ -348,6 +348,34 @@ y los IDs de capas/fuentes:
   `backend/tests/e2e/herramientas/verificar_anclaje_caja_cable.py` (en
   `run_e2e_smoke.py`).
 
+## Barra superior mínima, buscador de coordenadas y módulos React
+
+- **Topbar:** se retiraron los botones legacy `Exportar red`, `Importar capa`,
+  `Importar a red` y `Quitar capa` (y el input de archivo). La barra superior
+  solo conserva el selector de proyecto, el buscador de coordenadas y el usuario.
+- **Buscador de coordenadas:** `ui/src/islands/CoordinateSearchIsland.tsx` es una
+  isla React/shadcn que parsea `lat, lon` (también admite `lon, lat` cuando el
+  primer valor excede 90°), valida rango, centra el mapa con `flyTo`, deja un
+  marcador temporal y muestra error/confirmación. La lógica pura vive en
+  `ui/src/lib/map/coordinates.ts`.
+- **Vista del mapa:** `ui/src/islands/MapBasemapIsland.tsx` es la única
+  herramienta flotante junto a Capas (Calles/Satélite/Terreno/Híbrido). Se
+  eliminaron los botones manuales `- Zoom` y `Mi ubicación`, el menú basemap por
+  `innerHTML` y las funciones de importar/exportar/geolocalizar de `app.js`;
+  `app.js` queda como inicializador MapLibre y expone `window.FTTHBasemap`.
+- **Rail izquierdo 100% React:** `LeftRailIsland` renderiza accesos directos,
+  Tipos, Personalización y Capas; `HerramientasRedIsland` y `ObjectDockIsland`
+  siguen siendo islas React. `index.html` solo tiene puntos de montaje.
+  `Herramientas de red` incorpora “Importar a red” para conservar el acceso a
+  `ImportarRedIsland` sin botón en la topbar.
+- **Panel derecho 100% React:** `LayersIsland` asume la carga de carpetas y
+  elementos, la aplicación de filtros al mapa y el contrato `FTTHLayersIsland`;
+  `ftth-carpetas.js` queda como puente sin DOM ni `innerHTML` y `#folders-panel`
+  es un marcador vacío de compatibilidad para el rail y las pruebas.
+- **Pruebas:** `backend/tests/unit/test_map_style.py`,
+  `test_sidebar_navegacion.py`, `test_carpetas_panel.py` y el E2E
+  `backend/tests/e2e/herramientas/verificar_topbar_busqueda_capas.py`.
+
 ### Pendiente de infraestructura / mejoras futuras
 
 - Repetir `EXPLAIN ANALYZE` y benchmark con datos reales de producción

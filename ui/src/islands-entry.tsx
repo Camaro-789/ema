@@ -57,6 +57,8 @@ import { HerramientasRedIsland } from "@/islands/HerramientasRedIsland"
 import { LeftRailIsland } from "@/islands/LeftRailIsland"
 import { ObjectDockIsland } from "@/islands/ObjectDockIsland"
 import { LayersIsland } from "@/islands/LayersIsland"
+import { CoordinateSearchIsland } from "@/islands/CoordinateSearchIsland"
+import { MapBasemapIsland } from "@/islands/MapBasemapIsland"
 
 interface ProjectMeta {
   id: number | null
@@ -117,26 +119,6 @@ const IslandsHost: React.FC = () => {
 
   useEffect(() => {
     const syncProject = () => setProjectMeta(getActiveProjectMeta())
-
-    // Delegado: los botones del flyout de Tipos abren la isla. Antes dependían de
-    // un onclick inline que dejó de ser fiable al retirar el modal legacy.
-    const handleSubTipo = (event: MouseEvent) => {
-      const target = event.target as HTMLElement | null
-      const btn = target?.closest?.(".sub-tipo-btn") as HTMLElement | null
-      if (!btn) return
-      const categoria = btn.getAttribute("data-clave")
-      if (!categoria) return
-      event.preventDefault()
-      event.stopPropagation()
-      const w = window as any
-      if (w.FTTHSidebar?.closeFlyouts) {
-        w.FTTHSidebar.closeFlyouts({ restoreFocus: true })
-      }
-      if (w.ShadcnIslands?.openTipos) {
-        w.ShadcnIslands.openTipos(categoria)
-      }
-    }
-    document.addEventListener("click", handleSubTipo, true)
 
     const handleLuzActualizada = (e: any) => {
       if (e?.detail) setTraceData(e.detail)
@@ -328,10 +310,6 @@ const IslandsHost: React.FC = () => {
     win.openInformeDemoModal = apiBridge.openInformeDemo
     win.closeInformeModal = apiBridge.closeInforme
 
-    const btnImportarRed = document.getElementById("btn-import-red")
-    const handleImportarRed = () => apiBridge.openImportarRed()
-    if (btnImportarRed) btnImportarRed.addEventListener("click", handleImportarRed)
-
     // 2. Personalización (preservando métodos auxiliares)
     const prevPers = win.FTTHPersonalizacion || {}
     win.FTTHPersonalizacion = {
@@ -397,14 +375,11 @@ const IslandsHost: React.FC = () => {
     }
 
     return () => {
-      document.removeEventListener("click", handleSubTipo, true)
       window.removeEventListener("ftth:luz-actualizada", handleLuzActualizada as EventListener)
       window.removeEventListener("ftth:luz-apagada", handleLuzApagada as EventListener)
       window.removeEventListener("ftth:comunicacion-toggle", handleCommToggle as EventListener)
       window.removeEventListener("ftth:comunicacion-actualizada", handleCommActualizada as EventListener)
       window.removeEventListener("ftth:abrir-cliente", handleAbrirCliente as EventListener)
-      const btnImportarRed = document.getElementById("btn-import-red")
-      if (btnImportarRed) btnImportarRed.removeEventListener("click", handleImportarRed)
     }
   }, [])
 
@@ -616,11 +591,35 @@ function mountShadcnIslands() {
     )
   }
 
-  // Accesos React del rail izquierdo (Tipos, Agregar objetos, Herramientas).
+  // Barra superior: único control, buscador de coordenadas (isla React).
+  const coordinateSearchMount = document.getElementById("coordinate-search-mount")
+  if (coordinateSearchMount && !coordinateSearchMount.dataset.mounted) {
+    coordinateSearchMount.dataset.mounted = "true"
+    coordinateSearchMount.className = "shadcn-island"
+    createRoot(coordinateSearchMount).render(
+      <React.StrictMode>
+        <CoordinateSearchIsland />
+      </React.StrictMode>
+    )
+  }
+
+  // Única herramienta flotante del mapa: selector de vista (isla React).
+  const basemapMount = document.getElementById("map-basemap-mount")
+  if (basemapMount && !basemapMount.dataset.mounted) {
+    basemapMount.dataset.mounted = "true"
+    basemapMount.className = "shadcn-island"
+    createRoot(basemapMount).render(
+      <React.StrictMode>
+        <MapBasemapIsland />
+      </React.StrictMode>
+    )
+  }
+
+  // Accesos React del rail izquierdo (directos, Tipos, Personalización y Capas).
   const leftRailMount = document.getElementById("left-rail-types-mount")
   if (leftRailMount && !leftRailMount.dataset.mounted) {
     leftRailMount.dataset.mounted = "true"
-    leftRailMount.className = "shadcn-island"
+    leftRailMount.className = "shadcn-island oz-rail-prefix"
     createRoot(leftRailMount).render(
       <React.StrictMode>
         <LeftRailIsland />

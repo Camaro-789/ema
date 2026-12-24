@@ -50,7 +50,7 @@ def test_poste_cuadrado_redondeado_y_tamano_proporcional():
 
 
 def test_carpetas_filtra_nuevas_capas_de_cajas_y_mangas():
-    carpetas = _texto("frontend/js/ftth-carpetas.js")
+    carpetas = _texto("ui/src/islands/LayersIsland.tsx")
     # Consume la fuente única compartida; ya no duplica listas fallback.
     assert "window.FTTHCategoriasMapa" in carpetas
     assert "catsMapa.poste" in carpetas and "catsMapa.cajaManga" in carpetas

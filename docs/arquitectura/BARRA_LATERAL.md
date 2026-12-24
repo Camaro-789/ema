@@ -49,15 +49,19 @@ no cerraban con `Escape` ni con clic fuera.
 
 | Archivo | Responsabilidad |
 |---|---|
-| `frontend/index.html` | Markup semántico: accesos directos son `<button class="oz-rail-item no-flyout" data-action data-rail>`; grupos son `<div class="oz-rail-item oz-has-flyout" data-rail-flyout>` con `<button class="oz-rail-trigger">` y panel `id="flyout-*"`. CSS ya no contiene `:hover` para abrir flyouts. |
-| `frontend/js/ui-sidebar.js` | Controlador único `window.FTTHSidebar`: abrir/cerrar flyouts, hover-intent con retardos de apertura/cierre y paso del cursor al panel, clic fuera, `Escape`, tooltip posicionado, navegación por teclado, `setOpenModules([...])`, `refresh()`, `openFlyout(key)`, `isFlyoutOpen(key)`. |
-| `frontend/js/ui-acciones.js` | Catálogo único de acciones del host (`data-action`), incluido `operaciones`, `olt` y `carpetas`. |
-| `ui/src/islands-entry.tsx` | Sincroniza el estado activo llamando a `FTTHSidebar.setOpenModules([...])` con las ventanas React abiertas; ya no registra listeners directos para Operaciones/OLT. |
-| `frontend/js/catalogo/ftth-tipos.js` | Compatibilidad legacy: `abrirTipo` cierra el flyout mediante `FTTHSidebar.closeFlyouts()` si el controlador está disponible. |
+| `frontend/index.html` | Solo puntos de montaje (`#left-rail-types-mount`, `#herramientas-red-mount`, `#object-dock-mount`, `#coordinate-search-mount`, `#map-basemap-mount`); sin botones ni flyouts escritos a mano. |
+| `ui/src/islands/LeftRailIsland.tsx` | Render React de todos los accesos del rail: directos (Dashboard, Clientes, Reportes, Operaciones, OLT/ONT), Tipos, Personalización y Capas, con sus flyouts y handlers. |
+| `ui/src/islands/HerramientasRedIsland.tsx` / `ObjectDockIsland.tsx` | Resto del rail en islas React (Herramientas de red, Agregar objetos y resumen de colocación). |
+| `frontend/js/ui-sidebar.js` | Controlador genérico compartido del rail: hover-intent, clic, teclado, ARIA, estado activo y tooltip. |
+| `ui/src/islands-entry.tsx` | Monta las islas del rail/topbar/mapa y sincroniza `FTTHSidebar.setOpenModules([...])`. |
+| `ui/src/islands/CoordinateSearchIsland.tsx` | Único control de la barra superior: busca coordenadas decimales, centra el mapa y deja marcador. |
+| `ui/src/islands/MapBasemapIsland.tsx` | Selector React de vista del mapa (Calles/Satélite/Terreno/Híbrido) como única herramienta flotante. |
+| `ui/src/islands/LayersIsland.tsx` | Panel derecho completo: carga de carpetas/elementos, orden, drag & drop, plegado y aplicación de filtros al mapa. |
+| `frontend/js/ftth-carpetas.js` | Puente delgado sin DOM: delega `loadCarpetas/getPayload/updateMapFilter/togglePanel/open/close` en `FTTHLayersIsland`. |
 
-El panel de Capas se sincroniza con un `MutationObserver` sobre
-`#folders-panel` (`class`/`style`), de modo que cualquier isla que lo oculte
-actualiza el estado activo sin lógica duplicada.
+El panel de Capas se sincroniza con un `MutationObserver` sobre el marcador vacío
+`#folders-panel` (`class`/`style`), de modo que el rail refleja su visibilidad sin
+lógica duplicada.
 
 ## 4. Cómo añadir un acceso nuevo
 

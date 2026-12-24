@@ -198,7 +198,12 @@ def test_isla_panel_capas_contrato_google_earth():
     assert 'data-action="layers-panel-expand"' in isla
     assert "layers-island-host" in isla
     assert "#folders-panel.layers-island-host" in css
-    # Contrato de apertura/cierre con el resto del host legacy.
+    # Contrato de apertura/cierre con el resto del host legacy: el puente delega
+    # en la isla React, sin construir DOM ni árbol paralelo.
     assert "getPayload" in legacy
-    assert "island.toggle" in legacy
+    assert "FTTHLayersIsland" in legacy
+    assert "loadCarpetas" in legacy and "applyMapFilter" in legacy
     assert "togglePanel" in legacy
+    assert "innerHTML" not in legacy
+    assert "document.createElement" not in legacy
+    assert "filterBaseCablesRayado" in isla

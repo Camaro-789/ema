@@ -39,6 +39,7 @@ SUITE = [
     ("verificar_rail_izquierda.py", []),
     ("verificar_popups_herramientas.py", []),
     ("verificar_anclaje_caja_cable.py", []),
+    ("verificar_topbar_busqueda_capas.py", []),
 ]
 
 

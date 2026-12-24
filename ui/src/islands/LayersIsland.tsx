@@ -223,6 +223,111 @@ const elementLabel = (element: ElementData) => {
   return `${label} #${numero}`
 }
 
+const fetchPayload = async (): Promise<Payload> => {
+  const pid = Number((window as any).currentProjectId)
+  if (!pid) return { carpetas: [], sinAsignar: [] }
+  const [carpetas, elementosGeojson] = await Promise.all([
+    api("/api/carpetas"),
+    fetch(`/api/elementos/todos?proyecto_id=${pid}&_t=${Date.now()}`, { cache: "no-store" }).then((res) =>
+      res.json()
+    ),
+  ])
+  const asignados = new Set<number>()
+  walkFolders(carpetas || [], (folder) => {
+    ;(folder.elementos || []).forEach((element) => asignados.add(Number(element.elemento_id)))
+  })
+  const features = elementosGeojson?.features || []
+  const sinAsignar = features
+    .filter((feature: any) => !asignados.has(Number(feature?.properties?.id)))
+    .map((feature: any) => ({
+      elemento_tipo: feature.properties?.categoria,
+      elemento_id: feature.properties?.id,
+      numero: feature.properties?.numero,
+      tipo_nombre: feature.properties?.tipo_nombre,
+      propiedades_instancia: feature.properties?.propiedades_instancia,
+      orden: feature.properties?.orden,
+    }))
+  return { carpetas: carpetas || [], sinAsignar }
+}
+
+/**
+ * Aplica al mapa los filtros de visibilidad de las carpetas.
+ * Lógica de integración con MapLibre (sin construir DOM); la consume la isla y
+ * el puente de compatibilidad `window.FTTHCarpetas.updateMapFilter`.
+ */
+const aplicarFiltroMapa = (payload: Payload): boolean => {
+  const map = (window as any).map
+  if (!map) return false
+  // Fuente única compartida: window.FTTHCategoriasMapa (js/mapa/ftth-categorias.js)
+  const catsMapa = (window as any).FTTHCategoriasMapa
+  if (!catsMapa) {
+    console.warn("[capas] Falta js/mapa/ftth-categorias.js; no se aplican filtros por categoría.")
+    return false
+  }
+  const catsPoste = catsMapa.poste
+  const catsCajaManga = catsMapa.cajaManga
+  const catsOtrosNodos = catsMapa.otrosNodos
+  const filterBaseDuctos = ["==", ["get", "categoria"], "ducto"]
+  const filterBaseCablesImp = [
+    "all",
+    ["==", ["get", "categoria"], "cables"],
+    ["!=", ["get", "rayado"], true],
+  ]
+  const filterBaseCablesRayado = [
+    "all",
+    ["==", ["get", "categoria"], "cables"],
+    ["==", ["get", "rayado"], true],
+  ]
+  const filterBasePostes = ["in", ["downcase", ["get", "categoria"]], ["literal", catsPoste]]
+  const filterBaseCajasMangas = ["in", ["downcase", ["get", "categoria"]], ["literal", catsCajaManga]]
+  const filterBaseLabels = ["in", ["downcase", ["get", "categoria"]], ["literal", catsOtrosNodos]]
+  const filterDisabled = ["all", ["==", "1", "2"]]
+  const filtroTileDuctos = ["==", ["get", "categoria"], "ducto"]
+  const filtroTileCables = ["==", ["get", "categoria"], "cables"]
+  const filtroTilePuntos = ["!", ["in", ["get", "categoria"], ["literal", ["cables", "ducto"]]]]
+
+  const allHidden = new Set<number>()
+  walkFolders(payload.carpetas || [], (folder) => {
+    if (!folder.visible) {
+      ;(folder.elementos || []).forEach((element) => allHidden.add(Number(element.elemento_id)))
+    }
+  })
+
+  const setFilter = (layerId: string, filter: any) => {
+    if (map.getLayer(layerId)) map.setFilter(layerId, filter)
+  }
+
+  if (!allHidden.size) {
+    setFilter("ftth-ductos-layer", filterBaseDuctos)
+    setFilter("ftth-cables-layer", filterBaseCablesImp)
+    setFilter("ftth-cables-rayado-layer", filterBaseCablesRayado)
+    setFilter("ftth-postes-layer", filterBasePostes)
+    setFilter("ftth-puntos-layer", filterDisabled)
+    setFilter("ftth-cajas-mangas-layer", filterBaseCajasMangas)
+    setFilter("ftth-cajas-mangas-labels-layer", filterBaseCajasMangas)
+    setFilter("ftth-labels-layer", filterBaseLabels)
+    setFilter("ftth-tiles-ductos-layer", filtroTileDuctos)
+    setFilter("ftth-tiles-cables-layer", filtroTileCables)
+    setFilter("ftth-tiles-points-layer", filtroTilePuntos)
+    return true
+  }
+
+  const hiddenIds = Array.from(allHidden).map((id) => Number(id))
+  const hideCondition = ["!", ["in", ["get", "id"], ["literal", hiddenIds]]]
+  setFilter("ftth-ductos-layer", ["all", filterBaseDuctos, hideCondition])
+  setFilter("ftth-cables-layer", ["all", filterBaseCablesImp, hideCondition])
+  setFilter("ftth-cables-rayado-layer", ["all", filterBaseCablesRayado, hideCondition])
+  setFilter("ftth-postes-layer", ["all", filterBasePostes, hideCondition])
+  setFilter("ftth-puntos-layer", filterDisabled)
+  setFilter("ftth-cajas-mangas-layer", ["all", filterBaseCajasMangas, hideCondition])
+  setFilter("ftth-cajas-mangas-labels-layer", ["all", filterBaseCajasMangas, hideCondition])
+  setFilter("ftth-labels-layer", ["all", filterBaseLabels, hideCondition])
+  setFilter("ftth-tiles-ductos-layer", ["all", filtroTileDuctos, hideCondition])
+  setFilter("ftth-tiles-cables-layer", ["all", filtroTileCables, hideCondition])
+  setFilter("ftth-tiles-points-layer", ["all", filtroTilePuntos, hideCondition])
+  return true
+}
+
 export const LayersIsland: React.FC = () => {
   const [payload, setPayload] = useState<Payload>({ carpetas: [], sinAsignar: [] })
   const [open, setOpen] = useState(true)
@@ -239,6 +344,7 @@ export const LayersIsland: React.FC = () => {
   const [activeFilters, setActiveFilters] = useState<Set<string>>(new Set())
   const [panelTop, setPanelTop] = useState(64)
   const openRef = useRef(true)
+  const payloadRef = useRef<Payload>({ carpetas: [], sinAsignar: [] })
 
   useEffect(() => {
     openRef.current = open
@@ -279,47 +385,6 @@ export const LayersIsland: React.FC = () => {
     }
   }, [contextMenu])
 
-  useEffect(() => {
-    const onUpdate = (event: Event) => {
-      const detail = (event as CustomEvent<Payload>).detail
-      if (detail) receivePayload(detail)
-    }
-    const onOpen = () => setOpen(true)
-    const onClose = () => setOpen(false)
-    const toggle = () => setOpen((value) => !value)
-    const w = window as any
-    window.addEventListener("ftth:carpetas-actualizadas", onUpdate)
-    window.addEventListener("ftth:carpetas-abrir", onOpen)
-    window.addEventListener("ftth:carpetas-cerrar", onClose)
-    w.FTTHLayersIsland = {
-      open: onOpen,
-      close: onClose,
-      toggle,
-      isOpen: () => openRef.current,
-    }
-    const initial = w.FTTHCarpetas?.getPayload?.()
-    if (initial) receivePayload(initial)
-    w.FTTHCarpetas?.loadCarpetas?.()
-    return () => {
-      window.removeEventListener("ftth:carpetas-actualizadas", onUpdate)
-      window.removeEventListener("ftth:carpetas-abrir", onOpen)
-      window.removeEventListener("ftth:carpetas-cerrar", onClose)
-      if (w.FTTHLayersIsland?.open === onOpen) delete w.FTTHLayersIsland
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // El panel legacy (#folders-panel) sigue siendo el marcador de visibilidad que
-  // usa la barra lateral. Se sincroniza con el estado de la isla React.
-  useEffect(() => {
-    const legacy = document.getElementById("folders-panel")
-    if (!legacy) return
-    legacy.classList.add("layers-island-host")
-    legacy.classList.toggle("hidden", !open)
-    legacy.style.display = ""
-    ;(window as any).FTTHSidebar?.refresh?.()
-  }, [open])
-
   const notify = (message: string, type: "success" | "error" | "warning" | "info" = "info") => {
     const w = window as any
     if (typeof w.FTTHTipos?.showToast === "function") w.FTTHTipos.showToast(message, type)
@@ -346,6 +411,67 @@ export const LayersIsland: React.FC = () => {
       nuevos.forEach((id) => knownFolderIds.current.add(id))
     }
   }
+
+  payloadRef.current = payload
+
+  const loadCarpetas = async (): Promise<Payload> => {
+    try {
+      const next = await fetchPayload()
+      receivePayload(next)
+      return next
+    } catch (err: any) {
+      notify(err?.message || "No se pudieron cargar las capas", "error")
+      return payloadRef.current
+    }
+  }
+
+  // API pública de la isla (y puente del contrato global window.FTTHCarpetas).
+  useEffect(() => {
+    const onUpdate = (event: Event) => {
+      const detail = (event as CustomEvent<Payload>).detail
+      if (detail) receivePayload(detail)
+    }
+    const onOpen = () => setOpen(true)
+    const onClose = () => setOpen(false)
+    const toggle = () => setOpen((value) => !value)
+    const w = window as any
+    window.addEventListener("ftth:carpetas-actualizadas", onUpdate)
+    window.addEventListener("ftth:carpetas-abrir", onOpen)
+    window.addEventListener("ftth:carpetas-cerrar", onClose)
+    w.FTTHLayersIsland = {
+      open: onOpen,
+      close: onClose,
+      toggle,
+      isOpen: () => openRef.current,
+      loadCarpetas,
+      getPayload: () => payloadRef.current,
+      applyMapFilter: () => aplicarFiltroMapa(payloadRef.current),
+    }
+    void loadCarpetas()
+    return () => {
+      window.removeEventListener("ftth:carpetas-actualizadas", onUpdate)
+      window.removeEventListener("ftth:carpetas-abrir", onOpen)
+      window.removeEventListener("ftth:carpetas-cerrar", onClose)
+      if (w.FTTHLayersIsland?.open === onOpen) delete w.FTTHLayersIsland
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Aplica la visibilidad de carpetas al mapa cada vez que cambia el payload.
+  useEffect(() => {
+    aplicarFiltroMapa(payload)
+  }, [payload])
+
+  // El panel legacy (#folders-panel) es solo un marcador de compatibilidad para
+  // la barra lateral; la UI real es esta isla React.
+  useEffect(() => {
+    const legacy = document.getElementById("folders-panel")
+    if (!legacy) return
+    legacy.classList.add("layers-island-host")
+    legacy.classList.toggle("hidden", !open)
+    legacy.style.display = ""
+    ;(window as any).FTTHSidebar?.refresh?.()
+  }, [open])
 
   const allElements = useMemo(() => {
     const elements: ElementData[] = [...payload.sinAsignar]
@@ -400,7 +526,7 @@ export const LayersIsland: React.FC = () => {
   }
 
   const reload = async () => {
-    await (window as any).FTTHCarpetas?.loadCarpetas?.()
+    await loadCarpetas()
   }
 
   const findFolderInfo = (id: number) => findFolderInfoInTree(payload.carpetas, id)
