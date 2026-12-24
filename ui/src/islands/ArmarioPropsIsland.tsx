@@ -1,3 +1,6 @@
+import { legacy } from "@/lib/legacy/contracts"
+import { currentProject } from "@/lib/project/currentProject"
+import { showToast } from "@/lib/ui/toast"
 import React, { useState, useEffect } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { Button } from "@/components/ui/button"
@@ -110,8 +113,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
 
     const initData = async () => {
       try {
-        const win = window as any
-        const pid = win.currentProjectId || (win.parent && win.parent.currentProjectId) || 1
+        const pid = currentProject.getId() || 1
 
         // 1. Catálogos
         try {
@@ -250,8 +252,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
   const handleCreateTag = async () => {
     const nom = newTagName.trim()
     if (!nom) return
-    const win = window as any
-    const pid = win.currentProjectId || (win.parent && win.parent.currentProjectId) || 1
+        const pid = currentProject.getId() || 1
     try {
       const res = await fetch("/api/etiquetas", {
         method: "POST",
@@ -313,12 +314,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
         throw new Error(errData.detail || "Error al guardar propiedades del armario.")
       }
 
-      const win = window as any
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast("✓ Propiedades del armario actualizadas con éxito", "success")
-      } else if (typeof win.toast === "function") {
-        win.toast("Propiedades del armario actualizadas con éxito")
-      }
+      showToast("✓ Propiedades del armario actualizadas con éxito", "success")
 
       // Actualizar cabecera del POP si está abierto
       const brandInfo = document.getElementById("popBrandInfo")
@@ -327,19 +323,14 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
       }
 
       // Actualizar mapa GIS
-      const mapaRef = (win.parent && win.parent.FTTHMapa) || win.FTTHMapa
+      const mapaRef = legacy.FTTHMapa
       if (mapaRef && typeof mapaRef.cargarTodosElementos === "function") {
         mapaRef.cargarTodosElementos()
       }
 
       onClose()
     } catch (err: any) {
-      const win = window as any
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast("Error guardando: " + err.message, "error")
-      } else {
-        alert("Error guardando: " + err.message)
-      }
+      showToast("Error guardando: " + err.message, "error")
     } finally {
       setSaving(false)
     }

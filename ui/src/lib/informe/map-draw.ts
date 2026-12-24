@@ -1,5 +1,5 @@
 /**
- * map-draw.ts — Motores de dibujo sobre el mapa MapLibre existente (`window.map`).
+ * map-draw.ts — Motores de dibujo sobre el mapa MapLibre activo (`getMap()`).
  *
  * Dos herramientas, sin dependencias nuevas:
  *   - `iniciarMedicion()`  → medir distancia en línea, estilo Google Maps:
@@ -19,6 +19,7 @@
  *     'important')`, así los `style.cursor = 'pointer'` del hover legacy no lo
  *     pisan.
  */
+import { getMaplibre, getMap } from "@/lib/map/mapService"
 import {
   anilloCerrado,
   areaAnilloM2,
@@ -57,8 +58,7 @@ export interface ControlHerramienta {
 }
 
 export function obtenerMapa(): any | null {
-  const w = window as any
-  const map = w?.map
+  const map = getMap()
   if (!map || typeof map.getCanvas !== "function" || typeof map.on !== "function") return null
   return map
 }
@@ -124,8 +124,7 @@ function crearEtiqueta(
   coord: LngLat,
   variante: "punto" | "total" | "area"
 ): void {
-  const w = window as any
-  const ml = w?.maplibregl
+  const ml = getMaplibre()
   if (!ml || typeof ml.Marker !== "function") return
   const el = document.createElement("div")
   el.textContent = texto
@@ -608,9 +607,8 @@ export function dibujarPoligonoEstatico(map: any, poligono: InformePolygon | nul
 /** Encuadra el mapa en una lista de coordenadas (resaltar conjunto filtrado). */
 export function encuadrarEnCoordenadas(map: any, coords: LngLat[], padding = 80): void {
   if (!map || !coords.length) return
-  const w = window as any
   try {
-    const LngLatBounds = w?.maplibregl?.LngLatBounds
+    const LngLatBounds = getMaplibre()?.LngLatBounds
     if (typeof LngLatBounds !== "function") return
     const bounds = new LngLatBounds()
     for (const c of coords) bounds.extend([c[0], c[1]])

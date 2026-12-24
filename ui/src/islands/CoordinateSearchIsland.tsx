@@ -3,14 +3,15 @@ import { Crosshair, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatearCoordenada, parsearCoordenadas } from "@/lib/map/coordinates"
+import { getMaplibre, getMap } from "@/lib/map/mapService"
+import { showToast } from "@/lib/ui/toast"
 
 interface Marcador {
   remove: () => void
 }
 
 function toast(texto: string, tipo: "info" | "error" | "success" = "info"): void {
-  const w = window as any
-  if (typeof w.FTTHTipos?.showToast === "function") w.FTTHTipos.showToast(texto, tipo)
+  showToast(texto, tipo)
 }
 
 export const CoordinateSearchIsland: React.FC = () => {
@@ -33,7 +34,7 @@ export const CoordinateSearchIsland: React.FC = () => {
       setError("Escribe dos coordenadas válidas: latitud, longitud (ej. 7.766, -72.225).")
       return
     }
-    const map = (window as any).map
+    const map = getMap()
     if (!map || typeof map.flyTo !== "function") {
       setError("El mapa aún no está listo para buscar coordenadas.")
       return
@@ -45,7 +46,7 @@ export const CoordinateSearchIsland: React.FC = () => {
 
     marcadorRef.current?.remove()
     marcadorRef.current = null
-    const maplibre = (window as any).maplibregl
+    const maplibre = getMaplibre()
     if (maplibre && typeof maplibre.Marker === "function") {
       try {
         const marker = new maplibre.Marker({ color: "#0085c8" })

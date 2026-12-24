@@ -1,3 +1,4 @@
+import { appEvents } from "@/lib/events/appEvents"
 import React, { useState, useEffect, useCallback } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
@@ -146,7 +147,7 @@ export const PersonalizacionIsland: React.FC<PersonalizacionIslandProps> = ({
       }
       resetColorForm()
       await loadColores()
-      window.dispatchEvent(new CustomEvent("ftth:colores-updated"))
+      appEvents.emit("ftth:colores-updated")
     } catch (err) {
       flash("err", (err as Error).message)
     } finally {
@@ -170,7 +171,7 @@ export const PersonalizacionIsland: React.FC<PersonalizacionIslandProps> = ({
       await api.deleteColor(c.id)
       flash("ok", `Color "${c.nombre}" eliminado.`)
       await loadColores()
-      window.dispatchEvent(new CustomEvent("ftth:colores-updated"))
+      appEvents.emit("ftth:colores-updated")
     } catch (err) {
       flash("err", (err as Error).message)
     }
@@ -207,7 +208,7 @@ export const PersonalizacionIsland: React.FC<PersonalizacionIslandProps> = ({
       }
       resetTagForm()
       await loadEtiquetas()
-      window.dispatchEvent(new CustomEvent("ftth:etiquetas-updated"))
+      appEvents.emit("ftth:etiquetas-updated")
     } catch (err) {
       flash("err", (err as Error).message)
     } finally {
@@ -221,7 +222,7 @@ export const PersonalizacionIsland: React.FC<PersonalizacionIslandProps> = ({
       await api.deleteEtiqueta(t.id)
       flash("ok", `Etiqueta "${t.nombre}" eliminada.`)
       await loadEtiquetas()
-      window.dispatchEvent(new CustomEvent("ftth:etiquetas-updated"))
+      appEvents.emit("ftth:etiquetas-updated")
     } catch (err) {
       flash("err", (err as Error).message)
     }

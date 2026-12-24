@@ -1,0 +1,234 @@
+import React, { useEffect } from "react"
+import { createPortal } from "react-dom"
+import { AuthIsland } from "@/islands/AuthIsland"
+import { AuthUserIsland } from "@/islands/AuthUserIsland"
+import { DashboardIsland } from "@/islands/DashboardIsland"
+import { ClientesIsland } from "@/islands/ClientesIsland"
+import { ReportesIsland } from "@/islands/ReportesIsland"
+import { ImportarRedIsland } from "@/islands/ImportarRedIsland"
+import { OperacionesIsland } from "@/islands/OperacionesIsland"
+import { OltIsland } from "@/islands/OltIsland"
+import { PersonalizacionIsland } from "@/islands/PersonalizacionIsland"
+import { TiposCatalogIsland } from "@/islands/TiposCatalogIsland"
+import { ElementPropertiesIsland } from "@/islands/ElementPropertiesIsland"
+import { MapContextMenuIsland } from "@/islands/MapContextMenuIsland"
+import { TraceInspectorIsland } from "@/islands/TraceInspectorIsland"
+import { PopDialogsIsland } from "@/islands/PopDialogsIsland"
+import { FiberInspectorIsland } from "@/islands/FiberInspectorIsland"
+import { MapPropertiesPopupIsland } from "@/islands/MapPropertiesPopupIsland"
+import { CablePosteMenuIsland } from "@/islands/CablePosteMenuIsland"
+import { OtdrModalIsland } from "@/islands/OtdrModalIsland"
+import { OtdrResultPopupIsland } from "@/islands/OtdrResultPopupIsland"
+import { SplitterInspectorIsland } from "@/islands/SplitterInspectorIsland"
+import { ArmarioPropsIsland } from "@/islands/ArmarioPropsIsland"
+import { CableExtremosModalIsland } from "@/islands/CableExtremosModalIsland"
+import { TypePickerIsland } from "@/islands/TypePickerIsland"
+import { ProjectManagerIsland } from "@/islands/ProjectManagerIsland"
+import { HerramientasRedIsland } from "@/islands/HerramientasRedIsland"
+import { LeftRailIsland } from "@/islands/LeftRailIsland"
+import { ObjectDockIsland } from "@/islands/ObjectDockIsland"
+import { LayersIsland } from "@/islands/LayersIsland"
+import { CoordinateSearchIsland } from "@/islands/CoordinateSearchIsland"
+import { MapBasemapIsland } from "@/islands/MapBasemapIsland"
+import { appController } from "@/lib/app/appController"
+import { useAppState } from "@/lib/app/useAppState"
+import { useCurrentProject } from "@/lib/project/useCurrentProject"
+import { railController } from "@/lib/rail/railController"
+
+function PortalTo({ id, children }: { id: string; children: React.ReactNode }) {
+  if (typeof document === "undefined") return null
+  const target = document.getElementById(id)
+  return target ? createPortal(children, target) : null
+}
+
+/**
+ * Único árbol React de la aplicación (un solo createRoot).
+ *
+ * Las piezas de topbar/rail se montan con portales en sus puntos de montaje;
+ * los modales e islas flotantes cuelgan del mismo árbol y comparten el store
+ * `appController` y el proyecto activo.
+ */
+export const AppShell: React.FC = () => {
+  const state = useAppState()
+  const project = useCurrentProject()
+
+  useEffect(() => {
+    const abiertos: string[] = []
+    if (state.dashboardOpen) abiertos.push("dashboard")
+    if (state.clientesOpen) abiertos.push("clientes")
+    if (state.reportesOpen) abiertos.push("reportes")
+    if (state.opsOpen) abiertos.push("operaciones")
+    if (state.oltOpen) abiertos.push("olt")
+    if (Object.values(state.tiposWindows).some((item) => item.open)) abiertos.push("tipos")
+    if (state.persOpen) abiertos.push("personalizacion")
+    railController.setOpenModules(abiertos)
+  }, [
+    state.dashboardOpen,
+    state.clientesOpen,
+    state.reportesOpen,
+    state.opsOpen,
+    state.oltOpen,
+    state.tiposWindows,
+    state.persOpen,
+  ])
+
+  return (
+    <>
+      <AuthIsland />
+      <PortalTo id="project-manager-mount">
+        <ProjectManagerIsland
+          currentProjectId={project.id}
+          onProjectChange={() => undefined}
+        />
+      </PortalTo>
+      <PortalTo id="auth-user-mount">
+        <AuthUserIsland />
+      </PortalTo>
+      <PortalTo id="coordinate-search-mount">
+        <CoordinateSearchIsland />
+      </PortalTo>
+      <PortalTo id="map-basemap-mount">
+        <MapBasemapIsland />
+      </PortalTo>
+      <PortalTo id="left-rail-types-mount">
+        <LeftRailIsland />
+      </PortalTo>
+      <PortalTo id="object-dock-mount">
+        <ObjectDockIsland />
+      </PortalTo>
+      <PortalTo id="herramientas-red-mount">
+        <HerramientasRedIsland />
+      </PortalTo>
+
+      <DashboardIsland
+        open={state.dashboardOpen}
+        onOpenChange={(open) => {
+          if (open) appController.openDashboard()
+          else appController.closeDashboard()
+        }}
+        projectId={project.id}
+        projectName={project.name}
+      />
+      <ClientesIsland
+        open={state.clientesOpen}
+        onClose={appController.closeClientes}
+        projectId={project.id}
+        projectName={project.name}
+        initialClientId={state.clienteInicialId}
+      />
+      <ReportesIsland
+        open={state.reportesOpen}
+        onClose={appController.closeReportes}
+        projectId={project.id}
+        projectName={project.name}
+      />
+      <ImportarRedIsland
+        open={state.importarOpen}
+        onClose={appController.closeImportarRed}
+        projectId={project.id}
+        projectName={project.name}
+      />
+      <OperacionesIsland
+        open={state.opsOpen}
+        onClose={appController.closeOperaciones}
+        projectId={project.id}
+        projectName={project.name}
+      />
+      <OltIsland
+        open={state.oltOpen}
+        onClose={appController.closeOlt}
+        projectId={project.id}
+        projectName={project.name}
+      />
+      <PersonalizacionIsland
+        open={state.persOpen}
+        onOpenChange={(open) => {
+          if (!open) appController.closePersonalizacion()
+        }}
+        initialTab={state.persTab}
+        projectId={project.id}
+        projectName={project.name}
+      />
+      {Object.entries(state.tiposWindows).map(([categoria, windowState], index) =>
+        windowState.open ? (
+          <TiposCatalogIsland
+            key={`${categoria}-${windowState.instance}`}
+            open
+            onOpenChange={(open) => {
+              if (!open) appController.closeTiposWindow(categoria)
+            }}
+            initialCategory={categoria}
+            projectId={project.id}
+            projectName={project.name}
+            windowOffsetIndex={index}
+          />
+        ) : null
+      )}
+      <ElementPropertiesIsland
+        open={state.propOpen}
+        onClose={appController.closeElementProperties}
+        elementProps={state.propData.props}
+        elementGeometry={state.propData.geometry}
+        projectId={project.id}
+      />
+      <MapContextMenuIsland
+        payload={state.ctxMenuPayload}
+        onClose={appController.closeMapContextMenu}
+      />
+      <MapPropertiesPopupIsland
+        payload={state.mapPropsPopup}
+        onClose={appController.closeMapPropertiesPopup}
+      />
+      <CablePosteMenuIsland
+        payload={state.cablePosteMenu}
+        onClose={appController.closeCablePosteMenu}
+      />
+      <OtdrModalIsland payload={state.otdrModal} onClose={appController.closeOtdrModal} />
+      <OtdrResultPopupIsland
+        payload={state.otdrResult}
+        onClose={appController.closeOtdrResult}
+      />
+      <TraceInspectorIsland
+        trace={state.traceData}
+        comm={state.commData}
+        onStopTrace={appController.stopTrace}
+        onCloseComm={appController.closeComm}
+      />
+      <PopDialogsIsland
+        slotPayload={state.slotPayload}
+        onCloseSlot={appController.closeSlotConfig}
+        signalPayload={state.signalPayload}
+        onCloseSignal={appController.closeSignalConfig}
+        linePayload={state.linePayload}
+        onCloseLine={appController.closeLineMenu}
+      />
+      <FiberInspectorIsland
+        cableId={state.fiberInspectorId}
+        open={Boolean(state.fiberInspectorId)}
+        onClose={appController.closeFiberInspector}
+      />
+      <SplitterInspectorIsland
+        deviceId={state.splitterPayload?.deviceId ?? null}
+        opts={state.splitterPayload?.opts ?? null}
+        open={Boolean(state.splitterPayload)}
+        onClose={appController.closeSplitterInspector}
+      />
+      <ArmarioPropsIsland
+        armarioId={state.armarioPropsId}
+        open={Boolean(state.armarioPropsId)}
+        onClose={appController.closeArmarioProps}
+      />
+      <CableExtremosModalIsland
+        extremosPayload={state.cableExtremosPayload}
+        reservaPromptPayload={state.reservaPromptPayload}
+        onCloseExtremos={appController.closeCableExtremos}
+        onCloseReservaPrompt={appController.closeReservaPrompt}
+      />
+      <TypePickerIsland
+        payload={state.typePickerPayload}
+        onClose={appController.closeTypePicker}
+      />
+      <LayersIsland />
+    </>
+  )
+}

@@ -1,3 +1,4 @@
+import { appEvents } from "@/lib/events/appEvents"
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { Button } from "@/components/ui/button"
@@ -321,11 +322,11 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
     setColaPendiente(leerCola().length)
     const alVolver = () => { void flushQueue() }
     window.addEventListener("online", alVolver)
-    window.addEventListener("mapolt:online", alVolver)
+    appEvents.addEventListener("mapolt:online", alVolver)
     if (navigator.onLine) void flushQueue()
     return () => {
       window.removeEventListener("online", alVolver)
-      window.removeEventListener("mapolt:online", alVolver)
+      appEvents.removeEventListener("mapolt:online", alVolver)
     }
   }, [flushQueue])
 

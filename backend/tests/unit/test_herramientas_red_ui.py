@@ -35,12 +35,16 @@ def test_index_tiene_montaje_de_herramientas_en_la_barra_lateral():
 
 
 def test_isla_montada_y_puente_expuesto():
+    shell = _leer("ui/src/app/AppShell.tsx")
     entry = _leer("ui/src/islands-entry.tsx")
-    assert "HerramientasRedIsland" in entry
-    assert 'getElementById("herramientas-red-mount")' in entry
-    assert "openInforme" in entry and "openInformeDemo" in entry
-    assert "ftth:informe-abrir" in entry
-    assert "win.openInformeModal" in entry
+    controller = _leer("ui/src/lib/app/appController.ts")
+    adapters = _leer("ui/src/lib/legacy/adapters.ts")
+    assert "HerramientasRedIsland" in shell
+    assert 'id="herramientas-red-mount"' in shell
+    assert "herramientas-red-mount" in entry
+    assert "openInforme" in controller and "openInformeDemo" in controller
+    assert "ftth:informe-abrir" in controller
+    assert "openInformeModal" in adapters
 
 
 def test_accesos_usan_el_motor_del_rail_y_textos_completos():

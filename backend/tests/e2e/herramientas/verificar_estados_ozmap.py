@@ -23,8 +23,9 @@ def _login(pagina, url: str, usuario: str, password: str) -> None:
     pagina.fill('input[autocomplete="current-password"]', password)
     pagina.click('button[type="submit"]')
     pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+    pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
     pagina.wait_for_function(
-        "() => window.map && window.map.isStyleLoaded && window.map.isStyleLoaded()",
+        "() => { const m = window.__e2eApp?.getMap?.(); return !!(m && m.isStyleLoaded && m.isStyleLoaded()); }",
         timeout=30000,
     )
     pagina.wait_for_timeout(3000)
@@ -103,16 +104,16 @@ def main() -> int:
         try:
             pagina.evaluate(
                 """async () => {
-                  await window.FTTHMapa.cargarTodosElementos();
-                  window.map.jumpTo({center: [-72.2208, 7.7706], zoom: 19});
+                  await window.__e2eApp.mapa.cargarTodosElementos();
+                  window.__e2eApp.getMap().jumpTo({center: [-72.2208, 7.7706], zoom: 19});
                 }"""
             )
             pagina.wait_for_function(
                 """() => {
-                  const src = window.map.getSource('ftth-elementos');
+                  const src = window.__e2eApp.getMap().getSource('ftth-elementos');
                   const feats = (src && src._data && src._data.features) || [];
                   return feats.some(f => f.properties && f.properties.id === 5 && f.properties.estado === 'certificado')
-                    && !!window.map.getLayer('ftth-estado-halo-layer');
+                    && !!window.__e2eApp.getMap().getLayer('ftth-estado-halo-layer');
                 }""",
                 timeout=15000,
             )
@@ -122,11 +123,11 @@ def main() -> int:
             )
             info_mapa = pagina.evaluate(
                 """() => {
-                  const src = window.map.getSource('ftth-elementos');
+                  const src = window.__e2eApp.getMap().getSource('ftth-elementos');
                   const feats = (src && src._data && src._data.features) || [];
                   const porId = {};
                   feats.forEach(f => { porId[f.properties.id] = f.properties; });
-                  const capa = window.map.getStyle().layers.find(l => l.id === 'ftth-estado-halo-layer');
+                  const capa = window.__e2eApp.getMap().getStyle().layers.find(l => l.id === 'ftth-estado-halo-layer');
                   return {
                     caja: porId[5] && { estado: porId[5].estado, color: porId[5].color },
                     poste: porId[1] && { estado: porId[1].estado, color: porId[1].color, lic: porId[1].licensing_status },
@@ -149,7 +150,7 @@ def main() -> int:
 
         # Inspector: cambiar estado de la caja a En proyecto y guardar
         try:
-            pagina.evaluate("window.FTTHMapa.showPropertiesModalById(5)")
+            pagina.evaluate("window.__e2eApp.mapa.showPropertiesModalById(5)")
             pagina.wait_for_selector(".window-shell-header", timeout=10000)
             pagina.wait_for_timeout(700)
             header = pagina.locator(".window-shell-header").first.inner_text()
@@ -174,7 +175,7 @@ def main() -> int:
             pagina.screenshot(
                 path=str(salida / "16_estado_ui.jpg"), type="jpeg", quality=85
             )
-            pagina.evaluate("window.ShadcnIslands.closeElementProperties()")
+            pagina.evaluate("window.__e2eApp.ui.closeElementProperties()")
             notas.append("Inspector de estado + guardado OK")
         except Exception as exc:
             fallos.append(f"Inspector de estado: {exc}")

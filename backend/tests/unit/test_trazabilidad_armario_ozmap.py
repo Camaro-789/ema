@@ -301,8 +301,10 @@ def test_contrato_inspector_fibra_sin_reference_error():
     assert "global.FTTHFibraGeometria = api" in geom_js
     island = (raiz / "ui" / "src" / "islands" / "FiberInspectorIsland.tsx").read_text(encoding="utf-8")
     assert "FTTHFibraGeometria" in island
-    entry = (raiz / "ui" / "src" / "islands-entry.tsx").read_text(encoding="utf-8")
-    assert "FTTHFibraGeometria" in entry and "openFiberInspector" in entry
+    controller = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    adapters = (raiz / "ui" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
+    assert "openFiberInspector" in controller
+    assert "FTTHFibraGeometria" in adapters and "FTTHFibraInspector" in adapters
 
 
 def test_contrato_z_index_linterna_y_leyenda_sobre_armario():
@@ -350,12 +352,12 @@ def test_contrato_migracion_isla_trace_inspector():
     assert "parseStepItem" in island_content
     assert "z-[560000]" in island_content
 
-    entry_file = raiz / "ui" / "src" / "islands-entry.tsx"
-    entry_content = entry_file.read_text(encoding="utf-8")
-    assert "TraceInspectorIsland" in entry_content
-    assert "<TraceInspectorIsland" in entry_content
-    assert "openTrace" in entry_content
-    assert "setCommData" in entry_content
+    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    controller_content = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    assert "TraceInspectorIsland" in shell_content
+    assert "<TraceInspectorIsland" in shell_content
+    assert "openTrace" in controller_content
+    assert "setCommData" in controller_content
 
     luz_global_file = raiz / "frontend" / "js" / "trazabilidad" / "ftth-luz-global.js"
     luz_content = luz_global_file.read_text(encoding="utf-8")
@@ -383,13 +385,13 @@ def test_contrato_migracion_isla_pop_dialogs():
     assert "SignalConfigPayload" in island_content
     assert "LineActionMenuPayload" in island_content
 
-    entry_file = raiz / "ui" / "src" / "islands-entry.tsx"
-    entry_content = entry_file.read_text(encoding="utf-8")
-    assert "PopDialogsIsland" in entry_content
-    assert "<PopDialogsIsland" in entry_content
-    assert "openSlotConfig" in entry_content
-    assert "openSignalConfig" in entry_content
-    assert "openLineMenu" in entry_content
+    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    controller_content = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    assert "PopDialogsIsland" in shell_content
+    assert "<PopDialogsIsland" in shell_content
+    assert "openSlotConfig" in controller_content
+    assert "openSignalConfig" in controller_content
+    assert "openLineMenu" in controller_content
 
     nativo_engine_file = raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js"
     nativo_content = nativo_engine_file.read_text(encoding="utf-8")
@@ -420,14 +422,15 @@ def test_contrato_migracion_isla_fiber_inspector():
     assert geom_path.exists()
     assert "resolverRecorridoFibra" in geom_path.read_text(encoding="utf-8")
 
-    entry_file = raiz / "ui" / "src" / "islands-entry.tsx"
-    entry_content = entry_file.read_text(encoding="utf-8")
-    assert "FiberInspectorIsland" in entry_content
-    assert "<FiberInspectorIsland" in entry_content
-    assert "openFiberInspector" in entry_content
+    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    controller_content = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    adapters_content = (raiz / "ui" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
+    assert "FiberInspectorIsland" in shell_content
+    assert "<FiberInspectorIsland" in shell_content
+    assert "openFiberInspector" in controller_content
 
     assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-inspector.js").exists()
-    assert "FTTHFibraGeometria" in entry_content
+    assert "FTTHFibraGeometria" in adapters_content
 
 
 def test_contrato_migracion_isla_splitter_inspector():
@@ -447,14 +450,13 @@ def test_contrato_migracion_isla_splitter_inspector():
     assert "z-[565000]" in island_content
     assert "rounded-none" in island_content
 
-    entry_file = raiz / "ui" / "src" / "islands-entry.tsx"
-    entry_content = entry_file.read_text(encoding="utf-8")
-    assert "SplitterInspectorIsland" in entry_content
-    assert "<SplitterInspectorIsland" in entry_content
-    assert "openSplitterInspector" in entry_content
+    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    controller_content = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    assert "SplitterInspectorIsland" in shell_content
+    assert "<SplitterInspectorIsland" in shell_content
+    assert "openSplitterInspector" in controller_content
 
     assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-splitter-inspector.js").exists()
-    assert "openSplitterInspector" in entry_content
 
 
 def test_contrato_migracion_isla_armario_props():
@@ -472,11 +474,11 @@ def test_contrato_migracion_isla_armario_props():
     assert "ArmarioPropsIslandProps" in island_content
     assert "rounded-none" in island_content
 
-    entry_file = raiz / "ui" / "src" / "islands-entry.tsx"
-    entry_content = entry_file.read_text(encoding="utf-8")
-    assert "ArmarioPropsIsland" in entry_content
-    assert "<ArmarioPropsIsland" in entry_content
-    assert "openArmarioProps" in entry_content
+    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    controller_content = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    assert "ArmarioPropsIsland" in shell_content
+    assert "<ArmarioPropsIsland" in shell_content
+    assert "openArmarioProps" in controller_content
 
     props_js_file = raiz / "frontend" / "js" / "pop" / "ftth-armario-props.js"
     assert not props_js_file.exists(), "El JS legacy del armario debe estar retirado"
@@ -502,13 +504,13 @@ def test_contrato_migracion_isla_cable_extremos_y_picker():
     assert "rounded-none" in extremos_file.read_text(encoding="utf-8")
     assert "rounded-none" in picker_file.read_text(encoding="utf-8")
 
-    entry_file = raiz / "ui" / "src" / "islands-entry.tsx"
-    entry_content = entry_file.read_text(encoding="utf-8")
-    assert "CableExtremosModalIsland" in entry_content
-    assert "TypePickerIsland" in entry_content
-    assert "openCableExtremos" in entry_content
-    assert "openReservaPrompt" in entry_content
-    assert "openTypePicker" in entry_content
+    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    controller_content = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    assert "CableExtremosModalIsland" in shell_content
+    assert "TypePickerIsland" in shell_content
+    assert "openCableExtremos" in controller_content
+    assert "openReservaPrompt" in controller_content
+    assert "openTypePicker" in controller_content
 
     mapa_file = raiz / "frontend" / "js" / "mapa" / "ftth-mapa.js"
     mapa_content = mapa_file.read_text(encoding="utf-8")
@@ -540,13 +542,13 @@ def test_contrato_panel_capas_unico():
     rail = (raiz / "ui" / "src" / "islands" / "LeftRailIsland.tsx").read_text(encoding="utf-8")
     assert "Carpetas y Capas" in rail
     assert not (raiz / "frontend" / "js" / "ftth-carpetas.js").exists()
-    assert "FTTHCarpetas" in (raiz / "ui" / "src" / "islands-entry.tsx").read_text(encoding="utf-8")
-
-    entry_file = raiz / "ui" / "src" / "islands-entry.tsx"
-    entry_content = entry_file.read_text(encoding="utf-8")
-    assert "ProjectManagerIsland" in entry_content
-    assert "LayersTreeIsland" not in entry_content
-    assert "openLayersTree" not in entry_content
+    bridge = (raiz / "ui" / "src" / "lib" / "layers" / "layersBridge.ts").read_text(encoding="utf-8")
+    adapters = (raiz / "ui" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
+    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    assert "FTTHCarpetas" in adapters and "layersBridge" in bridge
+    assert "ProjectManagerIsland" in shell_content
+    assert "LayersTreeIsland" not in shell_content
+    assert "openLayersTree" not in shell_content
 
 
 def test_guardia_cartografia_postes_coincide_con_cables():

@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ModalShell } from "@/components/ui/modal-shell"
 import { Layers, Plus, Search } from "lucide-react"
+import { appController } from "@/lib/app/appController"
 
 export interface TipoPickerItem {
   id: number
@@ -59,10 +60,7 @@ export const TypePickerIsland: React.FC<TypePickerIslandProps> = ({ payload, onC
 
   const handleCreateNew = () => {
     onClose()
-    const win = window as any
-    if (win.FTTHTipos && typeof win.FTTHTipos.openModal === "function") {
-      win.FTTHTipos.openModal(payload.categoria)
-    }
+    appController.openTipos(payload.categoria)
   }
 
   const footer = (

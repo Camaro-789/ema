@@ -18,6 +18,8 @@ import {
   Upload,
 } from "lucide-react"
 import { useCanWrite } from "./useCanWrite"
+import { legacy } from "@/lib/legacy/contracts"
+import { showToast } from "@/lib/ui/toast"
 
 interface ImportarRedIslandProps {
   open: boolean
@@ -183,9 +185,8 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
       })
       setResultado(data)
       if (data.creados > 0) {
-        const w = window as any
-        w.FTTHTipos?.showToast?.(`Importados ${data.creados} elementos en la red.`, "success")
-        w.FTTHMapa?.cargarTodosElementos?.()
+        showToast(`Importados ${data.creados} elementos en la red.`, "success")
+        void legacy.FTTHMapa?.cargarTodosElementos?.()
       }
     } catch (err) {
       setError((err as Error).message)

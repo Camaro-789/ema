@@ -15,7 +15,7 @@ def test_modulos_ts_de_catalogo_existen_y_no_hay_archivos_legacy():
         "ui/src/lib/catalogo/plantillas.ts",
         "ui/src/lib/catalogo/plantillas/fibra.ts",
         "ui/src/lib/catalogo/plantillas/splitter.ts",
-        "ui/src/diagrama-entry.ts",
+        "ui/vite-legacy-plugin.ts",
     ):
         assert (RAIZ / rel).exists(), f"Falta módulo TS {rel}"
     for rel in (
@@ -33,6 +33,7 @@ def test_no_existen_globals_de_catalogo_y_el_diagrama_usa_el_bundle():
         "frontend/index.html",
         "frontend/js/diagrama/ftth-diagrama.js",
         "ui/src/islands-entry.tsx",
+        "ui/src/lib/legacy/adapters.ts",
     ):
         texto = _texto(rel)
         for global_legacy in (
@@ -54,10 +55,12 @@ def test_no_existen_globals_de_catalogo_y_el_diagrama_usa_el_bundle():
         "js/diagrama/ftth-diagrama.js",
     ):
         assert script not in index
-    assert "/ui-islands/diagrama.js" in index
-    assert 'import { FTTHPlantillas as plantillasDiagrama } from "../../../ui/src/lib/catalogo/plantillas"' in _texto(
-        "frontend/js/diagrama/ftth-diagrama.js"
-    )
+    assert "/ui-islands/islands.js" in index
+    assert "/ui-islands/diagrama.js" not in index
+    assert not (RAIZ / "ui/src/diagrama-entry.ts").exists()
+    plugin = _texto("ui/vite-legacy-plugin.ts")
+    assert "plantillas" in plugin and "FTTHPlantillas" in _texto("ui/vite-legacy-plugin.ts") or "plantillas" in plugin
+    assert "plantillasDiagrama" in plugin
 
 
 def test_reglas_y_paleta_tienen_fuente_unica_en_ts():

@@ -208,7 +208,7 @@ export const plantillaFibra = (() => {
 
     // ── Chaqueta exterior (jacket) ─────────────────────────────────────────
     const jacketH = Math.min(60, Math.max(40, total * HILO_SEP * 0.45));
-    const onclickProps = idCable ? `onclick="if(window.FTTHFibraInspector&&window.FTTHFibraInspector.abrir){window.FTTHFibraInspector.abrir(${idCable});}else if(window.showPropertiesModalById){window.showPropertiesModalById(${idCable});}" style="cursor:pointer;"` : '';
+    const onclickProps = idCable ? `data-inspector-cable="${idCable}" style="cursor:pointer;"` : '';
     svg += `<g class="fiber-jacket" ${onclickProps}>`;
     svg += `<title>Ver propiedades del cable</title>`;
     svg += `<rect x="${MXR(X_CHAQUETA, ANCHO_CHAQUETA)}" y="${centroY - jacketH / 2}" width="${ANCHO_CHAQUETA}" height="${jacketH}" rx="10" fill="#1e293b"/>`;
@@ -335,10 +335,8 @@ export const plantillaFibra = (() => {
         col = d.etiquetas_colores[t];
       } else if (d.cable_tipo && d.cable_tipo.etiquetas_colores && d.cable_tipo.etiquetas_colores[t]) {
         col = d.cable_tipo.etiquetas_colores[t];
-      } else if (window.FTTHFibraInspector && typeof window.FTTHFibraInspector.getColor === 'function') {
-        col = window.FTTHFibraInspector.getColor(t);
-      } else if (typeof getTagColor === 'function') {
-        col = getTagColor(t, d);
+      } else {
+        col = '#0284c7';
       }
       return `<span class="eqtag" style="display:inline-flex;align-items:center;gap:4.5px;background:#ffffff;border:1px solid #cbd5e1;padding:2px 7px;border-radius:6px;box-shadow:0 1px 2px rgba(0,0,0,0.05);" title="Etiqueta: ${escapeHtml(t)}"><span style="width:7px;height:7px;border-radius:50%;background:${col};display:inline-block;flex-shrink:0;"></span><span style="color:#0f172a;font-size:9.5px;font-weight:700;">${escapeHtml(t)}</span></span>`;
     }).join('');
@@ -346,7 +344,7 @@ export const plantillaFibra = (() => {
 
     html += `<div class="fiber-meta" style="margin-bottom:6px;display:flex;align-items:center;gap:6px;background:#ffffff;border:1px solid #e2e8f0;padding:3px 10px;border-radius:20px;box-shadow:0 2px 6px rgba(0,0,0,0.04);flex-wrap:wrap;">`;
     html += tagLado;
-    html += `<strong style="font-size:11px;color:#0f172a;cursor:pointer;" onclick="if(window.FTTHFibraInspector&&window.FTTHFibraInspector.abrir){window.FTTHFibraInspector.abrir(${idCable || 0});}else if(window.showPropertiesModalById){window.showPropertiesModalById(${idCable || 0});}">${escapeHtml(modelo)}</strong>`;
+    html += `<strong data-inspector-cable="${idCable || 0}" style="font-size:11px;color:#0f172a;cursor:pointer;">${escapeHtml(modelo)}</strong>`;
     html += `<span style="font-size:11px;color:#64748b;font-weight:500;">${total} Hilos</span>`;
     html += tagsWrapper;
     html += `</div>`;
@@ -444,11 +442,7 @@ export const plantillaFibra = (() => {
       menu.querySelector('#ctxProperties')?.addEventListener('click', () => {
         hideContextMenu();
         const cableId = menu.getAttribute('data-cable-id');
-        if (cableId && window.FTTHFibraInspector && typeof window.FTTHFibraInspector.abrir === 'function') {
-          window.FTTHFibraInspector.abrir(cableId);
-        } else if (cableId && window.showPropertiesModalById) {
-          window.showPropertiesModalById(cableId);
-        }
+        if (cableId) appController.openFiberInspector(cableId);
       });
     }
     return menu;
@@ -501,6 +495,14 @@ export const plantillaFibra = (() => {
   document.addEventListener('mousedown', (e) => {
     const menu = document.getElementById('contextMenu');
     if (menu && !menu.contains(e.target)) hideContextMenu();
+  });
+
+  document.addEventListener('click', (event) => {
+    const target = event.target as Element | null;
+    const trigger = target?.closest?.('[data-inspector-cable]');
+    if (!trigger) return;
+    const cableId = Number(trigger.getAttribute('data-inspector-cable'));
+    if (Number.isFinite(cableId) && cableId > 0) appController.openFiberInspector(cableId);
   });
 
   window.addEventListener('blur', hideContextMenu);

@@ -44,11 +44,12 @@ def main() -> int:
         pagina.fill('input[autocomplete="current-password"]', args.password)
         pagina.click('button[type="submit"]')
         pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+        pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
         pagina.wait_for_timeout(4000)
         errores.clear()
 
         pagina.evaluate(
-            "(id) => window.FTTHArmarioPropsModal.abrir(id, {})",
+            "(id) => window.__e2eApp.ui.openArmarioProps(id)",
             args.armario,
         )
         pagina.wait_for_timeout(1500)
@@ -65,7 +66,7 @@ def main() -> int:
         pagina.screenshot(path=str(salida / "01_props_armario.png"), full_page=True)
 
         # Cerrar por el puente de la isla.
-        pagina.evaluate("() => { try { window.FTTHArmarioPropsModal.cerrar(); } catch(_) {} }")
+        pagina.evaluate("() => { try { window.__e2eApp.ui.closeArmarioProps(); } catch(_) {} }")
         pagina.wait_for_timeout(500)
 
         if errores:

@@ -1,53 +1,17 @@
-import React, { useEffect, useState } from "react"
+import React, { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Loader2, Lock, LogIn, ShieldCheck } from "lucide-react"
-
-interface AuthApi {
-  isChecking?: () => boolean
-  isRequired?: () => boolean
-  isEnabled?: () => boolean
-  setToken?: (token: string) => void
-}
-
-function authApi(): AuthApi {
-  return ((window as any).FTTHAuth || {}) as AuthApi
-}
+import { authSession } from "@/lib/auth/session"
+import { useAuthState } from "@/lib/auth/useAuthState"
 
 export const AuthIsland: React.FC = () => {
-  const [checking, setChecking] = useState(true)
-  const [required, setRequired] = useState(false)
-  const [enabled, setEnabled] = useState(true)
+  const { checking, required, authEnabled: enabled } = useAuthState()
   const [username, setUsername] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-
-  useEffect(() => {
-    const api = authApi()
-    setChecking(api.isChecking ? api.isChecking() : false)
-    setRequired(api.isRequired ? api.isRequired() : false)
-    setEnabled(api.isEnabled ? api.isEnabled() : true)
-
-    const onChecked = () => {
-      const actual = authApi()
-      setChecking(actual.isChecking ? actual.isChecking() : false)
-      setRequired(actual.isRequired ? actual.isRequired() : false)
-      setEnabled(actual.isEnabled ? actual.isEnabled() : true)
-    }
-    const onRequired = () => {
-      setChecking(false)
-      setRequired(true)
-    }
-
-    window.addEventListener("ftth:auth-checked", onChecked)
-    window.addEventListener("ftth:auth-required", onRequired)
-    return () => {
-      window.removeEventListener("ftth:auth-checked", onChecked)
-      window.removeEventListener("ftth:auth-required", onRequired)
-    }
-  }, [])
 
   if (!enabled || (!checking && !required)) return null
 
@@ -66,9 +30,7 @@ export const AuthIsland: React.FC = () => {
         throw new Error(data.detail || "Usuario o contraseña incorrectos.")
       }
       const data = await res.json()
-      const api = authApi()
-      if (api.setToken) api.setToken(data.access_token)
-      else localStorage.setItem("fibermap-auth-token", data.access_token)
+      authSession.setToken(data.access_token)
       window.location.reload()
     } catch (err) {
       setError((err as Error).message)
@@ -139,7 +101,7 @@ export const AuthIsland: React.FC = () => {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="h-9 text-sm rounded-none border-slate-300 focus-visible:border-sky-600 focus-visible:ring-sky-600"
-                placeholder="••••••••"
+                placeholder="                  "
                 required
               />
             </div>

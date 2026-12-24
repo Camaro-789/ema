@@ -1,3 +1,6 @@
+import { legacy } from "@/lib/legacy/contracts"
+import { layersBridge } from "@/lib/layers/layersBridge"
+import { getMap } from "@/lib/map/mapService"
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { Button } from "@/components/ui/button"
@@ -310,9 +313,8 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
   })
 
   const refrescarMapa = () => {
-    const win = window as any
-    if (win.FTTHMapa && typeof win.FTTHMapa.cargarTodosElementos === "function") {
-      win.FTTHMapa.cargarTodosElementos()
+    if (legacy.FTTHMapa && typeof legacy.FTTHMapa.cargarTodosElementos === "function") {
+      void legacy.FTTHMapa.cargarTodosElementos()
     }
   }
 
@@ -361,10 +363,7 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
   // para no tapar la ficha.
   useEffect(() => {
     if (!open) return
-    const win = window as any
-    if (win.FTTHCarpetas && typeof win.FTTHCarpetas.close === "function") {
-      win.FTTHCarpetas.close()
-    }
+    layersBridge.close()
     // Panel legacy de carpetas (no es la isla React): se oculta por clase.
     document.getElementById("folders-panel")?.classList.add("hidden")
   }, [open])
@@ -850,9 +849,9 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
                         <button
                           type="button"
                           onClick={() => {
-                            const mapa = (window as any).map
+                            const mapa = getMap()
                             if (mapa) {
-                              mapa.flyTo({ center: [cliente.lon, cliente.lat], zoom: 18 })
+                              mapa.flyTo({ center: [Number(cliente.lon), Number(cliente.lat)], zoom: 18 })
                             }
                             onClose()
                           }}

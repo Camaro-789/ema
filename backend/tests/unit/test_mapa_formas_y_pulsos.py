@@ -52,7 +52,7 @@ def test_poste_cuadrado_redondeado_y_tamano_proporcional():
 def test_carpetas_filtra_nuevas_capas_de_cajas_y_mangas():
     carpetas = _texto("ui/src/islands/LayersIsland.tsx")
     # Consume la fuente única compartida; ya no duplica listas fallback.
-    assert "window.FTTHCategoriasMapa" in carpetas
+    assert "legacy.FTTHCategoriasMapa" in carpetas
     assert "catsMapa.poste" in carpetas and "catsMapa.cajaManga" in carpetas
     assert "['poste', 'postes', 'post', 'pole', 'poles']" not in carpetas
     assert "ftth-cajas-mangas-layer" in carpetas
@@ -88,11 +88,12 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     assert "window.FTTHSeleccionMapa.crear({" in mapa
     assert "window.FTTHColocacionMapa.crear({" in mapa
     assert "window.FTTHCapasMapa.asegurarCapasBase(map, srcId)" in mapa
+    plugin = _texto("ui/vite-legacy-plugin.ts")
     for mod in ("ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js", "ftth-otdr.js",
                 "ftth-trazado.js", "ftth-seleccion-elemento.js",
                 "ftth-colocacion.js"):
-        assert index.index(f"js/mapa/{mod}") < index.index("js/mapa/ftth-mapa.js")
-    assert "ftth-propiedades.js" not in index
+        assert plugin.index(f"js/mapa/{mod}") < plugin.index("js/mapa/ftth-mapa.js")
+    assert "ftth-propiedades.js" not in plugin and "js/mapa/ftth-propiedades.js" not in index
 
 
 def test_pulso_azul_doble_en_trazado_de_cables():

@@ -36,7 +36,7 @@ Como el gestor nativo del Armario (`.pop-modal-v25-native`) vive en `document.bo
 
 1. **`TraceInspectorIsland` (`ui/src/islands/TraceInspectorIsland.tsx`):**
    - Es la isla React 19 + `shadcn/ui` que moderniza y desacopla la inyección manual de `#torchWin` y `#commLegend`.
-   - Se alimenta reactivamente de `window.dispatchEvent(new CustomEvent('ftth:luz-actualizada'))`, `'ftth:luz-apagada'`, `'ftth:comunicacion-actualizada'` y `window.ShadcnIslands.openTrace / setCommData`.
+   - Se alimenta del bus interno (`appEvents`: `ftth:luz-actualizada`, `ftth:luz-apagada`, `ftth:comunicacion-actualizada`) y del store `appController` (`openTrace` / `setCommData`). Los eventos internos no se publican en el `window` real.
    - Ubicada en la esquina inferior derecha con `z-index: 560000` flotante, evitando cualquier colisión con `#sidebar-navy` (en el lado izquierdo).
 2. **`#torchWin` (Linterna / Pasar Luz - Fallback):**
    - Es transversal (funciona dentro del Armario, dentro de Cajas NAP/Mangas y sobre el Mapa).

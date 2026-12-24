@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react"
 import { Check, ChevronDown, Layers, Map as MapIcon, Mountain, Satellite } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { legacy } from "@/lib/legacy/contracts"
 
 type VistaMapa = "street" | "satellite" | "terrain" | "hybrid"
 
@@ -37,8 +38,7 @@ export const MapBasemapIsland: React.FC = () => {
       inicial = "satellite"
     }
     setVista(inicial)
-    const w = window as any
-    if (typeof w.FTTHBasemap?.aplicar === "function") w.FTTHBasemap.aplicar(inicial)
+    legacy.FTTHBasemap?.aplicar?.(inicial)
   }, [])
 
   useEffect(() => {
@@ -62,9 +62,8 @@ export const MapBasemapIsland: React.FC = () => {
   const elegirVista = (siguiente: VistaMapa) => {
     setVista(siguiente)
     setAbierto(false)
-    const w = window as any
-    if (typeof w.FTTHBasemap?.aplicar === "function") w.FTTHBasemap.aplicar(siguiente)
-    else if (typeof w.setBasemap === "function") w.setBasemap(siguiente)
+    if (typeof legacy.FTTHBasemap?.aplicar === "function") legacy.FTTHBasemap.aplicar(siguiente)
+    else legacy.setBasemap?.(siguiente)
   }
 
   const actual = VISTAS.find((item) => item.id === vista) || VISTAS[1]

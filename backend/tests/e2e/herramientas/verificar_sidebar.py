@@ -32,8 +32,9 @@ def _login(pagina, url: str, usuario: str, password: str) -> None:
     pagina.fill('input[autocomplete="current-password"]', password)
     pagina.click('button[type="submit"]')
     pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+    pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
     pagina.wait_for_function(
-        "() => window.map && window.map.isStyleLoaded && window.map.isStyleLoaded()",
+        "() => { const m = window.__e2eApp?.getMap?.(); return !!(m && m.isStyleLoaded && m.isStyleLoaded()); }",
         timeout=30000,
     )
     pagina.wait_for_timeout(2500)
@@ -332,7 +333,7 @@ def main() -> int:
                 fallos.append(f"{clave} no quedo activo tras abrir su modulo: {est['activos']}")
             if titulo.upper() not in texto_visible():
                 fallos.append(f"{clave} no abrio la isla esperada ('{titulo}')")
-            pagina.evaluate(f"() => window.ShadcnIslands?.{cierre}?.()")
+            pagina.evaluate(f"() => window.__e2eApp.ui?.{cierre}?.()")
             pagina.wait_for_timeout(300)
             est = _estado(pagina)
             if clave in est["activos"]:
@@ -347,7 +348,7 @@ def main() -> int:
             pagina.wait_for_timeout(800)
             if "CATÁLOGO DE TIPOS DE OBJETOS" not in texto_visible():
                 fallos.append("Elegir Poste no abrio la isla del catalogo de Tipos")
-            pagina.evaluate("() => window.ShadcnIslands?.closeTipos?.()")
+            pagina.evaluate("() => window.__e2eApp.ui?.closeTipos?.()")
             pagina.wait_for_timeout(300)
             if "CATÁLOGO DE TIPOS DE OBJETOS" in texto_visible():
                 fallos.append("Tipos siguio visible tras cerrar el catalogo")
@@ -364,7 +365,7 @@ def main() -> int:
                 fallos.append(f"Tipos no quedo activo con la isla abierta: {est['activos']}")
             if "CATÁLOGO DE TIPOS DE OBJETOS" not in texto_visible():
                 fallos.append("Elegir Poste no abrio la isla del catalogo de Tipos")
-            pagina.evaluate("() => window.ShadcnIslands?.closeTipos?.()")
+            pagina.evaluate("() => window.__e2eApp.ui?.closeTipos?.()")
             pagina.wait_for_timeout(300)
             if "tipos" in _estado(pagina)["activos"]:
                 fallos.append("Tipos siguio activo tras cerrar el catalogo")
@@ -382,7 +383,7 @@ def main() -> int:
         if "PERSONALIZACIÓN DE RED" not in texto_visible():
             fallos.append("Elegir Colores de Cables no abrio la isla de Personalizacion")
         pagina.screenshot(path=str(salida / "02_rail_personalizacion.jpg"), type="jpeg", quality=88)
-        pagina.evaluate("() => window.ShadcnIslands?.closePersonalizacion?.()")
+        pagina.evaluate("() => window.__e2eApp.ui?.closePersonalizacion?.()")
         pagina.wait_for_timeout(300)
         if "personalizacion" in _estado(pagina)["activos"]:
             fallos.append("Personalizacion siguio activa tras cerrar su isla")

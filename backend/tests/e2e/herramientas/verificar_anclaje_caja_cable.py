@@ -30,8 +30,9 @@ def _login(pagina, url: str, usuario: str, password: str) -> None:
     pagina.fill('input[autocomplete="current-password"]', password)
     pagina.click('button[type="submit"]')
     pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+    pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
     pagina.wait_for_function(
-        "() => window.map && window.map.isStyleLoaded && window.map.isStyleLoaded()",
+        "() => { const m = window.__e2eApp?.getMap?.(); return !!(m && m.isStyleLoaded && m.isStyleLoaded()); }",
         timeout=30000,
     )
     pagina.wait_for_timeout(2200)
@@ -40,8 +41,8 @@ def _login(pagina, url: str, usuario: str, password: str) -> None:
 def _pantalla_de(pagina, lon: float, lat: float) -> dict:
     return pagina.evaluate(
         """([lon, lat]) => {
-          const c = window.map.getCanvas().getBoundingClientRect();
-          const p = window.map.project([lon, lat]);
+          const c = window.__e2eApp.getMap().getCanvas().getBoundingClientRect();
+          const p = window.__e2eApp.getMap().project([lon, lat]);
           return { x: c.left + p.x, y: c.top + p.y };
         }""",
         [lon, lat],
@@ -58,11 +59,11 @@ def _mover_ui(pagina, elem_id: int, destino_lon: float, destino_lat: float) -> N
     """Ejecuta la misma acción del menú contextual «Mover Objeto» + clic en mapa."""
     pagina.evaluate(
         """async ([id, lon, lat]) => {
-          const f = window.FTTHMapa.obtenerFeature(id);
+          const f = window.__e2eApp.mapa.obtenerFeature(id);
           const c = (f && f.geometry && f.geometry.coordinates) || [lon, lat];
-          window.map.jumpTo({ center: c, zoom: 18 });
+          window.__e2eApp.getMap().jumpTo({ center: c, zoom: 18 });
           await new Promise(r => setTimeout(r, 450));
-          window.FTTHMapa.ejecutarAccionContextMenu('move', id);
+          window.__e2eApp.mapa.ejecutarAccionContextMenu('move', id);
         }""",
         [elem_id, destino_lon, destino_lat],
     )
@@ -156,7 +157,7 @@ def main() -> int:
             )
             ids_creados = [datos["cable"], datos["caja"], datos["manga"], datos["p3"], datos["p2"], datos["p1"]]
 
-            pagina.evaluate("async () => { await window.FTTHMapa.cargarTodosElementos(); }")
+            pagina.evaluate("async () => { await window.__e2eApp.mapa.cargarTodosElementos(); }")
             pagina.wait_for_timeout(900)
 
             # ── 1. Mover el poste P2: la caja anclada lo acompaña y sigue en la línea ──
@@ -175,7 +176,7 @@ def main() -> int:
             if not _coords_cerca(cable_xy, caja_xy[0], caja_xy[1], 2e-5):
                 fallos.append(f"El cable no pasó por la caja recolocada: cable={cable_xy}, caja={caja_xy}")
             mapa_caja = pagina.evaluate(
-                "(id) => { const f = window.FTTHMapa.obtenerFeature(id); return f && f.geometry && f.geometry.coordinates; }",
+                "(id) => { const f = window.__e2eApp.mapa.obtenerFeature(id); return f && f.geometry && f.geometry.coordinates; }",
                 datos["caja"],
             )
             if not mapa_caja or not _coords_cerca([mapa_caja], caja_xy[0], caja_xy[1], 2e-5):
@@ -195,7 +196,7 @@ def main() -> int:
             if not _coords_cerca(cable2_xy, caja2_xy[0], caja2_xy[1], 2e-5):
                 fallos.append(f"El cable no se arrastró hacia la caja movida: cable={cable2_xy}, caja={caja2_xy}")
             mapa_cable = pagina.evaluate(
-                "(id) => { const f = window.FTTHMapa.obtenerFeature(id); return f && f.geometry && f.geometry.coordinates; }",
+                "(id) => { const f = window.__e2eApp.mapa.obtenerFeature(id); return f && f.geometry && f.geometry.coordinates; }",
                 datos["cable"],
             )
             if not mapa_cable or not _coords_cerca(mapa_cable, caja2_xy[0], caja2_xy[1], 2e-5):
@@ -217,10 +218,10 @@ def main() -> int:
             else:
                 notas.append("Mover manga (extremo B): el cable se actualizó hacia su nueva posición")
 
-            pagina.evaluate("async () => { await window.FTTHMapa.cargarTodosElementos(); }")
+            pagina.evaluate("async () => { await window.__e2eApp.mapa.cargarTodosElementos(); }")
             pagina.wait_for_timeout(500)
             pagina.evaluate(
-                "() => window.map.jumpTo({center: [-72.2415, 7.7818], zoom: 17})"
+                "() => window.__e2eApp.getMap().jumpTo({center: [-72.2415, 7.7818], zoom: 17})"
             )
             pagina.wait_for_timeout(700)
             pagina.screenshot(path=str(salida / "anclaje_caja_cable.jpg"), type="jpeg", quality=88)

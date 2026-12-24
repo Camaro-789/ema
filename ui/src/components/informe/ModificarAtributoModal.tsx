@@ -27,6 +27,7 @@ import { api, type FtthColorItem, type FtthEtiquetaItem, type FtthTipoItem } fro
 import type { InformeFeature } from "@/lib/informe/geo"
 import { cn } from "@/lib/utils"
 import { InformeWindow } from "./InformeWindow"
+import { showToast } from "@/lib/ui/toast"
 
 type Atributo = "tipo" | "color" | "etiquetas-add" | "etiquetas-del"
 
@@ -261,10 +262,7 @@ export const ModificarAtributoModal: React.FC<ModificarAtributoModalProps> = ({
       const texto = `${nombreAtributo}: ${ok} elemento(s) actualizado(s)${
         errores ? ` · ${errores} con error (${primerError})` : ""
       }`
-      const win = window as any
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast(texto, errores ? "info" : "success")
-      }
+      showToast(texto, errores ? "info" : "success")
       onAplicado()
       onClose()
       return

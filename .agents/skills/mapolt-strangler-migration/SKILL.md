@@ -25,12 +25,13 @@ Usa esta skill siempre que vayas a migrar, rediseñar o crear módulos de interf
 
 ---
 
-## 2. Contratos Globales Obligatorios
+## 2. Contratos internos de motores legacy (sin globals reales)
 
-Al envolver un módulo legado en `ui/src/islands-entry.tsx`, **SIEMPRE** preservar sus utilidades públicas:
-* `window.FTTHTipos`: conservar `showToast(msg, tipo)` y `getTipos(categoria)`.
-* `window.FTTHMapa`: usar `cargarTodosElementos()` tras cualquier `POST`/`PUT`/`DELETE` de elementos; usar `abrirDiagramaDelElemento(id)` para abrir diagramas.
-* `window.currentProjectId` y `#project-selector`: leer siempre el proyecto activo dinámicamente antes de abrir cualquier isla (ej. proyecto `sasa` ID 5).
+Los motores legacy se empaquetan con `ui/vite-legacy-plugin.ts` dentro de `/ui-islands/islands.js` y reciben un facade interno (`ui/src/lib/legacy/windowFacade.ts`), nunca el `window` real. Contratos equivalentes:
+* Tipos: `legacy.FTTHTipos` (adaptador interno) conserva `showToast(msg, tipo)` y `getTipos(categoria)`; las islas usan `showToast` de `lib/ui/toast.ts`.
+* Mapa: `legacy.FTTHMapa` conserva `cargarTodosElementos()`, `abrirDiagramaDelElemento(id)`, etc. Las islas lo consumen mediante `@/lib/legacy/contracts` y `getMap()` (`lib/map/mapService.ts`).
+* Proyecto activo: `currentProject` (`ui/src/lib/project/currentProject.ts`) es la única fuente de verdad; las islas leen/escriben ese store y el facade delega `currentProjectId/currentProjectName` para los motores.
+* UI: `ui/src/lib/app/appController.ts` es el store compartido; `ui/src/app/AppShell.tsx` monta todas las islas en un único `createRoot` con portales a los puntos de montaje. Prohibido publicar `window.FTTH*`, `window.ShadcnIslands`, `window.map` o `window.currentProjectId` en el window real.
 
 ---
 
@@ -38,7 +39,7 @@ Al envolver un módulo legado en `ui/src/islands-entry.tsx`, **SIEMPRE** preserv
 
 - **UI = islas React:** ningún panel, barra, botón, modal, menú o tabla nueva se escribe en `frontend/index.html` ni en `frontend/js/*.js`.
 - **Lógica compartida = `ui/src/lib/**`:** coordenadas, catálogo/presets, filtros de capas, permisos y utilidades se importan desde TS; no se copian entre archivos.
-- **Sin archivos legacy nuevos:** no crear `frontend/js/*.js` nuevos. Los únicos JS legacy permitidos son los motores del mapa/diagramas/POP existentes; cualquier contrato que necesiten se expone desde un puente mínimo en `ui/src/islands-entry.tsx`.
+- **Sin archivos legacy nuevos:** no crear `frontend/js/*.js` nuevos. Los únicos JS legacy permitidos son los motores del mapa/diagramas/POP existentes; el plugin de Vite los empaqueta y cualquier contrato interno se expone en `ui/src/lib/legacy/adapters.ts` (nunca en `window` real).
 - **Sin `innerHTML`, `onclick` inline ni `<script>` inline nuevos.** Sin `window.prompt/confirm/alert` nuevos.
 - **Sin fallbacks paralelos:** cuando una isla reemplaza a un archivo legacy, borrar el archivo, su `<script>`, su HTML/CSS y actualizar tests. No dejar ambos caminos.
 - **Antes de crear un archivo:** buscar si ya existe módulo/isla/helper; si existe, extenderlo.

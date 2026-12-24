@@ -203,8 +203,11 @@ def test_isla_panel_capas_contrato_google_earth():
     # en islands-entry.tsx y delega en la isla React; el módulo DOM legacy ya no existe.
     assert not (RAIZ / "frontend" / "js" / "ftth-carpetas.js").exists()
     assert "js/ftth-carpetas.js" not in index
-    assert "getPayload" in entry and "FTTHLayersIsland" in entry
-    assert "loadCarpetas" in entry and "applyMapFilter" in entry
-    assert "togglePanel" in entry
-    assert "document.createElement" not in entry.split("w.FTTHCarpetas =", 1)[1].split("}\n}", 1)[0]
+    bridge = (RAIZ / "ui" / "src" / "lib" / "layers" / "layersBridge.ts").read_text(encoding="utf-8")
+    adapters = (RAIZ / "ui" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
+    assert "registerLayersApi" in isla
+    assert "getPayload" in bridge and "loadCarpetas" in bridge and "applyMapFilter" in bridge
+    assert "togglePanel" in bridge
+    assert "document.createElement" not in bridge
+    assert "FTTHCarpetas" in adapters and "FTTHCarpetas" not in entry
     assert "filterBaseCablesRayado" in isla

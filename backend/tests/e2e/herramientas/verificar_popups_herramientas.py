@@ -29,8 +29,9 @@ def _login(pagina, url: str, usuario: str, password: str) -> None:
     pagina.fill('input[autocomplete="current-password"]', password)
     pagina.click('button[type="submit"]')
     pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+    pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
     pagina.wait_for_function(
-        "() => window.map && window.map.isStyleLoaded && window.map.isStyleLoaded()",
+        "() => { const m = window.__e2eApp?.getMap?.(); return !!(m && m.isStyleLoaded && m.isStyleLoaded()); }",
         timeout=30000,
     )
     pagina.wait_for_timeout(2200)
@@ -211,7 +212,7 @@ def main() -> int:
             else:
                 def activar() -> None:
                     pagina.evaluate(
-                        """(tid) => window.FTTHMapa.activarModoColocacion('poste', tid, 'Poste E2E', '#64748b')""",
+                        """(tid) => window.__e2eApp.mapa.activarModoColocacion('poste', tid, 'Poste E2E', '#64748b')""",
                         tipo_id,
                     )
 
@@ -233,7 +234,7 @@ def main() -> int:
                     # Cerrar con X conserva el pendiente.
                     pagina.locator(f'{selector_obj} [data-shell-close="true"]').click()
                     pagina.wait_for_timeout(250)
-                    pend = pagina.evaluate("() => window.FTTHMapa.pendientesCount()")
+                    pend = pagina.evaluate("() => window.__e2eApp.mapa.pendientesCount()")
                     if pagina.locator(selector_obj).count() or pend != 1:
                         fallos.append(f"Cerrar resumen no debe perder el pendiente: pend={pend}")
                     else:
@@ -241,14 +242,14 @@ def main() -> int:
                     # Limpiar el pendiente de la prueba anterior antes del lote ilimitado.
                     pagina.evaluate(
                         """() => {
-                          const ids = (window.FTTHMapa.getPendientes?.() || []).map(p => p.tempId);
-                          if (ids.length) window.FTTHMapa.descartarPendientes?.(ids);
+                          const ids = (window.__e2eApp.mapa.getPendientes?.() || []).map(p => p.tempId);
+                          if (ids.length) window.__e2eApp.mapa.descartarPendientes?.(ids);
                         }"""
                     )
                     pagina.wait_for_timeout(250)
 
                 # Modo ilimitado: contador en vivo, finalizar y cancelar lote.
-                pagina.evaluate("() => window.FTTHMapa.setModoSimple(false)")
+                pagina.evaluate("() => window.__e2eApp.mapa.setModoSimple(false)")
                 activar()
                 colocar(690, 430)
                 colocar(760, 500)
@@ -261,16 +262,16 @@ def main() -> int:
                         fallos.append(f"Resumen ilimitado incompleto: {texto[:260]}")
                     else:
                         notas.append("Modo ilimitado: resumen en vivo con contador y Finalizar colocación")
-                pend_antes = pagina.evaluate("() => window.FTTHMapa.pendientesCount()")
+                pend_antes = pagina.evaluate("() => window.__e2eApp.mapa.pendientesCount()")
                 pagina.locator(f'{selector_obj} [data-action="descartar-lote"]').click()
                 pagina.wait_for_timeout(400)
-                pend_despues = pagina.evaluate("() => window.FTTHMapa.pendientesCount()")
+                pend_despues = pagina.evaluate("() => window.__e2eApp.mapa.pendientesCount()")
                 if pagina.locator(selector_obj).count() or pend_despues != 0:
                     fallos.append(f"Cancelar lote no retiró los provisionales: {pend_antes}->{pend_despues}")
                 else:
                     notas.append(f"Cancelar lote retiró los objetos provisionales ({pend_antes}->0)")
 
-                pagina.evaluate("() => window.FTTHMapa.setModoSimple(true)")
+                pagina.evaluate("() => window.__e2eApp.mapa.setModoSimple(true)")
                 pagina.screenshot(path=str(salida / "popups_herramientas.jpg"), type="jpeg", quality=88)
         finally:
             try:

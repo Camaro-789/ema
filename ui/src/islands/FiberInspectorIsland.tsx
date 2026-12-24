@@ -26,6 +26,9 @@ import {
   Server,
   FileText,
 } from "lucide-react"
+import { legacy } from "@/lib/legacy/contracts"
+import { currentProject } from "@/lib/project/currentProject"
+import { showToast } from "@/lib/ui/toast"
 
 export interface TimelineNode {
   id: number
@@ -114,7 +117,6 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
 
     const loadData = async () => {
       try {
-        const win = window as any
         const resCable = await fetch(`/api/elementos/${cableId}`)
         if (!resCable.ok) throw new Error("No se pudo cargar la fibra")
         const cableData = await resCable.json()
@@ -146,7 +148,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
         setEtiquetas([...rawTags])
 
         // Cargar tipos de cable del proyecto
-        const proyId = props.proyecto_id || win.currentProjectId
+        const proyId = props.proyecto_id || currentProject.getId()
         if (proyId) {
           try {
             const resTipos = await fetch(`/api/tipos/cables?proyecto_id=${proyId}`)
@@ -214,7 +216,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
         )
         const geom = (enInventario && enInventario.geometry) || cableData.geometry || null
 
-        const fibraGeo = win.FTTHFibraGeometria
+        const fibraGeo = legacy.FTTHFibraGeometria
         if (fibraGeo && typeof fibraGeo.resolverRecorridoFibra === "function") {
           const coords = fibraGeo.coordsDeTrazado(geom)
           const recorrido = fibraGeo.resolverRecorridoFibra(
@@ -324,25 +326,19 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
 
-      const win = window as any
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast("✓ Propiedades de fibra guardadas", "success")
+      showToast("✓ Propiedades de fibra guardadas", "success")
+
+      if (legacy.FTTHMapa && typeof legacy.FTTHMapa.cargarTodosElementos === "function") {
+        void legacy.FTTHMapa.cargarTodosElementos()
       }
 
-      if (win.FTTHMapa && typeof win.FTTHMapa.cargarTodosElementos === "function") {
-        win.FTTHMapa.cargarTodosElementos()
-      }
-
-      if (win.FTTHPopPapel && typeof win.FTTHPopPapel.recargarNodoActual === "function") {
-        win.FTTHPopPapel.recargarNodoActual()
+      if (legacy.FTTHPopPapel && typeof legacy.FTTHPopPapel.recargarNodoActual === "function") {
+        legacy.FTTHPopPapel.recargarNodoActual()
       }
 
       onClose()
     } catch (err: any) {
-      const win = window as any
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast("Error al guardar fibra: " + err.message, "error")
-      }
+      showToast("Error al guardar fibra: " + err.message, "error")
     } finally {
       setSaving(false)
     }
@@ -350,8 +346,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
 
   const handleCreateTag = async () => {
     if (!newTagName.trim()) return
-    const win = window as any
-    const proyId = win.currentProjectId
+    const proyId = currentProject.getId()
     try {
       const res = await fetch("/api/etiquetas", {
         method: "POST",
@@ -378,9 +373,8 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
   }
 
   const handleNodeClick = (nodeId: number) => {
-    const win = window as any
-    if (win.FTTHMapa && typeof win.FTTHMapa.resaltarElemento === "function") {
-      win.FTTHMapa.resaltarElemento(nodeId)
+    if (legacy.FTTHMapa && typeof legacy.FTTHMapa.resaltarElemento === "function") {
+      legacy.FTTHMapa.resaltarElemento(nodeId)
     }
   }
 

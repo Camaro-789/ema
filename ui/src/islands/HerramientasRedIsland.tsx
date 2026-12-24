@@ -11,9 +11,15 @@
  *   2. Informe de área → encierra un área tipo Google Earth; al finalizar se
  *      abre la ventana "Informe" con los elementos contenidos/interceptados.
  *
- * Isla Strangler: no toca el motor del mapa, se engancha a `window.map` y
- * conserva intactos los contratos globales (`FTTHMapa`, `ShadcnIslands`, ...).
+ * Isla Strangler: usa los servicios internos (`getMap()`, `appController`,
+ * adaptadores legacy) sin depender de globals del navegador.
  */
+import { appController } from "@/lib/app/appController"
+import { appEvents } from "@/lib/events/appEvents"
+import { authSession } from "@/lib/auth/session"
+import { legacy } from "@/lib/legacy/contracts"
+import { railController } from "@/lib/rail/railController"
+import { showToast } from "@/lib/ui/toast"
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { FileText, MapPin, Ruler, Shapes, Upload, Wrench } from "lucide-react"
@@ -42,12 +48,7 @@ interface EstadoInforme {
 }
 
 function avisar(texto: string, tipo: "info" | "error" | "success" = "info"): void {
-  const win = window as any
-  if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-    win.FTTHTipos.showToast(texto, tipo)
-  } else {
-    console.warn("[HerramientasRed]", texto)
-  }
+  showToast(texto, tipo)
 }
 
 export const HerramientasRedIsland: React.FC = () => {
@@ -171,9 +172,8 @@ export const HerramientasRedIsland: React.FC = () => {
       avisar("El mapa aún no está listo", "error")
       return
     }
-    const win = window as any
-    if (win.FTTHMapa && typeof win.FTTHMapa.desactivarModoColocacion === "function") {
-      win.FTTHMapa.desactivarModoColocacion()
+    if (legacy.FTTHMapa && typeof legacy.FTTHMapa.desactivarModoColocacion === "function") {
+      legacy.FTTHMapa.desactivarModoColocacion()
     }
     if (controlRef.current) {
       controlRef.current.cancelar()
@@ -207,9 +207,8 @@ export const HerramientasRedIsland: React.FC = () => {
       avisar("El mapa aún no está listo", "error")
       return
     }
-    const win = window as any
-    if (win.FTTHMapa && typeof win.FTTHMapa.desactivarModoColocacion === "function") {
-      win.FTTHMapa.desactivarModoColocacion()
+    if (legacy.FTTHMapa && typeof legacy.FTTHMapa.desactivarModoColocacion === "function") {
+      legacy.FTTHMapa.desactivarModoColocacion()
     }
     if (controlRef.current) {
       controlRef.current.cancelar()
@@ -272,11 +271,11 @@ export const HerramientasRedIsland: React.FC = () => {
       void cargarInforme(poligono, false)
     }
     const cerrar = () => setInforme(null)
-    window.addEventListener("ftth:informe-abrir", abrir)
-    window.addEventListener("ftth:informe-cerrar", cerrar)
+    appEvents.addEventListener("ftth:informe-abrir", abrir)
+    appEvents.addEventListener("ftth:informe-cerrar", cerrar)
     return () => {
-      window.removeEventListener("ftth:informe-abrir", abrir)
-      window.removeEventListener("ftth:informe-cerrar", cerrar)
+      appEvents.removeEventListener("ftth:informe-abrir", abrir)
+      appEvents.removeEventListener("ftth:informe-cerrar", cerrar)
     }
   }, [cargarInforme])
 
@@ -290,10 +289,10 @@ export const HerramientasRedIsland: React.FC = () => {
       }
     }
     document.addEventListener("project-changed", sync)
-    window.addEventListener("ftth:auth-user", sync)
+    const offAuth = authSession.subscribe(sync)
     return () => {
       document.removeEventListener("project-changed", sync)
-      window.removeEventListener("ftth:auth-user", sync)
+      offAuth()
     }
   }, [cargarInforme])
 
@@ -319,7 +318,7 @@ export const HerramientasRedIsland: React.FC = () => {
       : ""
 
   useEffect(() => {
-    ;(window as any).FTTHSidebar?.refresh?.()
+    railController.refresh()
   }, [activo])
 
   // Con la herramienta inactiva (resultado final visible), Escape cierra la
@@ -420,9 +419,8 @@ export const HerramientasRedIsland: React.FC = () => {
               data-rail-tool="importar-red"
               title="Importar un archivo y guardar sus elementos en la red del proyecto"
               onClick={() => {
-                const w = window as any
-                w.FTTHSidebar?.closeFlyouts?.()
-                w.ShadcnIslands?.openImportarRed?.()
+                railController.closeFlyouts()
+                appController.openImportarRed()
               }}
               className="oz-flyout-link"
             >

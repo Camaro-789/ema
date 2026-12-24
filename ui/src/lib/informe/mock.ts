@@ -3,7 +3,7 @@
  * depender del proyecto activo (incluye el caso `GEN_1X8` / `CAJA 1X8 2DO` /
  * `NAP 2LVL` con `3 Verde` y `1 Azul`).
  *
- * Se usa desde `window.ShadcnIslands.openInformeDemo()` para validar el filtrado
+ * Se usa desde `appController.openInformeDemo()` para validar el filtrado
  * por polígono de inmediato. En producción el dataset siempre viene de la API.
  */
 import { datasetInformeVacio, valoresInformeVacios, type InformeDataset, type InformeTabId, type InformeValores } from "./types"

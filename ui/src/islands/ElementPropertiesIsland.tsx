@@ -1,3 +1,5 @@
+import { legacy } from "@/lib/legacy/contracts"
+import { showToast } from "@/lib/ui/toast"
 import React, { useState, useEffect } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
@@ -399,18 +401,15 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
       }
 
       // Refrescar mapa sin recargar página
-      const win = window as any
-      if (win.FTTHMapa && typeof win.FTTHMapa.cargarTodosElementos === "function") {
-        win.FTTHMapa.cargarTodosElementos()
+      if (legacy.FTTHMapa && typeof legacy.FTTHMapa.cargarTodosElementos === "function") {
+        void legacy.FTTHMapa.cargarTodosElementos()
       }
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast(
+      showToast(
           tipoCambiado
             ? `Tipo actualizado: ${fp?.tipo_nombre || "plantilla"} #${fp?.numero ?? numeroActual}`
             : `Propiedades de ${name.trim()} guardadas`,
-          "success"
-        )
-      }
+        "success"
+      )
     } catch (err) {
       flash("err", (err as Error).message)
     } finally {
@@ -419,10 +418,9 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
   }
 
   const handleOpenDiagram = () => {
-    const win = window as any
-    if (win.FTTHMapa && typeof win.FTTHMapa.abrirDiagramaDelElemento === "function") {
+    if (legacy.FTTHMapa && typeof legacy.FTTHMapa.abrirDiagramaDelElemento === "function") {
       onClose()
-      win.FTTHMapa.abrirDiagramaDelElemento(elemId)
+      legacy.FTTHMapa.abrirDiagramaDelElemento(elemId)
     }
   }
 

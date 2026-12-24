@@ -26,6 +26,8 @@ import {
 } from "./types"
 
 import { FTTHColores } from "@/lib/catalogo/colores"
+import { legacy } from "@/lib/legacy/contracts"
+import { currentProject } from "@/lib/project/currentProject"
 
 /** Paleta TIA-598-C ?nica (compartida con plantillas visuales y backend). */
 export const PALETA_TIA598 = FTTHColores.TIA598
@@ -122,7 +124,7 @@ function numeroNullable(valor: unknown): number | null {
 function cableIluminado(id: number): boolean {
   if (!Number.isFinite(id)) return false
   try {
-    const luz = (window as any).FTTHLuzGlobal
+    const luz = legacy.FTTHLuzGlobal
     if (luz && typeof luz.isCableIluminado === "function") {
       return Boolean(luz.isCableIluminado(id))
     }
@@ -370,12 +372,10 @@ export interface ProyectoInforme {
   nombre: string
 }
 
-/** Proyecto activo: lee `window.currentProjectId` igual que el resto de islas. */
+/** Proyecto activo desde el store compartido. */
 export function leerProyectoActivo(): ProyectoInforme {
-  const win = window as any
-  const crudo = win.currentProjectId ?? localStorage.getItem("fibermap-project-id")
-  const id = crudo != null && crudo !== "" && Number.isFinite(Number(crudo)) ? Number(crudo) : null
-  const nombre = String(win.currentProjectName || "").trim() || (id ? `Proyecto #${id}` : "")
+  const id = currentProject.getId()
+  const nombre = currentProject.getName().trim() || (id ? `Proyecto #${id}` : "")
   return { id, nombre }
 }
 

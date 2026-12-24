@@ -11,6 +11,8 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Crosshair } from "lucide-react"
+import { legacy } from "@/lib/legacy/contracts"
+import { showToast } from "@/lib/ui/toast"
 
 export interface OtdrCableOption {
   id: number
@@ -56,8 +58,7 @@ export const OtdrModalIsland: React.FC<OtdrModalIslandProps> = ({ payload, onClo
     const cid = parseInt(cableId, 10)
     const dist = parseFloat(metros)
     if (!cid || Number.isNaN(dist) || dist <= 0) return { valid: false, calc: null }
-    const win = window as any
-    const mapa = win.FTTHMapa
+    const mapa = legacy.FTTHMapa
     if (!mapa || typeof mapa.calcularEventoOTDR !== "function") return { valid: false, calc: null }
     return { valid: true, calc: mapa.calcularEventoOTDR(cid, dist, null, dir) }
   }, [payload, cableId, metros, dir])
@@ -71,17 +72,13 @@ export const OtdrModalIsland: React.FC<OtdrModalIslandProps> = ({ payload, onClo
     const cid = parseInt(cableId, 10)
     const dist = parseFloat(metros)
     if (!cid || Number.isNaN(dist) || dist < 0) {
-      const win = window as any
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast(
+      showToast(
           "Selecciona un cable e ingresa una distancia válida en metros",
           "error"
-        )
-      }
+      )
       return
     }
-    const win = window as any
-    const mapa = win.FTTHMapa
+    const mapa = legacy.FTTHMapa
     onClose()
     if (mapa && typeof mapa.localizarEventoOTDR === "function") {
       mapa.localizarEventoOTDR(cid, dist, null, dir)

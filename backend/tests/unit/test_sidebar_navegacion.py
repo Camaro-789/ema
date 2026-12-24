@@ -92,7 +92,7 @@ def test_controlador_unico_sidebar_registrado():
         "programarAperturaHover",
         "programarCierreHover",
         "origenApertura",
-        "FTTHSidebar",
+        "railController",
     ]:
         assert fragmento in js, f"Falta {fragmento} en ui-sidebar.js"
 
@@ -100,7 +100,7 @@ def test_controlador_unico_sidebar_registrado():
 def test_acciones_del_rail_centralizadas():
     rail = _texto(RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx")
     for contrato in (
-        "ShadcnIslands",
+        "appController",
         "openDashboard",
         "openClientes",
         "openReportes",
@@ -115,9 +115,10 @@ def test_acciones_del_rail_centralizadas():
     assert "oz-simple-tooltip" in rail and "oz-flyout-panel" in rail
 
     entry = _texto(ENTRY)
+    shell = _texto(RAIZ / "ui" / "src" / "app" / "AppShell.tsx")
     # La barra lateral ya no registra listeners directos para módulos.
     assert 'getElementById("btn-operaciones")' not in entry
     assert 'getElementById("btn-olt")' not in entry
     # Estado activo del rail sincronizado con las ventanas abiertas.
-    assert "setOpenModules" in entry
+    assert "setOpenModules" in shell
     assert "closeFlyouts" in rail

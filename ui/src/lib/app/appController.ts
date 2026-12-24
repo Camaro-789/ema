@@ -1,0 +1,337 @@
+/**
+ * Estado compartido de la aplicación (modales, ventanas e inspectores).
+ *
+ * - Un único store externo consumido con `useSyncExternalStore`.
+ * - Los motores legacy lo manejan a través del adaptador `ShadcnIslands`,
+ *   que apunta a este mismo controlador.
+ * - Sustituye el estado local de `IslandsHost` y los eventos `window` internos.
+ */
+import { appEvents } from "@/lib/events/appEvents"
+import { legacy } from "@/lib/legacy/contracts"
+import type { MapContextMenuPayload } from "@/islands/MapContextMenuIsland"
+import type { TraceData, CommData } from "@/islands/TraceInspectorIsland"
+import type {
+  SlotConfigPayload,
+  SignalConfigPayload,
+  LineActionMenuPayload,
+} from "@/islands/PopDialogsIsland"
+import type { MapPropertiesPopupPayload } from "@/islands/MapPropertiesPopupIsland"
+import type { CablePosteMenuPayload } from "@/islands/CablePosteMenuIsland"
+import type { OtdrModalPayload } from "@/islands/OtdrModalIsland"
+import type { OtdrResultPayload } from "@/islands/OtdrResultPopupIsland"
+import type {
+  CableExtremosPayload,
+  CableReservaPromptPayload,
+} from "@/islands/CableExtremosModalIsland"
+import type { TypePickerPayload } from "@/islands/TypePickerIsland"
+
+export type PersTab = "colores" | "etiquetas" | "plantillas" | "perfiles"
+
+export interface TiposWindowState {
+  open: boolean
+  instance: number
+}
+
+export interface AppState {
+  dashboardOpen: boolean
+  clientesOpen: boolean
+  clienteInicialId: number | null
+  reportesOpen: boolean
+  importarOpen: boolean
+  opsOpen: boolean
+  oltOpen: boolean
+  persOpen: boolean
+  persTab: PersTab
+  tiposWindows: Record<string, TiposWindowState>
+  propOpen: boolean
+  propData: { props: Record<string, any> | null; geometry: any }
+  ctxMenuPayload: MapContextMenuPayload | null
+  traceData: TraceData | null
+  commData: CommData | null
+  slotPayload: SlotConfigPayload | null
+  signalPayload: SignalConfigPayload | null
+  linePayload: LineActionMenuPayload | null
+  fiberInspectorId: number | null
+  mapPropsPopup: MapPropertiesPopupPayload | null
+  cablePosteMenu: CablePosteMenuPayload | null
+  otdrModal: OtdrModalPayload | null
+  otdrResult: OtdrResultPayload | null
+  splitterPayload: { deviceId: number; opts?: any } | null
+  armarioPropsId: number | null
+  cableExtremosPayload: CableExtremosPayload | null
+  reservaPromptPayload: CableReservaPromptPayload | null
+  typePickerPayload: TypePickerPayload | null
+}
+
+const INITIAL_STATE: AppState = {
+  dashboardOpen: false,
+  clientesOpen: false,
+  clienteInicialId: null,
+  reportesOpen: false,
+  importarOpen: false,
+  opsOpen: false,
+  oltOpen: false,
+  persOpen: false,
+  persTab: "colores",
+  tiposWindows: {},
+  propOpen: false,
+  propData: { props: null, geometry: null },
+  ctxMenuPayload: null,
+  traceData: null,
+  commData: null,
+  slotPayload: null,
+  signalPayload: null,
+  linePayload: null,
+  fiberInspectorId: null,
+  mapPropsPopup: null,
+  cablePosteMenu: null,
+  otdrModal: null,
+  otdrResult: null,
+  splitterPayload: null,
+  armarioPropsId: null,
+  cableExtremosPayload: null,
+  reservaPromptPayload: null,
+  typePickerPayload: null,
+}
+
+let state: AppState = INITIAL_STATE
+const listeners = new Set<() => void>()
+let cerrandoTrace = false
+let eventsInstalled = false
+
+function setState(patch: Partial<AppState>): void {
+  state = { ...state, ...patch }
+  listeners.forEach((listener) => listener())
+}
+
+function updateState(fn: (current: AppState) => Partial<AppState>): void {
+  const patch = fn(state)
+  state = { ...state, ...patch }
+  listeners.forEach((listener) => listener())
+}
+
+function detenerLuz(): void {
+  legacy.FTTHLuzGlobal?.apagar?.()
+  legacy.torchClear?.()
+}
+
+function installLegacyEventListeners(): void {
+  if (eventsInstalled) return
+  eventsInstalled = true
+
+  appEvents.on("ftth:luz-actualizada", (detail) => {
+    if (detail) setState({ traceData: detail as TraceData })
+  })
+  appEvents.addEventListener("ftth:luz-apagada", () => setState({ traceData: null }))
+  appEvents.on<{ commOn?: boolean; rows?: any[] }>("ftth:comunicacion-toggle", (detail) => {
+    updateState((current) => ({
+      commData: {
+        commOn: Boolean(detail?.commOn),
+        rows: detail?.rows || current.commData?.rows || [],
+      },
+    }))
+  })
+  appEvents.on<{ commOn?: boolean; rows?: any[] }>("ftth:comunicacion-actualizada", (detail) => {
+    setState({
+      commData: {
+        commOn: Boolean(detail?.commOn ?? true),
+        rows: detail?.rows || [],
+      },
+    })
+  })
+  appEvents.on<{ id?: number | string }>("ftth:abrir-cliente", (detail) => {
+    const id = Number(detail?.id)
+    if (!Number.isFinite(id) || id <= 0) return
+    setState({ clienteInicialId: id, clientesOpen: true })
+  })
+}
+
+const actions = {
+  openDashboard: () => setState({ dashboardOpen: true }),
+  closeDashboard: () => setState({ dashboardOpen: false }),
+  openClientes: () => setState({ clientesOpen: true }),
+  closeClientes: () => setState({ clientesOpen: false, clienteInicialId: null }),
+  setClienteInicial: (id: number | null) => setState({ clienteInicialId: id }),
+  openReportes: () => setState({ reportesOpen: true }),
+  closeReportes: () => setState({ reportesOpen: false }),
+  openImportarRed: () => setState({ importarOpen: true }),
+  closeImportarRed: () => setState({ importarOpen: false }),
+  openOperaciones: () => setState({ opsOpen: true }),
+  closeOperaciones: () => setState({ opsOpen: false }),
+  openOlt: () => setState({ oltOpen: true }),
+  closeOlt: () => setState({ oltOpen: false }),
+
+  openPersonalizacion: (tab: PersTab = "colores") => {
+    const valid: PersTab[] = ["colores", "etiquetas", "plantillas", "perfiles"]
+    setState({
+      persTab: valid.includes(tab) ? tab : "colores",
+      persOpen: true,
+    })
+  },
+  closePersonalizacion: () => setState({ persOpen: false }),
+
+  openTipos: (categoria: string = "poste") => {
+    const cat = categoria || "poste"
+    updateState((current) => {
+      const previous = current.tiposWindows[cat]
+      return {
+        tiposWindows: {
+          ...current.tiposWindows,
+          [cat]: {
+            open: true,
+            instance: previous?.instance ? previous.instance : Date.now(),
+          },
+        },
+      }
+    })
+  },
+  closeTipos: (categoria?: string) => {
+    if (categoria) {
+      updateState((current) => ({
+        tiposWindows: {
+          ...current.tiposWindows,
+          [categoria]: {
+            open: false,
+            instance: current.tiposWindows[categoria]?.instance || Date.now(),
+          },
+        },
+      }))
+    } else {
+      updateState((current) => ({
+        tiposWindows: Object.fromEntries(
+          Object.entries(current.tiposWindows).map(([cat, value]) => [
+            cat,
+            { ...value, open: false },
+          ])
+        ),
+      }))
+    }
+  },
+  closeTiposWindow: (categoria: string) => {
+    updateState((current) => ({
+      tiposWindows: {
+        ...current.tiposWindows,
+        [categoria]: {
+          open: false,
+          instance: current.tiposWindows[categoria]?.instance || Date.now(),
+        },
+      },
+    }))
+  },
+
+  openElementProperties: (props: Record<string, any>, geometry: any) => {
+    setState({
+      ctxMenuPayload: null,
+      propData: { props, geometry },
+      propOpen: true,
+    })
+  },
+  closeElementProperties: () => setState({ propOpen: false }),
+
+  openMapContextMenu: (payload: MapContextMenuPayload) => setState({ ctxMenuPayload: payload }),
+  closeMapContextMenu: () => setState({ ctxMenuPayload: null }),
+
+  openMapPropertiesPopup: (payload: MapPropertiesPopupPayload) => {
+    setState({
+      ctxMenuPayload: null,
+      cablePosteMenu: null,
+      mapPropsPopup: payload,
+    })
+  },
+  closeMapPropertiesPopup: () => setState({ mapPropsPopup: null }),
+
+  openCablePosteMenu: (payload: CablePosteMenuPayload) => {
+    setState({
+      ctxMenuPayload: null,
+      mapPropsPopup: null,
+      cablePosteMenu: payload,
+    })
+  },
+  closeCablePosteMenu: () => setState({ cablePosteMenu: null }),
+
+  openTrace: (data: TraceData) => setState({ traceData: data }),
+  closeTrace: () => {
+    if (cerrandoTrace) return
+    cerrandoTrace = true
+    try {
+      setState({ traceData: null })
+      detenerLuz()
+    } finally {
+      cerrandoTrace = false
+    }
+  },
+  stopTrace: () => {
+    if (cerrandoTrace) return
+    cerrandoTrace = true
+    try {
+      setState({ traceData: null })
+      detenerLuz()
+    } finally {
+      cerrandoTrace = false
+    }
+  },
+  setCommData: (data: CommData) => setState({ commData: data }),
+  closeComm: () => {
+    setState({ commData: null })
+    if (typeof legacy.toggleComm === "function") legacy.toggleComm()
+    else legacy.FTTHLuzGlobal?.toggleComunicacion?.()
+  },
+
+  openSlotConfig: (payload: SlotConfigPayload) => setState({ slotPayload: payload }),
+  closeSlotConfig: () => setState({ slotPayload: null }),
+  openSignalConfig: (payload: SignalConfigPayload) => setState({ signalPayload: payload }),
+  closeSignalConfig: () => setState({ signalPayload: null }),
+  openLineMenu: (payload: LineActionMenuPayload) => setState({ linePayload: payload }),
+  closeLineMenu: () => setState({ linePayload: null }),
+
+  openFiberInspector: (cableId: number | string) =>
+    setState({ fiberInspectorId: Number(cableId) }),
+  closeFiberInspector: () => setState({ fiberInspectorId: null }),
+
+  openSplitterInspector: (deviceId: number | string, opts?: any) =>
+    setState({ splitterPayload: { deviceId: Number(deviceId), opts } }),
+  closeSplitterInspector: () => setState({ splitterPayload: null }),
+
+  openArmarioProps: (armarioId: number | string) =>
+    setState({ armarioPropsId: Number(armarioId) }),
+  closeArmarioProps: () => setState({ armarioPropsId: null }),
+
+  openOtdrModal: (payload: OtdrModalPayload) => setState({ otdrModal: payload }),
+  closeOtdrModal: () => setState({ otdrModal: null }),
+  openOtdrResult: (payload: OtdrResultPayload) => setState({ otdrResult: payload }),
+  closeOtdrResult: () => setState({ otdrResult: null }),
+
+  openCableExtremos: (payload: CableExtremosPayload) =>
+    setState({ cableExtremosPayload: payload }),
+  closeCableExtremos: () => setState({ cableExtremosPayload: null }),
+  openReservaPrompt: (payload: CableReservaPromptPayload) =>
+    setState({ reservaPromptPayload: payload }),
+  closeReservaPrompt: () => setState({ reservaPromptPayload: null }),
+
+  openTypePicker: (payload: TypePickerPayload) => setState({ typePickerPayload: payload }),
+  closeTypePicker: () => setState({ typePickerPayload: null }),
+
+  openInforme: (payload?: { poligono?: any; demo?: boolean }) => {
+    appEvents.emit("ftth:informe-abrir", payload || {})
+  },
+  openInformeDemo: () => appEvents.emit("ftth:informe-abrir", { demo: true }),
+  closeInforme: () => appEvents.emit("ftth:informe-cerrar"),
+}
+
+export type AppController = typeof actions & {
+  getSnapshot: () => AppState
+  subscribe: (listener: () => void) => () => void
+}
+
+export const appController: AppController = {
+  ...actions,
+  getSnapshot: () => state,
+  subscribe: (listener: () => void) => {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  },
+}
+
+export function initAppController(): void {
+  installLegacyEventListeners()
+}

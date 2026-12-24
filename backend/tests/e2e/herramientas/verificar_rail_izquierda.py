@@ -46,8 +46,9 @@ def _login(pagina, url: str, usuario: str, password: str) -> None:
     pagina.fill('input[autocomplete="current-password"]', password)
     pagina.click('button[type="submit"]')
     pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+    pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
     pagina.wait_for_function(
-        "() => window.map && window.map.isStyleLoaded && window.map.isStyleLoaded()",
+        "() => { const m = window.__e2eApp?.getMap?.(); return !!(m && m.isStyleLoaded && m.isStyleLoaded()); }",
         timeout=30000,
     )
     pagina.wait_for_timeout(2200)
@@ -216,7 +217,7 @@ def main() -> int:
             pagina.evaluate(
                 """() => {
                   window.__catElegida = null;
-                  const mapa = window.FTTHMapa || {};
+                  const mapa = window.__e2eApp.mapa || {};
                   window.__seleccionarOriginal = mapa.seleccionarObjeto;
                   mapa.seleccionarObjeto = (categoria) => {
                     window.__catElegida = categoria;
@@ -251,7 +252,7 @@ def main() -> int:
 
             pagina.evaluate(
                 """() => {
-                  const mapa = window.FTTHMapa || {};
+                  const mapa = window.__e2eApp.mapa || {};
                   if (window.__seleccionarOriginal) mapa.seleccionarObjeto = window.__seleccionarOriginal;
                   document.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', { detail: { categoria: null } }));
                 }"""

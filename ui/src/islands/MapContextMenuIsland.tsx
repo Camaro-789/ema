@@ -1,3 +1,4 @@
+import { legacy } from "@/lib/legacy/contracts"
 import React, { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -108,16 +109,15 @@ export const MapContextMenuIsland: React.FC<MapContextMenuIslandProps> = ({
           ? "bg-red-500/20 text-red-300 border-red-400/30"
           : "bg-emerald-500/20 text-emerald-300 border-emerald-400/30"
 
-  const win = window as any
   const canOpenDiagram =
-    win.FTTHMapa && typeof win.FTTHMapa.tieneDiagrama === "function"
-      ? Boolean(win.FTTHMapa.tieneDiagrama(cat))
+    legacy.FTTHMapa && typeof legacy.FTTHMapa.tieneDiagrama === "function"
+      ? Boolean(legacy.FTTHMapa.tieneDiagrama(cat))
       : payload.hasDiagram
 
   const runAction = (action: string, extra?: Record<string, any>) => {
     onClose()
-    if (win.FTTHMapa && typeof win.FTTHMapa.ejecutarAccionContextMenu === "function") {
-      win.FTTHMapa.ejecutarAccionContextMenu(action, id, extra)
+    if (legacy.FTTHMapa && typeof legacy.FTTHMapa.ejecutarAccionContextMenu === "function") {
+      legacy.FTTHMapa.ejecutarAccionContextMenu(action, id, extra)
     }
   }
 

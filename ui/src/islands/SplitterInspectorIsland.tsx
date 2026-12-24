@@ -1,3 +1,4 @@
+import { legacy } from "@/lib/legacy/contracts"
 import React, { useState, useEffect } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { ModalShell } from "@/components/ui/modal-shell"
@@ -151,16 +152,15 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
 
     const initData = async () => {
       try {
-        const win = window as any
         const effectiveElemId =
           opts?.elemId ||
-          win.currentArmarioId ||
-          (win.FTTHDiagrama && typeof win.FTTHDiagrama.boxId === "function" ? win.FTTHDiagrama.boxId() : null)
+          legacy.currentArmarioId ||
+          (legacy.FTTHDiagrama && typeof legacy.FTTHDiagrama.boxId === "function" ? legacy.FTTHDiagrama.boxId() : null)
 
         setElemId(effectiveElemId ? Number(effectiveElemId) : null)
 
         // 1. Cargar catálogo de etiquetas
-        const pid = win.currentProjectId || (win.parent && win.parent.currentProjectId) || 1
+        const pid = legacy.currentProjectId || (legacy.parent && legacy.parent.currentProjectId) || 1
         try {
           const tRes = await fetch(`/api/etiquetas?grupo=splitters&proyecto_id=${pid}`)
           if (tRes.ok) {
@@ -192,10 +192,10 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         }
 
         if (!nodeData) {
-          if (win.nodeData && Array.isArray(win.nodeData.dispositivos)) {
-            nodeData = win.nodeData
-          } else if (win.parent && win.parent.nodeData && Array.isArray(win.parent.nodeData.dispositivos)) {
-            nodeData = win.parent.nodeData
+          if (legacy.nodeData && Array.isArray(legacy.nodeData.dispositivos)) {
+            nodeData = legacy.nodeData
+          } else if (legacy.parent && legacy.parent.nodeData && Array.isArray(legacy.parent.nodeData.dispositivos)) {
+            nodeData = legacy.parent.nodeData
           }
         }
 
@@ -204,8 +204,8 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
           dev = nodeData.dispositivos.find((item: any) => Number(item.id) === Number(deviceId))
         }
 
-        if (!dev && typeof win.eqById === "function") {
-          const eq = win.eqById(deviceId)
+        if (!dev && typeof legacy.eqById === "function") {
+          const eq = legacy.eqById(deviceId)
           if (eq) {
             dev = {
               id: eq.id,
@@ -232,8 +232,8 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         if (isCancelled) return
 
         const devProps = dev.propiedades || {}
-        const splitterTypes = win.splitterTypes || (win.parent && win.parent.splitterTypes) || []
-        const catalogTypes = win.catalogTypes || (win.parent && win.parent.catalogTypes) || {}
+        const splitterTypes = legacy.splitterTypes || (legacy.parent && legacy.parent.splitterTypes) || []
+        const catalogTypes = legacy.catalogTypes || (legacy.parent && legacy.parent.catalogTypes) || {}
         const catTipos = (splitterTypes || []).concat(catalogTypes["splitter"] || [])
         const tipoPlantilla = catTipos.find((t: any) => Number(t.id) === Number(dev.tipo_id)) || {}
         const propsTipo = tipoPlantilla.propiedades || dev.propiedades_tipo || {}
@@ -266,8 +266,8 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
             atenuacion_db: p.atenuacion_db != null ? Number(p.atenuacion_db) : dev.atenuacion_db,
           }))
 
-        if (!puertos.length && typeof win.portsOfEq === "function") {
-          const eqPorts = win.portsOfEq(dev.id) || []
+        if (!puertos.length && typeof legacy.portsOfEq === "function") {
+          const eqPorts = legacy.portsOfEq(dev.id) || []
           puertos = eqPorts.map((ep: any, idx: number) => ({
             id: ep.id || ep.portId || dev.id * 100 + idx + 1,
             puerto_no: ep.portNo || (idx === 0 && ep.dir === "in" ? 1 : ep.dir === "in" ? 1 : idx),
@@ -370,8 +370,7 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
     const nom = newTagName.trim()
     if (!nom) return
     const col = newTagColor || "#0284c7"
-    const win = window as any
-    const pid = win.currentProjectId || (win.parent && win.parent.currentProjectId) || 1
+    const pid = legacy.currentProjectId || (legacy.parent && legacy.parent.currentProjectId) || 1
 
     try {
       const res = await fetch("/api/etiquetas", {
@@ -442,7 +441,6 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
       }
 
       // Sincronizar memoria
-      const win = window as any
       if (device) {
         device.serie = serie.trim()
         device.observaciones = observaciones.trim()
@@ -455,8 +453,8 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         device.propiedades = payload.propiedades
       }
 
-      if (typeof win.eqById === "function") {
-        const eq = win.eqById(deviceId)
+      if (typeof legacy.eqById === "function") {
+        const eq = legacy.eqById(deviceId)
         if (eq) {
           eq.nombre = serie.trim()
           eq.clase = esCliente ? "AC" : "AF"
@@ -471,38 +469,37 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         }
       }
 
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast("✓ Propiedades de splitter guardadas con éxito", "success")
-      } else if (typeof win.mostrarAviso === "function") {
-        win.mostrarAviso("✓ Propiedades de splitter guardadas con éxito.", "success")
+      if (legacy.FTTHTipos && typeof legacy.FTTHTipos.showToast === "function") {
+        legacy.FTTHTipos.showToast("✓ Propiedades de splitter guardadas con éxito", "success")
+      } else if (typeof legacy.mostrarAviso === "function") {
+        legacy.mostrarAviso("✓ Propiedades de splitter guardadas con éxito.", "success")
       }
 
       // Invalidar cachés
-      if (win.nodeCache && typeof win.nodeCache.delete === "function" && elemId) {
-        win.nodeCache.delete(elemId)
+      if (legacy.nodeCache && typeof legacy.nodeCache.delete === "function" && elemId) {
+        legacy.nodeCache.delete(elemId)
       }
-      if (win.armarioDataCache && typeof win.armarioDataCache.delete === "function" && elemId) {
-        win.armarioDataCache.delete(String(elemId))
+      if (legacy.armarioDataCache && typeof legacy.armarioDataCache.delete === "function" && elemId) {
+        legacy.armarioDataCache.delete(String(elemId))
       }
-      if (win.parent?.armarioDataCache && typeof win.parent.armarioDataCache.delete === "function" && elemId) {
-        win.parent.armarioDataCache.delete(String(elemId))
+      if (legacy.parent?.armarioDataCache && typeof legacy.parent.armarioDataCache.delete === "function" && elemId) {
+        legacy.parent.armarioDataCache.delete(String(elemId))
       }
 
       if (typeof opts?.onUpdated === "function") {
         opts.onUpdated(device)
       }
 
-      if (typeof win.cargarNodo === "function") {
-        await win.cargarNodo()
-      } else if (typeof win.renderDyn === "function") {
-        win.renderDyn()
-      } else if (typeof win.updateUI === "function") {
-        win.updateUI()
+      if (typeof legacy.cargarNodo === "function") {
+        await legacy.cargarNodo()
+      } else if (typeof legacy.renderDyn === "function") {
+        legacy.renderDyn()
+      } else if (typeof legacy.updateUI === "function") {
+        legacy.updateUI()
       }
     } catch (err: any) {
-      const win = window as any
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast(err.message, "error")
+      if (legacy.FTTHTipos && typeof legacy.FTTHTipos.showToast === "function") {
+        legacy.FTTHTipos.showToast(err.message, "error")
       } else {
         alert(err.message)
       }
@@ -561,25 +558,24 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         )
       )
 
-      const win = window as any
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast(`✓ Puerto OUT ${editingPort.puerto_no} actualizado correctamente`, "success")
-      } else if (typeof win.mostrarAviso === "function") {
-        win.mostrarAviso(`✓ Puerto OUT ${editingPort.puerto_no} actualizado correctamente.`, "success")
+      if (legacy.FTTHTipos && typeof legacy.FTTHTipos.showToast === "function") {
+        legacy.FTTHTipos.showToast(`✓ Puerto OUT ${editingPort.puerto_no} actualizado correctamente`, "success")
+      } else if (typeof legacy.mostrarAviso === "function") {
+        legacy.mostrarAviso(`✓ Puerto OUT ${editingPort.puerto_no} actualizado correctamente.`, "success")
       }
 
       setEditingPort(null)
 
-      if (win.nodeCache && typeof win.nodeCache.delete === "function") {
-        win.nodeCache.delete(elemId)
+      if (legacy.nodeCache && typeof legacy.nodeCache.delete === "function") {
+        legacy.nodeCache.delete(elemId)
       }
-      if (win.armarioDataCache && typeof win.armarioDataCache.delete === "function") {
-        win.armarioDataCache.delete(String(elemId))
+      if (legacy.armarioDataCache && typeof legacy.armarioDataCache.delete === "function") {
+        legacy.armarioDataCache.delete(String(elemId))
       }
-      if (typeof win.cargarNodo === "function") {
-        await win.cargarNodo()
-      } else if (typeof win.renderDyn === "function") {
-        win.renderDyn()
+      if (typeof legacy.cargarNodo === "function") {
+        await legacy.cargarNodo()
+      } else if (typeof legacy.renderDyn === "function") {
+        legacy.renderDyn()
       }
     } catch (err: any) {
       alert(err.message)

@@ -14,9 +14,12 @@
 - **Congelado:** no se reescribe sin smoke test y comparación aprobada.
 - **Isla:** React 19 + TypeScript + shadcn/ui en `ui/src/islands/`.
 
-Los scripts legacy se cargan en `frontend/index.html`, pero `ui/src/islands-entry.tsx`
-envuelve o reemplaza varios globals (`FTTHFibraInspector`, `FTTHSplitterInspector`,
-`FTTHArmarioPropsModal`, `FTTHTipos`, `FTTHPersonalizacion`) con las islas.
+Los motores legacy de `frontend/js/**` se empaquetan en `/ui-islands/islands.js`
+mediante `ui/vite-legacy-plugin.ts` y se ejecutan con un facade interno de
+`window` (`ui/src/lib/legacy/windowFacade.ts`), no con el `window` real. Las islas
+React se montan en un único `AppShell` y consumen `appController`, `currentProject`,
+`authSession` y los adaptadores internos de `lib/legacy/**`. En el navegador ya no
+existen `window.FTTH*`, `window.ShadcnIslands`, `window.map` ni `window.currentProjectId`.
 
 ---
 
@@ -26,7 +29,7 @@ envuelve o reemplaza varios globals (`FTTHFibraInspector`, `FTTHSplitterInspecto
 |---|---|---|---|---|
 | Colocación y edición en el mapa | Legacy JS | `frontend/js/mapa/ftth-mapa.js` | Activo | — |
 | Postes, cajas, mangas, cables, ductos (geometría) | Legacy JS | `ftth-mapa.js` + API | Activo | — |
-| Panel de capas y carpetas | Isla React | `ui/src/islands/LayersIsland.tsx` (puente inline en `ui/src/islands-entry.tsx`) | Activo | `#folders-panel` solo como marcador vacío de compatibilidad |
+| Panel de capas y carpetas | Isla React | `ui/src/islands/LayersIsland.tsx` + `ui/src/lib/layers/layersBridge.ts` | Activo | `#folders-panel` solo como marcador vacío de compatibilidad |
 | Buscador de coordenadas / barra superior | Isla React | `ui/src/islands/CoordinateSearchIsland.tsx` + `frontend/js/app.js` (solo init del mapa) | Activo | Sin buscador OSM/Nominatim ni botones de importar/exportar/quitar capa |
 | Selector de vista del mapa | Isla React | `ui/src/islands/MapBasemapIsland.tsx` | Activo | Única herramienta flotante junto a Capas (Calles/Satélite/Terreno/Híbrido) |
 | Armario / POP (rack, panel dinámico, matriz) | Motor nativo | `frontend/js/pop/v25-nativo.js` + `v25-nativo-engine.js` | Activo, única ruta | Sin fallback: el iframe y el puente fueron eliminados |
@@ -51,13 +54,15 @@ envuelve o reemplaza varios globals (`FTTHFibraInspector`, `FTTHSplitterInspecto
 | Tipo | Motor activo | Archivos |
 |---|---|---|
 | Paleta TIA-598, reglas de cable, registro de plantillas visuales | Módulos TS en bundle (sin `window`) | `ui/src/lib/catalogo/{colores,reglasCable,plantillas}.ts` + `ui/src/lib/catalogo/plantillas/{fibra,splitter}.ts` |
-| Motor de diagrama (consume plantillas TS) | Bundle de módulo | `ui/src/diagrama-entry.ts` → `/ui-islands/diagrama.js` (`frontend/js/diagrama/ftth-diagrama.js` importa el registro TS) |
+| Motor de diagrama (consume plantillas TS) | Bundle único | `/ui-islands/islands.js` (`ui/vite-legacy-plugin.ts` inyecta el registro `lib/catalogo/plantillas.ts` a `ftth-diagrama.js`) |
 
 El antiguo `window.FTTHColores`, `window.FTTHCableReglas`, `window.FTTHPlantillas` y las
 plantillas visuales en `frontend/js/` fueron eliminados; ninguna isla ni script crea
-globals nuevos de catálogo. Los `window.FTTHMapa`, `FTTHPopPapel`, `FTTHLuzGlobal`,
-`v25-nativo-engine` y demás motores congelados conservan solo sus contratos de borde
-documentados en `AGENTS.md`.
+globals nuevos de catálogo. Los contratos históricos (`FTTHMapa`, `FTTHPopPapel`,
+`FTTHLuzGlobal`, `v25-nativo-engine`, etc.) viven solo en el facade interno del bundle;
+los tests `test_arquitectura_sin_puente_catalogo.py` y
+`test_arquitectura_sin_puente_global.py` impiden que vuelvan al `window` real o a
+`frontend/index.html` como scripts clásicos.
 
 ## 3. Flags relevantes
 

@@ -82,8 +82,10 @@ def test_mapa_integra_tiles_clusters_y_hidrata_features():
     assert "window.dispatchEvent(new CustomEvent('ftth:flags'" in flags
     assert "ftth-tiles-ductos-layer" in carpetas
     assert "ftth-tiles-points-layer" in carpetas
-    for mod in ("ftth-tiles.js", "ftth-clusters.js"):
-        assert index.index(f"js/mapa/{mod}") < index.index("js/mapa/ftth-mapa.js")
+    plugin = _texto("ui/vite-legacy-plugin.ts")
+    assert plugin.index("frontend/js/mapa/ftth-tiles.js") < plugin.index("frontend/js/mapa/ftth-mapa.js")
+    assert plugin.index("frontend/js/mapa/ftth-clusters.js") < plugin.index("frontend/js/mapa/ftth-mapa.js")
+    assert index.count("<script") == 2  # MapLibre + bundle único de islas
 
 
 def test_migracion_0016_booleano_portable_en_postgres():

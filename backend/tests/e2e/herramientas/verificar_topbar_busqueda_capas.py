@@ -30,8 +30,9 @@ def _login(pagina, url: str, usuario: str, password: str) -> None:
     pagina.fill('input[autocomplete="current-password"]', password)
     pagina.click('button[type="submit"]')
     pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+    pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
     pagina.wait_for_function(
-        "() => window.map && window.map.isStyleLoaded && window.map.isStyleLoaded()",
+        "() => { const m = window.__e2eApp?.getMap?.(); return !!(m && m.isStyleLoaded && m.isStyleLoaded()); }",
         timeout=30000,
     )
     pagina.wait_for_timeout(2200)
@@ -59,6 +60,23 @@ def main() -> int:
 
         _login(pagina, args.url, args.username, args.password)
         try:
+            # 0. Sin puente global en el window real (solo el facade interno del bundle).
+            puente = pagina.evaluate(
+                """() => {
+                  const claves = ['FTTHMapa','FTTHTipos','FTTHPopPapel','FTTHLuzGlobal','FTTHCarpetas',
+                                  'ShadcnIslands','POPNativo','abrirPopNativo','currentProjectId']
+                                 .filter((k) => k in window);
+                  // `window.map` puede existir como named property del div#map; lo que no debe
+                  // existir es la API MapLibre publicada en el window real.
+                  if (window.map && typeof window.map.isStyleLoaded === 'function') claves.push('map');
+                  return claves;
+                }"""
+            )
+            if puente:
+                fallos.append(f"El window real conserva el puente global: {puente}")
+            else:
+                notas.append("Sin globals FTTH*/ShadcnIslands/map en window (adaptador interno)")
+
             # 1. Topbar: sin botones legacy, solo buscador de coordenadas.
             topbar = pagina.evaluate(
                 """() => ({
@@ -97,11 +115,11 @@ def main() -> int:
                   setVal('7.766, -72.225');
                   form.requestSubmit();
                   await new Promise(r => setTimeout(r, 1200));
-                  const centro = window.map.getCenter();
+                  const centro = window.__e2eApp.getMap().getCenter();
                   return {
                     error,
                     lng: centro.lng, lat: centro.lat,
-                    zoom: window.map.getZoom(),
+                    zoom: window.__e2eApp.getMap().getZoom(),
                     marcador: document.querySelectorAll('.maplibregl-marker').length,
                   };
                 }"""
@@ -160,8 +178,8 @@ def main() -> int:
                   calle?.click();
                   await new Promise(r => setTimeout(r, 300));
                   const vis = (id) => {
-                    const l = window.map.getLayer(id);
-                    return l ? window.map.getLayoutProperty(id, 'visibility') || 'visible' : null;
+                    const l = window.__e2eApp.getMap().getLayer(id);
+                    return l ? window.__e2eApp.getMap().getLayoutProperty(id, 'visibility') || 'visible' : null;
                   };
                   return {
                     opciones,
@@ -215,8 +233,8 @@ def main() -> int:
                 pagina.wait_for_timeout(350)
                 terreno = pagina.evaluate(
                     """() => {
-                      const l = window.map.getLayer('terrain-tiles');
-                      return l ? (window.map.getLayoutProperty('terrain-tiles', 'visibility') || 'visible') : null;
+                      const l = window.__e2eApp.getMap().getLayer('terrain-tiles');
+                      return l ? (window.__e2eApp.getMap().getLayoutProperty('terrain-tiles', 'visibility') || 'visible') : null;
                     }"""
                 )
                 if terreno != "visible":
@@ -237,8 +255,8 @@ def main() -> int:
                 pagina.wait_for_timeout(350)
                 sat = pagina.evaluate(
                     """() => {
-                      const l = window.map.getLayer('satellite-tiles');
-                      return l ? (window.map.getLayoutProperty('satellite-tiles', 'visibility') || 'visible') : null;
+                      const l = window.__e2eApp.getMap().getLayer('satellite-tiles');
+                      return l ? (window.__e2eApp.getMap().getLayoutProperty('satellite-tiles', 'visibility') || 'visible') : null;
                     }"""
                 )
                 if sat != "visible":
@@ -267,8 +285,8 @@ def main() -> int:
                     tree: !!tree,
                     railCount: rail.length,
                     railReact: rail.filter(i => i.closest('#left-rail-types-mount, #herramientas-red-mount, #object-dock-mount')).length,
-                    carpetasContrato: ['loadCarpetas','getPayload','updateMapFilter','togglePanel'].every(k => typeof window.FTTHCarpetas?.[k] === 'function'),
-                    islaApi: ['open','close','toggle','loadCarpetas','getPayload','applyMapFilter'].every(k => typeof window.FTTHLayersIsland?.[k] === 'function'),
+                    carpetasContrato: ['loadCarpetas','getPayload','updateMapFilter','togglePanel'].every(k => typeof window.__e2eApp.carpetas?.[k] === 'function'),
+                    islaApi: ['open','close','toggle','loadCarpetas','getPayload','applyMapFilter'].every(k => typeof window.__e2eApp.carpetas?.[k] === 'function'),
                     legacyFoldersHtml: !!document.getElementById('folders-tree') || !!document.getElementById('folder-form') || !!document.getElementById('btn-new-folder'),
                   };
                 }"""

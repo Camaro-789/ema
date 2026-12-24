@@ -2,6 +2,7 @@ import path from 'path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
+import { legacyBundlePlugin } from './vite-legacy-plugin.ts'
 
 /**
  * Modo Islas (Strangler Fig):
@@ -13,6 +14,7 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
+    legacyBundlePlugin(path.resolve(import.meta.dirname, '..')),
   ],
   resolve: {
     alias: {
@@ -24,12 +26,12 @@ export default defineConfig({
     emptyOutDir: true,
     cssCodeSplit: false,
     rollupOptions: {
+      preserveEntrySignatures: "exports-only",
       input: {
         islands: path.resolve(import.meta.dirname, 'src/islands-entry.tsx'),
-        diagrama: path.resolve(import.meta.dirname, 'src/diagrama-entry.ts'),
       },
       output: {
-        entryFileNames: (chunk) => `${chunk.name}.js`,
+        entryFileNames: 'islands.js',
         chunkFileNames: 'chunks/[name].js',
         manualChunks(id: string) {
           if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) {

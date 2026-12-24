@@ -4,6 +4,8 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ModalShell } from "@/components/ui/modal-shell"
 import { Link2, Anchor, Save } from "lucide-react"
+import { legacy } from "@/lib/legacy/contracts"
+import { showToast } from "@/lib/ui/toast"
 
 export interface CableExtremosPayload {
   cableId: number
@@ -64,10 +66,7 @@ export const CableExtremosModalIsland: React.FC<CableExtremosModalIslandProps> =
     const resA = parseFloat(reservaA) || 0
     const resB = parseFloat(reservaB) || 0
 
-    const win = window as any
-    if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-      win.FTTHTipos.showToast("Guardando extremos y reservas del cable...", "info")
-    }
+    showToast("Guardando extremos y reservas del cable...", "info")
 
     try {
       const res = await fetch(`/api/elementos/${extremosPayload.cableId}`, {
@@ -89,21 +88,15 @@ export const CableExtremosModalIsland: React.FC<CableExtremosModalIslandProps> =
         throw new Error(err.detail || "Error al guardar extremos")
       }
 
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast("✓ Extremos y reservas guardados correctamente", "success")
-      }
+      showToast("✓ Extremos y reservas guardados correctamente", "success")
 
-      if (win.FTTHMapa && typeof win.FTTHMapa.cargarTodosElementos === "function") {
-        win.FTTHMapa.cargarTodosElementos()
+      if (legacy.FTTHMapa && typeof legacy.FTTHMapa.cargarTodosElementos === "function") {
+        void legacy.FTTHMapa.cargarTodosElementos()
       }
 
       onCloseExtremos()
     } catch (err: any) {
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast(err.message, "error")
-      } else {
-        alert(err.message)
-      }
+      showToast(err.message, "error")
     } finally {
       setSavingExtremos(false)
     }

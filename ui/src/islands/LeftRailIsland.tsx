@@ -1,3 +1,6 @@
+import { appController } from "@/lib/app/appController"
+import { layersBridge } from "@/lib/layers/layersBridge"
+import { railController } from "@/lib/rail/railController"
 import React from "react"
 import {
   BarChart3,
@@ -50,33 +53,30 @@ const DIRECT_ACCESS: DirectAccess[] = [
 ]
 
 const closeRailFlyout = () => {
-  ;(window as any).FTTHSidebar?.closeFlyouts?.()
+  railController.closeFlyouts()
 }
 
 export const LeftRailIsland: React.FC = () => {
   const abrirModulo = (key: string) => {
-    const islas = (window as any).ShadcnIslands
-    if (key === "dashboard") islas?.openDashboard?.()
-    else if (key === "clientes") islas?.openClientes?.()
-    else if (key === "reportes") islas?.openReportes?.()
-    else if (key === "operaciones") islas?.openOperaciones?.()
-    else if (key === "olt") islas?.openOlt?.()
+    if (key === "dashboard") appController.openDashboard()
+    else if (key === "clientes") appController.openClientes()
+    else if (key === "reportes") appController.openReportes()
+    else if (key === "operaciones") appController.openOperaciones()
+    else if (key === "olt") appController.openOlt()
   }
 
   const openCategory = (category: string) => {
     closeRailFlyout()
-    ;(window as any).ShadcnIslands?.openTipos?.(category)
+    appController.openTipos(category)
   }
 
   const openPersonalizacion = (tab: "colores" | "etiquetas") => {
     closeRailFlyout()
-    ;(window as any).ShadcnIslands?.openPersonalizacion?.(tab)
+    appController.openPersonalizacion(tab)
   }
 
   const toggleCapas = () => {
-    const w = window as any
-    if (typeof w.FTTHCarpetas?.togglePanel === "function") w.FTTHCarpetas.togglePanel()
-    else w.FTTHLayersIsland?.toggle?.()
+    layersBridge.togglePanel()
     closeRailFlyout()
   }
 

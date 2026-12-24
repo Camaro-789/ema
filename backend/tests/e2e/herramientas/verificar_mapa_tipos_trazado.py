@@ -25,8 +25,9 @@ def _login(pagina, url: str, usuario: str, password: str) -> None:
     pagina.fill('input[autocomplete="current-password"]', password)
     pagina.click('button[type="submit"]')
     pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+    pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
     pagina.wait_for_function(
-        "() => window.map && window.map.isStyleLoaded && window.map.isStyleLoaded()",
+        "() => { const m = window.__e2eApp?.getMap?.(); return !!(m && m.isStyleLoaded && m.isStyleLoaded()); }",
         timeout=30000,
     )
     pagina.wait_for_timeout(3000)
@@ -66,7 +67,7 @@ def main() -> int:
         # 1. Capas del mapa: cajas/mangas círculo, armario icono, postes cuadrado.
         capas = pagina.evaluate(
             """() => {
-              const m = window.map;
+              const m = window.__e2eApp.getMap();
               const capa = (id) => m.getStyle().layers.find(l => l.id === id) || null;
               const cajas = capa('ftth-cajas-mangas-layer');
               const cajasLabels = capa('ftth-cajas-mangas-labels-layer');
@@ -107,9 +108,9 @@ def main() -> int:
 
         # Centrar en la zona de cajas/postes para captura
         centro = pagina.evaluate(
-            "() => { const f = window.FTTHMapa.obtenerFeature(5); return f ? f.geometry.coordinates : [-72.2202, 7.7702]; }"
+            "() => { const f = window.__e2eApp.mapa.obtenerFeature(5); return f ? f.geometry.coordinates : [-72.2202, 7.7702]; }"
         )
-        pagina.evaluate("(c) => window.map.jumpTo({center: c, zoom: 19})", centro)
+        pagina.evaluate("(c) => window.__e2eApp.getMap().jumpTo({center: c, zoom: 19})", centro)
         pagina.wait_for_timeout(900)
         pagina.screenshot(path=str(salida / "01_mapa_formas.jpg"), type="jpeg", quality=86)
         notas.append("Capas: cajas/mangas círculo 8.4 sin SVG, armario con icono, postes SDF 0.75 centrados")
@@ -139,10 +140,10 @@ def main() -> int:
         tipo_nuevo = datos_tipo["nuevo"]
         eid = datos_tipo["elId"]
         try:
-            pagina.evaluate("async () => { await window.FTTHMapa.cargarTodosElementos(); }")
+            pagina.evaluate("async () => { await window.__e2eApp.mapa.cargarTodosElementos(); }")
             pagina.wait_for_timeout(900)
             pagina.evaluate(
-                "(id) => window.FTTHMapa.showPropertiesModalById(id)", eid
+                "(id) => window.__e2eApp.mapa.showPropertiesModalById(id)", eid
             )
             pagina.wait_for_selector(".window-shell-header", timeout=8000)
             pagina.wait_for_timeout(650)
@@ -183,7 +184,7 @@ def main() -> int:
                     fallos.append("El modal no reflejó el nuevo tipo/número tras guardar")
                 # El mapa recarga la feature con nuevo tipo/número.
                 mapa_feat = pagina.evaluate(
-                    "async (id) => { await window.FTTHMapa.cargarTodosElementos(); const f = window.FTTHMapa.obtenerFeature(id); return f ? f.properties : null; }",
+                    "async (id) => { await window.__e2eApp.mapa.cargarTodosElementos(); const f = window.__e2eApp.mapa.obtenerFeature(id); return f ? f.properties : null; }",
                     eid,
                 )
                 if not mapa_feat or mapa_feat.get("tipo_id") != tipo_nuevo["id"] or mapa_feat.get("numero") != 1:
@@ -192,7 +193,7 @@ def main() -> int:
                     f"Tipo cambiado en UI: {datos_tipo['oldNombre']} #{datos_tipo['numeroInicial']} → "
                     f"{tipo_nuevo['nombre_id']} #1"
                 )
-            pagina.evaluate("() => window.ShadcnIslands?.closeElementProperties?.()")
+            pagina.evaluate("() => window.__e2eApp.ui?.closeElementProperties?.()")
             pagina.wait_for_timeout(250)
         finally:
             pagina.evaluate(
@@ -205,20 +206,20 @@ def main() -> int:
             "async () => (await (await fetch('/api/tipos/cables?proyecto_id=1')).json())[0].id"
         )
         coord_poste = pagina.evaluate(
-            "() => { const f = window.FTTHMapa.obtenerFeature(1); return f ? f.geometry.coordinates : null; }"
+            "() => { const f = window.__e2eApp.mapa.obtenerFeature(1); return f ? f.geometry.coordinates : null; }"
         )
         if not coord_poste:
             fallos.append("No se encontró el poste 1 para probar el pulso de trazado")
         else:
-            pagina.evaluate("(c) => window.map.jumpTo({center: c, zoom: 18.5})", coord_poste)
+            pagina.evaluate("(c) => window.__e2eApp.getMap().jumpTo({center: c, zoom: 18.5})", coord_poste)
             pagina.wait_for_timeout(800)
             pagina.evaluate(
-                "(tid) => window.FTTHMapa.activarModoColocacion('cables', tid, 'Cable E2E', '#0284c7')",
+                "(tid) => window.__e2eApp.mapa.activarModoColocacion('cables', tid, 'Cable E2E', '#0284c7')",
                 tipo_cable,
             )
             punto = pagina.evaluate(
                 """(c) => {
-                  const p = window.map.project(c);
+                  const p = window.__e2eApp.getMap().project(c);
                   const r = document.getElementById('map').getBoundingClientRect();
                   return {x: p.x + r.left, y: p.y + r.top};
                 }""",
@@ -228,7 +229,7 @@ def main() -> int:
             pagina.wait_for_timeout(60)
             muestras = pagina.evaluate(
                 """async () => {
-                  const m = window.map; const out = [];
+                  const m = window.__e2eApp.getMap(); const out = [];
                   for (let i = 0; i < 6; i++) {
                     const src = m.getSource('ftth-trazado-pulso-source');
                     const feats = (src && src._data && src._data.features) || [];
@@ -249,11 +250,11 @@ def main() -> int:
             if max_n < 2 or latidos != {0, 1}:
                 fallos.append(f"El pulso de trazado no mostró doble latido azul: {muestras.get('muestras')}")
             pagina.screenshot(path=str(salida / "02_pulso_trazado.jpg"), type="jpeg", quality=86)
-            pagina.evaluate("() => window.FTTHMapa.desactivarModoColocacion()")
+            pagina.evaluate("() => window.__e2eApp.mapa.desactivarModoColocacion()")
             pagina.wait_for_timeout(180)
             limpio = pagina.evaluate(
                 """() => {
-                  const m = window.map;
+                  const m = window.__e2eApp.getMap();
                   const src = m.getSource('ftth-trazado-pulso-source');
                   return {
                     n: ((src && src._data && src._data.features) || []).length,
@@ -274,8 +275,8 @@ def main() -> int:
             cable_ruta_id = pagina.evaluate(
                 """async () => {
                   const ts = await (await fetch('/api/tipos/cables?proyecto_id=1')).json();
-                  const f1 = window.FTTHMapa.obtenerFeature(1);
-                  const f2 = window.FTTHMapa.obtenerFeature(2);
+                  const f1 = window.__e2eApp.mapa.obtenerFeature(1);
+                  const f2 = window.__e2eApp.mapa.obtenerFeature(2);
                   const coords = [f1.geometry.coordinates, f2.geometry.coordinates];
                   const r = await fetch('/api/elementos/', {
                     method: 'POST', headers: {'Content-Type': 'application/json'},
@@ -297,10 +298,10 @@ def main() -> int:
             if not cable_ruta_id:
                 fallos.append("No se pudo crear el cable temporal para la ruta de fibra")
             else:
-                pagina.evaluate("async () => { await window.FTTHMapa.cargarTodosElementos(); }")
+                pagina.evaluate("async () => { await window.__e2eApp.mapa.cargarTodosElementos(); }")
                 pagina.wait_for_timeout(700)
                 pagina.evaluate(
-                    "(id) => window.ShadcnIslands.openFiberInspector(id)", cable_ruta_id
+                    "(id) => window.__e2eApp.ui.openFiberInspector(id)", cable_ruta_id
                 )
                 pagina.wait_for_selector('[data-shell="panel"]', timeout=8000)
                 pagina.wait_for_selector('[data-route-node-id]', timeout=10000)
@@ -317,7 +318,7 @@ def main() -> int:
                     pagina.wait_for_timeout(80)
                     muestras_ruta = pagina.evaluate(
                         """async () => {
-                          const m = window.map; const out = [];
+                          const m = window.__e2eApp.getMap(); const out = [];
                           for (let i = 0; i < 6; i++) {
                             const src = m.getSource('ftth-trazado-pulso-source');
                             const feats = (src && src._data && src._data.features) || [];
@@ -343,9 +344,9 @@ def main() -> int:
                     geo = pagina.evaluate(
                         """() => {
                           const panel = document.querySelector('[data-shell="panel"]');
-                          const canvas = window.map.getCanvas().getBoundingClientRect();
-                          const f = window.FTTHMapa.obtenerFeature(1);
-                          const p = window.map.project(f.geometry.coordinates);
+                          const canvas = window.__e2eApp.getMap().getCanvas().getBoundingClientRect();
+                          const f = window.__e2eApp.mapa.obtenerFeature(1);
+                          const p = window.__e2eApp.getMap().project(f.geometry.coordinates);
                           const r = panel ? panel.getBoundingClientRect() : null;
                           return {
                             x: canvas.left + p.x, y: canvas.top + p.y,
@@ -361,13 +362,13 @@ def main() -> int:
                     notas.append(
                         f"Ruta de fibra: clic en poste {nodos[0]} → pulso azul doble y centrado visible OK"
                     )
-                pagina.evaluate("() => window.ShadcnIslands.closeFiberInspector()")
+                pagina.evaluate("() => window.__e2eApp.ui.closeFiberInspector()")
                 pagina.wait_for_timeout(250)
         except Exception as exc:
             fallos.append(f"Ruta de fibra (pulso/centrado): {exc}")
         finally:
             try:
-                pagina.evaluate("() => window.ShadcnIslands?.closeFiberInspector?.()")
+                pagina.evaluate("() => window.__e2eApp.ui?.closeFiberInspector?.()")
             except Exception:
                 pass
             if cable_ruta_id:
@@ -399,9 +400,9 @@ def main() -> int:
                   return (d.properties && d.properties.id) || null;
                 }"""
             )
-            pagina.evaluate("async () => { await window.FTTHMapa.cargarTodosElementos(); }")
+            pagina.evaluate("async () => { await window.__e2eApp.mapa.cargarTodosElementos(); }")
             pagina.wait_for_timeout(900)
-            pagina.evaluate("() => window.abrirPopNativo(3, {categoria: 'armario'})")
+            pagina.evaluate("() => window.__e2eApp.pop.abrir(3, {categoria: 'armario'})")
             pagina.wait_for_selector(".pop-modal-v25-native", timeout=12000)
             pagina.wait_for_timeout(1800)
             if not pagina.locator("#popOtdrL").count():

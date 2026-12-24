@@ -12,6 +12,10 @@ import {
 } from "@/components/ui/select"
 import { FolderGit2, Plus, Globe, Save } from "lucide-react"
 import { useCanWrite } from "./useCanWrite"
+import { currentProject } from "@/lib/project/currentProject"
+import { layersBridge } from "@/lib/layers/layersBridge"
+import { legacy } from "@/lib/legacy/contracts"
+import { showToast } from "@/lib/ui/toast"
 
 export interface ProjectItem {
   id: number
@@ -72,19 +76,9 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
   }
 
   const syncProjectGlobal = (proj: ProjectItem) => {
-    const win = window as any
-    win.currentProjectId = proj.id
-    win.currentProjectName = proj.name
-    localStorage.setItem("fibermap-project-id", String(proj.id))
-
-    document.dispatchEvent(new CustomEvent("project-changed", { detail: { id: proj.id } }))
-    if (win.FTTHCarpetas && typeof win.FTTHCarpetas.loadCarpetas === "function") {
-      win.FTTHCarpetas.loadCarpetas()
-    }
-    if (win.FTTHMapa && typeof win.FTTHMapa.cargarTodosElementos === "function") {
-      win.FTTHMapa.cargarTodosElementos()
-    }
-
+    currentProject.setActive(proj.id, proj.name)
+    void layersBridge.loadCarpetas()
+    void legacy.FTTHMapa?.cargarTodosElementos?.()
     onProjectChange(proj)
   }
 
@@ -130,12 +124,9 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
       setCreateOpen(false)
       setNewProjectName("")
 
-      const win = window as any
-      if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-        win.FTTHTipos.showToast(`✓ Proyecto "${nom}" creado con éxito`, "success")
-      }
+      showToast(`✓ Proyecto "${nom}" creado con éxito`, "success")
     } catch (err: any) {
-      alert("Error creando proyecto: " + err.message)
+      showToast("Error creando proyecto: " + err.message, "error")
     } finally {
       setCreating(false)
     }

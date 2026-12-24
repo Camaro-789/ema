@@ -1,3 +1,21 @@
+export interface RailApi {
+  setOpenModules: (keys: string[]) => void
+  refresh: () => void
+  closeFlyouts: (options?: { restoreFocus?: boolean }) => boolean
+  openFlyout: (key: string) => void
+  isFlyoutOpen: (key: string) => boolean
+}
+
+let railApi: RailApi | null = null
+
+export const railController: RailApi = {
+  setOpenModules: (keys) => railApi?.setOpenModules(keys),
+  refresh: () => railApi?.refresh(),
+  closeFlyouts: (options) => railApi?.closeFlyouts(options) ?? false,
+  openFlyout: (key) => railApi?.openFlyout(key),
+  isFlyoutOpen: (key) => railApi?.isFlyoutOpen(key) ?? false,
+}
+
 export function installRailController(): void {
   const sidebarEl = document.getElementById("sidebar-navy");
   if (!sidebarEl) return;
@@ -325,8 +343,7 @@ export function installRailController(): void {
     observer.observe(foldersPanel, { attributes: true, attributeFilter: ["class", "style"] });
   }
 
-  (window as any).FTTHSidebar = {
-    ready: true,
+  railApi = {
     setOpenModules,
     refresh: syncActive,
     closeFlyouts,

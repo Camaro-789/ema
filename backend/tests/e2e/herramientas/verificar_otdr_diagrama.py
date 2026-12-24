@@ -26,8 +26,9 @@ def _login(pagina, url: str, usuario: str, password: str) -> None:
     pagina.fill('input[autocomplete="current-password"]', password)
     pagina.click('button[type="submit"]')
     pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+    pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
     pagina.wait_for_function(
-        "() => window.map && window.map.isStyleLoaded && window.map.isStyleLoaded()",
+        "() => { const m = window.__e2eApp?.getMap?.(); return !!(m && m.isStyleLoaded && m.isStyleLoaded()); }",
         timeout=30000,
     )
     pagina.wait_for_timeout(2500)
@@ -89,10 +90,10 @@ def main() -> int:
             if not cable_id:
                 fallos.append("No se pudo crear el cable sintético para la prueba OTDR")
             else:
-                pagina.evaluate("async () => { await window.FTTHMapa.cargarTodosElementos(); }")
+                pagina.evaluate("async () => { await window.__e2eApp.mapa.cargarTodosElementos(); }")
                 pagina.wait_for_timeout(1200)
                 pagina.evaluate(
-                    "(id) => window.FTTHPopPapel.abrir(id, {categoria:'cajanap'})",
+                    "(id) => window.__e2eApp.popPapel.abrir(id, {categoria:'cajanap'})",
                     args.caja_id,
                 )
                 pagina.wait_for_selector("#pop-papel-modal:not(.hidden)", timeout=15000)
@@ -118,7 +119,7 @@ def main() -> int:
                     fallos.append(f"Ventana OTDR no se superpone con z suficiente: {z}")
                 vis = pagina.evaluate(
                     """() => {
-                      const m = window.map;
+                      const m = window.__e2eApp.getMap();
                       return m.getLayer('ftth-otdr-point-layer')
                         ? m.getLayoutProperty('ftth-otdr-point-layer', 'visibility') || 'visible'
                         : 'no-layer';
@@ -128,7 +129,7 @@ def main() -> int:
                     fallos.append("La capa del punto rojo OTDR no quedó visible")
                 pulso = pagina.evaluate(
                     """async () => {
-                      const m = window.map;
+                      const m = window.__e2eApp.getMap();
                       const capa = 'ftth-otdr-pulse-layer';
                       const existe = !!m.getLayer(capa);
                       const vis = existe ? (m.getLayoutProperty(capa, 'visibility') || 'visible') : 'no-layer';
@@ -198,7 +199,7 @@ def main() -> int:
                     fallos.append("La ventana OTDR no se cerró al desactivar")
                 vis2 = pagina.evaluate(
                     """() => {
-                      const m = window.map;
+                      const m = window.__e2eApp.getMap();
                       return m.getLayer('ftth-otdr-point-layer')
                         ? (m.getLayoutProperty('ftth-otdr-point-layer', 'visibility') || 'visible')
                         : 'no-layer';
@@ -208,7 +209,7 @@ def main() -> int:
                     fallos.append(f"La marca roja OTDR siguió visible tras desactivar: {vis2}")
                 pulso2 = pagina.evaluate(
                     """() => {
-                      const m = window.map;
+                      const m = window.__e2eApp.getMap();
                       return m.getLayer('ftth-otdr-pulse-layer')
                         ? (m.getLayoutProperty('ftth-otdr-pulse-layer', 'visibility') || 'visible')
                         : 'no-layer';

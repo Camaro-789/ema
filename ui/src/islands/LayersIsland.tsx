@@ -20,6 +20,13 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { getCategorias as getCategoriasCatalogo } from "@/lib/catalogo/tipos"
+import { authSession } from "@/lib/auth/session"
+import { registerLayersApi } from "@/lib/layers/layersBridge"
+import { legacy } from "@/lib/legacy/contracts"
+import { getMap } from "@/lib/map/mapService"
+import { currentProject } from "@/lib/project/currentProject"
+import { railController } from "@/lib/rail/railController"
+import { showToast } from "@/lib/ui/toast"
 
 interface ElementData {
   elemento_tipo: string
@@ -181,7 +188,7 @@ const updateFolderVisible = (folders: FolderData[], folderId: number, visible: b
   )
 
 const api = async (path: string, options: { method?: string; body?: any } = {}) => {
-  const pid = (window as any).currentProjectId
+  const pid = currentProject.getId()
   const headers: Record<string, string> = { "Content-Type": "application/json" }
   const url =
     pid && (!options.method || options.method === "GET")
@@ -224,7 +231,7 @@ const elementLabel = (element: ElementData) => {
 }
 
 const fetchPayload = async (): Promise<Payload> => {
-  const pid = Number((window as any).currentProjectId)
+  const pid = Number(currentProject.getId())
   if (!pid) return { carpetas: [], sinAsignar: [] }
   const [carpetas, elementosGeojson] = await Promise.all([
     api("/api/carpetas"),
@@ -253,13 +260,13 @@ const fetchPayload = async (): Promise<Payload> => {
 /**
  * Aplica al mapa los filtros de visibilidad de las carpetas.
  * Lógica de integración con MapLibre (sin construir DOM); la consume la isla y
- * el puente de compatibilidad `window.FTTHCarpetas.updateMapFilter`.
+ * el puente interno de capas (`layersBridge.updateMapFilter`).
  */
 const aplicarFiltroMapa = (payload: Payload): boolean => {
-  const map = (window as any).map
+  const map = getMap()
   if (!map) return false
-  // Fuente única compartida: window.FTTHCategoriasMapa (js/mapa/ftth-categorias.js)
-  const catsMapa = (window as any).FTTHCategoriasMapa
+  // Fuente única compartida con el motor de mapa (adaptador interno).
+  const catsMapa = legacy.FTTHCategoriasMapa
   if (!catsMapa) {
     console.warn("[capas] Falta js/mapa/ftth-categorias.js; no se aplican filtros por categoría.")
     return false
@@ -386,9 +393,7 @@ export const LayersIsland: React.FC = () => {
   }, [contextMenu])
 
   const notify = (message: string, type: "success" | "error" | "warning" | "info" = "info") => {
-    const w = window as any
-    if (typeof w.FTTHTipos?.showToast === "function") w.FTTHTipos.showToast(message, type)
-    else console.warn(`[${type}] ${message}`)
+    showToast(message, type)
   }
 
   const receivePayload = (next: Payload) => {
@@ -425,20 +430,12 @@ export const LayersIsland: React.FC = () => {
     }
   }
 
-  // API pública de la isla (y puente del contrato global window.FTTHCarpetas).
+  // API interna de la isla para el motor de mapa (sin globals reales).
   useEffect(() => {
-    const onUpdate = (event: Event) => {
-      const detail = (event as CustomEvent<Payload>).detail
-      if (detail) receivePayload(detail)
-    }
     const onOpen = () => setOpen(true)
     const onClose = () => setOpen(false)
     const toggle = () => setOpen((value) => !value)
-    const w = window as any
-    window.addEventListener("ftth:carpetas-actualizadas", onUpdate)
-    window.addEventListener("ftth:carpetas-abrir", onOpen)
-    window.addEventListener("ftth:carpetas-cerrar", onClose)
-    w.FTTHLayersIsland = {
+    registerLayersApi({
       open: onOpen,
       close: onClose,
       toggle,
@@ -446,13 +443,10 @@ export const LayersIsland: React.FC = () => {
       loadCarpetas,
       getPayload: () => payloadRef.current,
       applyMapFilter: () => aplicarFiltroMapa(payloadRef.current),
-    }
+    })
     void loadCarpetas()
     return () => {
-      window.removeEventListener("ftth:carpetas-actualizadas", onUpdate)
-      window.removeEventListener("ftth:carpetas-abrir", onOpen)
-      window.removeEventListener("ftth:carpetas-cerrar", onClose)
-      if (w.FTTHLayersIsland?.open === onOpen) delete w.FTTHLayersIsland
+      registerLayersApi(null)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -465,12 +459,12 @@ export const LayersIsland: React.FC = () => {
   // El panel legacy (#folders-panel) es solo un marcador de compatibilidad para
   // la barra lateral; la UI real es esta isla React.
   useEffect(() => {
-    const legacy = document.getElementById("folders-panel")
-    if (!legacy) return
-    legacy.classList.add("layers-island-host")
-    legacy.classList.toggle("hidden", !open)
-    legacy.style.display = ""
-    ;(window as any).FTTHSidebar?.refresh?.()
+    const host = document.getElementById("folders-panel")
+    if (!host) return
+    host.classList.add("layers-island-host")
+    host.classList.toggle("hidden", !open)
+    host.style.display = ""
+    railController.refresh()
   }, [open])
 
   // El selector de vista del mapa se reubica fuera del panel de Capas cuando
@@ -512,8 +506,7 @@ export const LayersIsland: React.FC = () => {
       notify("Abre el candado del panel para crear, renombrar o eliminar", "warning")
       return false
     }
-    const w = window as any
-    if (typeof w.FTTHAuth?.canWrite === "function" && !w.FTTHAuth.canWrite()) {
+    if (!authSession.canWrite()) {
       notify("Tu rol no permite modificar capas", "warning")
       return false
     }
@@ -524,8 +517,7 @@ export const LayersIsland: React.FC = () => {
   // debe permitir desplegar carpetas y reordenar elementos libremente. Sólo se
   // valida que el rol tenga permiso de escritura.
   const requireOrganize = () => {
-    const w = window as any
-    if (typeof w.FTTHAuth?.canWrite === "function" && !w.FTTHAuth.canWrite()) {
+    if (!authSession.canWrite()) {
       notify("Tu rol no permite modificar capas", "warning")
       return false
     }
@@ -627,9 +619,8 @@ export const LayersIsland: React.FC = () => {
 
   const deleteElement = async (element: ElementData) => {
     if (!requireEditing()) return
-    const w = window as any
     try {
-      if (w.FTTHMapa?.eliminarElementoDirecto) await w.FTTHMapa.eliminarElementoDirecto(element.elemento_id)
+      if (legacy.FTTHMapa?.eliminarElementoDirecto) await legacy.FTTHMapa.eliminarElementoDirecto(element.elemento_id)
       else {
         const res = await fetch(`/api/elementos/${element.elemento_id}`, { method: "DELETE" })
         if (!res.ok) throw new Error(`Error ${res.status}`)
@@ -667,7 +658,7 @@ export const LayersIsland: React.FC = () => {
       await api("/api/carpetas/elementos/mover-lote", {
         method: "PUT",
         body: {
-          proyecto_id: Number((window as any).currentProjectId) || undefined,
+          proyecto_id: currentProject.getId() || undefined,
           carpeta_destino_id: folderId,
           indice,
           elementos: elements.map((element) => ({
@@ -731,7 +722,7 @@ export const LayersIsland: React.FC = () => {
       await api("/api/carpetas/reordenar", {
         method: "PUT",
         body: {
-          proyecto_id: Number((window as any).currentProjectId) || undefined,
+          proyecto_id: currentProject.getId() || undefined,
           carpetas: items,
         },
       })
@@ -818,11 +809,8 @@ export const LayersIsland: React.FC = () => {
 
   const openProperties = async (element: ElementData) => {
     closeContextMenu()
-    const w = window as any
-    if (typeof w.FTTHMapa?.showPropertiesModalById === "function") {
-      w.FTTHMapa.showPropertiesModalById(element.elemento_id)
-    } else if (typeof w.showPropertiesModalById === "function") {
-      w.showPropertiesModalById(element.elemento_id)
+    if (typeof legacy.FTTHMapa?.showPropertiesModalById === "function") {
+      void legacy.FTTHMapa.showPropertiesModalById(element.elemento_id)
     } else {
       notify("No se encontró el visor de propiedades", "error")
     }
@@ -846,8 +834,7 @@ export const LayersIsland: React.FC = () => {
   }
 
   const elementIconUrl = (element: ElementData) => {
-    const w = window as any
-    return w.FTTHIconos?.url?.(element.elemento_tipo) || `/assets/icons/poste.svg`
+    return legacy.FTTHIconos?.url?.(element.elemento_tipo) || `/assets/icons/poste.svg`
   }
 
   const draggedElementsFromTransfer = (dataTransfer: DataTransfer): ElementData[] => {
@@ -958,7 +945,7 @@ export const LayersIsland: React.FC = () => {
         <button
           type="button"
           className="min-w-0 flex-1 truncate text-left"
-          onDoubleClick={() => (window as any).FTTHMapa?.irAElemento?.(element.elemento_id)}
+          onDoubleClick={() => legacy.FTTHMapa?.irAElemento?.(element.elemento_id)}
           title="Doble clic para volar al elemento"
         >
           {elementLabel(element)}
@@ -1206,8 +1193,7 @@ export const LayersIsland: React.FC = () => {
           onClick={() => {
             if (
               !editingLocked &&
-              typeof (window as any).FTTHAuth?.canWrite === "function" &&
-              !(window as any).FTTHAuth.canWrite()
+              !authSession.canWrite()
             ) {
               notify("Tu rol no permite modificar capas", "warning")
               return
@@ -1413,7 +1399,7 @@ export const LayersIsland: React.FC = () => {
             className="flex h-8 w-full items-center gap-2 px-2.5 text-left hover:bg-slate-100"
             onClick={() => {
               closeContextMenu()
-              ;(window as any).FTTHMapa?.irAElemento?.(contextMenu.element.elemento_id)
+              legacy.FTTHMapa?.irAElemento?.(contextMenu.element.elemento_id)
             }}
           >
             <Layers3 className="h-3.5 w-3.5 text-sky-700" /> Volar al elemento

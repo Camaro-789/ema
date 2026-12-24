@@ -50,6 +50,11 @@ import { ModificarAtributoModal } from "./ModificarAtributoModal"
 import { COLUMNAS_BOOLEANAS, INFORM_COLUMNS } from "./columns"
 import type { AccionesFila } from "./celdas"
 import { useCanWrite } from "@/islands/useCanWrite"
+import { appController } from "@/lib/app/appController"
+import { appEvents } from "@/lib/events/appEvents"
+import { legacy } from "@/lib/legacy/contracts"
+import { getMap } from "@/lib/map/mapService"
+import { showToast } from "@/lib/ui/toast"
 
 export interface InformeModalProps {
   open: boolean
@@ -215,39 +220,38 @@ export const InformeModal: React.FC<InformeModalProps> = ({
   const abrirDetalle = useCallback((fila: InformeFeature) => {
     const props = fila.properties || {}
     const refId = props.__refId
-    const win = window as any
     if (props.__origen === "cliente") {
       if (refId != null) {
-        window.dispatchEvent(new CustomEvent("ftth:abrir-cliente", { detail: { id: Number(refId) } }))
+        appEvents.emit("ftth:abrir-cliente", { id: Number(refId) })
       }
       return
     }
     const propsOriginales = props.__props
-    if (propsOriginales && win.ShadcnIslands && typeof win.ShadcnIslands.openElementProperties === "function") {
-      win.ShadcnIslands.openElementProperties(propsOriginales, fila.geometry)
+    if (propsOriginales) {
+      appController.openElementProperties(propsOriginales, fila.geometry)
       return
     }
-    if (refId != null && win.FTTHMapa && typeof win.FTTHMapa.showPropertiesModalById === "function") {
-      win.FTTHMapa.showPropertiesModalById(refId)
+    if (refId != null) {
+      void legacy.FTTHMapa?.showPropertiesModalById?.(refId)
     }
   }, [])
 
   const centrarEnMapa = useCallback((fila: InformeFeature) => {
-    const win = window as any
     const props = fila.properties || {}
     if (
       props.__origen !== "cliente" &&
       props.__refId != null &&
-      win.FTTHMapa &&
-      typeof win.FTTHMapa.resaltarElemento === "function"
+      legacy.FTTHMapa &&
+      typeof legacy.FTTHMapa.resaltarElemento === "function"
     ) {
-      win.FTTHMapa.resaltarElemento(props.__refId)
+      legacy.FTTHMapa.resaltarElemento(props.__refId)
       return
     }
     const centro = centroDeGeometria(fila.geometry)
-    if (centro && win.map && typeof win.map.easeTo === "function") {
-      const zoom = Number(win.map.getZoom ? win.map.getZoom() : 17)
-      win.map.easeTo({
+    const map = getMap()
+    if (centro && map && typeof map.easeTo === "function") {
+      const zoom = Number(map.getZoom ? map.getZoom() : 17)
+      map.easeTo({
         center: centro,
         zoom: Math.max(Number.isFinite(zoom) ? zoom : 17, 17),
         duration: 600,
@@ -341,9 +345,8 @@ export const InformeModal: React.FC<InformeModalProps> = ({
 
   /** Tras aplicar cambios en la ventana "Modificar": refresca informe y mapa. */
   const alAplicarModificacion = useCallback(() => {
-    const win = window as any
-    if (win.FTTHMapa && typeof win.FTTHMapa.cargarTodosElementos === "function") {
-      win.FTTHMapa.cargarTodosElementos()
+    if (legacy.FTTHMapa && typeof legacy.FTTHMapa.cargarTodosElementos === "function") {
+      void legacy.FTTHMapa.cargarTodosElementos()
     }
     onRecargar()
   }, [onRecargar])
@@ -393,9 +396,8 @@ export const InformeModal: React.FC<InformeModalProps> = ({
     setConfirmarEliminar(false)
     setSeleccion(new Set())
     notificar(errores ? "err" : "ok", `Eliminados ${ok}${errores ? ` · ${errores} con error` : ""}`)
-    const win = window as any
-    if (win.FTTHMapa && typeof win.FTTHMapa.cargarTodosElementos === "function") {
-      win.FTTHMapa.cargarTodosElementos()
+    if (legacy.FTTHMapa && typeof legacy.FTTHMapa.cargarTodosElementos === "function") {
+      void legacy.FTTHMapa.cargarTodosElementos()
     }
     onRecargar()
   }, [puedeEscribir, filasSeleccionadas, notificar, onRecargar])
@@ -419,10 +421,7 @@ export const InformeModal: React.FC<InformeModalProps> = ({
       window.open(soporteHref, "_blank", "noopener,noreferrer")
       return
     }
-    const win = window as any
-    if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-      win.FTTHTipos.showToast("Soporte: canal no configurado (supportHref)", "info")
-    }
+    showToast("Soporte: canal no configurado (supportHref)", "info")
   }, [soporteHref])
 
   const resaltarSeleccion = useCallback(() => {

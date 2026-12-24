@@ -1,4 +1,3 @@
-import { FTTHPlantillas as plantillasDiagrama } from "../../../ui/src/lib/catalogo/plantillas";
 /**
  * ftth-diagrama.js
  * Diagrama lógico de un nodo (F3, solo lectura).

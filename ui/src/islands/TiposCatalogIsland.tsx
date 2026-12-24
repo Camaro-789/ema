@@ -30,6 +30,7 @@ import {
   Loader2,
   X,
 } from "lucide-react"
+import { appEvents } from "@/lib/events/appEvents"
 
 export interface FieldDef {
   key: string
@@ -449,6 +450,7 @@ interface TiposCatalogIslandProps {
   initialCategory: string
   projectId: number | null
   projectName: string
+  windowOffsetIndex?: number
 }
 
 export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
@@ -794,7 +796,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
       setFormOpen(false)
       setEditingId(null)
       await loadItems()
-      window.dispatchEvent(new CustomEvent("ftth:tipos-updated", { detail: { categoria: activeCat } }))
+      appEvents.emit("ftth:tipos-updated", { categoria: activeCat })
     } catch (err) {
       flash("err", (err as Error).message)
     } finally {
@@ -809,7 +811,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
       await api.deleteTipo(item.id)
       flash("ok", `Plantilla "${item.nombre_id}" eliminada.`)
       await loadItems()
-      window.dispatchEvent(new CustomEvent("ftth:tipos-updated", { detail: { categoria: activeCat } }))
+      appEvents.emit("ftth:tipos-updated", { categoria: activeCat })
     } catch (err) {
       flash("err", (err as Error).message)
     }

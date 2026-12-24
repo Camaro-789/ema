@@ -1,3 +1,6 @@
+import { legacy } from "@/lib/legacy/contracts"
+import { currentProject } from "@/lib/project/currentProject"
+import { showToast } from "@/lib/ui/toast"
 import React, { useState } from "react"
 import { ShellHeader } from "@/components/ui/shell-header"
 import { Button } from "@/components/ui/button"
@@ -43,10 +46,7 @@ interface OtdrResultPopupIslandProps {
 }
 
 function avisar(mensaje: string, tipo: "success" | "error" | "info" = "info") {
-  const win = window as any
-  if (win.FTTHTipos && typeof win.FTTHTipos.showToast === "function") {
-    win.FTTHTipos.showToast(mensaje, tipo)
-  }
+  showToast(mensaje, tipo)
 }
 
 const OtdrResultContent: React.FC<{
@@ -63,9 +63,8 @@ const OtdrResultContent: React.FC<{
 
   const desactivar = () => {
     onClose()
-    const win = window as any
-    if (win.FTTHMapa && typeof win.FTTHMapa.limpiarEventoOTDR === "function") {
-      win.FTTHMapa.limpiarEventoOTDR()
+    if (legacy.FTTHMapa && typeof legacy.FTTHMapa.limpiarEventoOTDR === "function") {
+      legacy.FTTHMapa.limpiarEventoOTDR()
     }
   }
 
@@ -78,10 +77,9 @@ const OtdrResultContent: React.FC<{
     setGuardando(true)
     setError("")
     try {
-      const win = window as any
       const proyectoId = Number(
         payload.proyectoId ||
-          win.currentProjectId ||
+          currentProject.getId() ||
           localStorage.getItem("fibermap-project-id") ||
           1
       )

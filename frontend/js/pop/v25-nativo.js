@@ -410,11 +410,8 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
 
   window._mapaColoresEtiquetas = window._mapaColoresEtiquetas || new Map();
   if (!motorInyectado) {
-    const s = document.createElement('script');
-    s.id = 'pop-v25-native-engine-script';
-    s.src = 'js/pop/v25-nativo-engine.js?v=202611291305';
-    document.body.appendChild(s);
     motorInyectado = true;
+    if (typeof __mapoltInitV25Engine === 'function') __mapoltInitV25Engine();
   } else {
     const applyFn = window.applyMapOltData || (window.MapOltV25 && window.MapOltV25.applyMapOltData);
     if (typeof applyFn === 'function') {

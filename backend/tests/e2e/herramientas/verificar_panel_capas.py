@@ -43,8 +43,9 @@ def _login(pagina, url: str, usuario: str, password: str) -> None:
     pagina.fill('input[autocomplete="current-password"]', password)
     pagina.click('button[type="submit"]')
     pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+    pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
     pagina.wait_for_function(
-        "() => window.map && window.map.isStyleLoaded && window.map.isStyleLoaded()",
+        "() => { const m = window.__e2eApp?.getMap?.(); return !!(m && m.isStyleLoaded && m.isStyleLoaded()); }",
         timeout=30000,
     )
     pagina.wait_for_timeout(2000)
@@ -74,7 +75,7 @@ def main() -> int:
         _login(pagina, args.url, args.username, args.password)
         try:
             pagina.wait_for_selector('[data-layers-island="true"]', timeout=15000)
-            pagina.wait_for_function("() => !!window.FTTHLayersIsland", timeout=15000)
+            pagina.wait_for_function("() => !!window.__e2eApp.carpetas", timeout=15000)
             pagina.wait_for_timeout(400)
 
             visible = pagina.evaluate(
@@ -95,7 +96,7 @@ def main() -> int:
             sufijo = uuid.uuid4().hex[:6]
             ids = pagina.evaluate(
                 """async (sufijo) => {
-                  const pid = Number(window.currentProjectId);
+                  const pid = Number(window.__e2eApp.project.getId());
                   const post = async (body) => {
                     const res = await fetch('/api/carpetas', {
                       method: 'POST',
@@ -108,7 +109,7 @@ def main() -> int:
                   const padre = await post({ nombre: 'E2E Panel ' + sufijo });
                   const hija = await post({ nombre: 'E2E Hija ' + sufijo, carpeta_padre_id: padre.id });
                   const otra = await post({ nombre: 'E2E Otra ' + sufijo });
-                  await window.FTTHCarpetas.loadCarpetas();
+                  await window.__e2eApp.carpetas.loadCarpetas();
                   return { padre: padre.id, hija: hija.id, otra: otra.id };
                 }""",
                 sufijo,
@@ -162,7 +163,7 @@ def main() -> int:
                   }));
                   source.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
                   await new Promise(resolve => setTimeout(resolve, 700));
-                  const res = await fetch(`/api/carpetas?proyecto_id=${window.currentProjectId}`);
+                  const res = await fetch(`/api/carpetas?proyecto_id=${window.__e2eApp.project.getId()}`);
                   return (await res.json()).map(carpeta => carpeta.id);
                 }""",
                 {"sourceId": ids["otra"], "targetId": ids["padre"]},
@@ -175,7 +176,7 @@ def main() -> int:
             # Arrastrar un elemento sin carpeta hacia una carpeta.
             movido = pagina.evaluate(
                 """async (folderId) => {
-                  const payload = window.FTTHCarpetas.getPayload();
+                  const payload = window.__e2eApp.carpetas.getPayload();
                   const elem = (payload.sinAsignar || [])[0];
                   if (!elem) return { omitido: true };
                   const key = `${elem.elemento_tipo}:${elem.elemento_id}`;
@@ -197,7 +198,7 @@ def main() -> int:
                   }));
                   source.dispatchEvent(new DragEvent('dragend', { bubbles: true, cancelable: true, dataTransfer: dt }));
                   await new Promise(resolve => setTimeout(resolve, 700));
-                  const res = await fetch(`/api/carpetas?proyecto_id=${window.currentProjectId}`);
+                  const res = await fetch(`/api/carpetas?proyecto_id=${window.__e2eApp.project.getId()}`);
                   const carpetas = await res.json();
                   const buscar = (lista) => {
                     for (const carpeta of lista) {
@@ -273,7 +274,7 @@ def main() -> int:
                           for (const id of ids) {
                             await fetch(`/api/carpetas/${id}`, { method: 'DELETE' });
                           }
-                          if (window.FTTHCarpetas?.loadCarpetas) await window.FTTHCarpetas.loadCarpetas();
+                          if (window.__e2eApp.carpetas?.loadCarpetas) await window.__e2eApp.carpetas.loadCarpetas();
                         }""",
                         list(reversed(creadas)),
                     )

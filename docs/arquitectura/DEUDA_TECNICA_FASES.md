@@ -399,13 +399,18 @@ y los IDs de capas/fuentes:
   registro y plantillas visuales migrados a módulos TS; usan `showToast` interno y
   ya no se auto-registran por `window.FTTHPlantillas` ni exponen
   `window.FTTHPlantillaFibra`/`Splitter`.
-- **Diagrama:** `ui/src/diagrama-entry.ts` empaqueta el motor
-  `frontend/js/diagrama/ftth-diagrama.js` junto al registro TS; se carga como
-  `/ui-islands/diagrama.js` y se retiraron los `<script>` clásicos de colores,
-  reglas, plantillas y sus archivos.
-- **Sin puente:** no existe ningún `window.FTTHColores`, `FTTHCableReglas` ni
-  `FTTHPlantillas`; el test `test_arquitectura_sin_puente_catalogo.py` impide que
-  reaparezcan.
+- **Diagrama:** el diagrama y el resto de motores legacy se empaquetan en el
+  bundle único `/ui-islands/islands.js` generado por `ui/vite-legacy-plugin.ts`
+  (ya no existe `diagrama-entry.ts` ni `/ui-islands/diagrama.js`); se retiraron
+  todos los `<script>` clásicos de `frontend/index.html` y los archivos legacy de
+  colores/reglas/plantillas.
+- **Sin puente global:** no existe ningún `window.FTTH*`, `window.ShadcnIslands`,
+  `window.map` ni `window.currentProjectId` en el window real. Los motores legacy
+  reciben un facade interno y las islas consumen `appController`, `currentProject`,
+  `authSession` y los adaptadores de `lib/legacy/**`. Los tests
+  `test_arquitectura_sin_puente_catalogo.py` y
+  `test_arquitectura_sin_puente_global.py` impiden que reaparezcan. La sesión
+  (`auth-client.js`) se migró a `ui/src/lib/auth/session.ts`.
 
 ### Pendiente de infraestructura / mejoras futuras
 

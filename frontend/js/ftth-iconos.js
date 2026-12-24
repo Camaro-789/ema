@@ -14,7 +14,7 @@ const FTTHIconos = (() => {
   const _script = document.currentScript;
   const APP_BASE = _script
     ? _script.src.replace(/js\/ftth-iconos\.js.*$/, '')
-    : '';
+    : (window.location && window.location.origin ? window.location.origin + '/' : '/');
 
   // Mapa oficial: categoría → archivo SVG.
   // Son EXACTAMENTE los íconos del panel general izquierdo: cualquier parte del

@@ -53,6 +53,7 @@ def main() -> int:
         pagina.fill('input[autocomplete="current-password"]', args.password)
         pagina.click('button[type="submit"]')
         pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+        pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
         pagina.wait_for_timeout(4500)
         errores.clear()
 
@@ -194,7 +195,7 @@ def main() -> int:
                     notas.append("Posición del splitter persistió correctamente")
 
         # Abrir el motor y guardar evidencia.
-        pagina.evaluate("async (id) => { await window.FTTHPopPapel.abrir(id, {categoria:'armario'}); }", aid)
+        pagina.evaluate("async (id) => { await window.__e2eApp.popPapel.abrir(id, {categoria:'armario'}); }", aid)
         try:
             pagina.wait_for_selector("#popModalV25Native", state="visible", timeout=20000)
             pagina.wait_for_timeout(2000)

@@ -3,6 +3,8 @@ import { PopupShell } from "@/components/ui/popup-shell"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { GitBranch, MapPin, Pencil } from "lucide-react"
+import { legacy } from "@/lib/legacy/contracts"
+import { getMap } from "@/lib/map/mapService"
 
 export interface MapPropertiesPopupTag {
   label: string
@@ -59,7 +61,7 @@ export const MapPropertiesPopupIsland: React.FC<MapPropertiesPopupIslandProps> =
       setPos(null)
       return
     }
-    const map = (window as any).map
+    const map = getMap()
     const actualizar = () => {
       if (map && typeof map.project === "function") {
         const p = map.project([payload.lng, payload.lat])
@@ -91,18 +93,16 @@ export const MapPropertiesPopupIsland: React.FC<MapPropertiesPopupIslandProps> =
   const abrirPropiedades = () => {
     const id = payload.id
     onClose()
-    const win = window as any
-    if (win.FTTHMapa && typeof win.FTTHMapa.showPropertiesModalById === "function") {
-      win.FTTHMapa.showPropertiesModalById(id)
+    if (legacy.FTTHMapa && typeof legacy.FTTHMapa.showPropertiesModalById === "function") {
+      void legacy.FTTHMapa.showPropertiesModalById(id)
     }
   }
 
   const abrirDiagrama = () => {
     const { id, cat, tipoNombre } = payload
     onClose()
-    const win = window as any
-    if (win.FTTHMapa && typeof win.FTTHMapa.abrirDiagramaGlobal === "function") {
-      win.FTTHMapa.abrirDiagramaGlobal(id, cat, tipoNombre || cat)
+    if (legacy.FTTHMapa && typeof legacy.FTTHMapa.abrirDiagramaGlobal === "function") {
+      legacy.FTTHMapa.abrirDiagramaGlobal(id, cat, tipoNombre || cat)
     }
   }
 

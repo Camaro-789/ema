@@ -12,6 +12,7 @@ import {
 import { ModalShell } from "@/components/ui/modal-shell"
 import { UserAdminIsland, type UsuarioAdmin } from "@/islands/UserAdminIsland"
 import { ChevronDown, KeyRound, Loader2, LogOut, Shield, Users } from "lucide-react"
+import { authSession } from "@/lib/auth/session"
 
 const ROL_LABEL: Record<string, string> = {
   admin: "Administrador",
@@ -149,7 +150,7 @@ export const AuthUserIsland: React.FC = () => {
 
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            onSelect={() => (window as any).FTTHAuth?.logout?.()}
+            onSelect={() => authSession.logout()}
             className="text-red-600 focus:text-red-700 focus:bg-red-50"
           >
             <LogOut className="w-3.5 h-3.5" />

@@ -3,6 +3,9 @@ import { createPortal } from "react-dom"
 import { Infinity as InfinityIcon, Layers, Plus, Save, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ToolPopup } from "@/components/ui/tool-popup"
+import { legacy } from "@/lib/legacy/contracts"
+import { railController } from "@/lib/rail/railController"
+import { showToast } from "@/lib/ui/toast"
 
 interface ObjectCategory {
   id: string
@@ -45,15 +48,14 @@ export const ObjectDockIsland: React.FC = () => {
   const [resumen, setResumen] = useState<ResumenColocacion | null>(null)
 
   const refreshSidebar = useCallback(() => {
-    ;(window as any).FTTHSidebar?.refresh?.()
+    railController.refresh()
   }, [])
 
   useEffect(() => {
-    const win = window as any
     const updatePending = (count?: number) => {
       const value = typeof count === "number"
         ? count
-        : Number(win.FTTHMapa?.pendientesCount?.()) || 0
+        : Number(legacy.FTTHMapa?.pendientesCount?.()) || 0
       setPending(value)
     }
     updatePending()
@@ -101,32 +103,29 @@ export const ObjectDockIsland: React.FC = () => {
   }, [pending, refreshSidebar])
 
   const toggleUnlimited = () => {
-    const w = window as any
     const next = !unlimited
     setUnlimited(next)
-    w.FTTHMapa?.setModoSimple?.(!next)
+    legacy.FTTHMapa?.setModoSimple?.(!next)
     document.dispatchEvent(new CustomEvent("ftth:modo-ilimitado", { detail: { ilimitado: next } }))
   }
 
   const choose = (category: string) => {
-    const w = window as any
-    w.FTTHMapa?.seleccionarObjeto?.(category)
+    legacy.FTTHMapa?.seleccionarObjeto?.(category)
   }
 
   const save = async () => {
     if (saving || pending === 0) return
     setSaving(true)
     try {
-      const w = window as any
-      await w.FTTHMapa?.guardarObjetos?.()
-      w.FTTHMapa?.setModoSimple?.(true)
+      await legacy.FTTHMapa?.guardarObjetos?.()
+      legacy.FTTHMapa?.setModoSimple?.(true)
       setUnlimited(false)
       document.dispatchEvent(new CustomEvent("ftth:modo-ilimitado", { detail: { ilimitado: null } }))
-      const restantes = Number(w.FTTHMapa?.pendientesCount?.()) || 0
+      const restantes = Number(legacy.FTTHMapa?.pendientesCount?.()) || 0
       setPending(restantes)
       if (restantes === 0) {
         setResumen(null)
-        w.FTTHSidebar?.closeFlyouts?.()
+        railController.closeFlyouts()
       } else {
         setResumen((prev) => (prev ? { ...prev, totalPendientes: restantes, sigueActiva: false } : prev))
       }
@@ -139,17 +138,14 @@ export const ObjectDockIsland: React.FC = () => {
     if (!resumen || descartando) return
     setDescartando(true)
     try {
-      const w = window as any
       const ids = resumen.tempIds || []
-      const quitados = w.FTTHMapa?.descartarPendientes?.(ids) ?? 0
+      const quitados = legacy.FTTHMapa?.descartarPendientes?.(ids) ?? 0
       // Si el modo de colocación sigue activo (ilimitado), se suelta también.
-      w.FTTHMapa?.desactivarModoColocacion?.()
-      const restantes = Number(w.FTTHMapa?.pendientesCount?.()) || 0
+      legacy.FTTHMapa?.desactivarModoColocacion?.()
+      const restantes = Number(legacy.FTTHMapa?.pendientesCount?.()) || 0
       setPending(restantes)
       setResumen(null)
-      if (typeof w.FTTHTipos?.showToast === "function") {
-        w.FTTHTipos.showToast(`${quitados || ids.length} objeto(s) descartado(s) del mapa`, "info")
-      }
+      showToast(`${quitados || ids.length} objeto(s) descartado(s) del mapa`, "info")
     } finally {
       setDescartando(false)
     }
@@ -158,8 +154,7 @@ export const ObjectDockIsland: React.FC = () => {
   const cerrarResumen = () => setResumen(null)
 
   const finalizarColocacion = () => {
-    const w = window as any
-    w.FTTHMapa?.desactivarModoColocacion?.()
+    legacy.FTTHMapa?.desactivarModoColocacion?.()
   }
 
   const portalDestino =

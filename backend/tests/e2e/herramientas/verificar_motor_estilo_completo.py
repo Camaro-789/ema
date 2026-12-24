@@ -25,8 +25,9 @@ def _login(pagina, url: str, usuario: str, password: str) -> None:
     pagina.fill('input[autocomplete="current-password"]', password)
     pagina.click('button[type="submit"]')
     pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+    pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
     pagina.wait_for_function(
-        "() => window.map && window.map.isStyleLoaded && window.map.isStyleLoaded()",
+        "() => { const m = window.__e2eApp?.getMap?.(); return !!(m && m.isStyleLoaded && m.isStyleLoaded()); }",
         timeout=30000,
     )
     pagina.wait_for_timeout(3000)
@@ -76,14 +77,14 @@ def main() -> int:
 
         # 1. Propiedades de poste (delegación legacy -> ElementPropertiesIsland)
         try:
-            pagina.evaluate("window.FTTHMapa.showPropertiesModalById(1)")
+            pagina.evaluate("window.__e2eApp.mapa.showPropertiesModalById(1)")
             pagina.wait_for_selector(".window-shell-header", timeout=10000)
             pagina.wait_for_timeout(700)
             header = pagina.locator(".window-shell-header").first.inner_text()
             if "POSTE" not in header.upper():
                 fallos.append(f"Propiedades de poste no abrió el poste: {header[:80]}")
             _shot(pagina, salida, "06_poste_propiedades.jpg")
-            pagina.evaluate("window.ShadcnIslands.closeElementProperties()")
+            pagina.evaluate("window.__e2eApp.ui.closeElementProperties()")
             pagina.wait_for_timeout(300)
             notas.append("Propiedades de poste -> WindowShell OK")
         except Exception as e:
@@ -91,7 +92,7 @@ def main() -> int:
 
         # 2. Popup de propiedades de poste (vía irAElemento) + acción a propiedades
         try:
-            pagina.evaluate("window.FTTHMapa.irAElemento(1)")
+            pagina.evaluate("window.__e2eApp.mapa.irAElemento(1)")
             pagina.wait_for_selector('[data-shell="popup"]', timeout=6000)
             pagina.wait_for_timeout(500)
             texto = pagina.locator('[data-shell="popup"]').first.inner_text()
@@ -106,7 +107,7 @@ def main() -> int:
             hdr = pagina.locator(".window-shell-header").first.inner_text()
             if "POSTE" not in hdr.upper():
                 fallos.append(f"Editar Propiedades desde popup abrió: {hdr[:80]}")
-            pagina.evaluate("window.ShadcnIslands.closeElementProperties()")
+            pagina.evaluate("window.__e2eApp.ui.closeElementProperties()")
             pagina.wait_for_timeout(300)
             notas.append("Popup de propiedades de poste + editar OK")
         except Exception as e:
@@ -115,15 +116,15 @@ def main() -> int:
 
         # 3. Click izquierdo y derecho reales sobre Caja NAP #5 (geometría renderizada)
         try:
-            pagina.evaluate("window.FTTHMapa.irAElemento(5)")
+            pagina.evaluate("window.__e2eApp.mapa.irAElemento(5)")
             pagina.wait_for_selector('[data-shell="popup"]', timeout=6000)
             pagina.wait_for_timeout(400)
             pagina.keyboard.press("Escape")
             pagina.wait_for_timeout(300)
             punto = pagina.evaluate(
                 """() => {
-                  const m = window.map;
-                  const f = window.FTTHMapa.obtenerFeature(5);
+                  const m = window.__e2eApp.getMap();
+                  const f = window.__e2eApp.mapa.obtenerFeature(5);
                   const p = m.project(f.geometry.coordinates);
                   // Buscar un píxel donde el símbolo de la Caja NAP #5 esté
                   // realmente dibujado (icono/texto tienen offset respecto al ancla).
@@ -163,7 +164,7 @@ def main() -> int:
             hdr = pagina.locator(".window-shell-header").first.inner_text()
             if "CAJA" not in hdr.upper():
                 fallos.append(f"Acción menú contextual abrió: {hdr[:80]}")
-            pagina.evaluate("window.ShadcnIslands.closeElementProperties()")
+            pagina.evaluate("window.__e2eApp.ui.closeElementProperties()")
             pagina.wait_for_timeout(300)
             notas.append("Popup y menú contextual (clicks reales) OK")
         except Exception as e:
@@ -175,7 +176,7 @@ def main() -> int:
             pagina.evaluate(
                 """() => {
                   window.__paso = false;
-                  window.ShadcnIslands.openCablePosteMenu({
+                  window.__e2eApp.ui.openCablePosteMenu({
                     x: 420, y: 260, nombre: 'Poste 8 m', esArmario: false,
                     onAnclar: () => { window.__ancla = true; },
                     onPaso: () => { window.__paso = true; },
@@ -197,7 +198,7 @@ def main() -> int:
 
         # 5. Armario / POP en WindowShell
         try:
-            pagina.evaluate("window.ShadcnIslands.openArmarioProps(3)")
+            pagina.evaluate("window.__e2eApp.ui.openArmarioProps(3)")
             pagina.wait_for_selector(".window-shell-header", timeout=10000)
             pagina.wait_for_timeout(1200)
             info = pagina.evaluate(
@@ -215,7 +216,7 @@ def main() -> int:
             if not any("Armario OLT HUB" in c for c in info["combos"]):
                 fallos.append(f"Armario no cargó el catálogo de tipos: {info['combos']}")
             _shot(pagina, salida, "09_armario_window.jpg")
-            pagina.evaluate("window.ShadcnIslands.closeArmarioProps()")
+            pagina.evaluate("window.__e2eApp.ui.closeArmarioProps()")
             pagina.wait_for_timeout(300)
             notas.append("ArmarioProps WindowShell OK")
         except Exception as e:
@@ -223,7 +224,7 @@ def main() -> int:
 
         # 6. Splitter en WindowShell + submodal de historial
         try:
-            pagina.evaluate("window.ShadcnIslands.openSplitterInspector(3, { elemId: 3 })")
+            pagina.evaluate("window.__e2eApp.ui.openSplitterInspector(3, { elemId: 3 })")
             pagina.wait_for_timeout(1500)
             headers = pagina.locator(".window-shell-header").all_inner_texts()
             if not any("PROPIEDADES DE SPLITTER" in h.upper() for h in headers):
@@ -241,7 +242,7 @@ def main() -> int:
             pagina.keyboard.press("Escape")
             pagina.wait_for_timeout(300)
             _cerrar_dialogos(pagina)
-            pagina.evaluate("window.ShadcnIslands.closeSplitterInspector()")
+            pagina.evaluate("window.__e2eApp.ui.closeSplitterInspector()")
             pagina.wait_for_timeout(300)
             notas.append("Splitter WindowShell + submodal Historial OK")
         except Exception as e:
@@ -251,7 +252,7 @@ def main() -> int:
         # 7. Extremos de cable + prompt de reserva
         try:
             pagina.evaluate(
-                """() => window.ShadcnIslands.openCableExtremos({
+                """() => window.__e2eApp.ui.openCableExtremos({
                   cableId: 7, cableName: 'Cable 96 hilos',
                   instProps: { extremo_A_id: 1, extremo_B_id: 2, reserva_A_m: 5, reserva_B_m: 3 }
                 })"""
@@ -265,7 +266,7 @@ def main() -> int:
             pagina.evaluate(
                 """() => {
                   window.__reservaVal = null;
-                  window.ShadcnIslands.openReservaPrompt({ onConfirm: (v) => { window.__reservaVal = v; } });
+                  window.__e2eApp.ui.openReservaPrompt({ onConfirm: (v) => { window.__reservaVal = v; } });
                 }"""
             )
             pagina.wait_for_selector('[role="dialog"]', timeout=5000)
@@ -286,7 +287,7 @@ def main() -> int:
             pagina.evaluate(
                 """() => {
                   window.__slot = null;
-                  window.ShadcnIslands.openSlotConfig({
+                  window.__e2eApp.ui.openSlotConfig({
                     eqId: 1, slotIdx: 0, sNum: 1, tarjeta: 'GTGH 16P', puertos: 16, potencia: 6,
                     onSave: async (d) => { window.__slot = d; },
                   });
@@ -301,7 +302,7 @@ def main() -> int:
             pagina.evaluate(
                 """() => {
                   window.__sig = null;
-                  window.ShadcnIslands.openSignalConfig({
+                  window.__e2eApp.ui.openSignalConfig({
                     epLabel: 'Hilo 1 · OLT', initialType: 'ENLACE', initialTx: -2,
                     onConfirm: (t, x) => { window.__sig = { t, x }; },
                   });
@@ -316,7 +317,7 @@ def main() -> int:
             pagina.evaluate(
                 """() => {
                   window.__luz = false;
-                  window.ShadcnIslands.openLineMenu({
+                  window.__e2eApp.ui.openLineMenu({
                     x: 350, y: 250, connId: 1, fromLabel: 'OLT 8 PON', toLabel: 'Caja NAP 16',
                     onLightLeft: () => { window.__luz = true; },
                   });
@@ -335,7 +336,7 @@ def main() -> int:
         # 9. OTDR modal + popup de resultado
         try:
             pagina.evaluate(
-                """() => window.ShadcnIslands.openOtdrModal({
+                """() => window.__e2eApp.ui.openOtdrModal({
                   mode: 'global', cables: [{ id: 7, nombre: 'Cable 96 hilos', distanciaAprox: 120 }], cableId: 7
                 })"""
             )
@@ -352,7 +353,7 @@ def main() -> int:
             pagina.wait_for_timeout(300)
 
             pagina.evaluate(
-                """() => window.ShadcnIslands.openOtdrResult({
+                """() => window.__e2eApp.ui.openOtdrResult({
                   coordFalla: [-72.225, 7.766], cableNombre: 'Cable 96 hilos', distanciaM: 30,
                   detalleUbicacion: 'A 12.5 m del Poste #1', atenuacionEstimadaDb: 0.01,
                 })"""
@@ -410,24 +411,24 @@ def main() -> int:
         # 12. Trazabilidad (ShellHeader compacto)
         try:
             pagina.evaluate(
-                """() => window.dispatchEvent(new CustomEvent('ftth:luz-actualizada', {detail:{
+                """() => window.__e2eApp.ui.openTrace({
                   activa: true, direccion: 'left', origen: 'OLT 8 PON', potencia: -3.2,
                   items: ['OLT 8 PON', 'Splitter 1x8 AF', 'Caja NAP 16', 'Cliente 1'],
                   summary: { tramos: 2, fusiones: 1, cables: 1 }
-                }}))"""
+                })"""
             )
             pagina.wait_for_timeout(500)
             headers = pagina.locator(".window-shell-header").all_inner_texts()
             if not any("LUZ ACTIVA" in h.upper() for h in headers):
                 fallos.append(f"TraceInspector sin ShellHeader: {headers[:1]}")
-            pagina.evaluate("window.dispatchEvent(new CustomEvent('ftth:luz-apagada'))")
+            pagina.evaluate("() => window.__e2eApp.ui.closeTrace()")
             pagina.wait_for_timeout(300)
-            pagina.evaluate("window.ShadcnIslands.setCommData({ commOn: true, rows: [{ kind: 'PON', txt: 'PON ► der' }] })")
+            pagina.evaluate("window.__e2eApp.ui.setCommData({ commOn: true, rows: [{ kind: 'PON', txt: 'PON ► der' }] })")
             pagina.wait_for_timeout(300)
             headers = pagina.locator(".window-shell-header").all_inner_texts()
             if not any("RED ACTIVA" in h.upper() for h in headers):
                 fallos.append("Comunicación sin ShellHeader")
-            pagina.evaluate("window.ShadcnIslands.setCommData({ commOn: false, rows: [] })")
+            pagina.evaluate("window.__e2eApp.ui.setCommData({ commOn: false, rows: [] })")
             pagina.wait_for_timeout(300)
             notas.append("Trace/Comm ShellHeader OK")
         except Exception as e:

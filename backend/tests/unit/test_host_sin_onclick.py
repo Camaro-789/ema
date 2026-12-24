@@ -60,22 +60,22 @@ def test_index_declara_acciones_delegadas():
 def test_acciones_conecta_contratos_globales():
     index = INDEX.read_text(encoding="utf-8")
     rail = (RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx").read_text(encoding="utf-8")
-    entry = (RAIZ / "ui" / "src" / "islands-entry.tsx").read_text(encoding="utf-8")
+    adapters = (RAIZ / "ui" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
     # La delegación legacy de ui-acciones.js se retiró junto con sus últimos HTML.
     assert not (RAIZ / "frontend" / "js" / "ui-acciones.js").exists()
     assert "ui-acciones.js" not in index
-    # La barra lateral React consume los contratos globales del host y las islas.
+    # La barra lateral React consume los servicios internos (controlador + puente de capas).
     for contrato in (
-        "window",
-        "ShadcnIslands",
+        "appController",
         "openTipos",
         "openPersonalizacion",
-        "FTTHCarpetas",
-        "FTTHSidebar",
+        "layersBridge",
+        "railController",
     ):
         assert contrato in rail, f"LeftRailIsland no contiene {contrato}"
-    assert "FTTHPersonalizacion" in entry
-    assert "FTTHCarpetas" in entry
+    assert "window.FTTH" not in rail
+    assert "FTTHPersonalizacion" in adapters
+    assert "FTTHCarpetas" in adapters
     objetos = (RAIZ / "ui" / "src" / "islands" / "ObjectDockIsland.tsx").read_text(encoding="utf-8")
     assert "data-cat" in objetos
     assert "seleccionarObjeto" in objetos
