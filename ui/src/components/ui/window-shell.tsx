@@ -33,6 +33,9 @@ export interface WindowShellProps {
   defaultHeight?: string
   backdrop?: boolean
   zIndexClassName?: string
+  zIndex?: number
+  initialOffsetX?: number
+  initialOffsetY?: number
   backdropClassName?: string
   children: React.ReactNode
 }
@@ -57,6 +60,9 @@ export const WindowShell: React.FC<WindowShellProps> = ({
   defaultHeight,
   backdrop = false,
   zIndexClassName = "z-[250001]",
+  zIndex,
+  initialOffsetX = 0,
+  initialOffsetY = 0,
   backdropClassName = "z-[250000]",
   children,
 }) => {
@@ -68,9 +74,9 @@ export const WindowShell: React.FC<WindowShellProps> = ({
   useEffect(() => {
     if (open) {
       setMinimized(false)
-      setPos({ x: 0, y: 0 })
+      setPos({ x: initialOffsetX, y: initialOffsetY })
     }
-  }, [open, title])
+  }, [open, title, initialOffsetX, initialOffsetY])
 
   useEffect(() => {
     if (!open) return
@@ -111,6 +117,7 @@ export const WindowShell: React.FC<WindowShellProps> = ({
   if (minimized) {
     return (
       <div
+        style={zIndex != null ? { zIndex } : undefined}
         className={cn(
           "fixed bottom-4 right-6 w-80 bg-[#09192d] text-white border border-[#1e293b] shadow-2xl flex items-center justify-between px-3.5 py-2.5 select-none",
           zIndexClassName
@@ -177,13 +184,13 @@ export const WindowShell: React.FC<WindowShellProps> = ({
         }
       : {
           position: "fixed",
-          top: "64px",
-          right: "24px",
+          left: "50%",
+          top: "50%",
           width: defaultWidth,
           height: defaultHeight,
           maxWidth: "calc(100vw - 32px)",
           maxHeight: "calc(100vh - 84px)",
-          transform: `translate(${pos.x}px, ${pos.y}px)`,
+          transform: `translate(calc(-50% + ${pos.x}px), calc(-50% + ${pos.y}px))`,
           resize: "both",
         }
 
@@ -199,7 +206,7 @@ export const WindowShell: React.FC<WindowShellProps> = ({
         />
       )}
       <div
-        style={windowStyle}
+        style={zIndex != null ? { ...windowStyle, zIndex } : windowStyle}
         className={cn(
           "pointer-events-auto bg-white border border-[#cbd5e1] shadow-2xl flex flex-col overflow-hidden text-[#141414]",
           zIndexClassName

@@ -1,3 +1,5 @@
+import { appEvents } from "@/lib/events/appEvents"
+import { useDialogs } from "@/components/ui/confirm-dialog"
 import React, { useState, useEffect, useCallback, useMemo } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { Button } from "@/components/ui/button"
@@ -30,8 +32,6 @@ import {
   Loader2,
   X,
 } from "lucide-react"
-import { appEvents } from "@/lib/events/appEvents"
-import { useDialogs } from "@/components/ui/confirm-dialog"
 
 export interface FieldDef {
   key: string
@@ -460,6 +460,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
   initialCategory,
   projectId,
   projectName,
+  windowOffsetIndex = 0,
 }) => {
   const pid = projectId || 1
   const [activeCat, setActiveCat] = useState(initialCategory || "poste")
@@ -836,7 +837,10 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
       onClose={() => onOpenChange(false)}
       title={`Catálogo de Tipos de Objetos — ${catDef.label}`}
       subtitle={`Plantillas técnicas del proyecto: ${projectName || `#${pid}`}`}
-      backdrop={true}
+      backdrop={false}
+      zIndex={250001 + windowOffsetIndex * 20}
+      initialOffsetX={-windowOffsetIndex * 18}
+      initialOffsetY={8 + windowOffsetIndex * 18}
       defaultWidth="1040px"
       defaultHeight="82vh"
       footerLeft={
@@ -846,9 +850,8 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
         </span>
       }
     >
-      {/* Cuerpo dividido: Rail de Categorías + Tabla/Formulario */}
+      {/* Cuerpo dinámico: Rail permanente de categorías + Tabla/Formulario */}
       <div className="flex flex-1 min-h-0 bg-white">
-          {/* Columna izquierda: 12 Categorías */}
           <aside className="w-48 shrink-0 border-r border-[#e3e3e3] bg-[#fafafa] overflow-y-auto py-1">
             {FTTH_CATEGORIAS.map((cat) => {
               const active = cat.id === activeCat
@@ -870,8 +873,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
             })}
           </aside>
 
-          {/* Columna derecha: Tabla y Formulario */}
-          <div className="flex-1 flex flex-col min-w-0 p-4 overflow-y-auto space-y-4">
+          <div className="flex flex-1 flex-col min-w-0 p-4 overflow-y-auto space-y-4">
             {/* Barra de herramientas */}
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="relative flex-1 min-w-[200px]">
@@ -1241,7 +1243,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
               </div>
             )}
           </div>
-        </div>
+      </div>
       {dialogs}
     </WindowShell>
   )
