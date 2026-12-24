@@ -60,7 +60,7 @@
     function _avisarResumenColocacion(fase, sigueActiva, tempIds = loteColocado) {
       const { items, totalPendientes } = _detalleLote(tempIds);
       if (!items.length) return;
-      document.dispatchEvent(new CustomEvent('ftth:colocacion-resumen', {
+      window.dispatchEvent(new CustomEvent('ftth:colocacion-resumen', {
         detail: {
           fase,
           modalidad: modoSimple ? 'simple' : 'ilimitado',
@@ -109,7 +109,7 @@
       desactivarModoColocacion();
 
       showReservaPrompt((reservaVal) => {
-        if (window.FTTHTipos) FTTHTipos.showToast('Finalizando y guardando cable de fibra...', 'info');
+        if (window.FTTHTipos) window.FTTHTipos.showToast('Finalizando y guardando cable de fibra...', 'info');
         colocarDucto(tipoId, tipoNombre, lineToSave, color, 'cables', extB,
                      extA, reservaVal, postesRuta, rutaTrazo,
                      extA, extB,   // extremo_A_id, extremo_B_id (null si el nodo es caja)
@@ -125,7 +125,7 @@
       estado.pendingLine = [];
       estado.postesIntermedios = [];      // ruta nueva: se arranca sin postes
       estado.rutaTrazo = [];
-      document.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
+      window.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
         detail: { categoria },
       }));
 
@@ -143,7 +143,7 @@
       );
 
       if (window.FTTHTipos) {
-        FTTHTipos.showToast(`Modo activo: ${tipoNombre}. Haz clic en el mapa.`, 'success', categoria);
+        window.FTTHTipos.showToast(`Modo activo: ${tipoNombre}. Haz clic en el mapa.`, 'success', categoria);
       }
     }
 
@@ -157,7 +157,7 @@
       const map = getMap();
       if (map) map.getCanvas().style.cursor = '';
       hidePlacementHint();
-      document.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
+      window.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
         detail: { categoria: null },
       }));
       _cerrarLoteColocacion();
@@ -189,7 +189,7 @@
       showPlacementHint(`Moviendo ${props.tipo_nombre || props.categoria} #${numero}: Haz clic en la nueva ubicación del mapa`, props.categoria);
 
       if (window.FTTHTipos) {
-        FTTHTipos.showToast(`Modo Mover activo para #${numero}. Haz clic en la nueva ubicación.`, 'info', props.categoria);
+        window.FTTHTipos.showToast(`Modo Mover activo para #${numero}. Haz clic en la nueva ubicación.`, 'info', props.categoria);
       }
     }
 
@@ -216,7 +216,7 @@
 
         try {
           console.log(`Moviendo elemento #${elemId} a:`, { lat, lon: lng });
-          if (window.FTTHTipos) FTTHTipos.showToast(`Guardando nueva ubicación...`, 'info');
+          if (window.FTTHTipos) window.FTTHTipos.showToast(`Guardando nueva ubicación...`, 'info');
 
           const res = await fetch(apiUrl(`/api/elementos/${elemId}`), {
             method: 'PUT',
@@ -300,12 +300,12 @@
             }
           }
 
-          if (window.FTTHCarpetas && FTTHCarpetas.loadCarpetas) {
-            FTTHCarpetas.loadCarpetas();
+          if (window.FTTHCarpetas && window.FTTHCarpetas.loadCarpetas) {
+            window.FTTHCarpetas.loadCarpetas();
           }
 
           if (window.FTTHTipos) {
-            FTTHTipos.showToast(
+            window.FTTHTipos.showToast(
               `✓ Objeto ${nombre} #${etiqueta} movido` +
               (seguidos.length ? ` · ${seguidos.length} cable(s) siguieron al elemento` : '') +
               (puntosSeguidos.length ? ` · ${puntosSeguidos.length} elemento(s) anclado(s) reubicado(s)` : ''),
@@ -313,7 +313,7 @@
           }
         } catch (err) {
           console.error('Error al mover elemento:', err);
-          if (window.FTTHTipos) FTTHTipos.showToast('Error al mover: ' + err.message, 'error');
+          if (window.FTTHTipos) window.FTTHTipos.showToast('Error al mover: ' + err.message, 'error');
         }
         return;
       }
@@ -415,7 +415,7 @@
       if (!estado.modoActivo) return;
       e.preventDefault();
       if (estado.pendingLine.length < 2) {
-        if (window.FTTHTipos) FTTHTipos.showToast('Se necesitan al menos 2 puntos para trazar', 'error');
+        if (window.FTTHTipos) window.FTTHTipos.showToast('Se necesitan al menos 2 puntos para trazar', 'error');
         return;
       }
       const { categoria, tipoId, tipoNombre, color } = estado.modoActivo;
@@ -504,7 +504,7 @@
 
       // Sin plantilla (tipo) no se puede insertar: el backend exige tipo_id válido.
       if (!tipoId) {
-        if (window.FTTHTipos) FTTHTipos.showToast('Elige una plantilla de tipo antes de colocar el objeto', 'error');
+        if (window.FTTHTipos) window.FTTHTipos.showToast('Elige una plantilla de tipo antes de colocar el objeto', 'error');
         desactivarModoColocacion();
         return;
       }
@@ -536,7 +536,7 @@
       loteColocado.push(tempId);
       const ancladoMsg = posteRefId ? ` (anclado al poste #${posteRefId})` : '';
       if (window.FTTHTipos) {
-        FTTHTipos.showToast(`✓ ${tipoNombre} colocado${ancladoMsg} · pendiente de guardar`, 'success');
+        window.FTTHTipos.showToast(`✓ ${tipoNombre} colocado${ancladoMsg} · pendiente de guardar`, 'success');
       }
 
       // Modo "UNO": se suelta el tipo y se muestra el resumen del lote.
@@ -552,7 +552,7 @@
                                 reserva_A_m = 0, reserva_B_m = 0) {
       if (!window.currentProjectId) return;
       if (!tipoId) {
-        if (window.FTTHTipos) FTTHTipos.showToast(`Elige una plantilla de tipo antes de dibujar el ${cat_override}`, 'error');
+        if (window.FTTHTipos) window.FTTHTipos.showToast(`Elige una plantilla de tipo antes de dibujar el ${cat_override}`, 'error');
         return;
       }
       const propsInst = {};
@@ -612,7 +612,7 @@
         color);
       loteColocado.push(tempId);
       if (window.FTTHTipos) {
-        FTTHTipos.showToast(`✓ ${cat_override === 'cables' ? 'Cable' : 'Ducto'} "${tipoNombre}" colocado · pendiente de guardar`, 'success');
+        window.FTTHTipos.showToast(`✓ ${cat_override === 'cables' ? 'Cable' : 'Ducto'} "${tipoNombre}" colocado · pendiente de guardar`, 'success');
       }
 
       // Modo "UNO": se suelta el tipo y se muestra el resumen del lote.
@@ -628,7 +628,7 @@
         lat = Number(geometry.coordinates[1]);
       }
       if (!lat || !lon) {
-        if (window.FTTHTipos) FTTHTipos.showToast('No se pudieron obtener las coordenadas del poste', 'error');
+        if (window.FTTHTipos) window.FTTHTipos.showToast('No se pudieron obtener las coordenadas del poste', 'error');
         return;
       }
 
@@ -639,8 +639,8 @@
 
       if (!tipos || !tipos.length) {
         if (window.FTTHTipos) {
-          FTTHTipos.showToast(`Crea una plantilla de tipo para "${categoriaTarget}" primero.`, 'warning');
-          FTTHTipos.openModal(categoriaTarget);
+          window.FTTHTipos.showToast(`Crea una plantilla de tipo para "${categoriaTarget}" primero.`, 'warning');
+          window.FTTHTipos.openModal(categoriaTarget);
         }
         return;
       }
@@ -675,7 +675,7 @@
     estado.postesIntermedios = [];
     estado.rutaTrazo = [];
     desactivarModoColocacion();
-    if (window.FTTHTipos) FTTHTipos.showToast('Trazado de cable cancelado', 'info');
+    if (window.FTTHTipos) window.FTTHTipos.showToast('Trazado de cable cancelado', 'info');
   }
 
   // Escape en colocación: suelta el modo activo y cierra el lote actual.

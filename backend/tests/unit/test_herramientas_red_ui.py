@@ -246,6 +246,6 @@ def test_resumen_colocacion_y_descarte_de_provisionales():
     assert "cancelarColocacionPorEscape" in mapa
     colocacion = _leer("frontend/js/mapa/ftth-colocacion.js")
     assert "ftth:colocacion-resumen" in colocacion
-    assert "document.dispatchEvent(new CustomEvent('ftth:colocacion-resumen'" in colocacion
+    assert "window.dispatchEvent(new CustomEvent('ftth:colocacion-resumen'" in colocacion
     assert "loteColocado" in colocacion
     assert "cancelarColocacionPorEscape" in colocacion

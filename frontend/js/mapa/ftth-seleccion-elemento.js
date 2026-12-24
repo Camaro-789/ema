@@ -167,7 +167,7 @@
       let targetId = props.id;
       const pendientes = d.getPendientes ? (d.getPendientes() || []) : [];
       if (esProvisional || pendientes.length > 0) {
-        if (window.FTTHTipos) FTTHTipos.showToast('Guardando elementos para abrir el diagrama...', 'info');
+        if (window.FTTHTipos) window.FTTHTipos.showToast('Guardando elementos para abrir el diagrama...', 'info');
         await d.guardarObjetos();
         const featActual = getFeatures().find(f => f && f.properties && (
           f.properties.id === targetId ||

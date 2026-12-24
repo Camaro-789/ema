@@ -1,4 +1,5 @@
 import { appEvents } from "@/lib/events/appEvents"
+import { useDialogs } from "@/components/ui/confirm-dialog"
 import React, { useState, useEffect, useCallback } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
@@ -87,6 +88,8 @@ export const PersonalizacionIsland: React.FC<PersonalizacionIslandProps> = ({
 
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null)
 
+  const { askConfirm, dialogs } = useDialogs()
+
   const flash = (type: "ok" | "err", msg: string) => {
     setFeedback({ type, msg })
     setTimeout(() => setFeedback(null), 3200)
@@ -166,7 +169,13 @@ export const PersonalizacionIsland: React.FC<PersonalizacionIslandProps> = ({
   }
 
   const handleDeleteColor = async (c: FtthColorItem) => {
-    if (!confirm(`¿Eliminar el color "${c.nombre}"?`)) return
+    const ok = await askConfirm({
+      title: "Eliminar color",
+      message: `¿Eliminar el color "${c.nombre}"?`,
+      confirmLabel: "Eliminar",
+      danger: true,
+    })
+    if (!ok) return
     try {
       await api.deleteColor(c.id)
       flash("ok", `Color "${c.nombre}" eliminado.`)
@@ -217,7 +226,13 @@ export const PersonalizacionIsland: React.FC<PersonalizacionIslandProps> = ({
   }
 
   const handleDeleteTag = async (t: FtthEtiquetaItem) => {
-    if (!confirm(`¿Eliminar la etiqueta "${t.nombre}"?`)) return
+    const ok = await askConfirm({
+      title: "Eliminar etiqueta",
+      message: `¿Eliminar la etiqueta "${t.nombre}"?`,
+      confirmLabel: "Eliminar",
+      danger: true,
+    })
+    if (!ok) return
     try {
       await api.deleteEtiqueta(t.id)
       flash("ok", `Etiqueta "${t.nombre}" eliminada.`)
@@ -646,6 +661,7 @@ export const PersonalizacionIsland: React.FC<PersonalizacionIslandProps> = ({
             </TabsContent>
           </div>
         </Tabs>
+        {dialogs}
     </WindowShell>
   )
 }

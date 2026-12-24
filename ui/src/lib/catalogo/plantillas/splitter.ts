@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Plantilla visual de splitter migrada al bundle TS (sin registro global).
 import { FTTHColores } from "@/lib/catalogo/colores"
 
@@ -38,7 +37,7 @@ export const plantillaSplitter = (() => {
 
 
 
-  function escapeHtml(v) {
+  function escapeHtml(v: any) {
 
     return String(v == null ? '' : v)
 
@@ -52,7 +51,7 @@ export const plantillaSplitter = (() => {
 
   /** Texto limpio: '' en vez de undefined/null/'null'. */
 
-  function texto(v) {
+  function texto(v: any) {
 
     const s = String(v == null ? '' : v).trim();
 
@@ -62,7 +61,7 @@ export const plantillaSplitter = (() => {
 
 
 
-  function numero(v) {
+  function numero(v: any) {
 
     if (v === null || v === undefined || v === '') return null;
 
@@ -76,7 +75,7 @@ export const plantillaSplitter = (() => {
 
   /** '— dBm' cuando no hay medida; si la hay, 2 decimales. */
 
-  function fDbm(v) {
+  function fDbm(v: any) {
 
     const n = numero(v);
 
@@ -88,7 +87,7 @@ export const plantillaSplitter = (() => {
 
   /** '— dB' cuando no hay valor; si lo hay, 2 decimales. */
 
-  function fDb(v) {
+  function fDb(v: any) {
 
     const n = numero(v);
 
@@ -106,7 +105,7 @@ export const plantillaSplitter = (() => {
 
    */
 
-  function colorDeSalida(salida, indice) {
+  function colorDeSalida(salida: any, indice: any) {
 
     const col = FTTHColores;
 
@@ -138,7 +137,7 @@ export const plantillaSplitter = (() => {
 
   /** Una fila de puerto de salida (número · teórica · OTDR · color). */
 
-  function filaSalida(salida, indice) {
+  function filaSalida(salida: any, indice: any) {
 
     const s = salida || {};
 
@@ -202,7 +201,7 @@ export const plantillaSplitter = (() => {
 
    */
 
-  function alternarColores(boton) {
+  function alternarColores(boton: any) {
 
     if (!boton || typeof boton.closest !== 'function') return;
 
@@ -250,7 +249,7 @@ export const plantillaSplitter = (() => {
 
    */
 
-  function render(datos) {
+  function render(datos: any) {
 
     const d = datos || {};
 

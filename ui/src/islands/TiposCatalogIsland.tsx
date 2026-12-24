@@ -31,6 +31,7 @@ import {
   X,
 } from "lucide-react"
 import { appEvents } from "@/lib/events/appEvents"
+import { useDialogs } from "@/components/ui/confirm-dialog"
 
 export interface FieldDef {
   key: string
@@ -475,6 +476,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
   const [propsForm, setPropsForm] = useState<Record<string, any>>({})
   const [presetId, setPresetId] = useState("custom")
   const [saving, setSaving] = useState(false)
+  const { askConfirm, dialogs } = useDialogs()
   const puedeEscribir = useCanWrite()
 
   const catDef = FTTH_CATEGORIAS.find((c) => c.id === activeCat) || FTTH_CATEGORIAS[0]
@@ -806,7 +808,13 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
 
   const handleDelete = async (item: FtthTipoItem) => {
     if (!puedeEscribir) return
-    if (!confirm(`¿Eliminar la plantilla "${item.nombre_id}"?`)) return
+    const ok = await askConfirm({
+      title: "Eliminar plantilla",
+      message: `¿Eliminar la plantilla "${item.nombre_id}"?`,
+      confirmLabel: "Eliminar",
+      danger: true,
+    })
+    if (!ok) return
     try {
       await api.deleteTipo(item.id)
       flash("ok", `Plantilla "${item.nombre_id}" eliminada.`)
@@ -1234,6 +1242,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
             )}
           </div>
         </div>
+      {dialogs}
     </WindowShell>
   )
 }

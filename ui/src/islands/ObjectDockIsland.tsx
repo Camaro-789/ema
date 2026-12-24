@@ -3,6 +3,7 @@ import { createPortal } from "react-dom"
 import { Infinity as InfinityIcon, Layers, Plus, Save, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ToolPopup } from "@/components/ui/tool-popup"
+import { appEvents } from "@/lib/events/appEvents"
 import { legacy } from "@/lib/legacy/contracts"
 import { railController } from "@/lib/rail/railController"
 import { showToast } from "@/lib/ui/toast"
@@ -84,17 +85,17 @@ export const ObjectDockIsland: React.FC = () => {
     }
     const onProject = () => setResumen(null)
 
-    document.addEventListener("ftth-pendientes", onPendientes)
-    document.addEventListener("ftth:objeto-seleccionado", onSeleccion)
-    document.addEventListener("ftth:modo-ilimitado", onModo)
-    document.addEventListener("ftth:colocacion-resumen", onResumen)
-    document.addEventListener("project-changed", onProject)
+    appEvents.addEventListener("ftth-pendientes", onPendientes)
+    appEvents.addEventListener("ftth:objeto-seleccionado", onSeleccion)
+    appEvents.addEventListener("ftth:modo-ilimitado", onModo)
+    appEvents.addEventListener("ftth:colocacion-resumen", onResumen)
+    appEvents.addEventListener("project-changed", onProject)
     return () => {
-      document.removeEventListener("ftth-pendientes", onPendientes)
-      document.removeEventListener("ftth:objeto-seleccionado", onSeleccion)
-      document.removeEventListener("ftth:modo-ilimitado", onModo)
-      document.removeEventListener("ftth:colocacion-resumen", onResumen)
-      document.removeEventListener("project-changed", onProject)
+      appEvents.removeEventListener("ftth-pendientes", onPendientes)
+      appEvents.removeEventListener("ftth:objeto-seleccionado", onSeleccion)
+      appEvents.removeEventListener("ftth:modo-ilimitado", onModo)
+      appEvents.removeEventListener("ftth:colocacion-resumen", onResumen)
+      appEvents.removeEventListener("project-changed", onProject)
     }
   }, [])
 
@@ -106,7 +107,7 @@ export const ObjectDockIsland: React.FC = () => {
     const next = !unlimited
     setUnlimited(next)
     legacy.FTTHMapa?.setModoSimple?.(!next)
-    document.dispatchEvent(new CustomEvent("ftth:modo-ilimitado", { detail: { ilimitado: next } }))
+    appEvents.emit("ftth:modo-ilimitado", { ilimitado: next })
   }
 
   const choose = (category: string) => {
@@ -120,7 +121,7 @@ export const ObjectDockIsland: React.FC = () => {
       await legacy.FTTHMapa?.guardarObjetos?.()
       legacy.FTTHMapa?.setModoSimple?.(true)
       setUnlimited(false)
-      document.dispatchEvent(new CustomEvent("ftth:modo-ilimitado", { detail: { ilimitado: null } }))
+      appEvents.emit("ftth:modo-ilimitado", { ilimitado: null })
       const restantes = Number(legacy.FTTHMapa?.pendientesCount?.()) || 0
       setPending(restantes)
       if (restantes === 0) {

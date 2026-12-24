@@ -1,6 +1,6 @@
-// @ts-nocheck
 // Plantilla visual de cable migrada al bundle TS (sin registro global).
 import { FTTHColores } from "@/lib/catalogo/colores"
+import { appController } from "@/lib/app/appController"
 
 /**
  * plantillas-visuales/fibra.js
@@ -25,7 +25,6 @@ import { FTTHColores } from "@/lib/catalogo/colores"
 export const plantillaFibra = (() => {
 
   const CLAVE = 'fibra_cable';
-  const ICONO = 'fa-solid fa-cable-car'; // ícono representativo
 
   // Si el total de hilos ≤ este umbral → es cable DROP (sin buffer).
   // OJO: es solo el criterio de respaldo para tipos ANTIGUOS que no declaran su
@@ -37,18 +36,18 @@ export const plantillaFibra = (() => {
   const ESTRUCTURA_DROP = 'drop';
   const CLAVE_DROP = 'fibra_cable_drop';
 
-  function escapeHtml(v) {
+  function escapeHtml(v: any) {
     return String(v == null ? '' : v)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
-  function texto(v) {
+  function texto(v: any) {
     const s = String(v == null ? '' : v).trim();
     return s === 'null' || s === 'undefined' ? '' : s;
   }
 
-  function numero(v) {
+  function numero(v: any) {
     if (v === null || v === undefined || v === '') return null;
     const n = Number(v);
     return Number.isFinite(n) ? n : null;
@@ -59,14 +58,14 @@ export const plantillaFibra = (() => {
    * Manda la ESTRUCTURA declarada por la plantilla del tipo ('drop'). Si el tipo
    * es antiguo y no la declara, se cae al criterio de siempre (≤ 4 hilos).
    */
-  function esDrop(totalFibras, estructura) {
+  function esDrop(totalFibras: any, estructura: any) {
     const est = String(estructura == null ? '' : estructura).trim().toLowerCase();
     if (est) return est === ESTRUCTURA_DROP;
     return (numero(totalFibras) || 0) <= UMBRAL_DROP;
   }
 
   /** Color TIA-598 de una posición. El ciclo lo manda la paleta (FTTHColores.TOTAL). */
-  function colorDePosicion(n) {
+  function colorDePosicion(n: any) {
     const col = FTTHColores;
     if (!col) return { hex: '#888888', nombre: '' };
     const total = col.TOTAL || 1;
@@ -75,13 +74,13 @@ export const plantillaFibra = (() => {
   }
 
   /** ¿Este hex es «blanco»? (para que el trazo se vea sobre el fondo blanco) */
-  function esBlanco(hex) {
+  function esBlanco(hex: any) {
     const h = String(hex || '').toLowerCase();
     return h === '#ffffff' || h === '#f1f5f9';
   }
 
   /** '— dBm' cuando no hay valor; si lo hay, 2 decimales (misma regla que el splitter). */
-  function fDbm(v) {
+  function fDbm(v: any) {
     const n = numero(v);
     return n === null ? '— dBm' : `${n.toFixed(2)} dBm`;
   }
@@ -92,7 +91,7 @@ export const plantillaFibra = (() => {
    * inventa una potencia).
    * @returns {{valor: number|null, origen: 'medido'|'teorico'|''}}
    */
-  function potenciaDeHilo(hilo) {
+  function potenciaDeHilo(hilo: any) {
     const h = hilo || {};
     const medida = numero(h.otdr_dbm !== undefined ? h.otdr_dbm : h.dbm_medido);
     const teorica = numero(
@@ -122,7 +121,7 @@ export const plantillaFibra = (() => {
    * @param {string} [estructura] 'con_buffer' | 'drop'
    * @returns {Array<{bufferNo:number|null, esBuffer:boolean, hilos:number}>}
    */
-  function repartirHilos({ hilos, looses, fibrasLoose, estructura } = {}) {
+  function repartirHilos({ hilos, looses, fibrasLoose, estructura }: any = {}) {
     const total = Math.max(0, Math.trunc(numero(hilos) || 0));
     if (total === 0) return [];                    // sin hilos declarados: nada que dibujar
 
@@ -148,7 +147,7 @@ export const plantillaFibra = (() => {
    * Delega en repartirHilos, así que no hay dos maneras de calcular el envase.
    * Retorna: [{ bufferNo, colorHex, colorNombre, fibras }]
    */
-  function calcularBuffers(totalFibras, fibrasLoose, estructura) {
+  function calcularBuffers(totalFibras: any, fibrasLoose: any, estructura: any) {
     return repartirHilos({ hilos: totalFibras, fibrasLoose, estructura })
       .filter((c) => c.esBuffer)
       .map((c) => {
@@ -186,7 +185,7 @@ export const plantillaFibra = (() => {
    *                                     de frente a los de la entrada)
    * @returns {string} SVG listo para insertar ('' si el tipo no declara hilos)
    */
-  function svgFibra({ hilos, looses, fibrasLoose, estructura, hilosReales, orientacion, idCable } = {}) {
+  function svgFibra({ hilos, looses, fibrasLoose, estructura, hilosReales, orientacion, idCable }: any = {}) {
     const contenedores = repartirHilos({ hilos, looses, fibrasLoose, estructura });
     const total = contenedores.reduce((n, c) => n + c.hilos, 0);
     if (!total) return '';
@@ -195,14 +194,14 @@ export const plantillaFibra = (() => {
     // lado contrario) y con el orden de los hilos invertido, de modo que el hilo 1
     // de la salida quede frente al hilo 1 de la entrada en la fusión.
     const haciaFuera = String(orientacion || '').toLowerCase() === 'out';
-    const MX = (x) => (haciaFuera ? VIEW_W - x : x);                 // espeja un punto
-    const MXR = (x, w) => (haciaFuera ? VIEW_W - (x + w) : x);        // espeja un rect
+    const MX = (x: any) => (haciaFuera ? VIEW_W - x : x);                 // espeja un punto
+    const MXR = (x: any, w: any) => (haciaFuera ? VIEW_W - (x + w) : x);        // espeja un rect
 
     const reales = Array.isArray(hilosReales) ? hilosReales : [];
     const viewH = Math.max(ALTO_MIN, total * HILO_SEP + 40);
     const centroY = viewH / 2;
     const yPrimero = centroY - ((total - 1) * HILO_SEP) / 2;
-    const yDe = (n) => yPrimero + n * HILO_SEP;
+    const yDe = (n: any) => yPrimero + n * HILO_SEP;
 
     let svg = `<svg viewBox="0 0 ${VIEW_W} ${viewH}" xmlns="http://www.w3.org/2000/svg" class="pv-fibra-svg" data-orientacion="${haciaFuera ? 'out' : 'in'}" style="width:100%;height:auto;overflow:visible;display:block;">`;
 
@@ -285,7 +284,7 @@ export const plantillaFibra = (() => {
    * Los hilos son un PARÁMETRO (los del tipo): si el tipo no los declara, NO se
    * dibuja ningún diseño por defecto — se avisa en la propia tarjeta (decisión (b)).
    */
-  function render(datos) {
+  function render(datos: any) {
     const d = datos || {};
 
     const modelo = texto(d.modelo) || texto(d.nombre) || 'Fibra Óptica';
@@ -293,22 +292,6 @@ export const plantillaFibra = (() => {
     const estructura = texto(d.estructura);         // 'con_buffer' | 'drop' | ''
     const contenedores = repartirHilos({ hilos, looses: d.looses, fibrasLoose: d.fibrasLoose, estructura });
     const total = contenedores.reduce((n, c) => n + c.hilos, 0);
-    const buffers = contenedores.filter((c) => c.esBuffer);
-    const esPlano = total > 0 && esDrop(total, estructura);
-    const nivel = texto(d.nivel);
-    const ocupacion = d.ocupacion || { usadas: 0, total };
-
-    // Sub-description
-    let subDescripcion;
-    if (!total) {
-      subDescripcion = 'Sin hilos declarados en el tipo';
-    } else if (esPlano) {
-      subDescripcion = `DROP (sin buffer) · ${total} Hilos`;
-    } else {
-      const bufNombre = buffers.length ? ` (${buffers[0].esBuffer ? colorDePosicion(buffers[0].bufferNo).nombre : ''})` : '';
-      subDescripcion = `${buffers.length} Buffer${bufNombre} · ${total} Hilos`;
-    }
-
     // El id del CABLE (una fibra NO es un dispositivo). `data-cable-id` lo usa
     // «Propiedades de fibra» y `data-borrar` lo lee el modo eliminar del diagrama:
     // ahí borrar una fibra = quitarla de ese nodo (desanclar sus hilos), NUNCA
@@ -329,7 +312,7 @@ export const plantillaFibra = (() => {
     let tagsList = d.etiquetas || (d.cable_tipo && d.cable_tipo.etiquetas) || (d.propiedades_tipo && d.propiedades_tipo.etiquetas) || [];
     if (typeof tagsList === 'string') tagsList = tagsList.split(',').map(s => s.trim()).filter(Boolean);
     if (!Array.isArray(tagsList)) tagsList = [];
-    const tagsHtml = tagsList.map(t => {
+    const tagsHtml = tagsList.map((t: any) => {
       let col = '#0284c7';
       if (d.etiquetas_colores && d.etiquetas_colores[t]) {
         col = d.etiquetas_colores[t];
@@ -376,7 +359,7 @@ export const plantillaFibra = (() => {
    * Tarjeta del cable DROP: la MISMA tarjeta pero forzada a la estructura plana
    * (sin buffers), porque el tipo declara plantilla_visual = 'fibra_cable_drop'.
    */
-  function renderDrop(datos) {
+  function renderDrop(datos: any) {
     return render(Object.assign({}, datos || {}, { estructura: ESTRUCTURA_DROP }));
   }
 
@@ -393,23 +376,33 @@ export const plantillaFibra = (() => {
     return tip;
   }
 
-  function showTip(e, colorName, hex, dbm) {
+  function showTip(e: any, colorName: any, hex: any, dbm: any) {
     const tip = _ensureTooltipEl();
     const dotStyle = (hex === '#FFFFFF' || hex === '#ffffff' || hex === '#F1F5F9' || hex === '#f1f5f9')
       ? 'background:#fff;box-shadow:inset 0 0 0 1px #c7c7cc;'
       : 'background:' + hex + ';';
     const dbmVal = (dbm !== undefined && dbm !== null && dbm !== '') ? dbm : '';
 
-    tip.innerHTML =
-      '<span class="tip-dot" style="' + dotStyle + '"></span>' +
-      '<span class="tip-name">' + escapeHtml(colorName) + '</span>' +
-      '<span class="tip-dbm">(<span class="dbm-value">' + escapeHtml(dbmVal) + '</span> dBm)</span>';
+    const dot = document.createElement('span');
+    dot.className = 'tip-dot';
+    dot.style.cssText = dotStyle;
+    const name = document.createElement('span');
+    name.className = 'tip-name';
+    name.textContent = String(colorName ?? '');
+    const dbmBox = document.createElement('span');
+    dbmBox.className = 'tip-dbm';
+    dbmBox.append('(');
+    const dbmValue = document.createElement('span');
+    dbmValue.className = 'dbm-value';
+    dbmValue.textContent = String(dbmVal ?? '');
+    dbmBox.append(dbmValue, ' dBm)');
+    tip.replaceChildren(dot, name, dbmBox);
 
     tip.classList.add('visible');
     moveTip(e);
   }
 
-  function moveTip(e) {
+  function moveTip(e: any) {
     const tip = document.getElementById('fiberTooltip');
     if (!tip || !tip.classList.contains('visible')) return;
     const off = 16;
@@ -433,22 +426,24 @@ export const plantillaFibra = (() => {
       menu = document.createElement('div');
       menu.id = 'contextMenu';
       menu.className = 'context-menu';
-      menu.innerHTML = `
-        <div class="context-item" id="ctxProperties">
-          <i class="fa-solid fa-circle-info"></i> Propiedades
-        </div>
-      `;
+      const item = document.createElement('div');
+      item.className = 'context-item';
+      item.id = 'ctxProperties';
+      const icon = document.createElement('i');
+      icon.className = 'fa-solid fa-circle-info';
+      item.append(icon, document.createTextNode(' Propiedades'));
+      menu.appendChild(item);
       document.body.appendChild(menu);
-      menu.querySelector('#ctxProperties')?.addEventListener('click', () => {
+      item.addEventListener('click', () => {
         hideContextMenu();
-        const cableId = menu.getAttribute('data-cable-id');
+        const cableId = menu?.getAttribute('data-cable-id');
         if (cableId) appController.openFiberInspector(cableId);
       });
     }
     return menu;
   }
 
-  function showContextMenu(x, y, cableId) {
+  function showContextMenu(x: any, y: any, cableId: any) {
     const menu = _ensureContextMenu();
     menu.setAttribute('data-cable-id', cableId || '');
     menu.classList.add('visible');
@@ -466,7 +461,7 @@ export const plantillaFibra = (() => {
 
   // Bindings globales de ratón para Tooltip y Menú Contextual
   document.addEventListener('mouseover', (e) => {
-    const strand = e.target && e.target.closest && e.target.closest('.strand');
+    const strand = (e.target as Element | null)?.closest?.('.strand');
     if (!strand) return;
     const color = strand.getAttribute('data-color') || 'Hilo';
     const hex = strand.getAttribute('data-hex') || '#888';
@@ -475,17 +470,17 @@ export const plantillaFibra = (() => {
   });
 
   document.addEventListener('mousemove', (e) => {
-    const strand = e.target && e.target.closest && e.target.closest('.strand');
+    const strand = (e.target as Element | null)?.closest?.('.strand');
     if (strand) moveTip(e);
   });
 
   document.addEventListener('mouseout', (e) => {
-    const strand = e.target && e.target.closest && e.target.closest('.strand');
+    const strand = (e.target as Element | null)?.closest?.('.strand');
     if (strand) hideTip();
   });
 
   document.addEventListener('contextmenu', (e) => {
-    const card = e.target && e.target.closest && e.target.closest('.pv-fibra, .fiber-card');
+    const card = (e.target as Element | null)?.closest?.('.pv-fibra, .fiber-card');
     if (!card) return;
     e.preventDefault();
     const cableId = card.getAttribute('data-cable-id') || '';
@@ -494,7 +489,7 @@ export const plantillaFibra = (() => {
 
   document.addEventListener('mousedown', (e) => {
     const menu = document.getElementById('contextMenu');
-    if (menu && !menu.contains(e.target)) hideContextMenu();
+    if (menu && !menu.contains(e.target as Node)) hideContextMenu();
   });
 
   document.addEventListener('click', (event) => {

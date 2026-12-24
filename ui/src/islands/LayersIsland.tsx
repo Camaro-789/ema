@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input"
 import { getCategorias as getCategoriasCatalogo } from "@/lib/catalogo/tipos"
 import { authSession } from "@/lib/auth/session"
 import { registerLayersApi } from "@/lib/layers/layersBridge"
+import { useDialogs } from "@/components/ui/confirm-dialog"
 import { legacy } from "@/lib/legacy/contracts"
 import { getMap } from "@/lib/map/mapService"
 import { currentProject } from "@/lib/project/currentProject"
@@ -336,6 +337,7 @@ const aplicarFiltroMapa = (payload: Payload): boolean => {
 }
 
 export const LayersIsland: React.FC = () => {
+  const { askConfirm, askPrompt, dialogs } = useDialogs()
   const [payload, setPayload] = useState<Payload>({ carpetas: [], sinAsignar: [] })
   const [open, setOpen] = useState(true)
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
@@ -549,7 +551,12 @@ export const LayersIsland: React.FC = () => {
 
   const createSubfolder = async (folder: FolderData) => {
     if (!requireEditing()) return
-    const nombre = prompt("Nombre de la subcarpeta:")
+    const nombre = await askPrompt({
+      title: "Nueva subcarpeta",
+      label: `Nombre de la subcarpeta en "${folder.nombre}"`,
+      placeholder: "Nombre de la subcarpeta",
+      confirmLabel: "Crear",
+    })
     if (!nombre?.trim()) return
     setBusy(true)
     try {
@@ -584,7 +591,12 @@ export const LayersIsland: React.FC = () => {
 
   const renameFolder = async (folder: FolderData) => {
     if (!requireEditing()) return
-    const nombre = prompt("Nuevo nombre:", folder.nombre)
+    const nombre = await askPrompt({
+      title: "Renombrar carpeta",
+      label: "Nuevo nombre",
+      initialValue: folder.nombre,
+      confirmLabel: "Guardar",
+    })
     if (!nombre?.trim() || nombre.trim() === folder.nombre) return
     try {
       await api(`/api/carpetas/${folder.id}`, { method: "PUT", body: { nombre: nombre.trim() } })
@@ -596,7 +608,13 @@ export const LayersIsland: React.FC = () => {
 
   const deleteFolder = async (folder: FolderData) => {
     if (!requireEditing()) return
-    if (!confirm(`¿Eliminar la carpeta "${folder.nombre}"?\nSus subcarpetas se moverán al nivel padre.`)) return
+    const ok = await askConfirm({
+      title: "Eliminar carpeta",
+      message: `¿Eliminar la carpeta "${folder.nombre}"? Sus subcarpetas se moverán al nivel padre.`,
+      confirmLabel: "Eliminar",
+      danger: true,
+    })
+    if (!ok) return
     try {
       await api(`/api/carpetas/${folder.id}`, { method: "DELETE" })
       await reload()
@@ -820,7 +838,13 @@ export const LayersIsland: React.FC = () => {
     closeContextMenu()
     if (!requireEditing()) return
     const label = elementLabel(element)
-    if (!confirm(`¿Eliminar ${label}?`)) return
+    const ok = await askConfirm({
+      title: "Eliminar elemento",
+      message: `¿Eliminar ${label}?`,
+      confirmLabel: "Eliminar",
+      danger: true,
+    })
+    if (!ok) return
     await deleteElement(element)
   }
 
@@ -1413,6 +1437,7 @@ export const LayersIsland: React.FC = () => {
           </button>
         </div>
       )}
+      {dialogs}
     </aside>
   )
 }

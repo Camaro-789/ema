@@ -12,33 +12,46 @@
 - la ventana de Tipos, el Dashboard y el toast;
 - los includes de CSS/JS y las islas React.
 
-No tiene código JavaScript inline ni atributos `onclick`. Las acciones del host se
-resuelven por delegación en `frontend/js/ui-acciones.js`.
+No tiene código JavaScript inline ni atributos `onclick`. Carga un único bundle
+módulo (`/ui-islands/islands.js`) más MapLibre; el antiguo delegado
+`ui-acciones.js` fue retirado.
 
 ## 2. Capas del frontend
 
-### 2.1 Host legacy (transición)
+### 2.1 Motores legacy empaquetados (adaptadores internos)
+
+Los motores de `frontend/js/**` ya no se cargan como `<script>` clásicos. El
+plugin `ui/vite-legacy-plugin.ts` los concatena dentro de `/ui-islands/islands.js`
+y los ejecuta con un facade interno de `window` (`ui/src/lib/legacy/windowFacade.ts`).
+El `window` real no expone `FTTH*`, `ShadcnIslands`, `map` ni `currentProjectId`.
 
 | Archivo | Responsabilidad |
 |---|---|
-| `frontend/js/app.js` | Inicialización de MapLibre, mapas base, importar/exportar. |
-| `frontend/js/host-legacy.js` | Sidebar, panel técnico, Dashboard y tabla de etiquetas. Extraído del HTML. |
-| `frontend/js/ui-acciones.js` | Único listener de clic: `data-action`, `data-cat`, `data-etiqueta-id`. |
-| `frontend/js/auth-client.js` | Login, sesión y pantalla de acceso. |
+| `frontend/js/app.js` | Inicialización de MapLibre y mapas base. |
+| `frontend/js/ftth-iconos.js`, `ftth-flags.js` | Iconos SVG y flags de backend (adaptados al facade). |
+| `frontend/js/mapa/ftth-mapa.js` + módulos `mapa/ftth-*.js` | Objetos FTTH: colocación, selección, capas, pulsos, OTDR y guardado. |
+| `frontend/js/ftth-pop-papel.js` (congelado) | Cajas NAP, mangas y empalmes. |
+| `frontend/js/pop/v25-nativo.js` + `v25-nativo-engine.js` (congelado) | Armario/POP nativo. |
+| `frontend/js/trazabilidad/ftth-luz-global.js` (congelado) | Trazabilidad y linterna óptica. |
+| `frontend/js/diagrama/ftth-diagrama.js` + `ftth-fusiones.js` | Diagrama lógico y fusiones; consumen plantillas TS. |
 | `frontend/js/pwa.js` | Shell offline y cola de sincronización. |
-| `frontend/js/catalogo/ftth-tipos.js` | Catálogo legacy y presets (`PRESETS_OLT/ODF/CABLE/SPLITTER/SWITCH`). |
-| `frontend/js/mapa/ftth-mapa.js` | Objetos FTTH: colocación, selección, propiedades y guardado. |
-| `frontend/js/ftth-carpetas.js` | Carpetas y capas del proyecto. |
 
 ### 2.2 Islas React + shadcn/ui (destino)
 
-- Código en `ui/src/islands/`, entrada en `ui/src/islands-entry.tsx`.
+- Un único árbol React: `ui/src/app/AppShell.tsx`, montado desde
+  `ui/src/islands-entry.tsx` con portales a los puntos de montaje.
+- Estado y servicios compartidos: `ui/src/lib/app/appController.ts`,
+  `lib/auth/session.ts`, `lib/project/currentProject.ts`,
+  `lib/events/appEvents.ts`, `lib/map/mapService.ts`, `lib/layers/layersBridge.ts`
+  y `lib/rail/railController.ts`.
 - Build a `/ui-islands/islands.js` + `islands.css` con vendors separados en
   `chunks/` (React, Radix, iconos) para cachear y reducir el entry.
 - CSS aislado bajo `.shadcn-island`; estilos globales solo para el host.
-- El puente preserva contratos globales (`...prev`): `FTTHTipos`, `FTTHPersonalizacion`,
-  `FTTHFibraInspector`, `ShadcnIslands`, etc.
-- Toda UI nueva o modernizada debe vivir aquí, sin `innerHTML`.
+- Los motores legacy consumen contratos internos tipados
+  (`ui/src/lib/legacy/contracts.ts` + `adapters.ts`), nunca globals del navegador.
+- Toda UI nueva o modernizada vive en `ui/src/islands/` o `ui/src/components/ui/`,
+  sin `innerHTML`, sin `onclick` inline y sin diálogos nativos; para confirmar o
+  pedir texto usa `useDialogs()` (`components/ui/confirm-dialog.tsx`).
 - Emergentes: usar los shells compartidos (`WindowShell`, `PanelShell`,
   `ModalShell`, `PopupShell` + `ShellHeader`) y los controles shadcn/ui. Guía y
   muestra en [`MOTOR_ESTILO_EMERGENTES.md`](./MOTOR_ESTILO_EMERGENTES.md).
@@ -50,7 +63,7 @@ No se reescriben de golpe; solo cambios puntuales con smoke obligatorio:
 - `frontend/js/ftth-pop-papel.js` — cajas, mangas y empalmes.
 - `frontend/js/pop/v25-nativo-engine.js` — armario/rack/panel dinámico/matriz.
 - `frontend/js/trazabilidad/ftth-luz-global.js` — lámparas y potencias.
-- `frontend/js/pop/entrada.js` — carga y puente del motor nativo.
+- `frontend/js/pop/entrada.js` - apertura del motor nativo (adaptador interno).
 
 ### 2.4 Diagramas e inspectores
 
@@ -82,7 +95,7 @@ Consumen el estado del motor y no duplican reglas ópticas.
 - `backend/app/auth.py` aplica autenticación y permisos: lectura para cualquier
   usuario autenticado; escritura solo `admin`, `ingeniero`, `supervisor` o
   `tecnico` (`usuario_o_escritura`, aplicado en `main.py`). El frontend refleja
-  el rol con `FTTHAuth.canWrite()`, `data-rol` y el aviso “Solo lectura”.
+  el rol con `authSession.canWrite()`, `data-rol` y el aviso “Solo lectura”.
 - `ContextoMiddleware` añade `X-Request-ID` y logs; los errores incluyen
   `request_id`; `/api/ready` verifica la base de datos. Añade cabeceras de
   seguridad (`nosniff`, `SAMEORIGIN`, `Referrer-Policy`, HSTS en HTTPS).
@@ -98,9 +111,9 @@ solo la refleja para comodidad (p. ej. sugerir atenuación).
 (`data-cat`) → `FTTHMapa.seleccionarObjeto()` → picker del catálogo.
 
 ### Catálogo de tipos
-`#btn-menu-tipos` (listener en `ftth-tipos.js`) → isla `TiposCatalogIsland`
-→ presets leídos de `window.FTTHTipos` → guardado en `/api/tipos/` → normalización
-en backend → `ftth:tipos-updated`.
+Rail React (`LeftRailIsland` / `appController.openTipos()`) → isla
+`TiposCatalogIsland` → presets de `ui/src/lib/catalogo/tipos.ts` → guardado en
+`/api/tipos/` → normalización en backend → `appEvents.emit("ftth:tipos-updated")`.
 
 ### Armario
 `FTTHPopPapel.abrir(id, {categoria:'armario'})` → motor nativo

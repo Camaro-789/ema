@@ -319,7 +319,11 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
       // Actualizar cabecera del POP si está abierto
       const brandInfo = document.getElementById("popBrandInfo")
       if (brandInfo) {
-        brandInfo.innerHTML = `<b>POP · ${nombre.trim()}</b><small>Central Office Principal · Armario #${armarioId}</small>`
+        const title = document.createElement("b")
+        title.textContent = `POP · ${nombre.trim()}`
+        const subtitle = document.createElement("small")
+        subtitle.textContent = `Central Office Principal · Armario #${armarioId}`
+        brandInfo.replaceChildren(title, subtitle)
       }
 
       // Actualizar mapa GIS

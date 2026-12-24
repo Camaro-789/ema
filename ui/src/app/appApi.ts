@@ -6,6 +6,7 @@
  */
 import { appController } from "@/lib/app/appController"
 import { authSession } from "@/lib/auth/session"
+import { appEvents } from "@/lib/events/appEvents"
 import { layersBridge } from "@/lib/layers/layersBridge"
 import { legacy } from "@/lib/legacy/contracts"
 import { legacyWindow } from "@/lib/legacy/windowFacade"
@@ -51,6 +52,7 @@ export const app = {
     }
   },
   ui: appController,
+  events: appEvents,
   auth: authSession,
   project: currentProject,
   rail: railController,

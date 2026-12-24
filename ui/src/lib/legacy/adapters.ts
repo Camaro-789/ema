@@ -197,5 +197,4 @@ export function installLegacyAdapters(): void {
     logout: authSession.logout,
   }
 
-  legacyWindow.__mapoltSyncGlobals?.()
 }

@@ -64,8 +64,9 @@
   pulsos activos: al superar 24 se descarta el más antiguo para evitar que el
   coste por frame crezca sin control.
 - Las familias de categorías viven en **`frontend/js/mapa/ftth-categorias.js`**
-  (`window.FTTHCategoriasMapa`), cargado antes de `ftth-mapa.js` y
-  `ftth-carpetas.js`; ya no hay listas fallback duplicadas en Carpetas.
+  (`FTTHCategoriasMapa` en el facade interno), incluido antes de `ftth-mapa.js` en
+  el bundle; `LayersIsland` lo consume con `legacy.FTTHCategoriasMapa` y ya no
+  duplica listas fallback.
 - `ftth-mapa.js` conserva solo los adaptadores de dominio (`_lanzarPulsoEnCoordenada`,
   `_pulsarElemento`, `_detenerPulsosTrazado`) y el contrato global
   `FTTHMapa.categorias` (misma referencia compartida).

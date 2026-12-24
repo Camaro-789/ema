@@ -159,20 +159,7 @@ import { FTTHPlantillas as __plantillasCatalogo } from "/src/lib/catalogo/planti
 
 export function installLegacy(window) {
   const plantillasDiagrama = __plantillasCatalogo;
-  // Contratos que los motores leen como identificador libre y que los
-  // adaptadores TS publican en el facade después de instalar los scripts.
-  let FTTHTipos;
-  let FTTHCarpetas;
-  Object.defineProperty(window, "__mapoltSyncGlobals", {
-    configurable: true,
-    value() {
-      FTTHTipos = window.FTTHTipos;
-      FTTHCarpetas = window.FTTHCarpetas;
-    },
-  });
-
 ${body}
-  window.__mapoltSyncGlobals();
 
   let __mapoltV25EngineInstalled = false;
   function __mapoltInitV25Engine() {

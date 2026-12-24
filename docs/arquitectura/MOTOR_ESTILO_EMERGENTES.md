@@ -73,8 +73,8 @@
   `components/ui`; nada de `<select>` nativo nuevo.
 - El `SelectContent` dentro de `PanelShell` debe llevar `className="z-[560000]"`
   (por encima del `z-[550000]` del panel).
-- Los componentes de negocio no cambian endpoints ni contratos globales
-  (`ShadcnIslands`, `FTTHFibraInspector`, etc.).
+- Los componentes de negocio no crean globals ni eventos por `document`:
+  consumen `appController`, `appEvents` y los servicios de `ui/src/lib/**`.
 
 ## 3. Muestra visual
 

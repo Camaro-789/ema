@@ -63,9 +63,10 @@ $env:POP_V25_ENABLED = "1"     # encendido (por defecto)
 
 - Backend: `backend/app/config.py` → `POP_V25_ENABLED`; se publica en
   `GET /api/config/flags` junto a `version_contrato_diagrama`.
-- Frontend: `frontend/js/ftth-flags.js` lee esa ruta al arrancar y deja el valor en
-  `window.FTTH_FLAGS`; lo consultan `ftth-mapa.js` (`tieneDiagrama`, `abrirDiagramaGlobal`)
-  y `ftth-pop-papel.js` (`abrir`).
+- Frontend: `frontend/js/ftth-flags.js` lee esa ruta al arrancar y publica el valor
+  en el facade interno del bundle (`FTTH_FLAGS`); lo consultan `ftth-mapa.js`
+  (`tieneDiagrama`, `abrirDiagramaGlobal`) y `ftth-pop-papel.js` (`abrir`). Las
+  islas TS leen los flags mediante `legacy.FTTH_FLAGS` o `api.getFlags()`.
 - Apagado: desaparecen el botón «Abrir Diagrama», la opción del menú contextual y el
   doble clic. El resto del mapa (postes, capas, tipos, fusiones, cajas) no cambia.
 - El endpoint `GET /api/elementos/{id}/nodo` **sigue respondiendo** con la bandera

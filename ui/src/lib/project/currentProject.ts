@@ -5,6 +5,8 @@
  * Los motores legacy leen el proyecto activo a través del adaptador de
  * ventana interno, que delega en este store.
  */
+import { appEvents } from "@/lib/events/appEvents"
+
 export interface ActiveProject {
   id: number | null
   name: string
@@ -89,9 +91,7 @@ export const currentProject = {
     }
     if (changed) emitChange()
     if (nextId) {
-      document.dispatchEvent(
-        new CustomEvent("project-changed", { detail: { id: nextId, name: nextName } })
-      )
+      appEvents.emit("project-changed", { id: nextId, name: nextName })
     }
   },
 }

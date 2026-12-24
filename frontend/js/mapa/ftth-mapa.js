@@ -618,7 +618,7 @@ const FTTHMapa = (() => {
         // es provisional): no se puede mover ni borrar. Se avisa y no se abre menú.
         if (_ctxFeature && _ctxFeature.properties && _ctxFeature.properties.pendiente === true) {
           if (window.FTTHTipos) {
-            FTTHTipos.showToast('Ese objeto aún no está guardado: pulsa GUARDAR antes de moverlo o borrarlo', 'warning');
+            window.FTTHTipos.showToast('Ese objeto aún no está guardado: pulsa GUARDAR antes de moverlo o borrarlo', 'warning');
           }
           return;
         }
@@ -662,7 +662,7 @@ const FTTHMapa = (() => {
                   _recordarPoste(posteId);
                   _pulsarElemento(posteId);
                   _trazadoMapa.updateDuctPreview();
-                  if (window.FTTHTipos) FTTHTipos.showToast(`Punto de paso en ${posteNombre} marcado`, 'info');
+                  if (window.FTTHTipos) window.FTTHTipos.showToast(`Punto de paso en ${posteNombre} marcado`, 'info');
                 },
               });
             }
@@ -1013,7 +1013,7 @@ const FTTHMapa = (() => {
 
   function _avisarPendientes() {
     _persistirPendientes();
-    document.dispatchEvent(new CustomEvent('ftth-pendientes', {
+    window.dispatchEvent(new CustomEvent('ftth-pendientes', {
       detail: { n: _pendientesGuardar.length },
     }));
   }
@@ -1225,13 +1225,13 @@ const FTTHMapa = (() => {
 
     // Las islas del rail izquierdo (ObjectDockIsland) resaltan la categoría
     // activa escuchando este evento; ya no se toca el DOM del panel técnico.
-    document.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
+    window.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
       detail: { categoria },
     }));
 
     let tipos = [];
     try {
-      tipos = await FTTHTipos.getTipos(categoria);
+      tipos = await window.FTTHTipos.getTipos(categoria);
     } catch (e) {
       console.warn('Error buscando tipos:', e);
     }
@@ -1261,11 +1261,11 @@ const FTTHMapa = (() => {
           const nuevoTipo = await res.json();
           activarModoColocacion(categoria, nuevoTipo.id, nuevoTipo.nombre_id, nuevoTipo.color_mapa);
         } else {
-          if (window.FTTHTipos) FTTHTipos.openModal(categoria);
+          if (window.FTTHTipos) window.FTTHTipos.openModal(categoria);
         }
       } catch (err) {
         console.error('Error auto-creando tipo:', err);
-        if (window.FTTHTipos) FTTHTipos.openModal(categoria);
+        if (window.FTTHTipos) window.FTTHTipos.openModal(categoria);
       }
     }
   }
@@ -1343,7 +1343,7 @@ const FTTHMapa = (() => {
     if (btnNew) {
       btnNew.addEventListener('click', () => {
         cerrarPickerModal();
-        if (window.FTTHTipos) FTTHTipos.openModal(categoria);
+        if (window.FTTHTipos) window.FTTHTipos.openModal(categoria);
       });
     }
   }
@@ -1422,11 +1422,11 @@ const FTTHMapa = (() => {
       _currentFeatures = _currentFeatures.filter(f => f.properties.id !== id);
       const src = getMap().getSource('ftth-elementos');
       if (src) src.setData({ type: 'FeatureCollection', features: _currentFeatures });
-      if (window.FTTHCarpetas) FTTHCarpetas.loadCarpetas();
-      if (window.FTTHTipos) FTTHTipos.showToast('Elemento eliminado ✓', 'success');
+      if (window.FTTHCarpetas) window.FTTHCarpetas.loadCarpetas();
+      if (window.FTTHTipos) window.FTTHTipos.showToast('Elemento eliminado ✓', 'success');
       _updateStats();
     } catch (err) {
-      if (window.FTTHTipos) FTTHTipos.showToast(err.message, 'error');
+      if (window.FTTHTipos) window.FTTHTipos.showToast(err.message, 'error');
     }
   }
 
@@ -1559,8 +1559,8 @@ const FTTHMapa = (() => {
       _colocacionMapa.cancelarColocacionPorEscape();
     });
 
-    document.removeEventListener('project-changed', cargarTodosElementos);
-    document.addEventListener('project-changed', cargarTodosElementos);
+    window.removeEventListener('project-changed', cargarTodosElementos);
+    window.addEventListener('project-changed', cargarTodosElementos);
     window.removeEventListener('ftth:flags', _alCambiarFlagsEscala);
     window.addEventListener('ftth:flags', _alCambiarFlagsEscala);
 
@@ -1598,7 +1598,7 @@ const FTTHMapa = (() => {
   async function guardarObjetos() {
     const enCola = _pendientesGuardar.slice();
     if (!enCola.length) {
-      if (window.FTTHTipos) FTTHTipos.showToast('No hay objetos pendientes de guardar', 'info');
+      if (window.FTTHTipos) window.FTTHTipos.showToast('No hay objetos pendientes de guardar', 'info');
       return 0;
     }
     let guardados = 0;
@@ -1637,7 +1637,7 @@ const FTTHMapa = (() => {
     _avisarPendientes();
 
     try {
-      if (window.FTTHCarpetas && FTTHCarpetas.loadCarpetas) FTTHCarpetas.loadCarpetas();
+      if (window.FTTHCarpetas && window.FTTHCarpetas.loadCarpetas) window.FTTHCarpetas.loadCarpetas();
       await cargarTodosElementos();
     } catch (e) {
       console.warn('[guardar] no se pudo refrescar del servidor:', e);
@@ -1648,9 +1648,9 @@ const FTTHMapa = (() => {
 
     if (window.FTTHTipos) {
       if (fallos.length) {
-        FTTHTipos.showToast(`Guardados ${guardados} · ${fallos.length} con error: ${fallos[0]}`, 'error');
+        window.FTTHTipos.showToast(`Guardados ${guardados} · ${fallos.length} con error: ${fallos[0]}`, 'error');
       } else {
-        FTTHTipos.showToast(`✓ ${guardados} objeto(s) guardado(s)`, 'success');
+        window.FTTHTipos.showToast(`✓ ${guardados} objeto(s) guardado(s)`, 'success');
       }
     }
     return guardados;
@@ -1695,7 +1695,7 @@ const FTTHMapa = (() => {
       const props = feat.properties || {};
       const catLabel = props.tipo_nombre || props.categoria || 'Elemento';
       // El toast habla del número VISIBLE (el correlativo del tipo)
-      if (window.FTTHTipos) FTTHTipos.showToast(`Enfocando ${catLabel} #${props.numero || id} en el mapa`, 'info');
+      if (window.FTTHTipos) window.FTTHTipos.showToast(`Enfocando ${catLabel} #${props.numero || id} en el mapa`, 'info');
       setTimeout(() => {
         showPropertiesPopup(feat, { lng: center[0], lat: center[1] });
       }, 1250);
@@ -1724,7 +1724,7 @@ const FTTHMapa = (() => {
     });
     if (count > 0) {
       map.fitBounds(bounds, { padding: 80, maxZoom: 18, duration: 1000 });
-      if (window.FTTHTipos) FTTHTipos.showToast('Centrado en los elementos del mapa', 'info');
+      if (window.FTTHTipos) window.FTTHTipos.showToast('Centrado en los elementos del mapa', 'info');
     }
   }
 

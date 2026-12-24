@@ -7,6 +7,11 @@ description: >-
 
 # Skill: Anti-parche y refactor mínimo
 
+> Regla reforzada: antes de crear UI/eventos/servicios, cumple también
+> `.agents/skills/sin-basura-arquitectura/SKILL.md` (cero globals, cero eventos
+> internos por `document`, cero diálogos nativos, cero `innerHTML`, cero
+> `@ts-nocheck`/`@ts-ignore`, cero archivos legacy nuevos).
+
 ## Antes de escribir código
 1. Buscar si ya existe un helper o módulo que haga lo mismo (`Select-String` en `backend/`, `frontend/`, `ui/`).
 2. Reproducir el bug y nombrar la causa raíz en una frase. Si no se puede, no se edita.

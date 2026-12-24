@@ -91,8 +91,8 @@ export const HerramientasRedIsland: React.FC = () => {
       setPoligonoEnCurso({ puntos: 0, areaM2: 0 })
       setInformeZona(null)
     }
-    document.addEventListener("ftth:objeto-seleccionado", onSeleccion)
-    return () => document.removeEventListener("ftth:objeto-seleccionado", onSeleccion)
+    appEvents.addEventListener("ftth:objeto-seleccionado", onSeleccion)
+    return () => appEvents.removeEventListener("ftth:objeto-seleccionado", onSeleccion)
   }, [])
 
   useEffect(() => {
@@ -288,10 +288,10 @@ export const HerramientasRedIsland: React.FC = () => {
         void cargarInforme(actual.poligono, false)
       }
     }
-    document.addEventListener("project-changed", sync)
+    appEvents.addEventListener("project-changed", sync)
     const offAuth = authSession.subscribe(sync)
     return () => {
-      document.removeEventListener("project-changed", sync)
+      appEvents.removeEventListener("project-changed", sync)
       offAuth()
     }
   }, [cargarInforme])

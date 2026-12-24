@@ -221,7 +221,7 @@ def main() -> int:
                   window.__seleccionarOriginal = mapa.seleccionarObjeto;
                   mapa.seleccionarObjeto = (categoria) => {
                     window.__catElegida = categoria;
-                    document.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', { detail: { categoria } }));
+                    window.__e2eApp.events.emit('ftth:objeto-seleccionado', { categoria });
                   };
                 }"""
             )
@@ -254,7 +254,7 @@ def main() -> int:
                 """() => {
                   const mapa = window.__e2eApp.mapa || {};
                   if (window.__seleccionarOriginal) mapa.seleccionarObjeto = window.__seleccionarOriginal;
-                  document.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', { detail: { categoria: null } }));
+                  window.__e2eApp.events.emit('ftth:objeto-seleccionado', { categoria: null });
                 }"""
             )
             # Cerrar flyout con Escape.

@@ -1,4 +1,5 @@
 import { legacy } from "@/lib/legacy/contracts"
+import { showToast } from "@/lib/ui/toast"
 import React, { useState, useEffect } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { ModalShell } from "@/components/ui/modal-shell"
@@ -498,11 +499,7 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         legacy.updateUI()
       }
     } catch (err: any) {
-      if (legacy.FTTHTipos && typeof legacy.FTTHTipos.showToast === "function") {
-        legacy.FTTHTipos.showToast(err.message, "error")
-      } else {
-        alert(err.message)
-      }
+      showToast(err.message, "error")
     } finally {
       setSaving(false)
     }
@@ -578,7 +575,7 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         legacy.renderDyn()
       }
     } catch (err: any) {
-      alert(err.message)
+      showToast(err.message, "error")
     } finally {
       setSavingPort(false)
     }

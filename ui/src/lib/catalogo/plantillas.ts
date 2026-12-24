@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { showToast } from "@/lib/ui/toast"
 import { plantillaFibra } from "./plantillas/fibra"
 import { plantillaSplitter } from "./plantillas/splitter"
@@ -6,21 +5,21 @@ import { plantillaSplitter } from "./plantillas/splitter"
 export const FTTHPlantillas = (() => {
 
   // clave (valor de `plantilla_visual`) → { render, meta }
-  const REGISTRO = {};
+  const REGISTRO: Record<string, any> = {};
 
   // Si un tipo no declara `plantilla_visual`, se usa este fallback por categoría.
   // Es solo una red de seguridad para no dejar un objeto en blanco.
-  const POR_CATEGORIA = Object.freeze({
+  const POR_CATEGORIA: Readonly<Record<string, string>> = Object.freeze({
     splitter: 'splitter_generico',
     cables:   'fibra_cable',
   });
 
-  function aviso(msg, tipo) {
+  function aviso(msg: any, tipo: any = '') {
     showToast(msg, tipo || 'error');
   }
 
   /** Registra (o reemplaza) una plantilla visual. */
-  function registrar(clave, render, meta) {
+  function registrar(clave: any, render: any, meta: any) {
     const nombre = String(clave == null ? '' : clave).trim();
     if (!nombre) {
       aviso('La plantilla visual necesita una clave (el valor de plantilla_visual).');
@@ -44,11 +43,11 @@ export const FTTHPlantillas = (() => {
     return REGISTRO[nombre];
   }
 
-  function obtener(clave) {
+  function obtener(clave: any) {
     return REGISTRO[String(clave == null ? '' : clave).trim()] || null;
   }
 
-  function existe(clave) {
+  function existe(clave: any) {
     return !!obtener(clave);
   }
 
@@ -57,13 +56,13 @@ export const FTTHPlantillas = (() => {
   }
 
   /** Plantillas registradas para una categoría del catálogo (splitter, cable...). */
-  function clavesDeCategoria(categoria) {
+  function clavesDeCategoria(categoria: any) {
     const cat = String(categoria == null ? '' : categoria).toLowerCase();
     return listar().filter((k) => REGISTRO[k].meta.categoria === cat);
   }
 
   /** Pinta una plantilla. Devuelve '' si no existe (nunca lanza). */
-  function render(clave, datos) {
+  function render(clave: any, datos: any) {
     const entrada = obtener(clave);
     if (!entrada) return '';
     try {
@@ -82,7 +81,7 @@ export const FTTHPlantillas = (() => {
    *   { categoria, propiedades_tipo: { plantilla_visual } }
    *   { categoria: 'cables', plantilla_visual: '...' }
    */
-  function resolverTipo(tipo) {
+  function resolverTipo(tipo: any) {
     if (!tipo) return '';
     const props = (tipo && (tipo.propiedades || tipo.propiedades_tipo)) || tipo;
     const declarada = props.plantilla_visual || (tipo && tipo.plantilla_visual);
@@ -96,27 +95,27 @@ export const FTTHPlantillas = (() => {
   // que espera la plantilla. Si mañana el DTO trae más campos, se añaden aquí
   // y las plantillas no cambian.
 
-  function _num(valor) {
+  function _num(valor: any) {
     if (valor === null || valor === undefined || valor === '') return null;
     const n = Number(valor);
     return Number.isFinite(n) ? n : null;
   }
 
   /** Ordena los puertos por su número: OUT-2 va antes que OUT-10. */
-  function _ordenPuerto(puerto) {
+  function _ordenPuerto(puerto: any) {
     const etiqueta = String((puerto && puerto.etiqueta) || '');
     const m = etiqueta.match(/(\d+)/);
     return m ? parseInt(m[1], 10) : 9999;
   }
 
   /** Texto de potencia listo para pintar: '— dBm' cuando no hay medida. */
-  function formatoDbm(valor) {
+  function formatoDbm(valor: any) {
     const n = _num(valor);
     return n === null ? '— dBm' : `${n.toFixed(2)} dBm`;
   }
 
   /** Texto de atenuación listo para pintar: '— dB' cuando no hay valor. */
-  function formatoDb(valor) {
+  function formatoDb(valor: any) {
     const n = _num(valor);
     return n === null ? '— dB' : `${n.toFixed(2)} dB`;
   }
@@ -128,7 +127,7 @@ export const FTTHPlantillas = (() => {
    * @param {Object} contexto  estado de VISTA (no de identidad):
    *                           { puertoSeleccionado: id }
    */
-  function datosSplitter(dev, puertos, tipoNombre, contexto) {
+  function datosSplitter(dev: any, puertos: any, tipoNombre: any, contexto: any) {
     const d = dev || {};
     const ctx = contexto || {};
     const lista = Array.isArray(puertos) ? puertos.slice() : [];
@@ -192,7 +191,7 @@ export const FTTHPlantillas = (() => {
    * @param {Array}  tubos     tubos con sus hilos (desde /api/cables/{id}/hilos)
    * @param {string} tipoNombre nombre del tipo de cable
    */
-  function datosFibra(dev, tubos, tipoNombre) {
+  function datosFibra(dev: any, tubos: any, tipoNombre: any) {
     const d = dev || {};
     const props = d.propiedades || d.propiedades_tipo || d;
     const instProps = d.propiedades_instancia || d;
@@ -210,16 +209,16 @@ export const FTTHPlantillas = (() => {
     // Total de hilos: los REALES de la BD si hay tubos; si no, los que declara el
     // TIPO. Nunca un número inventado: si no hay dato, es 0 y la tarjeta avisa.
     const hTotal = tubosArr.length
-      ? tubosArr.reduce((s, t) => s + ((t.hilos || []).length), 0)
+      ? tubosArr.reduce((s: any, t: any) => s + ((t.hilos || []).length), 0)
       : totalFibras;
-    const hUsadas = tubosArr.reduce((s, t) => {
-      return s + (t.hilos || []).filter((h) => h.estado && h.estado !== 'libre').length;
+    const hUsadas = tubosArr.reduce((s: any, t: any) => {
+      return s + (t.hilos || []).filter((h: any) => h.estado && h.estado !== 'libre').length;
     }, 0);
     // Hilos reales (color y estado de la BD) para que el dibujo use los suyos
-    const hilosReales = tubosArr.reduce((acc, t) => acc.concat(t.hilos || []), []);
+    const hilosReales = tubosArr.reduce((acc: any, t: any) => acc.concat(t.hilos || []), []);
 
     // Extremos (puntas del cable)
-    const extremos = { A: null, B: null };
+    const extremos: { A: any; B: any } = { A: null, B: null };
     if (d.extremos) {
       if (d.extremos.A) extremos.A = { nombre: _texto(d.extremos.A.nombre || d.extremos.A.nodo_id) };
       if (d.extremos.B) extremos.B = { nombre: _texto(d.extremos.B.nombre || d.extremos.B.nodo_id) };
@@ -247,13 +246,13 @@ export const FTTHPlantillas = (() => {
   }
 
   /** 'splitter' → 'Splitter'. Para no pintar la clave cruda en minúsculas. */
-  function _titulo(texto) {
+  function _titulo(texto: any) {
     const t = String(texto == null ? '' : texto).trim();
     return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
   }
 
   /** Texto limpio: '' en vez de undefined/null/'null'. */
-  function _texto(valor) {
+  function _texto(valor: any) {
     const s = String(valor == null ? '' : valor).trim();
     return s === 'null' || s === 'undefined' ? '' : s;
   }
@@ -272,7 +271,7 @@ export const FTTHPlantillas = (() => {
    * @param {Array}  puertos   puertos de ese dispositivo
    * @param {Object} contexto  estado de vista opcional ({ puertoSeleccionado })
    */
-  function paraDispositivo(dev, puertos, contexto) {
+  function paraDispositivo(dev: any, puertos: any, contexto: any) {
     const d = dev || {};
     const tipo = String(d.tipo || '').toLowerCase();
 

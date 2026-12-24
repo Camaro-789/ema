@@ -717,13 +717,13 @@ clic izquierdo sobre la caja
 | `frontend/js/ftth-mapa.js:735` | menú contextual, acción `properties` | Añadir acción `diagrama` ("Abrir diagrama") para no romper el flujo actual de clic derecho |
 | `frontend/index.html:1229+` | modales | Nuevo `#ftth-diagrama-modal` siguiendo la estructura del modal de propiedades |
 | `frontend/index.html:13` | `<link>` de CSS | Añadir `css/diagrama.css?v=AAAA-MM-DD-diagrama` |
-| `frontend/index.html:1361-1366` | `<script src>` | Añadir `js/ftth-diagrama.js?v=AAAA-MM-DD-diagrama` **después** de `ftth-mapa.js` |
+| `frontend/index.html` | `<script type="module">` | Cargar un único `/ui-islands/islands.js`; el diagrama se empaqueta vía `ui/vite-legacy-plugin.ts` |
 | `frontend/js/app.js` / `ftth-iconos.js` | helpers | Reutilizar `FTTHIconos.imgHtml(categoria, size)` y `FTTHIconos.url(categoria)` para el diagrama |
 
 ### 8.3 Convenciones a respetar (extraídas del código actual)
 
-1. **Namespace IIFE** con exposición global, igual que `FTTHMapa`, `FTTHTipos`, `FTTHIconos`: `const FTTHDiagrama = (() => { ... return {...}; })(); window.FTTHDiagrama = FTTHDiagrama;`
-2. **Cache-buster por versión** en el `<script>`: el repo usa `?v=20260917-tipos-v6`, `?v=20260918-modos`.
+1. **Bundle interno:** el diagrama vive en `frontend/js/diagrama/ftth-diagrama.js` y se empaqueta en `/ui-islands/islands.js`; su contrato `FTTHDiagrama` queda en el facade interno (`legacy.FTTHDiagrama`), nunca en el `window` real.
+2. **Sin scripts clásicos:** no agregar `<script src="js/...">`; todo motor legacy existente pasa por `ui/vite-legacy-plugin.ts`.
 3. **Construcción de URL con `apiUrl()`** (el helper vive en `ftth-mapa.js:46-53`); si `FTTHDiagrama` lo necesita, debe reutilizar el mismo criterio `origin` / fallback `http://127.0.0.1:8000`.
 4. **Toast para feedback:** `FTTHTipos.showToast(mensaje, 'success'|'info'|'error')`.
 5. **Escapado de HTML:** usar el patrón `escapeHtml(...)` ya presente antes de inyectar texto del servidor.

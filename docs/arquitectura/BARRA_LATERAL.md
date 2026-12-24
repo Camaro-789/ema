@@ -12,7 +12,7 @@ La barra lateral mezclaba tres mecanismos distintos:
 | Tipo de acceso | Mecanismo anterior | Síntoma |
 |---|---|---|
 | Dashboard, Clientes, Reportes | Delegación `data-action` en `ui-acciones.js` | Abrían con clic |
-| Operaciones, OLT / ONT | Listeners directos en `ui/src/islands-entry.tsx` | Abrían con clic, pero por otra vía |
+| Operaciones, OLT / ONT | Listeners directos en `ui/src/islands-entry.tsx` (retirados) | Hoy los abre `LeftRailIsland` vía `appController` |
 | Tipos de Objetos, Personalización, Capas | CSS `.oz-rail-item:hover .oz-flyout-panel` | El submenú se abría solo al pasar el cursor; en táctil no era fiable |
 | Estado activo | Solo el modal legacy de Tipos marcaba `oz-rail-active` | Los módulos React abiertos no iluminaban el rail |
 | Tooltip | `top: 6px` fijo respecto a la barra | Todos los tooltips aparecían arriba, no junto al icono |
@@ -53,11 +53,11 @@ no cerraban con `Escape` ni con clic fuera.
 | `ui/src/islands/LeftRailIsland.tsx` | Render React de todos los accesos del rail: directos (Dashboard, Clientes, Reportes, Operaciones, OLT/ONT), Tipos, Personalización y Capas, con sus flyouts y handlers. |
 | `ui/src/islands/HerramientasRedIsland.tsx` / `ObjectDockIsland.tsx` | Resto del rail en islas React (Herramientas de red, Agregar objetos y resumen de colocación). |
 | `ui/src/lib/rail/railController.ts` | Controlador genérico compartido del rail: hover-intent, clic, teclado, ARIA, estado activo y tooltip. |
-| `ui/src/islands-entry.tsx` | Monta las islas del rail/topbar/mapa y sincroniza `FTTHSidebar.setOpenModules([...])`. |
+| `ui/src/islands-entry.tsx` + `ui/src/app/AppShell.tsx` | Montan el único árbol React y sus portales; `AppShell` sincroniza `railController.setOpenModules([...])`. |
 | `ui/src/islands/CoordinateSearchIsland.tsx` | Único control de la barra superior: busca coordenadas decimales, centra el mapa y deja marcador. |
 | `ui/src/islands/MapBasemapIsland.tsx` | Selector React de vista del mapa (Calles/Satélite/Terreno/Híbrido) como única herramienta flotante. |
 | `ui/src/islands/LayersIsland.tsx` | Panel derecho completo: carga de carpetas/elementos, orden, drag & drop, plegado y aplicación de filtros al mapa. |
-| `ui/src/islands-entry.tsx` | Instala el puente `window.FTTHCarpetas` (sin archivo legacy ni DOM) que delega `loadCarpetas/getPayload/updateMapFilter/togglePanel/open/close` en `FTTHLayersIsland`. |
+| `ui/src/lib/layers/layersBridge.ts` | Puente interno de capas: `LayersIsland` registra su API y los motores legacy la consumen vía el facade; sin `window.FTTHCarpetas`. |
 
 El panel de Capas se sincroniza con un `MutationObserver` sobre el marcador vacío
 `#folders-panel` (`class`/`style`), de modo que el rail refleja su visibilidad sin
@@ -72,8 +72,8 @@ lógica duplicada.
 2. **Acceso con submenú:** usar la estructura de `#btn-menu-tipos`
    (`data-rail-flyout`, `.oz-rail-trigger` con `aria-haspopup`,
    `aria-expanded`, `aria-controls`, y `.oz-flyout-panel` con `id`).
-3. **Estado activo:** incluir la clave en el arreglo que `islands-entry.tsx`
-   pasa a `setOpenModules`.
+3. **Estado activo:** incluir la clave en el arreglo que `AppShell.tsx`
+   pasa a `railController.setOpenModules`.
 4. **Pruebas:** añadir el acceso a `backend/tests/unit/test_sidebar_navegacion.py`
    y al recorrido de `backend/tests/e2e/herramientas/verificar_sidebar.py`.
 
