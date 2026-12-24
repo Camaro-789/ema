@@ -25,21 +25,10 @@ import {
   type InformeValores,
 } from "./types"
 
-/** Paleta TIA-598-C (espejo de `frontend/js/ftth-colores.js` y del backend). */
-export const PALETA_TIA598 = [
-  { n: 1, nombre: "Azul", hex: "#1E90FF" },
-  { n: 2, nombre: "Naranja", hex: "#FF8C00" },
-  { n: 3, nombre: "Verde", hex: "#22C55E" },
-  { n: 4, nombre: "Marrón", hex: "#8B4513" },
-  { n: 5, nombre: "Pizarra", hex: "#708090" },
-  { n: 6, nombre: "Blanco", hex: "#F1F5F9" },
-  { n: 7, nombre: "Rojo", hex: "#EF4444" },
-  { n: 8, nombre: "Negro", hex: "#111111" },
-  { n: 9, nombre: "Amarillo", hex: "#EAB308" },
-  { n: 10, nombre: "Violeta", hex: "#A855F7" },
-  { n: 11, nombre: "Rosa", hex: "#EC4899" },
-  { n: 12, nombre: "Aguamarina", hex: "#06B6D4" },
-] as const
+import { FTTHColores } from "@/lib/catalogo/colores"
+
+/** Paleta TIA-598-C ?nica (compartida con plantillas visuales y backend). */
+export const PALETA_TIA598 = FTTHColores.TIA598
 
 export interface ColorTia {
   n: number
@@ -47,12 +36,10 @@ export interface ColorTia {
   hex: string
 }
 
-/** Posición 1..N → color TIA-598 (cicla cada 12, igual que backend/frontend). */
+/** Posici?n 1..N ? color TIA-598 (cicla cada 12, igual que backend/frontend). */
 export function colorTia598(numero: number): ColorTia {
-  const base = Number.isFinite(numero) && numero > 0 ? Math.floor(numero) : 1
-  const pos = ((base - 1) % 12) + 1
-  const color = PALETA_TIA598[pos - 1]
-  return { n: pos, nombre: color.nombre, hex: color.hex }
+  const color = FTTHColores.porNumero(numero)
+  return { n: color.n, nombre: color.nombre, hex: color.hex }
 }
 
 function normalizarTexto(valor: unknown): string {

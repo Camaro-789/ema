@@ -1,21 +1,4 @@
-/**
- * ftth-cable-reglas.js
- * Reglas de la plantilla de un CABLE DE FIBRA (estructura «con buffer» / «drop»).
- *
- * Un cable se define por su ESTRUCTURA:
- *   con_buffer → trae buffers (looses). Fibras por buffer = total / looses
- *                (división EXACTA) y no puede pasar del máximo del perfil.
- *   drop       → cable plano SIN buffer. Solo el total de hilos, y solo los
- *                tamaños reales de mercado: 1, 2, 4, 6 u 8.
- *
- * Es la copia en JS de `backend/app/models/ftth_logica.py::normalizar_cable()`:
- * el backend SIEMPRE vuelve a validar (no se fía del formulario) y una prueba
- * (frontend/scripts/prueba_reglas_cable.js) compara las dos tablas para que no
- * se separen, igual que se hace con la atenuación de los splitters.
- *
- * No toca el DOM ni la API: es una función pura y por eso se puede probar sola.
- */
-const FTTHCableReglas = (() => {
+export const FTTHCableReglas = (() => {
 
   const ESTRUCTURA_CON_BUFFER = 'con_buffer';
   const ESTRUCTURA_DROP = 'drop';
@@ -45,26 +28,26 @@ const FTTHCableReglas = (() => {
   const HILOS_DROP = Object.freeze([1, 2, 4, 6, 8]);   // totales reales de mercado
 
   // ── Utilidades ────────────────────────────────────────────────────────────
-  function entero(valor) {
+  function entero(valor: any) {
     if (valor === null || valor === undefined || valor === '') return null;
     const n = Number(valor);
     return Number.isFinite(n) ? Math.trunc(n) : null;
   }
 
-  function maxFibrasPorBuffer(perfil) {
+  function maxFibrasPorBuffer(perfil: any) {
     const clave = String(perfil || '').trim().toLowerCase();
     return Object.prototype.hasOwnProperty.call(MAX_FIBRAS_POR_BUFFER_POR_PERFIL, clave)
-      ? MAX_FIBRAS_POR_BUFFER_POR_PERFIL[clave]
+      ? (MAX_FIBRAS_POR_BUFFER_POR_PERFIL as Record<string, number>)[clave]
       : MAX_FIBRAS_POR_BUFFER_POR_PERFIL.custom;
   }
 
   /** ¿Esta plantilla es un drop? (sirve también para tipos antiguos sin el campo) */
-  function esDrop(props) {
+  function esDrop(props: any) {
     return String((props || {}).estructura || '').trim().toLowerCase() === ESTRUCTURA_DROP;
   }
 
   /** Fibras por buffer que saldrían con esos valores (para la vista previa). */
-  function fibrasPorBuffer(total, looses) {
+  function fibrasPorBuffer(total: any, looses: any) {
     const t = entero(total);
     const l = entero(looses);
     if (t === null || l === null || l < 1) return null;
@@ -72,7 +55,7 @@ const FTTHCableReglas = (() => {
   }
 
   /** Texto de vista previa del envase: lo que va a nacer al guardar. */
-  function describir(props) {
+  function describir(props: any) {
     const r = normalizar(props);
     if (!r.ok) return r.error;
     const p = r.props;
@@ -89,7 +72,7 @@ const FTTHCableReglas = (() => {
    *   ok=true  → props con estructura, looses, fibras, fibrasLoose y plantilla_visual
    *   ok=false → error con el motivo exacto (el formulario no deja guardar)
    */
-  function normalizar(props) {
+  function normalizar(props: any) {
     const datos = Object.assign({}, props || {});
     const estructura = String(datos.estructura || ESTRUCTURA_CON_BUFFER).trim().toLowerCase();
 
@@ -176,5 +159,4 @@ const FTTHCableReglas = (() => {
 
 })();
 
-window.FTTHCableReglas = FTTHCableReglas;
 

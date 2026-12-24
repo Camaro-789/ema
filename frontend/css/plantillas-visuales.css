@@ -5,7 +5,7 @@
 
    Origen: referencia visual Splitter1x8.htm, trasladando solo la piel.
    Aquí NO hay ningún color de hilo: el hex de cada puerto llega por la
-   variable --pv-color, que inyecta la plantilla desde window.FTTHColores. */
+   variable --pv-color, que inyecta la plantilla desde ui/src/lib/catalogo/colores.ts. */
 
 :is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter {
     --pv-ink: #1d1d1f;

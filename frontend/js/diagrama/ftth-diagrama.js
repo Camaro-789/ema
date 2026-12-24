@@ -1,3 +1,4 @@
+import { FTTHPlantillas as plantillasDiagrama } from "../../../ui/src/lib/catalogo/plantillas";
 /**
  * ftth-diagrama.js
  * Diagrama lógico de un nodo (F3, solo lectura).
@@ -296,7 +297,7 @@ const FTTHDiagrama = (() => {
 
     porCable.forEach((g) => {
       const propsTipo = g.tipo || {};
-      const clave = window.FTTHPlantillas.resolverTipo({ categoria: 'cables', propiedades: propsTipo });
+      const clave = plantillasDiagrama.resolverTipo({ categoria: 'cables', propiedades: propsTipo });
 
       // Cable OZmap: extremos lógicos y reservas
       const extremoA = propsTipo.extremo_A_id ? `A→Nodo #${propsTipo.extremo_A_id}` : 'A→—';
@@ -305,8 +306,8 @@ const FTTHDiagrama = (() => {
       const reservaB = propsTipo.reserva_B_m ? ` ${propsTipo.reserva_B_m}m` : '';
       const extremosInfo = `<span style="font-size:10px;color:#64748b;margin-left:8px;font-family:monospace;">${extremoA}${reservaA} · ${extremoB}${reservaB}</span>`;
 
-      if (window.FTTHPlantillas && typeof window.FTTHPlantillas.render === 'function' && clave) {
-        const datosVisuales = window.FTTHPlantillas.datosFibra(
+      if (plantillasDiagrama && typeof plantillasDiagrama.render === 'function' && clave) {
+        const datosVisuales = plantillasDiagrama.datosFibra(
           { id: g.cable_id, tipo: 'cables', nombre: g.nombre, propiedades_tipo: propsTipo },
           [],
           g.nombre
@@ -314,7 +315,7 @@ const FTTHDiagrama = (() => {
         datosVisuales.hilosReales = g.items;
         // Dirección: la columna de SALIDA se dibuja con los hilos hacia la izquierda
         datosVisuales.orientacion = esEntrada ? 'in' : 'out';
-        const cardHtml = window.FTTHPlantillas.render(clave, datosVisuales);
+        const cardHtml = plantillasDiagrama.render(clave, datosVisuales);
         if (cardHtml) {
           h += '<div class="diag-grupo diag-grupo--fibra-pura" style="margin-bottom:12px; background:transparent; border:none; box-shadow:none;">';
           h += cardHtml;
@@ -371,9 +372,9 @@ const FTTHDiagrama = (() => {
         + '</div>';
 
       // 1º) La plantilla visual del objeto: es la ÚNICA tarjeta que se pinta.
-      if (window.FTTHPlantillas && typeof window.FTTHPlantillas.paraDispositivo === 'function') {
+      if (plantillasDiagrama && typeof plantillasDiagrama.paraDispositivo === 'function') {
         const puertoSel = (_sel && _sel.tipo === 'puerto') ? _sel.id : null;
-        const vistaSel = window.FTTHPlantillas.paraDispositivo(dev, mios, { puertoSeleccionado: puertoSel });
+        const vistaSel = plantillasDiagrama.paraDispositivo(dev, mios, { puertoSeleccionado: puertoSel });
         if (vistaSel) {
           h += `<div class="diag-dispositivo-vista">${vistaSel}</div>`;
           h += '</div>';

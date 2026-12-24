@@ -1,19 +1,4 @@
-/**
- * ftth-colores.js
- * Fuente ÚNICA de la paleta de colores TIA-598-C en el frontend.
- *
- * Esta lista es un espejo exacto de la que ya existe en el backend
- * (backend/app/models/ftth_logica.py → TIA598_NOMBRES / TIA598_HEX /
- * color_tia598) y que se persiste por tubo y por hilo en las columnas
- * `color` y `color_hex` de ftth_cable_tubos / ftth_cable_fibras.
- *
- * Regla: ninguna plantilla visual define colores propios. Todas piden aquí
- * el hex de la posición de hilo que van a pintar. Si algún día cambia la
- * paleta, se cambia en el backend y en este archivo, y nada más.
- *
- * Cicla cada 12 posiciones, igual que color_tia598() en Python.
- */
-const FTTHColores = (() => {
+export const FTTHColores = (() => {
 
   const TOTAL = 12;
 
@@ -34,7 +19,7 @@ const FTTHColores = (() => {
   ]);
 
   /** Quita acentos y pasa a minúsculas para comparar nombres escritos a mano. */
-  function _norm(texto) {
+  function _norm(texto: unknown): string {
     return String(texto == null ? '' : texto)
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -43,8 +28,8 @@ const FTTHColores = (() => {
   }
 
   /** Posición 1..N → { n, nombre, hex, ciclo }. Cicla cada 12, como el backend. */
-  function porNumero(numero) {
-    const n = parseInt(numero, 10);
+  function porNumero(numero: unknown): { n: number; nombre: string; hex: string; ciclo: number } {
+    const n = parseInt(String(numero), 10);
     const base = Number.isFinite(n) && n > 0 ? n : 1;
     const pos = ((base - 1) % TOTAL) + 1;
     const color = TIA598[pos - 1];
@@ -57,19 +42,19 @@ const FTTHColores = (() => {
   }
 
   /** Hex de la posición (1..N, cicla cada 12). Devuelve '' si no se puede. */
-  function hex(numero) {
+  function hex(numero: unknown): string {
     const c = porNumero(numero);
     return c ? c.hex : '';
   }
 
   /** Nombre del color de la posición (1..N, cicla cada 12). */
-  function nombre(numero) {
+  function nombre(numero: unknown): string {
     const c = porNumero(numero);
     return c ? c.nombre : '';
   }
 
   /** Hex a partir del nombre ('Marrón', 'marron', 'MARRON' → #8B4513). */
-  function hexPorNombre(texto) {
+  function hexPorNombre(texto: unknown): string {
     const buscado = _norm(texto);
     if (!buscado) return '';
     const hallado = TIA598.find((c) => _norm(c.nombre) === buscado);
@@ -77,7 +62,7 @@ const FTTHColores = (() => {
   }
 
   /** Nombre canónico a partir de un hex ('#1e90ff' → 'Azul'). '' si es ajeno. */
-  function nombrePorHex(hexadecimal) {
+  function nombrePorHex(hexadecimal: unknown): string {
     const buscado = String(hexadecimal == null ? '' : hexadecimal).trim().toLowerCase();
     if (!buscado) return '';
     const hallado = TIA598.find((c) => c.hex.toLowerCase() === buscado);
@@ -102,4 +87,3 @@ const FTTHColores = (() => {
 
 })();
 
-window.FTTHColores = FTTHColores;

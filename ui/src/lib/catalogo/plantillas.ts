@@ -1,26 +1,9 @@
-/**
- * ftth-plantillas.js
- * Registro central de plantillas VISUALES de objetos del diagrama.
- *
- * Qué resuelve:
- *   El catálogo de tipos (ftth_tipos) guarda, dentro de su JSON `propiedades`,
- *   la clave `plantilla_visual` (p. ej. "splitter_1x8"). Con esa clave el
- *   diagrama pide aquí el dibujo que corresponde al objeto, en vez de tener
- *   un `if` por cada tipo de objeto.
- *
- * Cómo se usa:
- *   FTTHPlantillas.registrar('splitter_1x8', renderFn, { categoria: 'splitter' });
- *   const html = FTTHPlantillas.render('splitter_1x8', datos);
- *
- * Contrato de una plantilla (regla del proyecto):
- *   - Es una función pura: recibe SIEMPRE un objeto de datos y devuelve un
- *     string de HTML/SVG. No consulta la API ni toca el DOM por su cuenta.
- *   - No lleva valores fijos (ni nombres, ni dBm, ni números de hilo, ni
- *     colores): los colores salen de window.FTTHColores.
- *
- * Orden de carga: ftth-colores.js → ftth-plantillas.js → plantillas-visuales/*.js
- */
-const FTTHPlantillas = (() => {
+// @ts-nocheck
+import { showToast } from "@/lib/ui/toast"
+import { plantillaFibra } from "./plantillas/fibra"
+import { plantillaSplitter } from "./plantillas/splitter"
+
+export const FTTHPlantillas = (() => {
 
   // clave (valor de `plantilla_visual`) → { render, meta }
   const REGISTRO = {};
@@ -33,8 +16,7 @@ const FTTHPlantillas = (() => {
   });
 
   function aviso(msg, tipo) {
-    if (window.FTTHTipos && window.FTTHTipos.showToast) window.FTTHTipos.showToast(msg, tipo || 'error');
-    else console.warn('[plantillas]', msg);
+    showToast(msg, tipo || 'error');
   }
 
   /** Registra (o reemplaza) una plantilla visual. */
@@ -316,6 +298,30 @@ const FTTHPlantillas = (() => {
     });
   }
 
+  // Registro de plantillas visuales migradas a m?dulos TS (sin auto-registro global).
+  registrar(plantillaFibra.CLAVE, plantillaFibra.render, {
+    etiqueta: 'Cable de Fibra ?ptica',
+    categoria: 'cables',
+    descripcion: 'Tarjeta visual del cable: jacket, buffers TIA-598 e hilos codificados por color.',
+    generica: true,
+  });
+  registrar(plantillaFibra.CLAVE_DROP, plantillaFibra.renderDrop, {
+    etiqueta: 'Cable DROP (sin buffer)',
+    categoria: 'cables',
+    descripcion: 'Tarjeta plana del cable DROP: sin buffers, los hilos salen directos del jacket.',
+  });
+  registrar('splitter_generico', plantillaSplitter.render, {
+    etiqueta: 'Splitter PLC (cualquier division)',
+    categoria: 'splitter',
+    generica: true,
+  });
+  registrar(plantillaSplitter.CLAVE, plantillaSplitter.render, {
+    etiqueta: 'Splitter PLC 1x8',
+    categoria: 'splitter',
+    descripcion: 'Entrada IN, sus puertos de salida con potencia te?rica y OTDR, y la atenuaci?n.',
+    generica: true,
+  });
+
   return {
     REGISTRO,
     POR_CATEGORIA,
@@ -335,5 +341,4 @@ const FTTHPlantillas = (() => {
 
 })();
 
-window.FTTHPlantillas = FTTHPlantillas;
 

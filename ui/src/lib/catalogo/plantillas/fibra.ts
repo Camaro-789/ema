@@ -1,3 +1,7 @@
+// @ts-nocheck
+// Plantilla visual de cable migrada al bundle TS (sin registro global).
+import { FTTHColores } from "@/lib/catalogo/colores"
+
 /**
  * plantillas-visuales/fibra.js
  * Plantilla visual de un cable de fibra óptica para el diagrama del nodo.
@@ -12,13 +16,13 @@
  *                fibras_por_loose hilos (el último puede quedar parcial)
  *   drop       → SIN buffer: los hilos salen directos del jacket
  *
- * Los colores de buffers e hilos salen siempre de window.FTTHColores (la paleta
+ * Los colores de buffers e hilos salen siempre de FTTHColores (la paleta
  * manda su propio ciclo: aquí no se repite el 12).
  * Se auto-registra en FTTHPlantillas con dos claves, que son solo el MODO:
  *   'fibra_cable'      → con buffer
  *   'fibra_cable_drop' → plano (drop)
  */
-const FTTHPlantillaFibra = (() => {
+export const plantillaFibra = (() => {
 
   const CLAVE = 'fibra_cable';
   const ICONO = 'fa-solid fa-cable-car'; // ícono representativo
@@ -63,7 +67,7 @@ const FTTHPlantillaFibra = (() => {
 
   /** Color TIA-598 de una posición. El ciclo lo manda la paleta (FTTHColores.TOTAL). */
   function colorDePosicion(n) {
-    const col = window.FTTHColores;
+    const col = FTTHColores;
     if (!col) return { hex: '#888888', nombre: '' };
     const total = col.TOTAL || 1;
     const idx = ((Math.max(1, Math.trunc(n || 1)) - 1) % total) + 1;
@@ -378,24 +382,6 @@ const FTTHPlantillaFibra = (() => {
     return render(Object.assign({}, datos || {}, { estructura: ESTRUCTURA_DROP }));
   }
 
-  // ── Auto-registro ─────────────────────────────────────────────────────────
-  // Dos plantillas visuales distintas, que es lo que declara el tipo del cable:
-  //   'fibra_cable'      → agrupa por buffer (fondo con la franja de color)
-  //   'fibra_cable_drop' → plana: los hilos salen directos del jacket
-  if (window.FTTHPlantillas && typeof window.FTTHPlantillas.registrar === 'function') {
-    window.FTTHPlantillas.registrar(CLAVE, render, {
-      etiqueta: 'Cable de Fibra Óptica',
-      categoria: 'cables',
-      descripcion: 'Tarjeta visual del cable: jacket, buffers TIA-598 e hilos codificados por color.',
-      generica: true,
-    });
-    window.FTTHPlantillas.registrar(CLAVE_DROP, renderDrop, {
-      etiqueta: 'Cable DROP (sin buffer)',
-      categoria: 'cables',
-      descripcion: 'Tarjeta plana del cable DROP: sin buffers, los hilos salen directos del jacket.',
-    });
-  }
-
   // ── Tooltip y Menú Contextual de Fibra Óptica ─────────────────────────────
 
   function _ensureTooltipEl() {
@@ -537,4 +523,4 @@ const FTTHPlantillaFibra = (() => {
 
 })();
 
-window.FTTHPlantillaFibra = FTTHPlantillaFibra;
+

@@ -48,6 +48,17 @@ envuelve o reemplaza varios globals (`FTTHFibraInspector`, `FTTHSplitterInspecto
 
 ---
 
+| Tipo | Motor activo | Archivos |
+|---|---|---|
+| Paleta TIA-598, reglas de cable, registro de plantillas visuales | Módulos TS en bundle (sin `window`) | `ui/src/lib/catalogo/{colores,reglasCable,plantillas}.ts` + `ui/src/lib/catalogo/plantillas/{fibra,splitter}.ts` |
+| Motor de diagrama (consume plantillas TS) | Bundle de módulo | `ui/src/diagrama-entry.ts` → `/ui-islands/diagrama.js` (`frontend/js/diagrama/ftth-diagrama.js` importa el registro TS) |
+
+El antiguo `window.FTTHColores`, `window.FTTHCableReglas`, `window.FTTHPlantillas` y las
+plantillas visuales en `frontend/js/` fueron eliminados; ninguna isla ni script crea
+globals nuevos de catálogo. Los `window.FTTHMapa`, `FTTHPopPapel`, `FTTHLuzGlobal`,
+`v25-nativo-engine` y demás motores congelados conservan solo sus contratos de borde
+documentados en `AGENTS.md`.
+
 ## 3. Flags relevantes
 
 En `backend/app/config.py` y `frontend/js/ftth-flags.js`:

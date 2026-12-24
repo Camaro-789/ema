@@ -24,9 +24,12 @@ export default defineConfig({
     emptyOutDir: true,
     cssCodeSplit: false,
     rollupOptions: {
-      input: path.resolve(import.meta.dirname, 'src/islands-entry.tsx'),
+      input: {
+        islands: path.resolve(import.meta.dirname, 'src/islands-entry.tsx'),
+        diagrama: path.resolve(import.meta.dirname, 'src/diagrama-entry.ts'),
+      },
       output: {
-        entryFileNames: 'islands.js',
+        entryFileNames: (chunk) => `${chunk.name}.js`,
         chunkFileNames: 'chunks/[name].js',
         manualChunks(id: string) {
           if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) {

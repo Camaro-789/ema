@@ -385,8 +385,27 @@ y los IDs de capas/fuentes:
   consumen `showToast` desde `ui/src/lib/ui/toast.ts` y el puente `FTTHTipos`
   quedó inline en `islands-entry.tsx`.
 - **Pruebas:** `backend/tests/unit/test_map_style.py`,
-  `test_sidebar_navegacion.py`, `test_carpetas_panel.py` y el E2E
+  `test_sidebar_navegacion.py`, `test_carpetas_panel.py`,
+  `test_arquitectura_sin_puente_catalogo.py` y el E2E
   `backend/tests/e2e/herramientas/verificar_topbar_busqueda_capas.py`.
+
+## Catálogo, colores y plantillas visuales sin globals
+
+- **`ui/src/lib/catalogo/colores.ts`:** paleta TIA-598-C tipada, única fuente para
+  plantillas visuales e informe (`dataset.ts` la importa; ya no hay copia duplicada).
+- **`ui/src/lib/catalogo/reglasCable.ts`:** reglas puras `con_buffer`/`drop`
+  tipadas; se eliminó `ftth-cable-reglas.js` (sin consumidores de runtime).
+- **`ui/src/lib/catalogo/plantillas.ts` + `plantillas/{fibra,splitter}.ts`:**
+  registro y plantillas visuales migrados a módulos TS; usan `showToast` interno y
+  ya no se auto-registran por `window.FTTHPlantillas` ni exponen
+  `window.FTTHPlantillaFibra`/`Splitter`.
+- **Diagrama:** `ui/src/diagrama-entry.ts` empaqueta el motor
+  `frontend/js/diagrama/ftth-diagrama.js` junto al registro TS; se carga como
+  `/ui-islands/diagrama.js` y se retiraron los `<script>` clásicos de colores,
+  reglas, plantillas y sus archivos.
+- **Sin puente:** no existe ningún `window.FTTHColores`, `FTTHCableReglas` ni
+  `FTTHPlantillas`; el test `test_arquitectura_sin_puente_catalogo.py` impide que
+  reaparezcan.
 
 ### Pendiente de infraestructura / mejoras futuras
 
