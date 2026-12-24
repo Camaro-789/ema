@@ -84,5 +84,3 @@ lógica duplicada.
   hover-intent que abre el flyout sin abrir módulos, paso del cursor al panel,
   cierre al salir, clic que fija/cierra, un solo flyout, clic fuera, teclado,
   accesos directos, Tipos, Personalización, Capas).
-- Capturas: `docs/depuracion/sidebar_menu/01_rail_flyout_tipos.jpg` y
-  `02_rail_personalizacion.jpg`.

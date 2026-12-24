@@ -45,3 +45,7 @@ docs/fase2_*.txt
 docs/fase3_*.txt
 docs/depuracion_*.txt
 docs/fase5_*.txt
+
+# Capturas/evidencia local de E2E y depuración (no versionar)
+docs/depuracion/
+/scratch/

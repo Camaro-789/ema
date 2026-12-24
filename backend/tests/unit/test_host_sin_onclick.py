@@ -11,6 +11,14 @@ def test_index_sin_onclick_inline():
     assert "onclick=" not in texto, "Quedó un onclick inline en index.html"
 
 
+def test_index_sin_estilos_inline():
+    texto = INDEX.read_text(encoding="utf-8")
+    assert "<style" not in texto, "El shell debe enlazar CSS externo, no <style> inline"
+    assert ' style="' not in texto, "Quedaron atributos style inline en index.html"
+    assert "onerror=" not in texto, "Quedaron handlers onerror inline en index.html"
+    assert "css/shell.css" in texto
+
+
 def test_index_sin_script_inline():
     texto = INDEX.read_text(encoding="utf-8")
     assert "<script>\r\n" not in texto and "<script>\n" not in texto, (

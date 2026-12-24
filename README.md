@@ -69,15 +69,15 @@ modificar `backend/tachira_maps.db` desde scripts de prueba.
 - `backend/app/api/`: endpoints FastAPI.
 - `backend/app/domain/`: reglas ópticas y trazabilidad.
 - `backend/app/models/`: modelos SQLAlchemy.
-- `frontend/`: mapa y módulos clásicos (legado en transición).
-- `ui/src/islands/`: islas React + shadcn/ui.
-- `docs/fase0/`: plan de fases y línea base.
+- `frontend/`: shell HTML, CSS y motores legacy empaquetados por `ui/vite-legacy-plugin.ts`.
+- `ui/src/app/`: `AppShell` único y API pública `app`.
+- `ui/src/islands/` y `ui/src/components/ui/`: islas y componentes React + shadcn/ui.
+- `ui/src/lib/`: servicios TS internos (estado, auth, proyecto, mapa, eventos, capas, catálogo y adaptadores legacy).
+- `docs/arquitectura/`: documentación vigente de arquitectura, motores, API y despliegue.
 
 ## Estado
 
-- **Fase 0**: base segura, dependencias, CORS, Docker y verificación.
-- **Fase 1**: login, roles, auditoría real e historial.
-- **Fase 2**: clientes, contratos, ONT/ONU y CRM básico.
-- **Fase 3**: asignación de puertos CTO, viabilidad y capa de clientes en el mapa.
-
-Planes y checklists en `docs/fase0/`, `docs/fase1/`, `docs/fase2/` y `docs/fase3/`.
+El frontend está montado sobre un único `AppShell` React con servicios TS internos y
+motores legacy empaquetados tras un facade interno. El `window` real no expone globals
+de aplicación (`FTTH*`, `ShadcnIslands`, `map`, `currentProjectId`). Las reglas de
+extensión y limpieza están en `AGENTS.md` y `.agents/skills/`.

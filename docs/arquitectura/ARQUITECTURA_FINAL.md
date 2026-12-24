@@ -150,7 +150,6 @@ python backend/tests/e2e/herramientas/verificar_odf_bandejas.py --url ...
 python backend/tests/e2e/herramientas/verificar_host_sin_onclick.py --url ...
 ```
 
-Capturas y evidencia en `docs/depuracion/`.
 
 ## 7. Deuda pendiente
 

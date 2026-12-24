@@ -109,8 +109,6 @@ El filtro CSS de saturación/contraste simula el look “vivo”.
 El mapa real sigue siendo MapLibre; la vista previa no reemplaza nada.
 
 Capturas:
-- Mapa actual: `docs/depuracion/permisos_faseC/08_mapa_default_satelite.png`
-- Vista previa Leaflet: `docs/depuracion/permisos_faseC/09_leaflet_preview.png`
 
 ## 7. Recomendación
 

@@ -60,13 +60,14 @@ def test_rail_markup_react_y_montajes_en_index():
 def test_css_no_abre_flyout_por_hover():
     # El hover lo gobierna el controlador (con retardos y respeto al clic);
     # el CSS no debe abrir el flyout por :hover.
-    html = _texto(INDEX)
-    assert ".oz-rail-item:hover .oz-flyout-panel" not in html
-    assert ".oz-rail-item.open > .oz-flyout-panel" in html
-    assert "#sidebar-navy.rail-flyout-open::after" in html
-    assert "#sidebar-navy:hover::after" not in html
+    css = _texto(RAIZ / "frontend" / "css" / "shell.css")
+    assert ".oz-rail-item:hover .oz-flyout-panel" not in css
+    assert ".oz-rail-item.open > .oz-flyout-panel" in css
+    assert "#sidebar-navy.rail-flyout-open::after" in css
+    assert "#sidebar-navy:hover::after" not in css
     # El tooltip sí aparece en hover/foco, nunca el despliegue por CSS.
-    assert ".oz-rail-item:hover .oz-simple-tooltip" in html
+    assert ".oz-rail-item:hover .oz-simple-tooltip" in css
+    assert "<style" not in _texto(INDEX)
 
 
 def test_controlador_unico_sidebar_registrado():

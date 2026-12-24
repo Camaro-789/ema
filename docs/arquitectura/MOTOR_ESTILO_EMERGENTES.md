@@ -79,7 +79,6 @@
 ## 3. Muestra visual
 
 Capturas de la primera migración en
-`docs/depuracion/motor_estilo/`:
 
 - `01_propiedades_fibra.png`: panel lateral con cabecera, tabs, formulario y footer.
 - `02_select_nivel.png`: Select Radix abierto por encima del panel.
