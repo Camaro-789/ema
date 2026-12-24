@@ -2701,8 +2701,14 @@ select {
 #map-basemap-mount {
     position: absolute;
     top: 18px;
-    right: 18px;
+    /* Plegado: deja libre la pestaña flotante “Capas” (derecha ~76 px). */
+    right: 92px;
     z-index: 6;
+    transition: right 0.16s ease;
+}
+/* Desplegado: el selector queda a la izquierda del panel de 270 px. */
+html.layers-panel-open #map-basemap-mount {
+    right: 282px;
 }
 #folders-panel.layers-island-host,
 #folders-panel[aria-hidden="true"] {

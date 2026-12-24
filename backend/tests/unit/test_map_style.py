@@ -71,3 +71,10 @@ def test_app_js_usa_google_y_selectores_sin_google():
     busqueda = (RAIZ / "ui" / "src" / "islands" / "CoordinateSearchIsland.tsx").read_text(encoding="utf-8")
     assert "parsearCoordenadas" in busqueda and "flyTo" in busqueda
     assert "innerHTML" not in busqueda
+
+    # El selector de vista no se superpone al panel de Capas (desplegado ni plegado).
+    css = (RAIZ / "frontend" / "css" / "style.css").read_text(encoding="utf-8")
+    assert "html.layers-panel-open #map-basemap-mount" in css
+    assert "right: 282px" in css and "right: 92px" in css
+    capas = (RAIZ / "ui" / "src" / "islands" / "LayersIsland.tsx").read_text(encoding="utf-8")
+    assert 'classList.toggle("layers-panel-open", open)' in capas

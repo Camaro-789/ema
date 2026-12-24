@@ -363,6 +363,9 @@ y los IDs de capas/fuentes:
   eliminaron los botones manuales `- Zoom` y `Mi ubicación`, el menú basemap por
   `innerHTML` y las funciones de importar/exportar/geolocalizar de `app.js`;
   `app.js` queda como inicializador MapLibre y expone `window.FTTHBasemap`.
+  El selector se reubica con `html.layers-panel-open` (282 px a la izquierda del
+  panel desplegado de 270 px; 92 px con Capas plegado) para no superponerse con
+  el panel ni con la pestaña “Capas” y seguir siendo cambiable en ambos estados.
 - **Rail izquierdo 100% React:** `LeftRailIsland` renderiza accesos directos,
   Tipos, Personalización y Capas; `HerramientasRedIsland` y `ObjectDockIsland`
   siguen siendo islas React. `index.html` solo tiene puntos de montaje.

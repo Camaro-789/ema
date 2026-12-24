@@ -473,6 +473,13 @@ export const LayersIsland: React.FC = () => {
     ;(window as any).FTTHSidebar?.refresh?.()
   }, [open])
 
+  // El selector de vista del mapa se reubica fuera del panel de Capas cuando
+  // está desplegado y fuera de la pestaña "Capas" cuando está plegado.
+  useEffect(() => {
+    document.documentElement.classList.toggle("layers-panel-open", open)
+    return () => document.documentElement.classList.remove("layers-panel-open")
+  }, [open])
+
   const allElements = useMemo(() => {
     const elements: ElementData[] = [...payload.sinAsignar]
     walkFolders(payload.carpetas, (folder) => {

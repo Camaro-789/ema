@@ -163,6 +163,79 @@ def main() -> int:
             else:
                 notas.append("Vistas: Calles/Satélite/Terreno/Híbrido y cambio real de capa base")
 
+            # 3b. Sin superposición: el selector queda libre con Capas desplegado
+            # y con Capas plegado; se puede cambiar la vista en ambos estados.
+            def _rects_sin_solape() -> dict:
+                return pagina.evaluate(
+                    """() => {
+                      const r = (el) => {
+                        if (!el) return null;
+                        const b = el.getBoundingClientRect();
+                        return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, height: b.height };
+                      };
+                      const btn = r(document.getElementById('btn-map-basemap'));
+                      const panel = r(document.querySelector('[data-layers-island="true"]'));
+                      const colapsado = r(document.querySelector('[data-layers-collapsed="true"] button'));
+                      const solapa = (a, b) => {
+                        if (!a || !b) return false;
+                        return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+                      };
+                      return {
+                        btn, panel, colapsado,
+                        solapaPanel: solapa(btn, panel),
+                        solapaColapsado: solapa(btn, colapsado),
+                      };
+                    }"""
+                )
+
+            rects = _rects_sin_solape()
+            if not rects.get("panel") or rects.get("solapaPanel"):
+                fallos.append(f"El selector de vista se superpone con el panel de Capas desplegado: {rects}")
+            else:
+                # Clic real (Playwright verifica que el botón recibe el evento).
+                pagina.locator("#btn-map-basemap").click()
+                pagina.wait_for_timeout(150)
+                pagina.locator('#map-basemap-menu [data-basemap="terrain"]').click()
+                pagina.wait_for_timeout(350)
+                terreno = pagina.evaluate(
+                    """() => {
+                      const l = window.map.getLayer('terrain-tiles');
+                      return l ? (window.map.getLayoutProperty('terrain-tiles', 'visibility') || 'visible') : null;
+                    }"""
+                )
+                if terreno != "visible":
+                    fallos.append(f"No se pudo cambiar la vista con Capas desplegado: terrain={terreno}")
+                else:
+                    notas.append("Capas desplegado: selector reubicado y cambiable (sin superposición)")
+
+            # Plegar Capas y comprobar que tampoco tapa la pestaña flotante.
+            pagina.locator('[data-action="layers-panel-collapse"]').click()
+            pagina.wait_for_timeout(350)
+            rects_col = _rects_sin_solape()
+            if not rects_col.get("colapsado") or rects_col.get("solapaColapsado"):
+                fallos.append(f"El selector de vista se superpone con la pestaña Capas plegada: {rects_col}")
+            else:
+                pagina.locator("#btn-map-basemap").click()
+                pagina.wait_for_timeout(150)
+                pagina.locator('#map-basemap-menu [data-basemap="satellite"]').click()
+                pagina.wait_for_timeout(350)
+                sat = pagina.evaluate(
+                    """() => {
+                      const l = window.map.getLayer('satellite-tiles');
+                      return l ? (window.map.getLayoutProperty('satellite-tiles', 'visibility') || 'visible') : null;
+                    }"""
+                )
+                if sat != "visible":
+                    fallos.append(f"No se pudo cambiar la vista con Capas plegado: satellite={sat}")
+                else:
+                    notas.append("Capas plegado: selector libre de la pestaña Capas y cambiable")
+
+            # Restaurar el panel desplegado para el resto de comprobaciones.
+            pagina.locator('[data-action="layers-panel-expand"]').click()
+            pagina.wait_for_timeout(350)
+            if _rects_sin_solape().get("solapaPanel"):
+                fallos.append("Al redesplegar Capas el selector volvió a quedar tapado")
+
             # 4. Rail y panel derecho React; #folders-panel ya no tiene markup legacy.
             estado = pagina.evaluate(
                 """() => {
