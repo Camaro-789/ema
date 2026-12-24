@@ -880,13 +880,6 @@
       /* -- Hint flotante de colocaci�n -- */
       #ftth-placement-hint { background: rgba(20, 20, 20, 0.9); }
     
-      /* Bordes 100% cuadrados para Etiquetas y Personalizaci?n */
-      #ftth-personalizacion-modal * { border-radius: 0 !important; }
-      #ftth-personalizacion-modal .pers-pill-btn,
-      #ftth-personalizacion-modal .btn-create-pers,
-      #ftth-personalizacion-modal .pers-search-box input,
-      #ftth-personalizacion-modal .ozmap-table,
-      #ftth-personalizacion-modal .pers-drawer { border-radius: 0 !important; }
 
       /* Formulario de creaci?n de tipos (Estilo OLT Cuadrado Centrado) */
       #ftth-tipos-modal #tipos-form-section.tipos-free-window {
@@ -960,53 +953,8 @@
     <!-- Toast flotante compartido (Tipos, Carpetas y Mapa) -->
     <div id="toast" class="toast">�Cambios aplicados correctamente!</div>
 
-    <!-- Modal Dashboard Emergente -->
-    <div id="dashboard-modal" class="ftth-modal-overlay hidden">
-        <div class="ftth-modal-container" style="width:580px;">
-            <div class="ftth-modal-header">
-                <div style="display:flex;align-items:center;gap:8px;">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
-                    <h3 style="margin:0;font-size:15px;">Dashboard de Infraestructura</h3>
-                </div>
-                <button type="button" class="ftth-modal-close" data-action="dashboard-cerrar">?</button>
-            </div>
-            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px;">
-                <div style="background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:12px;text-align:center;"><div style="font-size:22px;font-weight:700;color:#141414;" id="stat-postes">0</div><div style="font-size:11.5px;color:#8f8f8f;">Postes</div></div>
-                <div style="background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:12px;text-align:center;"><div style="font-size:22px;font-weight:700;color:#141414;" id="stat-cajas">0</div><div style="font-size:11.5px;color:#8f8f8f;">Cajas NAP</div></div>
-                <div style="background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:12px;text-align:center;"><div style="font-size:22px;font-weight:700;color:#141414;" id="stat-mangas">0</div><div style="font-size:11.5px;color:#8f8f8f;">Mangas</div></div>
-                <div style="background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:12px;text-align:center;"><div style="font-size:22px;font-weight:700;color:#141414;" id="stat-ductos">0</div><div style="font-size:11.5px;color:#8f8f8f;">Ductos</div></div>
-                <div style="background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:12px;text-align:center;"><div style="font-size:22px;font-weight:700;color:#141414;" id="stat-olts">0</div><div style="font-size:11.5px;color:#8f8f8f;">OLTs</div></div>
-                <div style="background:#fafafa;border:1px solid #e3e3e3;border-radius:8px;padding:12px;text-align:center;"><div style="font-size:22px;font-weight:700;color:#141414;" id="stat-odfs">0</div><div style="font-size:11.5px;color:#8f8f8f;">ODFs</div></div>
-            </div>
-        </div>
-    </div>
-
     <!-- Modal M�dulos (Pendientes / Fallas / Tareas) -->
     
-    <!-- ===========================================================
-         PANEL MODAL DE PERSONALIZACIÓN INTEGRAL (ESTILO OZMAP)
-         Ocupa el área de trabajo completa adaptándose al layout (--pers-left / --pers-top)
-         =========================================================== -->
-    <div id="ftth-personalizacion-modal" class="personalizacion-overlay hidden">
-        <div class="pers-shell">
-            <!-- Panel principal directo sin subpanel redundante: controlado desde el menú lateral del mapa -->
-            <div class="pers-main" style="width:100%; flex:1;">
-                <div class="pers-modal-header">
-                    <div>
-                        <h2 id="pers-main-title">Colores</h2>
-                        <p id="pers-main-subtitle">Catálogo cromático y definición de colores para cables, buffers e hilos</p>
-                    </div>
-                    <button type="button" class="close-btn" id="btn-close-pers-modal" title="Cerrar personalización">&times;</button>
-                </div>
-
-                <div class="pers-modal-body" id="pers-content-container">
-                    <!-- Contenido dinámico renderizado por FTTHPersonalizacion (Colores / Etiquetas / etc.) -->
-                </div>
-            </div>
-        </div>
-    </div>
-
-
 <!-- Modal propiedades elemento -->
     <div id="element-properties-modal" class="ftth-modal-overlay hidden" style="z-index: 120005 !important;">
         <div id="prop-modal-container" class="prop-card">
@@ -1316,7 +1264,6 @@
 <script src="js/auth-client.js?v=202612060001"></script>
 <script src="js/pwa.js?v=202612110001"></script>
 <script src="js/app.js?v=202611230030"></script>
-<script src="js/ui-acciones.js?v=202612190001"></script>
 <script src="js/ui-sidebar.js?v=202612190001"></script>
 <script src="js/ftth-iconos.js?v=202611230030"></script>
 <script src="js/ftth-colores.js?v=202611230030"></script>
@@ -1345,7 +1292,6 @@
 <script src="js/diagrama/ftth-splitter-inspector.js?v=202611291235"></script>
 <script src="js/diagrama/ftth-fusiones.js?v=202611230030"></script>
 <script src="js/diagrama/ftth-diagrama.js?v=202611230030"></script>
-<script src="js/ftth-carpetas.js?v=202612220002"></script>
 <!-- Módulo NATIVO del POP (Fase 4): módulos ES, sin iframe ni postMessage -->
 <script type="module" src="js/pop/entrada.js?v=202611272055"></script>
 

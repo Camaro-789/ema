@@ -555,7 +555,8 @@ def test_contrato_panel_capas_unico():
     assert 'id="folders-panel"' in index_content
     rail = (raiz / "ui" / "src" / "islands" / "LeftRailIsland.tsx").read_text(encoding="utf-8")
     assert "Carpetas y Capas" in rail
-    assert "innerHTML" not in (raiz / "frontend" / "js" / "ftth-carpetas.js").read_text(encoding="utf-8")
+    assert not (raiz / "frontend" / "js" / "ftth-carpetas.js").exists()
+    assert "FTTHCarpetas" in (raiz / "ui" / "src" / "islands-entry.tsx").read_text(encoding="utf-8")
 
     entry_file = raiz / "ui" / "src" / "islands-entry.tsx"
     entry_content = entry_file.read_text(encoding="utf-8")

@@ -60,6 +60,23 @@ import { LayersIsland } from "@/islands/LayersIsland"
 import { CoordinateSearchIsland } from "@/islands/CoordinateSearchIsland"
 import { MapBasemapIsland } from "@/islands/MapBasemapIsland"
 
+// Puente de compatibilidad del panel de capas (la UI y la lógica viven en LayersIsland).
+// Se instala al cargar el módulo (antes de DOMContentLoaded) para scripts legacy.
+if (typeof window !== "undefined") {
+  const w = window as any
+  const vacio = Object.freeze({ carpetas: [], sinAsignar: [] })
+  const islaCapas = () => w.FTTHLayersIsland
+  w.FTTHCarpetas = {
+    init: () => islaCapas()?.loadCarpetas?.(),
+    loadCarpetas: () => islaCapas()?.loadCarpetas?.() ?? Promise.resolve(vacio),
+    getPayload: () => islaCapas()?.getPayload?.() ?? vacio,
+    updateMapFilter: () => islaCapas()?.applyMapFilter?.() ?? false,
+    togglePanel: () => islaCapas()?.toggle?.(),
+    open: () => islaCapas()?.open?.(),
+    close: () => islaCapas()?.close?.(),
+  }
+}
+
 interface ProjectMeta {
   id: number | null
   name: string

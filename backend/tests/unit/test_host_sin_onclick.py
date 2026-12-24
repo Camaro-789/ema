@@ -40,8 +40,10 @@ def test_index_declara_acciones_delegadas():
         assert f'data-action="{accion}"' not in texto, (
             f"La barra lateral ya no debe ser HTML manual (data-action={accion})"
         )
-    # El modal legacy de dashboard aún conserva su cierre delegado.
-    assert 'data-action="dashboard-cerrar"' in texto
+    # Los accesos del rail viven en la isla React; el HTML ya no tiene data-action.
+    assert "data-action=" not in texto
+    assert "dashboard-modal" not in texto
+    assert "ftth-personalizacion-modal" not in texto
     # Tipos migrado a React (TiposCatalogIsland) ya no usa data-action legacy.
     catalogo = RAIZ / "ui" / "src" / "islands" / "TiposCatalogIsland.tsx"
     assert catalogo.exists(), "Falta TiposCatalogIsland.tsx tras retirar el modal legacy"
@@ -56,16 +58,12 @@ def test_index_declara_acciones_delegadas():
 
 
 def test_acciones_conecta_contratos_globales():
-    js = ACCIONES.read_text(encoding="utf-8")
     index = INDEX.read_text(encoding="utf-8")
     rail = (RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx").read_text(encoding="utf-8")
     entry = (RAIZ / "ui" / "src" / "islands-entry.tsx").read_text(encoding="utf-8")
-    assert "js/ui-acciones.js" in index
-    assert '[data-action]' in js
-    assert "[data-etiqueta-id]" in js
-    # El host legacy conserva su delegado mínimo.
-    for contrato in ("window.FTTHTipos", "window.eliminarEtiquetaModal"):
-        assert contrato in js, f"ui-acciones.js no llama a {contrato}"
+    # La delegación legacy de ui-acciones.js se retiró junto con sus últimos HTML.
+    assert not (RAIZ / "frontend" / "js" / "ui-acciones.js").exists()
+    assert "ui-acciones.js" not in index
     # La barra lateral React consume los contratos globales del host y las islas.
     for contrato in (
         "window",
@@ -76,7 +74,8 @@ def test_acciones_conecta_contratos_globales():
         "FTTHSidebar",
     ):
         assert contrato in rail, f"LeftRailIsland no contiene {contrato}"
-    assert "FTTHPersonalizacion" in entry or "FTTHPersonalizacion" in (RAIZ / "frontend" / "js" / "host-legacy.js").read_text(encoding="utf-8")
+    assert "FTTHPersonalizacion" in entry
+    assert "FTTHCarpetas" in entry
     objetos = (RAIZ / "ui" / "src" / "islands" / "ObjectDockIsland.tsx").read_text(encoding="utf-8")
     assert "data-cat" in objetos
     assert "elegirObjetoPanel" in objetos

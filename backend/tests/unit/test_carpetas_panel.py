@@ -177,7 +177,8 @@ def test_elementos_mover_insertar_reordenar_y_sacar_de_carpeta():
 
 def test_isla_panel_capas_contrato_google_earth():
     isla = (RAIZ / "ui" / "src" / "islands" / "LayersIsland.tsx").read_text(encoding="utf-8")
-    legacy = (RAIZ / "frontend" / "js" / "ftth-carpetas.js").read_text(encoding="utf-8")
+    entry = (RAIZ / "ui" / "src" / "islands-entry.tsx").read_text(encoding="utf-8")
+    index = (RAIZ / "frontend" / "index.html").read_text(encoding="utf-8")
     css = (RAIZ / "frontend" / "css" / "style.css").read_text(encoding="utf-8")
 
     # Catálogo completo de "Tipos de objetos", no sólo los tipos presentes.
@@ -198,12 +199,12 @@ def test_isla_panel_capas_contrato_google_earth():
     assert 'data-action="layers-panel-expand"' in isla
     assert "layers-island-host" in isla
     assert "#folders-panel.layers-island-host" in css
-    # Contrato de apertura/cierre con el resto del host legacy: el puente delega
-    # en la isla React, sin construir DOM ni árbol paralelo.
-    assert "getPayload" in legacy
-    assert "FTTHLayersIsland" in legacy
-    assert "loadCarpetas" in legacy and "applyMapFilter" in legacy
-    assert "togglePanel" in legacy
-    assert "innerHTML" not in legacy
-    assert "document.createElement" not in legacy
+    # Contrato de apertura/cierre con el resto del host legacy: el puente vive
+    # en islands-entry.tsx y delega en la isla React; el módulo DOM legacy ya no existe.
+    assert not (RAIZ / "frontend" / "js" / "ftth-carpetas.js").exists()
+    assert "js/ftth-carpetas.js" not in index
+    assert "getPayload" in entry and "FTTHLayersIsland" in entry
+    assert "loadCarpetas" in entry and "applyMapFilter" in entry
+    assert "togglePanel" in entry
+    assert "document.createElement" not in entry.split("w.FTTHCarpetas =", 1)[1].split("}\n}", 1)[0]
     assert "filterBaseCablesRayado" in isla

@@ -373,8 +373,13 @@ y los IDs de capas/fuentes:
   `ImportarRedIsland` sin botón en la topbar.
 - **Panel derecho 100% React:** `LayersIsland` asume la carga de carpetas y
   elementos, la aplicación de filtros al mapa y el contrato `FTTHLayersIsland`;
-  `ftth-carpetas.js` queda como puente sin DOM ni `innerHTML` y `#folders-panel`
-  es un marcador vacío de compatibilidad para el rail y las pruebas.
+  `ftth-carpetas.js` fue eliminado (el puente `FTTHCarpetas` vive inline en
+  `islands-entry.tsx`) y `#folders-panel` es un marcador vacío de compatibilidad.
+- **Limpieza de código muerto:** se eliminaron `frontend/js/ftth-carpetas.js`,
+  `frontend/js/ui-acciones.js`, los modales legacy de Dashboard/Personalización
+  del `index.html` y la app demo React no montada (`ui/index.html`, `main.tsx`,
+  `App.tsx`, `AppContext`, `Topbar.tsx`, `Sidebar.tsx`, `MapView.tsx`,
+  `InsideBoxModal`, modales/paneles demo y `card`/`tooltip` sin uso).
 - **Pruebas:** `backend/tests/unit/test_map_style.py`,
   `test_sidebar_navegacion.py`, `test_carpetas_panel.py` y el E2E
   `backend/tests/e2e/herramientas/verificar_topbar_busqueda_capas.py`.

@@ -57,7 +57,7 @@ no cerraban con `Escape` ni con clic fuera.
 | `ui/src/islands/CoordinateSearchIsland.tsx` | Único control de la barra superior: busca coordenadas decimales, centra el mapa y deja marcador. |
 | `ui/src/islands/MapBasemapIsland.tsx` | Selector React de vista del mapa (Calles/Satélite/Terreno/Híbrido) como única herramienta flotante. |
 | `ui/src/islands/LayersIsland.tsx` | Panel derecho completo: carga de carpetas/elementos, orden, drag & drop, plegado y aplicación de filtros al mapa. |
-| `frontend/js/ftth-carpetas.js` | Puente delgado sin DOM: delega `loadCarpetas/getPayload/updateMapFilter/togglePanel/open/close` en `FTTHLayersIsland`. |
+| `ui/src/islands-entry.tsx` | Instala el puente `window.FTTHCarpetas` (sin archivo legacy ni DOM) que delega `loadCarpetas/getPayload/updateMapFilter/togglePanel/open/close` en `FTTHLayersIsland`. |
 
 El panel de Capas se sincroniza con un `MutationObserver` sobre el marcador vacío
 `#folders-panel` (`class`/`style`), de modo que el rail refleja su visibilidad sin

@@ -15,10 +15,11 @@ def test_auth_client_expone_rol_y_permiso():
 
 
 def test_acciones_bloquean_escritura():
-    texto = (RAIZ / "frontend" / "js" / "ui-acciones.js").read_text(encoding="utf-8")
-    assert "SOLO_ESCRITURA" in texto
-    assert "puedeEscribir" in texto
-    assert "avisarSoloLectura" in texto
+    texto = (RAIZ / "ui" / "src" / "islands" / "LayersIsland.tsx").read_text(encoding="utf-8")
+    assert "FTTHAuth?.canWrite" in texto
+    assert "requireEditing" in texto and "requireOrganize" in texto
+    index = (RAIZ / "frontend" / "index.html").read_text(encoding="utf-8")
+    assert "ui-acciones.js" not in index
 
 
 def test_isla_tipos_oculta_acciones_sin_permiso():

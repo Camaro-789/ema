@@ -26,7 +26,7 @@ envuelve o reemplaza varios globals (`FTTHFibraInspector`, `FTTHSplitterInspecto
 |---|---|---|---|---|
 | Colocación y edición en el mapa | Legacy JS | `frontend/js/mapa/ftth-mapa.js` | Activo | — |
 | Postes, cajas, mangas, cables, ductos (geometría) | Legacy JS | `ftth-mapa.js` + API | Activo | — |
-| Panel de capas y carpetas | Isla React | `ui/src/islands/LayersIsland.tsx` (puente mínimo `frontend/js/ftth-carpetas.js`) | Activo | `#folders-panel` solo como marcador vacío de compatibilidad |
+| Panel de capas y carpetas | Isla React | `ui/src/islands/LayersIsland.tsx` (puente inline en `ui/src/islands-entry.tsx`) | Activo | `#folders-panel` solo como marcador vacío de compatibilidad |
 | Buscador de coordenadas / barra superior | Isla React | `ui/src/islands/CoordinateSearchIsland.tsx` + `frontend/js/app.js` (solo init del mapa) | Activo | Sin buscador OSM/Nominatim ni botones de importar/exportar/quitar capa |
 | Selector de vista del mapa | Isla React | `ui/src/islands/MapBasemapIsland.tsx` | Activo | Única herramienta flotante junto a Capas (Calles/Satélite/Terreno/Híbrido) |
 | Armario / POP (rack, panel dinámico, matriz) | Motor nativo | `frontend/js/pop/v25-nativo.js` + `v25-nativo-engine.js` | Activo, única ruta | Sin fallback: el iframe y el puente fueron eliminados |
