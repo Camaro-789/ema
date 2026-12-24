@@ -27,6 +27,7 @@ import { ProjectManagerIsland } from "@/islands/ProjectManagerIsland"
 import { HerramientasRedIsland } from "@/islands/HerramientasRedIsland"
 import { LeftRailIsland } from "@/islands/LeftRailIsland"
 import { ObjectDockIsland } from "@/islands/ObjectDockIsland"
+import { DiagramaModalIsland } from "@/islands/DiagramaModalIsland"
 import { LayersIsland } from "@/islands/LayersIsland"
 import { CoordinateSearchIsland } from "@/islands/CoordinateSearchIsland"
 import { MapBasemapIsland } from "@/islands/MapBasemapIsland"
@@ -229,6 +230,9 @@ export const AppShell: React.FC = () => {
         onClose={appController.closeTypePicker}
       />
       <LayersIsland />
+      {typeof document !== "undefined"
+        ? createPortal(<DiagramaModalIsland />, document.body)
+        : null}
     </>
   )
 }

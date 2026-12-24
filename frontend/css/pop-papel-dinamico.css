@@ -2068,3 +2068,9 @@
 #pop-papel-modal #oz-v7-info-dialog {
   z-index: 560000 !important;
 }
+
+/* Filas de historial y puertos (antes con onmouseover/onmouseout inline) */
+.fsi-history-row { background: #ffffff; }
+.fsi-history-row.fsi-row-odd { background: #f8fafc; }
+.fsi-history-row:hover { background: #eff6ff !important; }
+.fsi-port-row:hover { background: #f8fafc !important; }

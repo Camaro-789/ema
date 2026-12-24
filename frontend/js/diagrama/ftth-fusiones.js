@@ -55,13 +55,15 @@ const FTTHFusiones = (() => {
       : `background:${colorHex || '#888'};`;
     let dbmStr = String(dbm != null ? dbm : '').trim();
     if (dbmStr.endsWith('dBm')) dbmStr = dbmStr.replace(/dBm/g, '').trim();
-    const dbmText = dbmStr
-      ? ` <span style="color:rgba(255,255,255,0.65); font-weight:500;">(${dbmStr} dBm)</span>`
-      : ' <span style="color:rgba(255,255,255,0.65); font-weight:500;">(— dBm)</span>';
-
-    tip.innerHTML = `<span style="width:9px; height:9px; border-radius:50%; flex-shrink:0; ${dotStyle}"></span>`
-      + `<span>${escapeHtml(colorName || 'Puerto')}</span>`
-      + dbmText;
+    const dot = document.createElement('span');
+    dot.style.cssText = `width:9px; height:9px; border-radius:50%; flex-shrink:0; ${dotStyle}`;
+    const nombre = document.createElement('span');
+    nombre.textContent = String(colorName || 'Puerto');
+    const dbmSpan = document.createElement('span');
+    dbmSpan.style.cssText = 'color:rgba(255,255,255,0.65); font-weight:500;';
+    dbmSpan.textContent = dbmStr ? `(${dbmStr} dBm)` : '(— dBm)';
+    const espacio = document.createTextNode(' ');
+    tip.replaceChildren(dot, nombre, espacio, dbmSpan);
     tip.style.opacity = '1';
     tip.style.transform = 'translateY(0)';
     moveTooltip(e);
@@ -269,9 +271,9 @@ const FTTHFusiones = (() => {
     const gIndicators = document.getElementById('diag-fusions-indicators');
     if (!defs || !gPaths || !gIndicators) return;
 
-    defs.innerHTML = '';
-    gPaths.innerHTML = '';
-    gIndicators.innerHTML = '';
+    defs.replaceChildren();
+    gPaths.replaceChildren();
+    gIndicators.replaceChildren();
 
     // Actualizar anillos verdes en hilos fusionados
     const allStrands = bodyEl()?.querySelectorAll('.strand') || [];
@@ -662,12 +664,18 @@ const FTTHFusiones = (() => {
         pendingGrad.setAttribute('y1', _pendingDrag.startPoint.y);
         pendingGrad.setAttribute('x2', pt.x);
         pendingGrad.setAttribute('y2', pt.y);
-        pendingGrad.innerHTML = `
-          <stop offset="0%" stop-color="${colorOrigen}" />
-          <stop offset="50%" stop-color="${colorOrigen}" />
-          <stop offset="50%" stop-color="${hoveredColor}" />
-          <stop offset="100%" stop-color="${hoveredColor}" />
-        `;
+        pendingGrad.replaceChildren();
+        [
+          ['0%', colorOrigen],
+          ['50%', colorOrigen],
+          ['50%', hoveredColor],
+          ['100%', hoveredColor],
+        ].forEach(([offset, color]) => {
+          const stop = document.createElementNS(NS, 'stop');
+          stop.setAttribute('offset', offset);
+          stop.setAttribute('stop-color', color);
+          pendingGrad.appendChild(stop);
+        });
         pendingLine.setAttribute('stroke', 'url(#diag-fusions-pending-grad)');
       } else {
         pendingLine.setAttribute('stroke', colorOrigen);

@@ -83,3 +83,15 @@ def test_legacy_sin_identificadores_libres_de_adaptadores():
                 f"{path.relative_to(RAIZ).as_posix()}:{i} usa un identificador libre; "
                 "usa window.FTTHTipos / window.FTTHCarpetas dentro del facade"
             )
+
+
+def test_manejadores_inline_solo_en_motor_congelado():
+    """Solo el motor congelado v25 puede conservar atributos on* en sus plantillas."""
+    permitido = "frontend/js/pop/v25-nativo-engine.js"
+    patron = re.compile(r"\bon(?:click|input|change|keydown|keyup|mouseover|mouseout|mouseup|mousedown|submit|scroll)\s*=\s*[\"']")
+    for path in FRONTEND_JS.rglob("*.js"):
+        rel = path.relative_to(RAIZ).as_posix()
+        if rel == permitido:
+            continue
+        texto = path.read_text(encoding="utf-8")
+        assert not patron.search(texto), f"{rel} conserva manejadores inline; usa delegaci?n/event listeners"

@@ -233,9 +233,17 @@ const FTTHMapa = (() => {
   function _mostrarTooltip(x, y, tipoNombre, numero) {
     const el = _getTooltipEl();
     clearTimeout(_tooltipTimeout);
-    el.innerHTML =
-      `<span class="tt-tipo">${tipoNombre}</span>` +
-      (numero != null ? `<span class="tt-num">#${numero}</span>` : '');
+    const tipoEl = document.createElement('span');
+    tipoEl.className = 'tt-tipo';
+    tipoEl.textContent = String(tipoNombre ?? '');
+    const nodos = [tipoEl];
+    if (numero != null) {
+      const numEl = document.createElement('span');
+      numEl.className = 'tt-num';
+      numEl.textContent = `#${numero}`;
+      nodos.push(numEl);
+    }
+    el.replaceChildren(...nodos);
     // Offset desde el cursor (12px arriba-derecha para no tapar el ícono)
     el.style.left = `${x + 14}px`;
     el.style.top  = `${y - 36}px`;
@@ -405,22 +413,30 @@ const FTTHMapa = (() => {
           if (!f) return;
           const p = f.properties || {};
           const redLabel = p.estado_red === 'certificado' ? 'Certificado' : (p.implantado === false ? 'No implantado' : 'Implantado');
-          const html = `
-            <div style="font-family:Inter,sans-serif;min-width:190px;">
-              <div style="font-weight:700;color:#0f172a;font-size:12px;">${escapeHtml(p.nombre || 'Cliente')}</div>
-              <div style="font-family:monospace;color:#0085c8;font-size:10px;margin-top:1px;">${escapeHtml(p.codigo || '')}</div>
-              <div style="color:#64748b;font-size:10.5px;margin-top:3px;">${escapeHtml(p.direccion || 'Sin dirección')}</div>
-              <div style="color:#64748b;font-size:10.5px;">${escapeHtml(p.telefono || '')}</div>
-              <div style="color:#64748b;font-size:10.5px;">Red: ${escapeHtml(redLabel)}${p.estado_conexion === 1 ? ' · ERROR' : ''}</div>
-              <button type="button"
-                onclick="window.dispatchEvent(new CustomEvent('ftth:abrir-cliente',{detail:{id:${Number(p.id)}}}))"
-                style="margin-top:6px;width:100%;height:26px;border:0;background:#0f172a;color:#fff;font-size:10px;font-weight:700;cursor:pointer;">
-                Abrir ficha
-              </button>
-            </div>`;
+          const popupEl = document.createElement('div');
+          popupEl.style.cssText = 'font-family:Inter,sans-serif;min-width:190px;';
+          const addLinea = (texto, css) => {
+            const linea = document.createElement('div');
+            linea.style.cssText = css;
+            linea.textContent = texto;
+            popupEl.appendChild(linea);
+          };
+          addLinea(String(p.nombre || 'Cliente'), 'font-weight:700;color:#0f172a;font-size:12px;');
+          addLinea(String(p.codigo || ''), 'font-family:monospace;color:#0085c8;font-size:10px;margin-top:1px;');
+          addLinea(String(p.direccion || 'Sin dirección'), 'color:#64748b;font-size:10.5px;margin-top:3px;');
+          addLinea(String(p.telefono || ''), 'color:#64748b;font-size:10.5px;');
+          addLinea(`Red: ${redLabel}${p.estado_conexion === 1 ? ' · ERROR' : ''}`, 'color:#64748b;font-size:10.5px;');
+          const btnFicha = document.createElement('button');
+          btnFicha.type = 'button';
+          btnFicha.textContent = 'Abrir ficha';
+          btnFicha.style.cssText = 'margin-top:6px;width:100%;height:26px;border:0;background:#0f172a;color:#fff;font-size:10px;font-weight:700;cursor:pointer;';
+          btnFicha.addEventListener('click', () => {
+            window.dispatchEvent(new CustomEvent('ftth:abrir-cliente', { detail: { id: Number(p.id) } }));
+          });
+          popupEl.appendChild(btnFicha);
           new maplibregl.Popup({ offset: 10, closeButton: true })
             .setLngLat(e.lngLat)
-            .setHTML(html)
+            .setDOMContent(popupEl)
             .addTo(map);
         });
         map.on('mouseenter', 'ftth-clientes-layer', () => { map.getCanvas().style.cursor = 'pointer'; });
@@ -1270,88 +1286,20 @@ const FTTHMapa = (() => {
     }
   }
 
-  // ── Modal Selector de Tipos Existentes en BD ─────────────────────────────
+  // ── Selector de Tipos Existentes en BD (isla React; sin fallback HTML) ────
   function mostrarPickerDeTipos(categoria, tipos) {
-    if (typeof window !== 'undefined' && window.ShadcnIslands && typeof window.ShadcnIslands.openTypePicker === 'function') {
-      window.ShadcnIslands.openTypePicker({
-        categoria,
-        tipos,
-        onSelect: (sel) => {
-          activarModoColocacion(categoria, sel.id, sel.nombre, sel.color);
-        }
-      });
+    if (typeof window === 'undefined' || !window.ShadcnIslands || typeof window.ShadcnIslands.openTypePicker !== 'function') {
       return;
     }
-    let modal = document.getElementById('ftth-type-picker-modal');
-    if (!modal) {
-      modal = document.createElement('div');
-      modal.id = 'ftth-type-picker-modal';
-      modal.className = 'type-picker-modal hidden';
-      document.body.appendChild(modal);
-    }
-
-    const catLabel = CAT_LABELS[categoria] || categoria;
-
-    let itemsHtml = tipos.map(t => {
-      const color = t.color_mapa || '#1d68bd';
-      const propsSummary = t.propiedades ? Object.entries(t.propiedades).map(([k, v]) => `${k}: ${v}`).join(' | ') : '';
-      return `
-        <div class="picker-tipo-item" data-id="${t.id}" data-nombre="${t.nombre_id}" data-color="${color}">
-          <span class="ftth-elem-ico" style="width:24px; height:24px; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center;">
-            ${window.FTTHIconos ? FTTHIconos.imgHtml(categoria, 24) : ''}
-          </span>
-          <div style="flex:1; min-width:0;">
-            <strong>${t.nombre_id}</strong>
-            <small style="display:block; text-overflow:ellipsis; overflow:hidden; white-space:nowrap;">${propsSummary || 'Sin propiedades adicionales'}</small>
-          </div>
-          <span style="font-size:11px; background:#141414; color:#fff; padding:3px 8px; border-radius:4px; font-weight:600; flex-shrink:0;">Usar 📍</span>
-        </div>
-      `;
-    }).join('');
-
-    modal.innerHTML = `
-      <div class="type-picker-card">
-        <div class="type-picker-header">
-          <span>${window.FTTHIconos ? FTTHIconos.imgHtml(categoria, 20) : ''} Selecciona el tipo de ${catLabel}</span>
-          <button type="button" style="background:none;border:none;color:#141414;cursor:pointer;font-size:16px;line-height:1;" onclick="FTTHMapa.cerrarPickerModal()">✕</button>
-        </div>
-        <div class="picker-tipos-list">
-          ${itemsHtml}
-        </div>
-        <div style="padding: 9px 10px; border-top: 1px solid var(--border-light); background: #fafafa; display:flex; gap:8px;">
-          <button type="button" class="btn-primary" style="flex:1; font-size:12px; padding:7px 10px; cursor:pointer;" id="btn-picker-new-type">
-            ➕ Crear nueva plantilla de ${catLabel}
-          </button>
-        </div>
-      </div>
-    `;
-
-    modal.classList.remove('hidden');
-
-    // Eventos de selección
-    modal.querySelectorAll('.picker-tipo-item').forEach(item => {
-      item.addEventListener('click', () => {
-        const id = Number(item.dataset.id);
-        const nombre = item.dataset.nombre;
-        const color = item.dataset.color;
-        cerrarPickerModal();
-        activarModoColocacion(categoria, id, nombre, color);
-      });
+    window.ShadcnIslands.openTypePicker({
+      categoria,
+      tipos,
+      onSelect: (sel) => {
+        activarModoColocacion(categoria, sel.id, sel.nombre, sel.color);
+      }
     });
-
-    const btnNew = modal.querySelector('#btn-picker-new-type');
-    if (btnNew) {
-      btnNew.addEventListener('click', () => {
-        cerrarPickerModal();
-        if (window.FTTHTipos) window.FTTHTipos.openModal(categoria);
-      });
-    }
   }
 
-  function cerrarPickerModal() {
-    const modal = document.getElementById('ftth-type-picker-modal');
-    if (modal) modal.classList.add('hidden');
-  }
 
 
 
@@ -1849,7 +1797,6 @@ const FTTHMapa = (() => {
     pendientesCount,
     descartarPendientes,
     getPendientes: () => _pendientesGuardar,
-    cerrarPickerModal,
     mostrarPickerDeTipos,
     eliminarElementoDirecto,
     guardarPropiedadesElemento,

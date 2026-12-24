@@ -144,12 +144,10 @@ const FTTHDiagrama = (() => {
       badge().textContent = 'Cargando…';
       badge().classList.remove('diag-status--off');
     }
-    if (marca()) {
-      marca().innerHTML = (window.FTTHIconos && opts.categoria) ? window.FTTHIconos.imgHtml(opts.categoria, 18) : '';
-    }
-    if (sub()) sub().innerHTML = '';
-    if (cuerpo()) cuerpo().innerHTML = '<div class="diag-vacio">Cargando el diagrama lógico…</div>';
-    if (pie()) pie().innerHTML = '';
+    ponerIcono(opts.categoria, 18);
+    if (sub()) sub().replaceChildren();
+    ponerMensajeCuerpo('diag-vacio', 'Cargando el diagrama lógico…');
+    if (pie()) pie().replaceChildren();
 
     cargar();
   }
@@ -199,10 +197,34 @@ const FTTHDiagrama = (() => {
     } else if (typeof texto === 'object' && texto !== null) {
       msg = texto.msg || texto.detail || texto.message || JSON.stringify(texto);
     }
-    if (cuerpo()) cuerpo().innerHTML = `<div class="diag-error">${escapeHtml(String(msg || 'Error al cargar el diagrama'))}</div>`;
+    ponerMensajeCuerpo('diag-error', String(msg || 'Error al cargar el diagrama'));
     if (badge()) badge().textContent = 'Error';
   }
 
+
+  function ponerIcono(categoria, tam) {
+    const cont = marca();
+    if (!cont) return;
+    cont.replaceChildren();
+    if (!categoria || !window.FTTHIconos) return;
+    const img = document.createElement('img');
+    img.src = window.FTTHIconos.url(categoria);
+    img.alt = String(categoria);
+    img.className = 'ftth-icono';
+    img.width = tam;
+    img.height = tam;
+    img.style.cssText = `width:${tam}px;height:${tam}px;object-fit:contain;vertical-align:middle;`;
+    cont.appendChild(img);
+  }
+
+  function ponerMensajeCuerpo(clase, texto) {
+    const cont = cuerpo();
+    if (!cont) return;
+    const div = document.createElement('div');
+    div.className = clase;
+    div.textContent = String(texto ?? '');
+    cont.replaceChildren(div);
+  }
 
   function pintar() {
     const d = _datos;
@@ -215,7 +237,7 @@ const FTTHDiagrama = (() => {
       badge().textContent = nodo.estado || 'Activo';
       badge().classList.toggle('diag-status--off', nodo.conmuta_hilos === false);
     }
-    if (marca() && window.FTTHIconos) marca().innerHTML = window.FTTHIconos.imgHtml(nodo.categoria, 18);
+    ponerIcono(nodo.categoria, 18);
 
     // ── Populate identity bar with node name and code ──
     const identName = document.getElementById('diag-identity-name');
@@ -223,7 +245,7 @@ const FTTHDiagrama = (() => {
     if (identName) identName.textContent = nodo.nombre || nodo.tipo_nombre || ('Nodo #' + nodo.box_id);
     if (identCode) identCode.textContent = nodo.codigo || nodo.box_id || '—';
 
-    if (sub()) { sub().innerHTML = ''; }
+    if (sub()) { sub().replaceChildren(); }
 
     // El orden del lienzo se decide ANTES de pintar: cada tarjeta nace ya en su
     // sitio (el guardado o la rejilla de dos columnas, nunca apiladas).
@@ -325,7 +347,7 @@ const FTTHDiagrama = (() => {
 
       // Fallback mínimo si no hay plantilla visual
       h += '<div class="diag-grupo diag-grupo--fibra-pura" style="margin-bottom:12px; background:transparent; border:none; box-shadow:none;">';
-      h += `<div class="diag-grupo-cab" style="background:transparent;border:none;">🔌 <strong onclick="if(window.showPropertiesModalById) window.showPropertiesModalById(${g.cable_id})" style="cursor:pointer;text-decoration:underline;">${escapeHtml(g.nombre)}</strong>`
+      h += `<div class="diag-grupo-cab" style="background:transparent;border:none;">🔌 <strong data-diag-cable-id="${g.cable_id}" style="cursor:pointer;text-decoration:underline;">${escapeHtml(g.nombre)}</strong>`
         + `<span class="diag-grupo-info">${g.items.length} hilo(s)</span></div>`;
       h += '</div>';
     });
@@ -413,24 +435,38 @@ const FTTHDiagrama = (() => {
   }
 
 
-  function detalleTexto() {
-    if (!_sel || !_datos) return '';
+  function crearDetalle() {
+    if (!_sel || !_datos) return null;
+    const div = document.createElement('div');
+    div.className = 'diag-detalle';
+    const negrita = (texto) => {
+      const b = document.createElement('b');
+      b.textContent = String(texto ?? '');
+      return b;
+    };
     if (_sel.tipo === 'hilo') {
       const x = (_datos.hilos_que_terminan || []).find((t) => t.fibra_id === _sel.id);
-      if (!x) return '';
-      const holgura = x.holgura_m ? ` · holgura ${x.holgura_m} m` : '';
-      return `Hilo <b>${escapeHtml(x.nombre)}</b> de «${escapeHtml(x.cable)}» · tubo ${x.tubo_no}`
-        + ` · posición global ${x.hilo_global_no} · extremo <b>${escapeHtml(x.extremo)}</b>${escapeHtml(holgura)}`
-        + ` · estado ${escapeHtml(x.estado)}${x.perfil ? ' · perfil ' + escapeHtml(x.perfil) : ''}`;
+      if (!x) return null;
+      div.append(
+        'Hilo ', negrita(x.nombre), ` de «${x.cable ?? ''}» · tubo ${x.tubo_no}`,
+        ` · posición global ${x.hilo_global_no} · extremo `, negrita(x.extremo),
+        x.holgura_m ? ` · holgura ${x.holgura_m} m` : '',
+        ` · estado ${x.estado ?? ''}`,
+        x.perfil ? ` · perfil ${x.perfil}` : ''
+      );
+      return div;
     }
     const p = (_datos.puertos || []).find((t) => t.id === _sel.id);
-    if (!p) return '';
+    if (!p) return null;
     const dev = (_datos.dispositivos || []).find((x) => x.id === p.dispositivo_id);
     const nombreDev = dev
       ? `${dev.tipo}${dev.division ? ' ' + dev.division : ''}${dev.serie ? ' (' + dev.serie + ')' : ''}`
       : 'dispositivo';
-    return `Puerto <b>${escapeHtml(p.etiqueta)}</b> del ${escapeHtml(nombreDev)} · ${escapeHtml(p.estado)}`
-      + (p.tipo_conector ? ` · ${escapeHtml(p.tipo_conector)}` : '');
+    div.append(
+      'Puerto ', negrita(p.etiqueta), ` del ${nombreDev} · ${p.estado ?? ''}`,
+      p.tipo_conector ? ` · ${p.tipo_conector}` : ''
+    );
+    return div;
   }
 
   // Avisos del backend que no se pintan en el lienzo: siguen calculandose en el
@@ -446,12 +482,17 @@ const FTTHDiagrama = (() => {
   function pintarPie() {
     const p = pie();
     if (!p) return;
-    let h = '';
-    if (_sel) h += `<div class="diag-detalle">${detalleTexto()}</div>`;
+    const nodos = [];
+    const detalle = crearDetalle();
+    if (detalle) nodos.push(detalle);
     const avisos = ((_datos && _datos.advertencias) || []).filter(avisoUtil);
-    avisos.forEach((a) => { h += `<div class="diag-aviso">${escapeHtml(a)}</div>`; });
-    if (!h) h = '';
-    p.innerHTML = h;
+    avisos.forEach((a) => {
+      const aviso = document.createElement('div');
+      aviso.className = 'diag-aviso';
+      aviso.textContent = String(a ?? '');
+      nodos.push(aviso);
+    });
+    p.replaceChildren(...nodos);
   }
 
   function bindClicks() {
@@ -1515,6 +1556,24 @@ const FTTHDiagrama = (() => {
     }
   }
 
+  document.addEventListener('click', (e) => {
+    const objetivo = e.target && typeof e.target.closest === 'function' ? e.target : null;
+    if (!objetivo) return;
+    const cable = objetivo.closest('[data-diag-cable-id]');
+    if (cable) {
+      e.preventDefault();
+      const cableId = Number(cable.getAttribute('data-diag-cable-id'));
+      if (Number.isFinite(cableId) && typeof window.showPropertiesModalById === 'function') {
+        window.showPropertiesModalById(cableId);
+      }
+      return;
+    }
+    if (objetivo.closest('[data-diag-picker-close]')) {
+      const picker = document.getElementById('diag-splitter-picker');
+      if (picker) picker.style.display = 'none';
+    }
+  });
+
   function bindChrome() {
     if (_uiLista) return;
     const m = modal();
@@ -1796,7 +1855,7 @@ const FTTHDiagrama = (() => {
         <h4 style="margin-top:0; margin-bottom:15px; color:#1e293b;">Añadir ${escapeHtml(etiqueta)} al Nodo</h4>
         ${selectHtml}
         <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:15px;">
-          <button type="button" class="btn-secondary" onclick="document.getElementById('diag-splitter-picker').style.display='none'" style="padding: 6px 12px; border: 1px solid #ccc; background: white; border-radius: 4px; cursor: pointer;">Cancelar</button>
+          <button type="button" class="btn-secondary" data-diag-picker-close="1" style="padding: 6px 12px; border: 1px solid #ccc; background: white; border-radius: 4px; cursor: pointer;">Cancelar</button>
           <button type="button" class="btn-primary" id="btn-diag-confirm-splitter" style="padding: 6px 12px; background: #1d68bd; color: white; border: none; border-radius: 4px; cursor: pointer;">Añadir</button>
         </div>
       `;
@@ -1974,14 +2033,16 @@ const FTTHDiagrama = (() => {
       const cId = parseInt(sel?.value, 10);
       const d = parseFloat(inp?.value);
       if (!cId || isNaN(d) || d <= 0) {
-        prev.innerHTML = '💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.';
+        prev.textContent = '💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.';
         return;
       }
       if (window.FTTHMapa && typeof window.FTTHMapa.calcularEventoOTDR === 'function') {
         const calc = window.FTTHMapa.calcularEventoOTDR(cId, d, nodoId, dirNorm);
         if (calc) {
           const vano = calc.postePrev ? ('Cerca de Poste #' + calc.postePrev.numero) : 'Sobre el tendido del cable';
-          prev.innerHTML = '📍 <b>Punto a ' + d.toFixed(1) + ' m</b> (Total cable: ' + calc.totalM.toFixed(1) + ' m) · ' + vano + ' · Pérdida est.: -' + calc.atenuacionEstimadaDb + ' dB';
+          const negrita = document.createElement('b');
+          negrita.textContent = 'Punto a ' + d.toFixed(1) + ' m';
+          prev.replaceChildren('📍 ', negrita, ' (Total cable: ' + calc.totalM.toFixed(1) + ' m) · ' + vano + ' · Pérdida est.: -' + calc.atenuacionEstimadaDb + ' dB');
         }
       }
     };

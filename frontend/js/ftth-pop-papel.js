@@ -2206,7 +2206,7 @@ const FTTHPopPapel = (() => {
             : `border-left: 6px solid ${bufInfo.hex}; border-right: none;`;
           bodyContent += `
             <div class="pop-paper-buffer-block" data-cable-id="${cable.id}" data-buffer="${bNum}" style="${bufBorder} border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; margin-bottom: -1.5px; background: #fff;">
-              <div class="pop-paper-buffer-head ${isCollapsed ? 'collapsed' : ''}" style="border-bottom: ${isCollapsed ? 'none' : '1px solid #e2e8f0'};" onclick="FTTHPopPapel.toggleBufferUI(this)">
+              <div class="pop-paper-buffer-head ${isCollapsed ? 'collapsed' : ''}" style="border-bottom: ${isCollapsed ? 'none' : '1px solid #e2e8f0'};">
                 <div class="pop-paper-buffer-title">
                   <span class="buffer-arrow">${isCollapsed ? '▶' : '▼'}</span>
                   <span>BUFFER ${bNum} · ${bufInfo.name.toUpperCase()}</span>
@@ -3734,7 +3734,7 @@ const FTTHPopPapel = (() => {
           const detalleJson = JSON.stringify(it.detalles || it, null, 2);
 
           return `
-            <tr style="border-bottom:1px solid #f1f5f9; background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'}; transition:background 0.15s ease;" onmouseover="this.style.background='#eff6ff'" onmouseout="this.style.background='${idx % 2 === 0 ? '#ffffff' : '#f8fafc'}'">
+            <tr class="fsi-history-row ${idx % 2 === 0 ? 'fsi-row-even' : 'fsi-row-odd'}" style="border-bottom:1px solid #f1f5f9; transition:background 0.15s ease;">
               <td style="padding:8px 10px; border-right:1px solid #f1f5f9; font-weight:600; color:#334155;">
                 <div style="display:flex; align-items:center; gap:6px;">
                   <span style="display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; border-radius:50%; background:#e0f2fe; color:#0284c7; font-size:10px; font-weight:700;">${user.charAt(0).toUpperCase()}</span>
@@ -3889,7 +3889,7 @@ const FTTHPopPapel = (() => {
         const obsVal = p.observacion ? p.observacion : '-';
 
         return `
-          <tr style="border-bottom:1px solid #f1f5f9; transition:background 0.15s;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='#ffffff'">
+          <tr class="fsi-port-row" style="border-bottom:1px solid #f1f5f9; transition:background 0.15s;">
             <td style="padding:6px 4px; border-right:1px solid #f1f5f9; font-weight:700; color:#0f172a;">${numDisplay}</td>
             <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#475569;">${attVal}</td>
             <td style="padding:6px 4px; border-right:1px solid #f1f5f9; color:#64748b;">${potInstVal}</td>
@@ -5803,6 +5803,12 @@ const FTTHPopPapel = (() => {
     b.addEventListener('click', () => {
       if (window.FTTHPopPapel && window.FTTHPopPapel.ejecutarRedo) window.FTTHPopPapel.ejecutarRedo();
     });
+  });
+
+  document.addEventListener('click', (event) => {
+    const objetivo = event.target && typeof event.target.closest === 'function' ? event.target : null;
+    const head = objetivo ? objetivo.closest('.pop-paper-buffer-head') : null;
+    if (head) toggleBufferUI(head);
   });
 
   return { abrir, cerrar, toggleBufferUI, recargarNodoActual, limpiarCache: () => nodeCache.clear(), ejecutarUndo, ejecutarRedo, undo: ejecutarUndo, redo: ejecutarRedo };

@@ -31,7 +31,6 @@ export interface LegacyMapaApi {
   activarModoColocacion?: (categoria: string, tipoId: any, nombre: string, color: string) => void
   localizarEventoOTDR?: (...args: any[]) => void
   limpiarEventoOTDR?: () => void
-  cerrarPickerModal?: () => void
   [key: string]: any
 }
 

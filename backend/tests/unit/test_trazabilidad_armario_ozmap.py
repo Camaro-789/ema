@@ -655,9 +655,11 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
 
     # Contrato Integrado de OTDR en Diagramas (sin botón flotante en mapa exterior)
     index_html = (raiz / "frontend" / "index.html").read_text(encoding="utf-8")
+    diagrama_isla = (raiz / "ui" / "src" / "islands" / "DiagramaModalIsland.tsx").read_text(encoding="utf-8")
     assert "btn-otdr-topbar" not in index_html
-    assert 'id="otdrLeft"' in index_html
-    assert 'id="otdrRight"' in index_html
+    assert "id=\"ftth-diagrama-modal\"" not in index_html
+    assert 'id="otdrLeft"' in diagrama_isla
+    assert 'id="otdrRight"' in diagrama_isla
 
     # Contrato OTDR en Papel Dinámico y Armario
     v25_nativo_js = (raiz / "frontend" / "js" / "pop" / "v25-nativo.js").read_text(encoding="utf-8")

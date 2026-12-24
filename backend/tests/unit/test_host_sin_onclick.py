@@ -17,6 +17,11 @@ def test_index_sin_estilos_inline():
     assert ' style="' not in texto, "Quedaron atributos style inline en index.html"
     assert "onerror=" not in texto, "Quedaron handlers onerror inline en index.html"
     assert "css/shell.css" in texto
+    assert 'id="ftth-diagrama-modal"' not in texto, "El modal del diagrama debe montarlo React"
+    assert 'id="diag-body"' not in texto
+    modulo_diagrama = (RAIZ / "ui" / "src" / "islands" / "DiagramaModalIsland.tsx").read_text(encoding="utf-8")
+    assert 'id="ftth-diagrama-modal"' in modulo_diagrama
+    assert 'id="diag-body"' in modulo_diagrama
 
 
 def test_index_sin_script_inline():
