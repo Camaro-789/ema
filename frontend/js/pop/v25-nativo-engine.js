@@ -66,6 +66,7 @@ function v25eDespachar(ev){
   if(stopEl){ev.stopPropagation();ev.stopImmediatePropagation();}
 }
 ['click','keydown','input'].forEach(tipo=>document.addEventListener(tipo,v25eDespachar,true));
+function v25eFragmento(html){const r=document.createRange();r.selectNodeContents(document.body);return r.createContextualFragment(String(html??''));}
 function v25eOpcion(valor,texto,seleccionado){
   const o=document.createElement('option');
   o.value=String(valor);
@@ -1363,7 +1364,7 @@ function renderRackView(){
 
   if(used<cab.u)html+=`<div class="free">${cab.u-used}U LIBRES</div>`;
 
-  $('rackUnitsList').innerHTML=html;
+  $('rackUnitsList').replaceChildren(v25eFragmento(html));
 
   const rh=$('rackHead');
   if(rh){
@@ -1959,7 +1960,7 @@ let _ozDynTip=null;
 function showOzDynTip(e,html){
   if(!html||(typeof dyn!=='undefined'&&(dyn.nodeDrag||dyn.waypointDrag||dyn.link)))return;
   if(!_ozDynTip||!document.body.contains(_ozDynTip)){_ozDynTip=document.createElement('div');_ozDynTip.className='oz-dyn-tooltip';document.body.appendChild(_ozDynTip);}
-  _ozDynTip.innerHTML=html;_ozDynTip.classList.add('visible');
+  _ozDynTip.replaceChildren(v25eFragmento(html));_ozDynTip.classList.add('visible');
   const r=_ozDynTip.getBoundingClientRect();
   let x=e.clientX+12,y=e.clientY+12;
   if(x+r.width>window.innerWidth-8)x=e.clientX-r.width-10;
@@ -2320,7 +2321,7 @@ function renderDyn(){
     else if(eq.tipo==='SWITCH')html+=renderOzDynSwitch(eq);
     else html+=renderOzDynSplitter(eq);
   });
-  world.insertAdjacentHTML('beforeend',html);
+  world.appendChild(v25eFragmento(html));
   if(!world.__ozTipBound){
     world.__ozTipBound=true;
     world.addEventListener('mousemove',ev=>{const t=ev.target.closest('[data-oz-tip]');if(t)showOzDynTip(ev,t.dataset.ozTip);else hideOzDynTip();});
@@ -3394,7 +3395,7 @@ function renderTorchWin(){
 
   if (w) {
     w.classList.remove('hidden');
-    w.innerHTML=`<div class="tw-h"><span class="tw-ic">${torchSvg(L.dir||'R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · TRAMO EXACTO</b><button data-v25e-click="torch-clear" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Punto pulsado</small><b>${escapeMatrixText(L.label)}</b><small>Recorrido de la luz (solo esta fibra)</small><div class="tw-steps">${pasosHtml(L)}</div>${(()=>{const r=L.roots&&L.roots.size?[...L.roots][0]:null;const d=r!=null?chainDirection(r):null;return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${(L.fusionIds||new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)</em></div>`;
+    w.replaceChildren(v25eFragmento(`<div class="tw-h"><span class="tw-ic">${torchSvg(L.dir||'R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · TRAMO EXACTO</b><button data-v25e-click="torch-clear" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Punto pulsado</small><b>${escapeMatrixText(L.label)}</b><small>Recorrido de la luz (solo esta fibra)</small><div class="tw-steps">${pasosHtml(L)}</div>${(()=>{const r=L.roots&&L.roots.size?[...L.roots][0]:null;const d=r!=null?chainDirection(r):null;return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${(L.fusionIds||new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)</em></div>`));
   }
   lightEnsure();
 }
@@ -3447,7 +3448,7 @@ function showHoverTrace(cid,x,y){
 
   const d=hoverEl();
 
-  d.innerHTML=`<div class="ht-h"><b>TRAZABILIDAD ${t.id!=='—'?'#'+t.id:''} · ${live?'EN CURSO':'CERRADA'}</b>${dom?`<span>${escapeMatrixText(dom)}</span>`:''}</div>${metroRows(t,false)}`;
+  d.replaceChildren(v25eFragmento(`<div class="ht-h"><b>TRAZABILIDAD ${t.id!=='—'?'#'+t.id:''} · ${live?'EN CURSO':'CERRADA'}</b>${dom?`<span>${escapeMatrixText(dom)}</span>`:''}</div>${metroRows(t,false)}`));
 
   d.classList.remove('hidden');placeHover(x,y);
 
@@ -4329,7 +4330,7 @@ function renderTreeView(){
 
   const tracePanel=`<aside class="mx-trace-panel"><div class="mx-trace-header"><div class="mx-trace-title"><span class="mx-trace-live-dot"></span><div><b>HISTORIAL Y TRAZABILIDAD</b><small>Se actualiza con cada conexión</small></div></div><span class="mx-trace-total" title="Trazabilidades">${traces.length}</span></div><div class="mx-trace-legend"><span><i class="mx-legend-origin"></i>Desde</span><span><i class="mx-legend-dest"></i>Hacia</span><span><i style="background:#d97706"></i>Calle</span><span><i style="background:#dc2626"></i>Desconectado</span></div><div class="mx-trace-list">${traceItems}</div><div class="mx-trace-footer"><span>${connections.length} enlaces activos</span><button class="mx-trace-clear" data-v25e-click="clear-history">Limpiar historial</button></div></aside>`;
 
-  box.innerHTML=`<div class="mx-toolbar"><label class="mx-search"><span>⌕</span><input id="matrixSearchInput" type="search" placeholder="Buscar cable, equipo o puerto…" value="${escapeMatrixText(matrixSearch)}" data-v25e-input="filter-matrix-items"><button type="button" data-v25e-click="clear-matrix-search" title="Limpiar búsqueda">×</button></label><div class="mx-filter-group"><button data-mx-filter="all" class="${matrixStatusFilter==='all'?'active':''}" data-v25e-click="set-matrix-status" data-v25e-arg="all">Todos</button><button data-mx-filter="connected" class="${matrixStatusFilter==='connected'?'active':''}" data-v25e-click="set-matrix-status" data-v25e-arg="connected">Con enlaces</button><button data-mx-filter="free" class="${matrixStatusFilter==='free'?'active':''}" data-v25e-click="set-matrix-status" data-v25e-arg="free">Sin enlaces</button></div><div class="mx-bulk-actions"><button class="btn sm" data-v25e-click="matrix-expand-all">Abrir todos</button><button class="btn sm" data-v25e-click="matrix-collapse-all">Cerrar todos</button></div></div><div class="mx-workspace"><aside class="mx-inventory"><div class="mx-inv-heading"><div><b>CABLES</b><small>${visCables.length} cable(s)${matrixCab!=='all'?' · '+esc(cabNameOf(matrixCab)):''}</small></div><button class="btn sm" data-v25e-click="open-cable-modal">+ CABLE</button></div>${cablePanels||'<div class="mx-inv-footer">Este gabinete no tiene cables.</div>'}<div class="mx-inv-heading rack-heading"><div><b>GABINETES</b><small>${cabinets.length} · clic en uno para filtrar</small></div><button class="btn sm" data-v25e-click="open-cab-modal">+ GABINETE</button></div>${cabList}<div class="mx-inv-footer">Pulsa un equipo para abrir su panel en el área de trabajo.</div></aside><main class="mx-workarea"><div class="mx-panels">${deviceCards}</div></main>${tracePanel}</div>`;
+  box.replaceChildren(v25eFragmento(`<div class="mx-toolbar"><label class="mx-search"><span>⌕</span><input id="matrixSearchInput" type="search" placeholder="Buscar cable, equipo o puerto…" value="${escapeMatrixText(matrixSearch)}" data-v25e-input="filter-matrix-items"><button type="button" data-v25e-click="clear-matrix-search" title="Limpiar búsqueda">×</button></label><div class="mx-filter-group"><button data-mx-filter="all" class="${matrixStatusFilter==='all'?'active':''}" data-v25e-click="set-matrix-status" data-v25e-arg="all">Todos</button><button data-mx-filter="connected" class="${matrixStatusFilter==='connected'?'active':''}" data-v25e-click="set-matrix-status" data-v25e-arg="connected">Con enlaces</button><button data-mx-filter="free" class="${matrixStatusFilter==='free'?'active':''}" data-v25e-click="set-matrix-status" data-v25e-arg="free">Sin enlaces</button></div><div class="mx-bulk-actions"><button class="btn sm" data-v25e-click="matrix-expand-all">Abrir todos</button><button class="btn sm" data-v25e-click="matrix-collapse-all">Cerrar todos</button></div></div><div class="mx-workspace"><aside class="mx-inventory"><div class="mx-inv-heading"><div><b>CABLES</b><small>${visCables.length} cable(s)${matrixCab!=='all'?' · '+esc(cabNameOf(matrixCab)):''}</small></div><button class="btn sm" data-v25e-click="open-cable-modal">+ CABLE</button></div>${cablePanels||'<div class="mx-inv-footer">Este gabinete no tiene cables.</div>'}<div class="mx-inv-heading rack-heading"><div><b>GABINETES</b><small>${cabinets.length} · clic en uno para filtrar</small></div><button class="btn sm" data-v25e-click="open-cab-modal">+ GABINETE</button></div>${cabList}<div class="mx-inv-footer">Pulsa un equipo para abrir su panel en el área de trabajo.</div></aside><main class="mx-workarea"><div class="mx-panels">${deviceCards}</div></main>${tracePanel}</div>`));
 
   applyMatrixFilters();
 
@@ -5005,7 +5006,7 @@ function openDynModal(html){
 
   m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:510000 !important;display:flex;align-items:center;justify-content:center;';
 
-  m.innerHTML=html;
+  m.replaceChildren(v25eFragmento(html));
 
   const parent = document.getElementById('popModalV25Native') || document.body;
 
@@ -5387,7 +5388,7 @@ function openEditModal(id){
 
         const sel = $('edTagSelect');
         if(sel){
-          sel.insertAdjacentHTML('beforeend', `<option value="${escapeMatrixText(val)}" data-color="${color}" selected>${escapeMatrixText(val)}</option>`);
+          const op=v25eOpcion(val,val,true);op.setAttribute('data-color',color);sel.appendChild(op);
         }
         if(!currentModalTags.some(t => t.toLowerCase() === val.toLowerCase())){
           currentModalTags.push(val);

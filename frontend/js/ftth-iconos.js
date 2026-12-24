@@ -73,8 +73,7 @@ const FTTHIconos = (() => {
     const cls = ('ftth-icono ' + extraClass).trim();
     const estilo = `width:${size}px;height:${size}px;object-fit:contain;vertical-align:middle;${extraStyle}`;
     return `<img src="${url(categoria)}" alt="${normalizar(categoria)}" class="${cls}" `
-      + `width="${size}" height="${size}" style="${estilo}" `
-      + `onerror="this.style.visibility='hidden'">`;
+      + `width="${size}" height="${size}" style="${estilo}">`;
   }
 
   /**

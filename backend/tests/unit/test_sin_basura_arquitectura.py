@@ -29,14 +29,15 @@ def test_ui_sin_dialogos_nativos_ni_supresiones_de_tipos():
         )
 
 
-def test_islas_y_componentes_sin_innerhtml_ni_html_peligroso():
-    for path in _archivos_ui():
-        rel = path.relative_to(RAIZ).as_posix()
-        if not (rel.startswith("ui/src/islands/") or rel.startswith("ui/src/components/")):
-            continue
-        texto = path.read_text(encoding="utf-8")
-        assert "innerHTML" not in texto, f"{rel} no puede construir DOM con innerHTML"
-        assert "dangerouslySetInnerHTML" not in texto, f"{rel} no puede usar dangerouslySetInnerHTML"
+def test_ui_y_legacy_sin_innerhtml_ni_html_peligroso():
+    for root, suffix in ((UI, (".ts", ".tsx")), (FRONTEND_JS, (".js",))):
+        for path in root.rglob("*"):
+            if path.suffix not in suffix:
+                continue
+            rel = path.relative_to(RAIZ).as_posix()
+            texto = path.read_text(encoding="utf-8")
+            for prohibido in ("innerHTML", "outerHTML", "insertAdjacentHTML", "dangerouslySetInnerHTML"):
+                assert prohibido not in texto, f"{rel} no puede construir DOM con {prohibido}"
 
 
 def test_eventos_internos_solo_por_app_events():
@@ -85,7 +86,7 @@ def test_legacy_sin_identificadores_libres_de_adaptadores():
 
 def test_sin_manejadores_inline_en_frontend():
     """Los motores legacy tampoco pueden conservar atributos on* en sus plantillas."""
-    patron = re.compile(r"\bon(?:click|input|change|keydown|keyup|mouseover|mouseout|mouseup|mousedown|submit|scroll)\s*=\s*[\"']")
+    patron = re.compile(r"\bon(?:click|input|change|keydown|keyup|mouseover|mouseout|mouseup|mousedown|submit|scroll|focus|blur|load|error)\s*=\s*[\"']")
     for path in FRONTEND_JS.rglob("*.js"):
         rel = path.relative_to(RAIZ).as_posix()
         texto = path.read_text(encoding="utf-8")

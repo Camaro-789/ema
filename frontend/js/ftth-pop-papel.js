@@ -48,6 +48,7 @@ const FTTHPopPapel = (() => {
   const nodeCache = new Map();
   let cachedCatalogPromise = null;
 
+  function popFragmento(html){const r=document.createRange();r.selectNodeContents(document.body);return r.createContextualFragment(String(html??''));}
   function popOpt(valor, texto, seleccionado) {
     const o = document.createElement('option');
     o.value = String(valor);
@@ -428,7 +429,7 @@ const FTTHPopPapel = (() => {
     const dlg = document.createElement('div');
     dlg.id = 'oz-v7-info-dialog';
     dlg.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:540px; max-width:92%; max-height:80%; background:#ffffff; border:2px solid #0f172a; box-shadow:0 20px 50px rgba(0,0,0,0.35); z-index:260000; display:flex; flex-direction:column; font-family:inherit;';
-    dlg.innerHTML = `
+    dlg.replaceChildren(popFragmento(`
       <div style="background:linear-gradient(135deg,#0284c7,#0f172a); color:#fff; padding:9px 14px; display:flex; justify-content:space-between; align-items:center;">
         <div>
           <div style="font-size:9.5px; font-weight:800; text-transform:uppercase; color:#bae6fd; letter-spacing:0.6px;">${esc(subtitulo)}</div>
@@ -442,7 +443,7 @@ const FTTHPopPapel = (() => {
       <div style="padding:8px 14px; background:#f8fafc; border-top:1px solid #cbd5e1; display:flex; justify-content:flex-end;">
         <button type="button" data-v7-dlg-close style="padding:5px 14px; background:#0f172a; color:#fff; border:none; font-size:11px; font-weight:800; cursor:pointer; text-transform:uppercase;">Cerrar</button>
       </div>
-    `;
+    `));
     modal.querySelector('.pop-paper-shell').appendChild(dlg);
     dlg.querySelectorAll('[data-v7-dlg-close]').forEach(b => b.onclick = () => dlg.remove());
   }
@@ -1372,7 +1373,7 @@ const FTTHPopPapel = (() => {
   function showOzTip(e, html) {
     if (!html || dragging) return;
     const t = ensureOzTip();
-    t.innerHTML = html;
+    t.replaceChildren(popFragmento(html));
     t.classList.add('visible');
     const r = t.getBoundingClientRect();
     let x = e.clientX + 12, y = e.clientY + 12;
@@ -1545,7 +1546,7 @@ const FTTHPopPapel = (() => {
       return;
     }
     root.classList.add('oz-v7-modal-mode');
-    root.innerHTML = `
+    root.replaceChildren(popFragmento(`
       <div class="pop-paper-shell oz-v7-window ${isWinMaximized ? 'is-maximized' : ''}" id="oz-v7-main-win" role="dialog" aria-modal="true" aria-label="Diagrama de Caja y Manga" style="${(!isWinMaximized && savedWinRect) ? `width:${savedWinRect.w}px;height:${savedWinRect.h}px;` : ''}">
         <!-- 8 Orillos y esquinas para redimensionamiento libre con el cursor -->
         <div class="oz-v7-resizer-n"  data-v7-resize="n"></div>
@@ -1856,7 +1857,7 @@ const FTTHPopPapel = (() => {
             <button type="button" class="oz-v7-action-btn is-save-close" data-action="v7-save-close">GUARDAR Y CERRAR</button>
           </div>
         </div>
-      </div>`;
+      </div>`));
     bind();
     applyZoom();
     dibujarConexiones();
@@ -2696,13 +2697,13 @@ const FTTHPopPapel = (() => {
           const dev = (nodeData && nodeData.dispositivos || []).find(d => Number(d.id) === devId);
           if (!dev) return;
           const menu = ensureOzCtx();
-          menu.innerHTML = `
+          menu.replaceChildren(popFragmento(`
             <div class="oz-ctx-head"><span>${esc(dev.serie || 'Splitter')}</span><span>${esc(dev.division || '')}</span></div>
             <div class="oz-ctx-item" data-ctx="edit">⚙️ Propiedades, Etiquetas y Potencia</div>
             <div class="oz-ctx-item" data-ctx="light-l">⇐ Pasar luz hacia OLT (Izq)</div>
             <div class="oz-ctx-item" data-ctx="light-r">⇒ Pasar luz hacia Clientes (Der)</div>
             <div class="oz-ctx-item is-danger" data-ctx="del">🗑️ Eliminar Splitter</div>
-          `;
+          `));
           menu.style.left = `${Math.min(ev.clientX, window.innerWidth - 220)}px`;
           menu.style.top = `${Math.min(ev.clientY, window.innerHeight - 190)}px`;
           menu.classList.add('visible');
@@ -2737,14 +2738,14 @@ const FTTHPopPapel = (() => {
           const sampleHilo = (nodeData && nodeData.hilos || []).find(h => Number(h.cable_id) === cId && h.lado === cSide);
           const extremo = sampleHilo && sampleHilo.extremo ? String(sampleHilo.extremo).toUpperCase() : null;
           const menu = ensureOzCtx();
-          menu.innerHTML = `
+          menu.replaceChildren(popFragmento(`
             <div class="oz-ctx-head"><span>${esc((sampleHilo && sampleHilo.cable) || ('Cable #' + cId))}</span><span>${cSide === 'entrada' ? 'Entrada (L)' : 'Salida (R)'}</span></div>
             <div class="oz-ctx-item" data-ctx="otdr-l">🎯 OTDR hacia Izquierda (OLT)</div>
             <div class="oz-ctx-item" data-ctx="otdr-r">🎯 OTDR hacia Derecha (Clientes)</div>
             <div class="oz-ctx-item" data-ctx="props">⚙️ Propiedades de Fibra y Etiquetas</div>
             ${extremo ? `<div class="oz-ctx-item" data-ctx="flip">⇄ Cambiar a ${cSide === 'entrada' ? 'Salida (R)' : 'Entrada (L)'}</div>` : ''}
             <div class="oz-ctx-item is-danger" data-ctx="del">🗑️ Quitar cable de esta caja</div>
-          `;
+          `));
           menu.style.left = `${Math.min(ev.clientX, window.innerWidth - 220)}px`;
           menu.style.top = `${Math.min(ev.clientY, window.innerHeight - 170)}px`;
           menu.classList.add('visible');
@@ -2831,7 +2832,7 @@ const FTTHPopPapel = (() => {
       font-family: inherit;
     `;
     const rutaHtml = ruta.map(r => `<div style="padding:4px 0; border-bottom:1px dashed #e2e8f0; font-size:10px; color:#334155;">➔ ${esc(r)}</div>`).join('');
-    dialog.innerHTML = `
+    dialog.replaceChildren(popFragmento(`
       <div style="background:#ffffff; color:#1d1d1f; padding:11px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f0f0f2;">
         <b style="font-size:12px; font-weight:700;">Propiedades de Fusión · Trazabilidad</b>
         <button type="button" data-close-fusion style="background:transparent; border:none; color:#6e6e73; font-size:16px; cursor:pointer; line-height:1;">&times;</button>
@@ -2861,7 +2862,7 @@ const FTTHPopPapel = (() => {
           <button type="button" data-close-fusion class="pop-paper-btn" style="background:#f1f5f9; color:#0f172a; padding:6px 14px; cursor:pointer;">Cerrar</button>
         </div>
       </div>
-    `;
+    `));
     modal.querySelector('.pop-paper-shell').appendChild(dialog);
     dialog.querySelectorAll('[data-close-fusion]').forEach(btn => btn.onclick = () => dialog.remove());
     dialog.querySelector('[data-cut-fusion]').onclick = async () => {
@@ -3253,7 +3254,7 @@ const FTTHPopPapel = (() => {
     rootEl.className = 'inspector-root active';
     rootEl.style.cssText = 'position:fixed; inset:0; pointer-events:none; z-index:120000;';
 
-    rootEl.innerHTML = `
+    rootEl.replaceChildren(popFragmento(`
       <aside class="inspector" id="fsi-aside" role="dialog" style="position:fixed; top:64px; right:24px; width:572px; max-width:95vw; max-height:86vh; display:flex; flex-direction:column; background:#ffffff; border-radius:10px; border:1px solid #cbd5e1; box-shadow:0 14px 40px rgba(0,0,0,0.22); overflow:hidden; pointer-events:auto; z-index:120000;">
         <header class="inspector-header" id="fsi-header" style="background:#ffffff; border-bottom:1px solid #e2e8f0; border-top:3.5px solid #0284c7; padding:9px 14px; display:flex; justify-content:space-between; align-items:center; cursor:grab; user-select:none;">
           <div style="pointer-events:none;">
@@ -3420,7 +3421,7 @@ const FTTHPopPapel = (() => {
           </button>
         </footer>
       </aside>
-    `;
+    `));
 
     document.body.appendChild(rootEl);
 
@@ -3608,7 +3609,7 @@ const FTTHPopPapel = (() => {
       histRoot.id = 'fsi-history-modal-root';
       histRoot.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.45); display:flex; align-items:center; justify-content:center; z-index:130000; padding:16px;';
 
-      histRoot.innerHTML = `
+      histRoot.replaceChildren(popFragmento(`
         <div id="fsi-history-dialog" style="width:780px; max-width:96vw; max-height:85vh; background:#ffffff; border-radius:6px; box-shadow:0 18px 45px rgba(0,0,0,0.3); display:flex; flex-direction:column; overflow:hidden; font-family:inherit; border:1px solid #94a3b8;">
           <!-- Barra superior celeste/azul exactamente como la imagen -->
           <div style="background:#5b9bd5; color:#ffffff; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; user-select:none;">
@@ -3656,7 +3657,7 @@ const FTTHPopPapel = (() => {
             </button>
           </div>
         </div>
-      `;
+      `));
 
       document.body.appendChild(histRoot);
 
@@ -3777,7 +3778,7 @@ const FTTHPopPapel = (() => {
             const jsonText = btn.getAttribute('data-json') || '{}';
             const detailModal = document.createElement('div');
             detailModal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.5); display:flex; align-items:center; justify-content:center; z-index:140000; padding:16px;';
-            detailModal.innerHTML = `
+            detailModal.replaceChildren(popFragmento(`
               <div id="fsi-detail-dialog" style="width:520px; max-width:92vw; background:#ffffff; border-radius:6px; box-shadow:0 15px 35px rgba(0,0,0,0.3); overflow:hidden; border:1px solid #cbd5e1; display:flex; flex-direction:column;">
                 <div style="background:#5b9bd5; color:#ffffff; padding:8px 12px; display:flex; justify-content:space-between; align-items:center;">
                   <span style="font-size:12px; font-weight:700;">Detalle completo de la solicitud</span>
@@ -3795,7 +3796,7 @@ const FTTHPopPapel = (() => {
                   <button type="button" id="fsi-close-req-btn" style="padding:4px 12px; font-size:11px; font-weight:600; color:#334155; background:#fff; border:1px solid #cbd5e1; border-radius:4px; cursor:pointer;">Cerrar</button>
                 </div>
               </div>
-            `;
+            `));
             document.body.appendChild(detailModal);
             const closeReq = () => detailModal.remove();
             detailModal.querySelector('#fsi-close-req-detail').onclick = closeReq;
@@ -3941,7 +3942,7 @@ const FTTHPopPapel = (() => {
         justify-content: center;
       `;
 
-      editDialog.innerHTML = `
+      editDialog.replaceChildren(popFragmento(`
         <div id="fpi-dialog" style="background:#ffffff; width:380px; max-width:92vw; border-radius:4px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.25); font-family:inherit; display:flex; flex-direction:column;">
           <div style="background:#0f172a; color:#ffffff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
             <div style="display:flex; align-items:center; gap:8px;">
@@ -3994,7 +3995,7 @@ const FTTHPopPapel = (() => {
             </div>
           </div>
         </div>
-      `;
+      `));
 
       document.body.appendChild(editDialog);
 
