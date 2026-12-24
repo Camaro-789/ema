@@ -375,11 +375,15 @@ y los IDs de capas/fuentes:
   elementos, la aplicación de filtros al mapa y el contrato `FTTHLayersIsland`;
   `ftth-carpetas.js` fue eliminado (el puente `FTTHCarpetas` vive inline en
   `islands-entry.tsx`) y `#folders-panel` es un marcador vacío de compatibilidad.
-- **Limpieza de código muerto:** se eliminaron `frontend/js/ftth-carpetas.js`,
-  `frontend/js/ui-acciones.js`, los modales legacy de Dashboard/Personalización
-  del `index.html` y la app demo React no montada (`ui/index.html`, `main.tsx`,
-  `App.tsx`, `AppContext`, `Topbar.tsx`, `Sidebar.tsx`, `MapView.tsx`,
-  `InsideBoxModal`, modales/paneles demo y `card`/`tooltip` sin uso).
+- **Limpieza de código muerto (fase 2):** se eliminaron `ftth-carpetas.js`,
+  `ui-acciones.js`, `ftth-tipos.js` (datos puros migrados a `ui/src/lib/catalogo/tipos.ts`),
+  `host-legacy.js`, `ftth-propiedades.js` + `#element-properties-modal`,
+  `ftth-hilos.js`, `ftth-fibra-inspector.js`, `ftth-splitter-inspector.js`,
+  `ui-sidebar.js` (movido a `ui/src/lib/rail/railController.ts`), `ui/index.html`,
+  `main.tsx`, `App.tsx`, `AppContext`, `Topbar.tsx`, `Sidebar.tsx`, `MapView.tsx`,
+  `InsideBoxModal`, modales/paneles demo y `card`/`tooltip` sin uso. Las islas
+  consumen `showToast` desde `ui/src/lib/ui/toast.ts` y el puente `FTTHTipos`
+  quedó inline en `islands-entry.tsx`.
 - **Pruebas:** `backend/tests/unit/test_map_style.py`,
   `test_sidebar_navegacion.py`, `test_carpetas_panel.py` y el E2E
   `backend/tests/e2e/herramientas/verificar_topbar_busqueda_capas.py`.

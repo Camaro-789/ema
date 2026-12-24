@@ -284,14 +284,6 @@ const FTTHMapa = (() => {
 
 
 
-  // ── Propiedades del elemento (módulo js/mapa/ftth-propiedades.js) ─────────
-  const _propiedadesMapa = window.FTTHPropiedadesMapa.crear({
-    apiUrl: (path) => apiUrl(path),
-    getFeatures: () => _currentFeatures,
-    cargarTodosElementos: () => cargarTodosElementos(),
-    CAT_LABELS,
-  });
-
   function apiUrl(path) {
     if (path.startsWith('http://') || path.startsWith('https://')) return path;
     const origin = window.location.origin;
@@ -1438,38 +1430,66 @@ const FTTHMapa = (() => {
     }
   }
 
-  // ── Propiedades (módulo js/mapa/ftth-propiedades.js) ──────────────────────
+// Propiedades: delegadas a las islas React (sin modal legacy)
   function parseInstProps(raw) {
-    return _propiedadesMapa.parseInstProps(raw);
+    let instProps = raw;
+    if (typeof instProps === 'string') {
+      try { instProps = JSON.parse(instProps); } catch (_) { instProps = {}; }
+    }
+    if (!instProps || Array.isArray(instProps) || typeof instProps !== 'object') return {};
+    return instProps;
   }
 
-  function _getColorEtiquetaModal(nombre) {
-    return _propiedadesMapa.getColorEtiquetaModal(nombre);
+  function _getColorEtiquetaModal() {
+    return '#0284c7';
   }
 
-  function loadPropHistory(elemId) {
-    return _propiedadesMapa.loadPropHistory(elemId);
+  function loadPropHistory() {
+    return Promise.resolve([]);
   }
 
-  function loadPropPhotos(elemId) {
-    return _propiedadesMapa.loadPropPhotos(elemId);
+  function loadPropPhotos() {
+    return Promise.resolve([]);
   }
 
   function showPropertiesModal(props, geometry) {
-    return _propiedadesMapa.showPropertiesModal(props, geometry);
+    if (!props) return;
+    const catLower = String(props.categoria || '').toLowerCase();
+    if (catLower === 'cables' && window.FTTHFibraInspector && typeof window.FTTHFibraInspector.abrir === 'function') {
+      window.FTTHFibraInspector.abrir(props.id, { properties: props, geometry });
+      return;
+    }
+    if (['armario', 'pop'].includes(catLower) && window.FTTHArmarioPropsModal && typeof window.FTTHArmarioPropsModal.abrir === 'function') {
+      window.FTTHArmarioPropsModal.abrir(props.id, { properties: props, geometry });
+      return;
+    }
+    if (window.ShadcnIslands && typeof window.ShadcnIslands.openElementProperties === 'function') {
+      window.ShadcnIslands.openElementProperties(props, geometry);
+    }
   }
 
-  function showPropertiesModalById(id, ev) {
-    return _propiedadesMapa.showPropertiesModalById(id, ev);
+  async function showPropertiesModalById(id, ev) {
+    if (ev) { try { ev.preventDefault(); ev.stopPropagation(); } catch (_) {} }
+    if (!id) return;
+    try {
+      const res = await fetch(apiUrl(`/api/elementos/${id}`));
+      if (!res.ok) {
+        const msg = `No se pudieron abrir las propiedades del elemento #${id} (la API respondió ${res.status}).`;
+        if (window.FTTHTipos && window.FTTHTipos.showToast) window.FTTHTipos.showToast(msg, 'warning');
+        return;
+      }
+      const fetched = await res.json();
+      showPropertiesModal(fetched.properties || fetched, fetched.geometry);
+    } catch (e) {
+      console.warn('Error loading element properties:', e);
+      if (window.FTTHTipos && window.FTTHTipos.showToast) {
+        window.FTTHTipos.showToast(`No se pudieron abrir las propiedades del elemento #${id}: ${e.message}`, 'warning');
+      }
+    }
   }
 
-  function switchPropTab(tabId, instant) {
-    return _propiedadesMapa.switchPropTab(tabId, instant);
-  }
-
-  async function guardarPropiedadesElemento() {
-    return _propiedadesMapa.guardarPropiedadesElemento();
-  }
+  function switchPropTab() {}
+  async function guardarPropiedadesElemento() {}
 
   // Usado por el popup de clientes (mismo escape que el resto del mapa).
   function escapeHtml(str) {

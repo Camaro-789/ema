@@ -59,10 +59,25 @@ import { ObjectDockIsland } from "@/islands/ObjectDockIsland"
 import { LayersIsland } from "@/islands/LayersIsland"
 import { CoordinateSearchIsland } from "@/islands/CoordinateSearchIsland"
 import { MapBasemapIsland } from "@/islands/MapBasemapIsland"
+import {
+  CATS,
+  NOMINAL_SPLITTER,
+  PRESETS_CABLE,
+  PRESETS_ODF,
+  PRESETS_OLT,
+  PRESETS_SPLITTER,
+  PRESETS_SWITCH,
+  divisionDe,
+  getCategorias,
+  nominalDe,
+} from "@/lib/catalogo/tipos"
+import { showToast } from "@/lib/ui/toast"
+import { installRailController } from "@/lib/rail/railController"
 
 // Puente de compatibilidad del panel de capas (la UI y la lógica viven en LayersIsland).
 // Se instala al cargar el módulo (antes de DOMContentLoaded) para scripts legacy.
 if (typeof window !== "undefined") {
+  installRailController()
   const w = window as any
   const vacio = Object.freeze({ carpetas: [], sinAsignar: [] })
   const islaCapas = () => w.FTTHLayersIsland
@@ -74,6 +89,33 @@ if (typeof window !== "undefined") {
     togglePanel: () => islaCapas()?.toggle?.(),
     open: () => islaCapas()?.open?.(),
     close: () => islaCapas()?.close?.(),
+  }
+
+  const getTipos = async (categoria: string) => {
+    const pid = w.currentProjectId
+    if (!pid || !CATS.some((c) => c.clave === categoria)) return []
+    const base = w.location?.origin && w.location.origin !== "null" ? w.location.origin : "http://127.0.0.1:8000"
+    const res = await fetch(`${base}/api/tipos/${categoria}?proyecto_id=${encodeURIComponent(pid)}`, {
+      headers: { "Content-Type": "application/json" },
+    })
+    if (!res.ok) throw new Error(`Error ${res.status}`)
+    return res.json()
+  }
+  w.FTTHTipos = {
+    getCategorias,
+    getTipos,
+    showToast,
+    openModal: (categoria?: string) => w.ShadcnIslands?.openTipos?.(categoria || "poste"),
+    closeModal: (categoria?: string) => w.ShadcnIslands?.closeTipos?.(categoria),
+    PRESETS_CABLE,
+    PRESETS_OLT,
+    PRESETS_ODF,
+    PRESETS_SPLITTER,
+    PRESETS_SWITCH,
+    NOMINAL_SPLITTER,
+    divisionDe,
+    nominalDe,
+    CATS,
   }
 }
 
@@ -349,26 +391,20 @@ const IslandsHost: React.FC = () => {
       closeModal: () => apiBridge.closeTipos(),
     }
 
-    // 4. Inspector de Fibra (preservando resolverRecorridoFibra, coordsDeTrazado, etc.)
-    const prevFibra = win.FTTHFibraInspector || {}
+    // 4. Inspector de Fibra: puente a la isla React + helpers puros de geometría.
     win.FTTHFibraInspector = {
-      ...prevFibra,
+      ...(win.FTTHFibraGeometria || {}),
+      getColor: () => "#0284c7",
       abrir: (cableId: number | string, _extraData?: any) => {
         apiBridge.openFiberInspector(cableId)
-        const legacyRoot = document.getElementById("ftth-fibra-inspector-root")
-        if (legacyRoot) legacyRoot.classList.remove("active")
       },
       cerrarInspector: () => apiBridge.closeFiberInspector(),
     }
 
-    // 5. Inspector de Splitter (preservando contratos y delegando a la isla shadcn)
-    const prevSplitter = win.FTTHSplitterInspector || {}
+    // 5. Inspector de Splitter: puente a la isla React (sin fallback DOM).
     win.FTTHSplitterInspector = {
-      ...prevSplitter,
       abrir: (deviceId: number | string, opts?: any) => {
         apiBridge.openSplitterInspector(deviceId, opts)
-        const legacyEl = document.getElementById("ftth-splitter-inspector-root")
-        if (legacyEl) legacyEl.remove()
       },
       cerrar: () => apiBridge.closeSplitterInspector(),
     }

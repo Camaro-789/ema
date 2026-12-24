@@ -20,6 +20,32 @@ description: >-
 - Reusar una clase global (`.inspector`, `.modal`) fuera de su contexto original.
 - Arreglar un síntoma en el frontend cuando la regla vive en el backend (y viceversa).
 
+## Reglas permanentes (aplican a CUALQUIER solicitud futura en MapOLT / FiberMap)
+
+### Arquitectura obligatoria
+1. **Toda UI nueva o modificada vive en `ui/src/islands/*.tsx`** con React 19 + TypeScript + Tailwind/shadcn.
+2. **Datos/reglas puras compartidas** viven en `ui/src/lib/**` (p. ej. `lib/catalogo/tipos.ts`, `lib/mapa/coordinates.ts`, `lib/rail/railController.ts`).
+   - No crear constantes duplicadas entre JS legacy, React y backend: una sola fuente de verdad.
+   - Los cálculos ópticos/normalizaciones críticas siguen en el backend o en un módulo TS único importado por todos.
+3. **`frontend/index.html` es solo un shell** con puntos de montaje (`*-mount`) y CSS mínimo.
+   - Prohibido agregar `onclick`, `<script>` inline, botones/modales/paneles con HTML manual, estilos inline nuevos o nuevos `<script src="js/...">` de UI.
+   - Los controles flotantes del mapa, barra superior, rail izquierdo y panel derecho se montan desde `ui/src/islands-entry.tsx`.
+4. **Prohibido crear archivos legacy nuevos** en `frontend/js/` para UI, DOM, formularios, tablas o menús. Si un script clásico del motor del mapa necesita un contrato global, exponer un puente mínimo en `ui/src/islands-entry.tsx` (o un módulo TS pequeño importado allí), nunca un archivo JS paralelo.
+5. **Prohibido `innerHTML` nuevo** y prohibido construir DOM con strings. Para tablas/listas/árboles usar JSX y datos tipados. Para diálogos usar `Dialog`/`ModalShell`/`WindowShell`/`PopupShell`, no `window.prompt`/`window.confirm` ni `alert` nuevos.
+6. **No crear un archivo nuevo si se puede extender un módulo existente.** Antes de crearlo, buscar helper/componente reutilizable (`grep` en `ui/src`, `frontend/js`, backend).
+7. **Cero caminos paralelos:** al migrar una funcionalidad de legacy a isla, se elimina inmediatamente el fallback/archivo/HTML/CSS/script legacy y se actualizan los tests que lo referencien. No dejar código muerto "por si acaso".
+
+### Flujo obligatorio antes de editar
+1. Auditar todas las referencias (`git grep`) del archivo/función/global/endpoint en backend, frontend y `ui/src`.
+2. Identificar si ya existe una isla/helper/módulo que cubra la necesidad; si existe, extenderlo.
+3. Preferir borrar código sobre agregar. Si el cambio agrega lógica, debe reemplazar o simplificar lógica existente.
+4. Mantener los contratos globales solo cuando otro motor congelado los consuma; documentarlos y evitar ampliarlos.
+
+### Al terminar
+- Verificar que no quedaron archivos legacy, selectores CSS muertos ni referencias a scripts eliminados.
+- Añadir/actualizar pruebas unitarias/E2E para el contrato nuevo y para asegurar que el archivo legacy no reaparece.
+- Pasar los gates de `AGENTS.md`: `npm run build`, `npm run lint`, `pytest` filtrado, E2E aplicables y `git status --porcelain backend/tachira_maps.db` vacío.
+
 ## Límites
 - Archivo nuevo de más de ~400 líneas: dividir en módulos.
 - Función de más de ~60 líneas: extraer pasos con nombre.

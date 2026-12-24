@@ -1,6 +1,15 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { Button } from "@/components/ui/button"
+import {
+  NOMINAL_SPLITTER,
+  PRESETS_CABLE,
+  PRESETS_ODF,
+  PRESETS_OLT,
+  PRESETS_SPLITTER,
+  PRESETS_SWITCH,
+} from "@/lib/catalogo/tipos"
+import { showToast } from "@/lib/ui/toast"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -431,29 +440,8 @@ export const FTTH_CATEGORIAS: CategoryDef[] = [
   },
 ]
 
-// Respaldo local solo si la isla se monta antes que ftth-tipos.js.
-// Debe coincidir con ATENUACION_SPLITTER del backend; hay un test que lo verifica.
-const SPLITTER_LOSS_MAP: Record<string, number> = {
-  "1x2": 3.6,
-  "1x4": 7.3,
-  "1x8": 10.7,
-  "1x16": 13.7,
-  "1x32": 16.9,
-  "1x64": 20.5,
-  "2x2": 3.6,
-  "2x4": 7.3,
-  "2x8": 10.7,
-  "2x16": 13.7,
-  "2x32": 16.9,
-}
-
-const nominalSplitter = (division: string): number | undefined => {
-  if (typeof window !== "undefined") {
-    const tabla = (window as any).FTTHTipos?.NOMINAL_SPLITTER
-    if (tabla && typeof tabla[division] === "number") return tabla[division]
-  }
-  return SPLITTER_LOSS_MAP[division]
-}
+const nominalSplitter = (division: string): number | undefined =>
+  (NOMINAL_SPLITTER as Record<string, number>)[division]
 
 interface TiposCatalogIslandProps {
   open: boolean
@@ -485,20 +473,17 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
   const [propsForm, setPropsForm] = useState<Record<string, any>>({})
   const [presetId, setPresetId] = useState("custom")
   const [saving, setSaving] = useState(false)
-  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; msg: string } | null>(null)
   const puedeEscribir = useCanWrite()
 
   const catDef = FTTH_CATEGORIAS.find((c) => c.id === activeCat) || FTTH_CATEGORIAS[0]
 
   const presetsDisponibles = useMemo(() => {
-    if (typeof window === "undefined") return [] as any[]
-    const t = (window as any).FTTHTipos
-    const porCategoria: Record<string, any> = {
-      olt: t?.PRESETS_OLT,
-      odf: t?.PRESETS_ODF,
-      cables: t?.PRESETS_CABLE,
-      splitter: t?.PRESETS_SPLITTER,
-      switches: t?.PRESETS_SWITCH,
+    const porCategoria: Record<string, any[]> = {
+      olt: PRESETS_OLT,
+      odf: PRESETS_ODF,
+      cables: PRESETS_CABLE,
+      splitter: PRESETS_SPLITTER,
+      switches: PRESETS_SWITCH,
     }
     const lista = porCategoria[activeCat] || null
     return Array.isArray(lista) ? lista : []
@@ -508,8 +493,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
   const totalPon = slots.reduce((total: number, s: any) => total + (Number(s.puertos) || 0), 0)
 
   const flash = (type: "ok" | "err", msg: string) => {
-    setFeedback({ type, msg })
-    setTimeout(() => setFeedback(null), 4000)
+    showToast(msg, type === "ok" ? "success" : "error")
   }
 
   useEffect(() => {
@@ -842,7 +826,6 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
       onClose={() => onOpenChange(false)}
       title={`Catálogo de Tipos de Objetos — ${catDef.label}`}
       subtitle={`Plantillas técnicas del proyecto: ${projectName || `#${pid}`}`}
-      feedback={feedback}
       backdrop={true}
       defaultWidth="1040px"
       defaultHeight="82vh"

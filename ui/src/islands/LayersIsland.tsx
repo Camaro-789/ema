@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import { getCategorias as getCategoriasCatalogo } from "@/lib/catalogo/tipos"
 
 interface ElementData {
   elemento_tipo: string
@@ -122,9 +123,8 @@ const normalizeCategory = (raw: unknown): string => {
 }
 
 const getCatalogCategories = (): CatalogCategory[] => {
-  const w = window as any
   try {
-    const categories = w.FTTHTipos?.getCategorias?.()
+    const categories = getCategoriasCatalogo()
     if (categories && typeof categories === "object") {
       const entries = Object.entries(categories as Record<string, any>)
         .filter(([, value]) => value && typeof value === "object")

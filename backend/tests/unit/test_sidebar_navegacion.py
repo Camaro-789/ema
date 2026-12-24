@@ -6,9 +6,10 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
 INDEX = RAIZ / "frontend" / "index.html"
-CONTROLLER = RAIZ / "frontend" / "js" / "ui-sidebar.js"
+CONTROLLER = RAIZ / "ui" / "src" / "lib" / "rail" / "railController.ts"
 ACCIONES = RAIZ / "frontend" / "js" / "ui-acciones.js"
 ENTRY = RAIZ / "ui" / "src" / "islands-entry.tsx"
+RAIL = RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx"
 
 
 def _texto(path: Path) -> str:
@@ -70,7 +71,9 @@ def test_css_no_abre_flyout_por_hover():
 
 def test_controlador_unico_sidebar_registrado():
     html = _texto(INDEX)
-    assert 'src="js/ui-sidebar.js' in html
+    assert "js/ui-sidebar.js" not in html
+    entry = _texto(ENTRY)
+    assert "installRailController" in entry
     js = _texto(CONTROLLER)
     for fragmento in [
         "OpenModules",
@@ -89,7 +92,7 @@ def test_controlador_unico_sidebar_registrado():
         "programarAperturaHover",
         "programarCierreHover",
         "origenApertura",
-        "window.FTTHSidebar",
+        "FTTHSidebar",
     ]:
         assert fragmento in js, f"Falta {fragmento} en ui-sidebar.js"
 

@@ -33,8 +33,8 @@ envuelve o reemplaza varios globals (`FTTHFibraInspector`, `FTTHSplitterInspecto
 | Propiedades del armario | Isla React | `ui/src/islands/ArmarioPropsIsland.tsx` | Activo | `frontend/js/pop/ftth-armario-props.js` (legacy) |
 | Caja NAP / manga (diagrama visual) | Legacy JS | `frontend/js/ftth-pop-papel.js` | Activo, congelado | — |
 | Diagrama lógico de caja/armario | Legacy JS | `frontend/js/diagrama/ftth-diagrama.js` | Activo | — |
-| Inspector de fibra / cable | Isla React | `ui/src/islands/FiberInspectorIsland.tsx` | Activo | `ftth-fibra-inspector.js` (legacy) |
-| Inspector de splitter | Isla React | `ui/src/islands/SplitterInspectorIsland.tsx` | Activo | `ftth-splitter-inspector.js` (legacy) |
+| Inspector de fibra / cable | Isla React | `ui/src/islands/FiberInspectorIsland.tsx` | Activo | Sin fallback legacy (`ftth-fibra-inspector.js` eliminado; geometría pura en `ftth-fibra-geometria.js`) |
+| Inspector de splitter | Isla React | `ui/src/islands/SplitterInspectorIsland.tsx` | Activo | Sin fallback legacy (`ftth-splitter-inspector.js` eliminado) |
 | Trazabilidad / linterna | Legacy JS + isla | `frontend/js/trazabilidad/ftth-luz-global.js` + `TraceInspectorIsland.tsx` | Activo | — |
 | Menú contextual del mapa | Isla React | `ui/src/islands/MapContextMenuIsland.tsx` | Activo | — |
 | Diálogos de POP | Isla React | `ui/src/islands/PopDialogsIsland.tsx` | Activo | — |
@@ -42,7 +42,7 @@ envuelve o reemplaza varios globals (`FTTHFibraInspector`, `FTTHSplitterInspecto
 | Clientes / CRM | Isla React | `ui/src/islands/ClientesIsland.tsx` | Activo | — |
 | Dashboard | Isla React | `ui/src/islands/DashboardIsland.tsx` | Activo | modal legacy oculto |
 | Proyectos | Isla React | `ui/src/islands/ProjectManagerIsland.tsx` | Activo | selector legacy eliminado |
-| Tipos de objetos | Isla React | `ui/src/islands/TiposCatalogIsland.tsx` | Activo | `ftth-tipos.js` (legacy) |
+| Tipos de objetos | Isla React | `ui/src/islands/TiposCatalogIsland.tsx` + datos en `ui/src/lib/catalogo/tipos.ts` | Activo | Sin fallback legacy (`ftth-tipos.js` eliminado) |
 | Personalización | Isla React | `ui/src/islands/PersonalizacionIsland.tsx` | Activo | `ftth-personalizacion.js` (legacy) |
 | Login / usuario / roles | Islas React | `AuthIsland`, `AuthUserIsland`, `UserAdminIsland` | Activo | — |
 

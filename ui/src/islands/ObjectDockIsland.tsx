@@ -102,19 +102,15 @@ export const ObjectDockIsland: React.FC = () => {
 
   const toggleUnlimited = () => {
     const w = window as any
-    if (typeof w.toggleIlimitado === "function") {
-      w.toggleIlimitado()
-      return
-    }
     const next = !unlimited
     setUnlimited(next)
     w.FTTHMapa?.setModoSimple?.(!next)
+    document.dispatchEvent(new CustomEvent("ftth:modo-ilimitado", { detail: { ilimitado: next } }))
   }
 
   const choose = (category: string) => {
     const w = window as any
-    if (typeof w.elegirObjetoPanel === "function") w.elegirObjetoPanel(category)
-    else w.FTTHMapa?.seleccionarObjeto?.(category)
+    w.FTTHMapa?.seleccionarObjeto?.(category)
   }
 
   const save = async () => {
@@ -122,11 +118,10 @@ export const ObjectDockIsland: React.FC = () => {
     setSaving(true)
     try {
       const w = window as any
-      if (typeof w.guardarObjetosDock === "function") {
-        await w.guardarObjetosDock()
-      } else {
-        await w.FTTHMapa?.guardarObjetos?.()
-      }
+      await w.FTTHMapa?.guardarObjetos?.()
+      w.FTTHMapa?.setModoSimple?.(true)
+      setUnlimited(false)
+      document.dispatchEvent(new CustomEvent("ftth:modo-ilimitado", { detail: { ilimitado: null } }))
       const restantes = Number(w.FTTHMapa?.pendientesCount?.()) || 0
       setPending(restantes)
       if (restantes === 0) {

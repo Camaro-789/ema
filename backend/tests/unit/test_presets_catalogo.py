@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
-CATALOGO = RAIZ / "frontend" / "js" / "catalogo" / "ftth-tipos.js"
+CATALOGO = RAIZ / "ui" / "src" / "lib" / "catalogo" / "tipos.ts"
 ISLA = RAIZ / "ui" / "src" / "islands" / "TiposCatalogIsland.tsx"
 
 
@@ -42,7 +42,7 @@ def test_presets_splitter_y_switch():
     assert "[8, 16, 24, 48]" in texto
     # La isla debe consumir los presets y exportarlos en el puente.
     for nombre in ("PRESETS_CABLE", "PRESETS_SPLITTER", "PRESETS_SWITCH"):
-        assert nombre in texto, f"{nombre} no se exporta desde ftth-tipos.js"
+        assert nombre in texto, f"{nombre} no se exporta desde lib/catalogo/tipos.ts"
 
 
 def test_tabla_atenuacion_splitter_coincide_con_backend():
@@ -55,7 +55,7 @@ def test_tabla_atenuacion_splitter_coincide_con_backend():
         texto,
         re.S,
     )
-    assert bloque, "No se encontró NOMINAL_SPLITTER en ftth-tipos.js"
+    assert bloque, "No se encontró NOMINAL_SPLITTER en lib/catalogo/tipos.ts"
     cuerpo = bloque.group(1)
     for division, perdida in ATENUACION_SPLITTER.items():
         assert f"'{division}': {perdida}" in cuerpo, (

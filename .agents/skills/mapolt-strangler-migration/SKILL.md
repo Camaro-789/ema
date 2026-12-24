@@ -34,7 +34,17 @@ Al envolver un módulo legado en `ui/src/islands-entry.tsx`, **SIEMPRE** preserv
 
 ---
 
-## 3. Procedimiento Estándar para Crear o Modernizar una Isla `shadcn/ui`
+## 4. Reglas de no-creación de basura (obligatorias en cada solicitud)
+
+- **UI = islas React:** ningún panel, barra, botón, modal, menú o tabla nueva se escribe en `frontend/index.html` ni en `frontend/js/*.js`.
+- **Lógica compartida = `ui/src/lib/**`:** coordenadas, catálogo/presets, filtros de capas, permisos y utilidades se importan desde TS; no se copian entre archivos.
+- **Sin archivos legacy nuevos:** no crear `frontend/js/*.js` nuevos. Los únicos JS legacy permitidos son los motores del mapa/diagramas/POP existentes; cualquier contrato que necesiten se expone desde un puente mínimo en `ui/src/islands-entry.tsx`.
+- **Sin `innerHTML`, `onclick` inline ni `<script>` inline nuevos.** Sin `window.prompt/confirm/alert` nuevos.
+- **Sin fallbacks paralelos:** cuando una isla reemplaza a un archivo legacy, borrar el archivo, su `<script>`, su HTML/CSS y actualizar tests. No dejar ambos caminos.
+- **Antes de crear un archivo:** buscar si ya existe módulo/isla/helper; si existe, extenderlo.
+- **Cada entrega:** actualizar los tests de contrato para impedir que el archivo legacy vuelva a aparecer y ejecutar build + lint + pytest + E2E.
+
+## 5. Procedimiento Estándar para Crear o Modernizar una Isla `shadcn/ui`
 
 1. **Auditar primero:** Buscar todas las llamadas al módulo legado (`Select-String` en `frontend/` y `backend/app/api/`).
 2. **Aislamiento CSS:** Todo componente vive bajo `.shadcn-island` y portales Radix bajo `#shadcn-portal-root`. Nunca importar `tailwindcss/preflight.css` globalmente.

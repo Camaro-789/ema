@@ -137,10 +137,6 @@ const FTTHDiagrama = (() => {
     reiniciarVista();
     restaurarPanel();   // el tamaño que el usuario dejó la última vez
 
-    // Un solo modal a la vez: se cierra el de propiedades si estaba abierto
-    const props = document.getElementById('element-properties-modal');
-    if (props) props.classList.add('hidden');
-
     m.classList.remove('hidden');
     bindChrome();
     if (titulo()) titulo().textContent = opts.tipoNombre ? `${opts.tipoNombre} #${boxId}` : `Nodo #${boxId}`;

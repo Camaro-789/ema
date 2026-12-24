@@ -68,7 +68,6 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     otdr = _texto("frontend/js/mapa/ftth-otdr.js")
     trazado = _texto("frontend/js/mapa/ftth-trazado.js")
     seleccion = _texto("frontend/js/mapa/ftth-seleccion-elemento.js")
-    propiedades = _texto("frontend/js/mapa/ftth-propiedades.js")
     colocacion = _texto("frontend/js/mapa/ftth-colocacion.js")
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
     index = _texto("frontend/index.html")
@@ -78,20 +77,22 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     assert "global.FTTHOtdrMapa = Object.freeze" in otdr
     assert "global.FTTHTrazadoMapa = Object.freeze" in trazado
     assert "global.FTTHSeleccionMapa = Object.freeze" in seleccion
-    assert "global.FTTHPropiedadesMapa = Object.freeze" in propiedades
+    assert not (RAIZ / "frontend" / "js" / "mapa" / "ftth-propiedades.js").exists()
+    assert "FTTHPropiedadesMapa" not in mapa
+    assert "openElementProperties" in mapa
     assert "global.FTTHColocacionMapa = Object.freeze" in colocacion
     assert "const catsMapa = window.FTTHCategoriasMapa;" in mapa
     assert "window.FTTHPulsosMapa.crear({ maxPulsos: 24 })" in mapa
     assert "window.FTTHOtdrMapa.crear({" in mapa
     assert "window.FTTHTrazadoMapa.crear({" in mapa
     assert "window.FTTHSeleccionMapa.crear({" in mapa
-    assert "window.FTTHPropiedadesMapa.crear({" in mapa
     assert "window.FTTHColocacionMapa.crear({" in mapa
     assert "window.FTTHCapasMapa.asegurarCapasBase(map, srcId)" in mapa
     for mod in ("ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js", "ftth-otdr.js",
-                "ftth-trazado.js", "ftth-seleccion-elemento.js", "ftth-propiedades.js",
+                "ftth-trazado.js", "ftth-seleccion-elemento.js",
                 "ftth-colocacion.js"):
         assert index.index(f"js/mapa/{mod}") < index.index("js/mapa/ftth-mapa.js")
+    assert "ftth-propiedades.js" not in index
 
 
 def test_pulso_azul_doble_en_trazado_de_cables():

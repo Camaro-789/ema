@@ -30,6 +30,11 @@ Estas reglas son **OBLIGATORIAS** en cada conversación, auditoría o modificaci
    * **Aislamiento CSS:** Todos los estilos y portales Radix (`#shadcn-portal-root`) viven bajo `.shadcn-island` para garantizar **cero colisiones** con las hojas de estilo del mapa y los diagramas.
    * **Cero estética "Windows XP":** Evitar `<select>` nativos del navegador, `window.prompt()`, bordes negros duros (`border: 1px solid #000`) y estilos inline dispersos. Usar componentes compuestos de `shadcn/ui` (`Dialog`, `Select`, `ContextMenu`, `Popover`, `Tabs`, `Badge`, `Switch`, `Input`, `Textarea`, `ScrollArea`, `Separator`) con sistema de diseño moderno coherente con OZMap (cabeceras navy `#09192d`, superficies limpias `#ffffff` / `#f8fafc`, acento `#0085c8`, bordes suaves `#e2e8f0`, tipografía `Inter` + `monospace` para datos ópticos/GPS).
 4. **Preservación de Contratos Globales:** Al migrar un módulo a una isla `shadcn/ui`, el puente en `ui/src/islands-entry.tsx` debe envolver (`...prev`) y preservar todos los métodos auxiliares (`FTTHTipos.showToast`, `FTTHTipos.getTipos`, `FTTHMapa.cargarTodosElementos`, etc.) que consuman otros módulos.
+5. **Reglas permanentes anti-basura (ver `.agents/skills/anti-patch-refactor/SKILL.md`):**
+   - Toda UI nueva/modificada va en `ui/src/islands/`; nunca HTML manual en `index.html` ni scripts UI nuevos en `frontend/js/`.
+   - La lógica pura/compartida va en `ui/src/lib/**` (TS) con fuente única; no duplicar presets, reglas ni constantes.
+   - Prohibido `innerHTML`, `onclick` inline, `prompt/confirm/alert` y scripts inline nuevos.
+   - Al migrar, eliminar el fallback/archivo/HTML/CSS legacy en la misma entrega y actualizar las pruebas de contrato.
 
 ---
 

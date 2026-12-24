@@ -14,9 +14,7 @@
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css?v=202611192235">
-    <link rel="stylesheet" href="css/prop-modal.css?v=202611192235">
-    <link rel="stylesheet" href="css/hilos.css?v=v1791246558753">
-    <link rel="stylesheet" href="css/diagrama.css?v=v1791246558753">
+            <link rel="stylesheet" href="css/diagrama.css?v=v1791246558753">
     <link rel="stylesheet" href="css/pop-papel-dinamico.css?v=202611291235">
     <link rel="stylesheet" href="css/lienzo-diagrama.css?v=v1791246558753">
     <link rel="stylesheet" href="css/plantillas-visuales.css?v=202611192235">
@@ -955,179 +953,6 @@
 
     <!-- Modal M�dulos (Pendientes / Fallas / Tareas) -->
     
-<!-- Modal propiedades elemento -->
-    <div id="element-properties-modal" class="ftth-modal-overlay hidden" style="z-index: 120005 !important;">
-        <div id="prop-modal-container" class="prop-card">
-            <div class="prop-header">
-                <div class="prop-mark" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none"><path d="M11.7075 2.76001C12.0589 2.4086 12.6285 2.40873 12.9799 2.76001L21.2397 11.0198C21.5911 11.3713 21.5911 11.9408 21.2397 12.2922C20.8883 12.6436 20.3187 12.6436 19.9672 12.2922L19.9145 12.2395L15.4594 16.6956C15.474 18.3714 14.8988 20.0091 13.6684 21.2395C13.3169 21.591 12.7474 21.591 12.396 21.2395L8.21138 17.0559L4.90084 20.3469C4.54823 20.6971 3.97866 20.6946 3.62838 20.342C3.27809 19.9894 3.27971 19.4199 3.63228 19.0696L6.93892 15.7825L2.76021 11.6047C2.40876 11.2533 2.40875 10.6828 2.76021 10.3313C3.99062 9.10095 5.6283 8.52573 7.30416 8.54028L11.7592 4.08423L11.7075 4.03247C11.3562 3.68101 11.3562 3.11143 11.7075 2.76001ZM8.29927 10.0901C8.11572 10.2736 7.86199 10.3691 7.60299 10.3518C6.55349 10.2817 5.55898 10.5143 4.73873 11.0374L12.9624 19.261C13.4854 18.4407 13.7181 17.4462 13.6479 16.3967C13.6306 16.1378 13.7261 15.884 13.9096 15.7004L18.642 10.967L13.0317 5.35669L8.29927 10.0901Z" fill="currentColor"/></svg>
-                </div>
-                <h1 id="prop-modal-title">Propiedades</h1>
-                <div id="prop-header-badge" class="prop-status">Activo</div>
-                <div class="prop-spacer"></div>
-                <button type="button" class="prop-btn" id="prop-btn-save" title="Guardar cambios">
-                    <svg viewBox="0 0 24 24" fill="none"><path d="M4.27148 15.9209L4.27148 18.7285C4.27148 19.6931 5.05344 20.4751 6.01807 20.4751L8.82568 20.4751C9.23261 20.4751 9.62279 20.3134 9.91044 20.0258L19.7523 10.1839C20.3611 9.57515 20.3611 8.58462 19.7523 7.97583L16.7708 4.99434C16.162 4.38555 15.1714 4.38555 14.5626 4.99434L4.72076 14.8362C4.43316 15.1238 4.27148 15.514 4.27148 15.9209Z" fill="currentColor"/></svg>
-                    Guardar
-                </button>
-                <button type="button" class="prop-btn" id="prop-btn-expand" title="Maximizar / Reducir" style="padding:0 8px;">
-                    <i class="fa-solid fa-up-right-and-down-left-from-center" style="font-size:11px;"></i>
-                </button>
-                <button type="button" class="prop-btn" id="prop-btn-close">Cerrar</button>
-            </div>
-
-            <nav class="prop-tabs" id="prop-tabs">
-                <button class="prop-tab-button active" data-prop-tab="info" type="button">
-                    <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.09961C6.53225 2.09961 2.09961 6.53225 2.09961 12C2.09961 17.4677 6.53225 21.9004 12 21.9004C17.4677 21.9004 21.9004 17.4677 21.9004 12C21.9004 6.53225 17.4677 2.09961 12 2.09961ZM12 4.09961C11.4477 4.09961 11 4.54732 11 5.09961V6.90039C11 7.45268 11.4477 7.90039 12 7.90039C12.5523 7.90039 13 7.45268 13 6.90039V5.09961C13 4.54732 12.5523 4.09961 12 4.09961ZM5.09961 11C4.54732 11 4.09961 11.4477 4.09961 12C4.09961 12.5523 4.54732 13 5.09961 13H6.90039C7.45268 13 7.90039 12.5523 7.90039 12C7.90039 11.4477 7.45268 11 6.90039 11H5.09961ZM17.0996 11C16.5473 11 16.0996 11.4477 16.0996 12C16.0996 12.5523 16.5473 13 17.0996 13H18.9004C19.4527 13 19.9004 12.5523 19.9004 12C19.9004 11.4477 19.4527 11 18.9004 11H17.0996ZM11 17.0996V18.9004C11 19.4527 11.4477 19.9004 12 19.9004C12.5523 19.9004 13 19.4527 13 18.9004V17.0996C13 16.5473 12.5523 16.0996 12 16.0996C11.4477 16.0996 11 16.5473 11 17.0996Z" fill="currentColor"/></svg>
-                    Informaci�n
-                </button>
-                <button class="prop-tab-button" data-prop-tab="hilos" type="button" id="prop-tab-btn-hilos">
-                    <svg viewBox="0 0 24 24" fill="none"><path d="M4.09961 5.5C4.09961 4.94772 4.54732 4.5 5.09961 4.5H18.9004C19.4527 4.5 19.9004 4.94772 19.9004 5.5C19.9004 6.05228 19.4527 6.5 18.9004 6.5H5.09961C4.54732 6.5 4.09961 6.05228 4.09961 5.5Z" fill="currentColor"/><path d="M4.09961 12C4.09961 11.4477 4.54732 11 5.09961 11H18.9004C19.4527 11 19.9004 11.4477 19.9004 12C19.9004 12.5523 19.4527 13 18.9004 13H5.09961C4.54732 13 4.09961 12.5523 4.09961 12Z" fill="currentColor"/><path d="M4.09961 18.5C4.09961 17.9477 4.54732 17.5 5.09961 17.5H18.9004C19.4527 17.5 19.9004 17.9477 19.9004 18.5C19.9004 19.0523 19.4527 19.5 18.9004 19.5H5.09961C4.54732 19.5 4.09961 19.0523 4.09961 18.5Z" fill="currentColor"/></svg>
-                    Hilos <span class="prop-count" id="prop-hilos-count">0</span>
-                </button>
-                <button class="prop-tab-button" data-prop-tab="history" type="button">
-                    <svg viewBox="0 0 24 24" fill="none"><path d="M12 2.09961C6.53225 2.09961 2.09961 6.53225 2.09961 12C2.09961 17.4677 6.53225 21.9004 12 21.9004C17.4677 21.9004 21.9004 17.4677 21.9004 12C21.9004 6.53225 17.4677 2.09961 12 2.09961ZM12 4.09961C11.4477 4.09961 11 4.54732 11 5.09961V6.90039C11 7.45268 11.4477 7.90039 12 7.90039C12.5523 7.90039 13 7.45268 13 6.90039V5.09961C13 4.54732 12.5523 4.09961 12 4.09961ZM12 16.0996C11.4477 16.0996 11 16.5473 11 17.0996V18.9004C11 19.4527 11.4477 19.9004 12 19.9004C12.5523 19.9004 13 19.4527 13 18.9004V17.0996C13 16.5473 12.5523 16.0996 12 16.0996ZM12 8.09961C9.83894 8.09961 8.09961 9.83894 8.09961 12C8.09961 14.1611 9.83894 15.9004 12 15.9004C14.1611 15.9004 15.9004 14.1611 15.9004 12C15.9004 9.83894 14.1611 8.09961 12 8.09961ZM12 10.0996C13.0564 10.0996 13.9004 10.9436 13.9004 12C13.9004 13.0564 13.0564 13.9004 12 13.9004C10.9436 13.9004 10.0996 13.0564 10.0996 12C10.0996 10.9436 10.9436 10.0996 12 10.0996ZM5.09961 11C4.54732 11 4.09961 11.4477 4.09961 12C4.09961 12.5523 4.54732 13 5.09961 13H6.90039C7.45268 13 7.90039 12.5523 7.90039 12C7.90039 11.4477 7.45268 11 6.90039 11H5.09961ZM17.0996 11C16.5473 11 16.0996 11.4477 16.0996 12C16.0996 12.5523 16.5473 13 17.0996 13H18.9004C19.4527 13 19.9004 12.5523 19.9004 12C19.9004 11.4477 19.4527 11 18.9004 11H17.0996Z" fill="currentColor"/></svg>
-                    Historial <span class="prop-count" id="prop-history-count">0</span>
-                </button>
-                <button class="prop-tab-button" data-prop-tab="photos" type="button">
-                    <svg viewBox="0 0 24 24" fill="none"><path d="M8.00916 7.50488C8.47326 7.50488 8.91828 7.68943 9.24646 8.01758C9.57465 8.34577 9.75916 8.79075 9.75916 9.25488C9.75916 9.71901 9.57465 10.164 9.24646 10.4922C8.91828 10.8203 8.47326 11.0049 8.00916 11.0049C7.54507 11.0049 7.10001 10.8203 6.77185 10.4922C6.4437 10.164 6.25916 9.71898 6.25916 9.25488C6.25916 8.79078 6.4437 8.34576 6.77185 8.01758C7.10001 7.68942 7.54507 7.50492 8.00916 7.50488Z" fill="currentColor"/><path fill-rule="evenodd" clip-rule="evenodd" d="M17.8998 4.09961C20.0537 4.09961 21.8002 5.84609 21.8002 8V16C21.8002 18.1539 20.0537 19.9004 17.8998 19.9004H5.89978C3.74598 19.9003 1.99939 18.1538 1.99939 16V8C1.99939 5.84617 3.74598 4.09974 5.89978 4.09961H17.8998ZM15.4867 12.2539C15.448 12.2184 15.3885 12.2192 15.351 12.2559L11.7338 15.8027C11.0146 16.5079 9.87305 16.5222 9.13708 15.835L6.98669 13.8262C6.95049 13.7924 6.89516 13.791 6.85681 13.8223L3.82361 16.2988C3.96873 17.3168 4.84165 18.0995 5.89978 18.0996H17.8998C18.9375 18.0996 19.7964 17.3466 19.9662 16.3574L15.4867 12.2539ZM5.89978 5.90039C4.74009 5.90052 3.80017 6.84028 3.80017 8V14.002L5.73181 12.4238C6.46046 11.8286 7.51253 11.8634 8.20056 12.5059L10.351 14.5146C10.3897 14.5508 10.4498 14.5497 10.4877 14.5127L14.1049 10.9658C14.819 10.2656 15.9506 10.2466 16.6879 10.9219L19.9994 13.9551V8C19.9994 6.8402 19.0596 5.90039 17.8998 5.90039H5.89978Z" fill="currentColor"/></svg>
-                    Fotos <span class="prop-count" id="prop-photos-count">0</span>
-                </button>
-                <button class="prop-tab-button" data-prop-tab="tasks" type="button">
-                    <svg viewBox="0 0 24 24" fill="none"><path d="M11.7075 2.76001C12.0589 2.4086 12.6285 2.40873 12.9799 2.76001L21.2397 11.0198C21.5911 11.3713 21.5911 11.9408 21.2397 12.2922C20.8883 12.6436 20.3187 12.6436 19.9672 12.2922L19.9145 12.2395L15.4594 16.6956C15.474 18.3714 14.8988 20.0091 13.6684 21.2395C13.3169 21.591 12.7474 21.591 12.396 21.2395L8.21138 17.0559L4.90084 20.3469C4.54823 20.6971 3.97866 20.6946 3.62838 20.342C3.27809 19.9894 3.27971 19.4199 3.63228 19.0696L6.93892 15.7825L2.76021 11.6047C2.40876 11.2533 2.40875 10.6828 2.76021 10.3313C3.99062 9.10095 5.6283 8.52573 7.30416 8.54028L11.7592 4.08423L11.7075 4.03247C11.3562 3.68101 11.3562 3.11143 11.7075 2.76001ZM8.29927 10.0901C8.11572 10.2736 7.86199 10.3691 7.60299 10.3518C6.55349 10.2817 5.55898 10.5143 4.73873 11.0374L12.9624 19.261C13.4854 18.4407 13.7181 17.4462 13.6479 16.3967C13.6306 16.1378 13.7261 15.884 13.9096 15.7004L18.642 10.967L13.0317 5.35669L8.29927 10.0901Z" fill="currentColor"/></svg>
-                    Mantenimiento
-                </button>
-                <div class="prop-indicator" id="prop-indicator"></div>
-            </nav>
-
-            <div class="prop-stage">
-                <div class="prop-pages" id="prop-pages">
-                    <section id="prop-tab-info" class="prop-tab-content prop-page current">
-                        <div class="prop-grid">
-                            <div class="prop-field">
-                                <label>Nombre</label>
-                                <input id="prop-field-name" data-prop-key="name" type="text">
-                            </div>
-                            <div class="prop-field">
-                                <label>Plantilla / Tipo</label>
-                                <select id="prop-field-tipo" data-prop-key="tipo_id" style="border-radius:0 !important; width:100%; padding:6px 10px; border:1px solid #cbd5e1; font-size:13px;"></select>
-                            </div>
-                            <div class="prop-field">
-                                <label>Color</label>
-                                <div style="display:flex; align-items:center; gap:6px;">
-                                    <input type="color" id="prop-field-color-picker" value="#3B82F6" style="width:34px; height:28px; padding:1px; cursor:pointer; border:1px solid #d2d2d7; border-radius:0 !important; background:#ffffff;" title="Selector / Barra de color">
-                                    <select id="prop-field-color" data-prop-key="color" style="flex:1; border-radius:0 !important;"></select>
-                                </div>
-                            </div>
-                            <div class="prop-field">
-                                <label>Licencia</label>
-                                <select id="prop-field-licencia" data-prop-key="licencia">
-                                    <option value="Desconocido">Desconocido</option>
-                                    <option value="Propiedad municipal">Propiedad municipal</option>
-                                    <option value="Privada">Privada</option>
-                                </select>
-                            </div>
-                            <div class="prop-field prop-full">
-                                <label>Etiquetas</label>
-                                <div id="prop-tags-selected" class="prop-tags-container" style="display:flex; flex-wrap:wrap; gap:5px; min-height:28px; margin-bottom:6px; align-items:center;">
-                                    <span class="prop-tag-empty">Sin etiquetas asignadas</span>
-                                </div>
-                                <div style="display:flex; gap:6px; width:100%;">
-                                    <select id="prop-field-etiquetas" style="flex:1;">
-                                        <option value="">+ Seleccionar etiqueta existente...</option>
-                                    </select>
-                                    <button type="button" id="prop-btn-nueva-etiqueta" class="prop-band-btn" style="padding:4px 10px; font-size:11.5px; white-space:nowrap; background:#0284c7; color:#fff; border-color:#0284c7; border-radius:6px; cursor:pointer;" title="Crear etiqueta con cualquier nombre">
-                                        + Nueva
-                                    </button>
-                                </div>
-                                <div id="prop-tag-create-box" style="display:none; flex-direction:column; gap:6px; padding:8px; margin-top:6px; background:#f5f5f7; border-radius:8px; border:1px solid #d2d2d7;">
-                                    <div style="display:flex; gap:6px; align-items:center;">
-                                        <input type="text" id="prop-new-tag-name" placeholder="Nombre de etiqueta..." style="flex:1; height:30px; font-size:12px; padding:4px 8px; border:1px solid #d2d2d7; border-radius:6px; background:#fff;">
-                                        <input type="color" id="prop-new-tag-color" value="#0284c7" title="Color de la etiqueta" style="width:34px; height:30px; padding:1px; cursor:pointer; border:1px solid #d2d2d7; border-radius:6px; background:#fff;">
-                                    </div>
-                                    <div style="display:flex; justify-content:flex-end; gap:6px;">
-                                        <button type="button" id="prop-btn-tag-cancel" class="btn" style="padding:4px 8px; font-size:11px; cursor:pointer;">Cancelar</button>
-                                        <button type="button" id="prop-btn-tag-save" class="btn btn-primary" style="padding:4px 10px; font-size:11px; background:#10b981; border-color:#10b981; color:#fff; cursor:pointer; border-radius:4px;">Crear y agregar</button>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="prop-coord-band prop-full">
-                                <div class="prop-label">Coordenadas</div>
-                                <div class="prop-coord-row">
-                                    <div class="prop-coord-value" id="prop-coord-text">�</div>
-                                    <input type="hidden" id="prop-field-lat" data-prop-key="lat">
-                                    <input type="hidden" id="prop-field-lon" data-prop-key="lon">
-                                    <button class="prop-band-btn" id="prop-btn-copy" type="button">
-                                        <svg viewBox="0 0 24 24" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M17 7.09961C19.1539 7.09961 20.9004 8.84609 20.9004 11V17C20.9004 19.1539 19.1539 20.9004 17 20.9004H11C8.84609 20.9004 7.09961 19.1539 7.09961 17V11C7.09961 8.84609 8.84609 7.09961 11 7.09961H17ZM11 8.90039C9.8402 8.90039 8.90039 9.8402 8.90039 11V17C8.90039 18.1598 9.8402 19.0996 11 19.0996H17C18.1598 19.0996 19.0996 18.1598 19.0996 17V11C19.0996 9.8402 18.1598 8.90039 17 8.90039H11Z" fill="currentColor"/><path d="M13 3.09961C14.4447 3.09961 15.705 3.88644 16.3779 5.0498C16.6265 5.47999 16.4789 6.03049 16.0488 6.2793C15.6186 6.52781 15.0681 6.38029 14.8193 5.9502C14.4548 5.32041 13.776 4.90039 13 4.90039H7C5.8402 4.90039 4.90039 5.8402 4.90039 7V13C4.90039 13.776 5.32041 14.4548 5.9502 14.8193C6.38029 15.0681 6.52781 15.6186 6.2793 16.0488C6.03049 16.4789 5.47999 16.6265 5.0498 16.3779C3.88644 15.705 3.09961 14.4447 3.09961 13V7C3.09961 4.84609 4.84609 3.09961 7 3.09961H13Z" fill="currentColor"/></svg>
-                                        <span id="prop-copy-label">Copiar</span>
-                                    </button>
-                                    <button class="prop-band-btn" id="prop-btn-maps" type="button">
-                                        <svg viewBox="0 0 24 24" fill="none"><path fill-rule="evenodd" clip-rule="evenodd" d="M19.8858 4.91303C19.884 4.41725 19.4816 4.01629 18.9858 4.01629L11.1532 4.01629C10.6562 4.01629 10.2532 4.41923 10.2532 4.91629C10.2532 5.41334 10.6562 5.81629 11.1532 5.81629L16.8161 5.81629L4.29345 18.3642C3.94233 18.7161 3.94291 19.2859 4.29473 19.637C4.64656 19.9882 5.21641 19.9876 5.56752 19.6358L18.0936 7.08434L18.1142 12.7805C18.116 13.2775 18.5204 13.679 19.0175 13.6772C19.5145 13.6754 19.916 13.271 19.9142 12.774L19.8858 4.91303Z" fill="currentColor"/></svg>
-                                        Maps
-                                    </button>
-                                </div>
-                            </div>
-                            <div id="element-properties-fields" class="prop-extra-fields"></div>
-                            <div class="prop-field prop-full">
-                                <label>Observaciones</label>
-                                <textarea id="prop-field-notes" class="prop-remarcado" data-prop-key="notes" placeholder="Notas de inspecci�n o detalles t�cnicos del poste..."></textarea>
-                            </div>
-                            <div class="prop-meta-line" id="prop-meta-line">Registro</div>
-                        </div>
-                    </section>
-
-                    <section id="prop-tab-hilos" class="prop-tab-content prop-page">
-                        <div id="prop-hilos-body" class="hilos-wrap">
-                            <div class="hilos-vacio">Cargando la capa l�gica�</div>
-                        </div>
-                    </section>
-
-                    <section id="prop-tab-history" class="prop-tab-content prop-page">
-                        <ul class="prop-timeline" id="prop-timeline-list"></ul>
-                    </section>
-
-                    <section id="prop-tab-photos" class="prop-tab-content prop-page">
-                        <div class="prop-photo-grid" id="prop-photos-grid"></div>
-                    </section>
-
-                    <section id="prop-tab-tasks" class="prop-tab-content prop-page">
-                        <ul class="prop-check-list">
-                            <li>
-                                <span class="prop-box prop-done"><svg viewBox="0 0 24 24" fill="none"><path d="M19.3027 5.9053C19.6542 5.55397 20.2247 5.55388 20.5761 5.9053C20.9273 6.25675 20.9273 6.82734 20.5761 7.17874L9.65911 18.0948C9.30773 18.4461 8.73814 18.446 8.38665 18.0948L3.42376 13.1328C3.0726 12.7814 3.07263 12.2118 3.42376 11.8604C3.77524 11.509 4.34575 11.5089 4.6972 11.8604L9.02239 16.1856L19.3027 5.9053Z" fill="currentColor"/></svg></span>
-                                Inspecci�n visual de estructura
-                                <span class="prop-state">Pendiente de registro</span>
-                            </li>
-                            <li>
-                                <span class="prop-box"></span>
-                                Apriete de torniller�a y base
-                                <span class="prop-state">Pendiente</span>
-                            </li>
-                            <li>
-                                <span class="prop-box"></span>
-                                Verificaci�n de cables y altura
-                                <span class="prop-state">Pendiente</span>
-                            </li>
-                        </ul>
-                    </section>
-                </div>
-            </div>
-
-            <div class="prop-preview">
-                <div class="prop-thumb" id="prop-thumb-wrap">
-                    <img id="prop-pole-thumbnail" src="" alt="">
-                    <svg viewBox="0 0 24 24" fill="none"><path d="M8.00916 7.50488C8.47326 7.50488 8.91828 7.68943 9.24646 8.01758C9.57465 8.34577 9.75916 8.79075 9.75916 9.25488C9.75916 9.71901 9.57465 10.164 9.24646 10.4922C8.91828 10.8203 8.47326 11.0049 8.00916 11.0049C7.54507 11.0049 7.10001 10.8203 6.77185 10.4922C6.4437 10.164 6.25916 9.71898 6.25916 9.25488C6.25916 8.79078 6.4437 8.34576 6.77185 8.01758C7.10001 7.68942 7.54507 7.50492 8.00916 7.50488Z" fill="currentColor"/><path fill-rule="evenodd" clip-rule="evenodd" d="M17.8998 4.09961C20.0537 4.09961 21.8002 5.84609 21.8002 8V16C21.8002 18.1539 20.0537 19.9004 17.8998 19.9004H5.89978C3.74598 19.9003 1.99939 18.1538 1.99939 16V8C1.99939 5.84617 3.74598 4.09974 5.89978 4.09961H17.8998ZM15.4867 12.2539C15.448 12.2184 15.3885 12.2192 15.351 12.2559L11.7338 15.8027C11.0146 16.5079 9.87305 16.5222 9.13708 15.835L6.98669 13.8262C6.95049 13.7924 6.89516 13.791 6.85681 13.8223L3.82361 16.2988C3.96873 17.3168 4.84165 18.0995 5.89978 18.0996H17.8998C18.9375 18.0996 19.7964 17.3466 19.9662 16.3574L15.4867 12.2539ZM5.89978 5.90039C4.74009 5.90052 3.80017 6.84028 3.80017 8V14.002L5.73181 12.4238C6.46046 11.8286 7.51253 11.8634 8.20056 12.5059L10.351 14.5146C10.3897 14.5508 10.4498 14.5497 10.4877 14.5127L14.1049 10.9658C14.819 10.2656 15.9506 10.2466 16.6879 10.9219L19.9994 13.9551V8C19.9994 6.8402 19.0596 5.90039 17.8998 5.90039H5.89978Z" fill="currentColor"/></svg>
-                </div>
-                <div class="prop-preview-info">
-                    <b id="prop-pole-info-title">Vista de Terreno</b>
-                    <small id="prop-pole-info-desc">Captura adjunta durante levantamiento de red f�sica.</small>
-                    <small id="prop-preview-files">Sin archivos fotogr�ficos</small>
-                </div>
-                <button class="prop-btn" id="prop-btn-view-gallery" type="button">Ver fotos</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Modal diagrama logico del nodo -->
 <div id="ftth-diagrama-modal" class="ftth-modal-overlay hidden" style="display:flex; align-items:center; justify-content:center; flex-direction:column; z-index:99999; background:transparent; pointer-events:none;">
   <div class="app-card" style="box-shadow: 0 20px 60px rgba(0,0,0,0.4); margin: 20px; pointer-events:auto;">
     <div class="diagram-workspace" id="diagramWorkspace">
@@ -1264,12 +1089,10 @@
 <script src="js/auth-client.js?v=202612060001"></script>
 <script src="js/pwa.js?v=202612110001"></script>
 <script src="js/app.js?v=202611230030"></script>
-<script src="js/ui-sidebar.js?v=202612190001"></script>
 <script src="js/ftth-iconos.js?v=202611230030"></script>
 <script src="js/ftth-colores.js?v=202611230030"></script>
 <script src="js/ftth-plantillas.js?v=202611230030"></script>
 <script src="js/ftth-cable-reglas.js?v=202611230030"></script>
-<script src="js/catalogo/ftth-tipos.js?v=202611271900"></script>
 <script src="js/ftth-flags.js?v=202611230030"></script>
 <script src="js/trazabilidad/ftth-luz-global.js?v=202611291305"></script>
 <script src="js/mapa/ftth-categorias.js?v=202612190002"></script>
@@ -1278,24 +1101,19 @@
 <script src="js/mapa/ftth-otdr.js?v=202612190003"></script>
 <script src="js/mapa/ftth-trazado.js?v=202612190004"></script>
 <script src="js/mapa/ftth-seleccion-elemento.js?v=202612190004"></script>
-<script src="js/mapa/ftth-propiedades.js?v=202612190005"></script>
 <script src="js/mapa/ftth-tiles.js?v=202612220002"></script>
 <script src="js/mapa/ftth-clusters.js?v=202612190007"></script>
 <script src="js/mapa/ftth-colocacion.js?v=202612190005"></script>
 <script src="js/mapa/ftth-mapa.js?v=202612220002"></script>
 <script src="js/ftth-pop-papel.js?v=202611291235"></script>
-<script src="js/diagrama/ftth-hilos.js?v=202611230030"></script>
 <script src="js/catalogo/plantillas-visuales/splitter.js?v=202611230030"></script>
 <script src="js/catalogo/plantillas-visuales/fibra.js?v=202611230030"></script>
 <script src="js/diagrama/ftth-fibra-geometria.js?v=202612190006"></script>
-<script src="js/diagrama/ftth-fibra-inspector.js?v=202612220001"></script>
-<script src="js/diagrama/ftth-splitter-inspector.js?v=202611291235"></script>
 <script src="js/diagrama/ftth-fusiones.js?v=202611230030"></script>
 <script src="js/diagrama/ftth-diagrama.js?v=202611230030"></script>
 <!-- Módulo NATIVO del POP (Fase 4): módulos ES, sin iframe ni postMessage -->
 <script type="module" src="js/pop/entrada.js?v=202611272055"></script>
 
-<script src="js/host-legacy.js?v=202612110002"></script>
 <!-- Islas React + shadcn/ui (Strangler Fig, CSS aislado en .shadcn-island) -->
 <link rel="stylesheet" href="/ui-islands/islands.css">
 <script type="module" src="/ui-islands/islands.js"></script>

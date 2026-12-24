@@ -52,7 +52,7 @@ no cerraban con `Escape` ni con clic fuera.
 | `frontend/index.html` | Solo puntos de montaje (`#left-rail-types-mount`, `#herramientas-red-mount`, `#object-dock-mount`, `#coordinate-search-mount`, `#map-basemap-mount`); sin botones ni flyouts escritos a mano. |
 | `ui/src/islands/LeftRailIsland.tsx` | Render React de todos los accesos del rail: directos (Dashboard, Clientes, Reportes, Operaciones, OLT/ONT), Tipos, Personalización y Capas, con sus flyouts y handlers. |
 | `ui/src/islands/HerramientasRedIsland.tsx` / `ObjectDockIsland.tsx` | Resto del rail en islas React (Herramientas de red, Agregar objetos y resumen de colocación). |
-| `frontend/js/ui-sidebar.js` | Controlador genérico compartido del rail: hover-intent, clic, teclado, ARIA, estado activo y tooltip. |
+| `ui/src/lib/rail/railController.ts` | Controlador genérico compartido del rail: hover-intent, clic, teclado, ARIA, estado activo y tooltip. |
 | `ui/src/islands-entry.tsx` | Monta las islas del rail/topbar/mapa y sincroniza `FTTHSidebar.setOpenModules([...])`. |
 | `ui/src/islands/CoordinateSearchIsland.tsx` | Único control de la barra superior: busca coordenadas decimales, centra el mapa y deja marcador. |
 | `ui/src/islands/MapBasemapIsland.tsx` | Selector React de vista del mapa (Calles/Satélite/Terreno/Híbrido) como única herramienta flotante. |

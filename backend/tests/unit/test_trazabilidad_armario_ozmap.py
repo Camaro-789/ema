@@ -292,30 +292,17 @@ def test_cable_nunca_desaparece_como_point_al_mover(db_session):
 
 
 def test_contrato_inspector_fibra_sin_reference_error():
-    """
-    Guardia arquitectónica sobre ftth-fibra-inspector.js:
-    1. _cargarColoresEnInspector NO debe estar dentro de parseJSON(raw).
-    2. resolverRecorridoFibra debe reconciliar postes_intermedios, trazado_ruta y poste_ref_id.
-    """
-    ruta_js = pathlib.Path(__file__).resolve().parents[3] / "frontend" / "js" / "diagrama" / "ftth-fibra-inspector.js"
-    texto = ruta_js.read_text(encoding="utf-8")
-
-    idx_parse = texto.find("function parseJSON(raw)")
-    assert idx_parse != -1
-    bloque_parse = texto[idx_parse: idx_parse + 260]
-    assert "async function _cargarColoresEnInspector" not in bloque_parse, (
-        "_cargarColoresEnInspector no puede estar anidada dentro de parseJSON(raw)"
-    )
-    # Los helpers puros viven en el módulo compartido (sin DOM ni legacy).
+    """La geometria pura vive en ftth-fibra-geometria.js; el inspector legacy ya no existe."""
     raiz = pathlib.Path(__file__).resolve().parents[3]
+    assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-inspector.js").exists()
     geom_js = (raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-geometria.js").read_text(encoding="utf-8")
     assert "function resolverRecorridoFibra(coords, features, postesIntermedios, trazadoRuta)" in geom_js
     assert "objetosPorPosteRef" in geom_js
     assert "global.FTTHFibraGeometria = api" in geom_js
-    # El inspector legacy delega en el módulo y conserva el contrato exportado.
-    assert "window.FTTHFibraGeometria" in texto
-    assert "function resolverRecorridoFibra" not in texto
-    assert "resolverRecorridoFibra" in texto
+    island = (raiz / "ui" / "src" / "islands" / "FiberInspectorIsland.tsx").read_text(encoding="utf-8")
+    assert "FTTHFibraGeometria" in island
+    entry = (raiz / "ui" / "src" / "islands-entry.tsx").read_text(encoding="utf-8")
+    assert "FTTHFibraGeometria" in entry and "openFiberInspector" in entry
 
 
 def test_contrato_z_index_linterna_y_leyenda_sobre_armario():
@@ -439,10 +426,8 @@ def test_contrato_migracion_isla_fiber_inspector():
     assert "<FiberInspectorIsland" in entry_content
     assert "openFiberInspector" in entry_content
 
-    inspector_js_file = raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-inspector.js"
-    inspector_js_content = inspector_js_file.read_text(encoding="utf-8")
-    assert "islands.openFiberInspector" in inspector_js_content
-    assert "resolverRecorridoFibra" in inspector_js_content
+    assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-inspector.js").exists()
+    assert "FTTHFibraGeometria" in entry_content
 
 
 def test_contrato_migracion_isla_splitter_inspector():
@@ -468,9 +453,8 @@ def test_contrato_migracion_isla_splitter_inspector():
     assert "<SplitterInspectorIsland" in entry_content
     assert "openSplitterInspector" in entry_content
 
-    splitter_js_file = raiz / "frontend" / "js" / "diagrama" / "ftth-splitter-inspector.js"
-    splitter_js_content = splitter_js_file.read_text(encoding="utf-8")
-    assert "openSplitterInspector" in splitter_js_content
+    assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-splitter-inspector.js").exists()
+    assert "openSplitterInspector" in entry_content
 
 
 def test_contrato_migracion_isla_armario_props():

@@ -16,8 +16,8 @@ def test_index_sin_script_inline():
     assert "<script>\r\n" not in texto and "<script>\n" not in texto, (
         "Quedó un bloque <script> inline en index.html"
     )
-    assert "js/host-legacy.js" in texto, "El host legacy debe cargarse como archivo"
-    assert (RAIZ / "frontend" / "js" / "host-legacy.js").exists()
+    assert "js/host-legacy.js" not in texto
+    assert not (RAIZ / "frontend" / "js" / "host-legacy.js").exists()
 
 
 def test_index_declara_acciones_delegadas():
@@ -78,5 +78,5 @@ def test_acciones_conecta_contratos_globales():
     assert "FTTHCarpetas" in entry
     objetos = (RAIZ / "ui" / "src" / "islands" / "ObjectDockIsland.tsx").read_text(encoding="utf-8")
     assert "data-cat" in objetos
-    assert "elegirObjetoPanel" in objetos
+    assert "seleccionarObjeto" in objetos
     assert "setModoSimple" in objetos

@@ -1,37 +1,21 @@
-/**
- * Controlador unico de la barra lateral izquierda (rail).
- *
- * Reglas de interaccion (una sola para todos los accesos):
- *  - Los accesos directos (Dashboard, Clientes, Reportes, Operaciones, OLT/ONT)
- *    ejecutan su accion con clic y muestran tooltip al pasar el cursor o al
- *    recibir foco por teclado.
- *  - Los accesos con submenu (Tipos, Personalizacion, Capas) despliegan su
- *    flyout con hover-intent (pequeno retardo para evitar aperturas
- *    accidentales) o con clic; nunca abren modulos por hover. El clic sobre
- *    una vista previa abierta por hover la fija; otro clic, un clic fuera,
- *    Escape o elegir una opcion la cierran.
- *  - Solo hay un flyout abierto a la vez y el estado activo (.active) refleja
- *    los modulos abiertos y el panel de Capas visible.
- *  - Teclado: flechas para recorrer el rail, Enter/Espacio para activar,
- *    flecha derecha para entrar al flyout, Escape para cerrar y devolver foco.
- */
-(() => {
-  const sidebar = document.getElementById("sidebar-navy");
-  if (!sidebar) return;
+export function installRailController(): void {
+  const sidebarEl = document.getElementById("sidebar-navy");
+  if (!sidebarEl) return;
+  const sidebar = sidebarEl;
 
-  const abiertos = new Set();
+  const abiertos = new Set<string>();
   const RETARDO_APERTURA_HOVER = 140;
   const RETARDO_CIERRE_HOVER = 220;
-  let temporizadorApertura = null;
-  let temporizadorCierre = null;
+  let temporizadorApertura: ReturnType<typeof setTimeout> | null = null;
+  let temporizadorCierre: ReturnType<typeof setTimeout> | null = null;
   // Origen del flyout abierto: "hover" (preview), "click", "keyboard" o "api".
-  let origenApertura = null;
+  let origenApertura: string | null = null;
 
-  const railItems = () => Array.from(sidebar.querySelectorAll(".oz-rail-item"));
-  const flyoutItems = () => Array.from(sidebar.querySelectorAll(".oz-rail-item[data-rail-flyout]"));
-  const triggerOf = (item) => item.querySelector(".oz-rail-trigger") || item;
-  const openFlyoutItems = () => flyoutItems().filter((item) => item.classList.contains("open"));
-  const triggers = () => railItems().map((item) => triggerOf(item)).filter(Boolean);
+  const railItems = (): HTMLElement[] => Array.from(sidebar.querySelectorAll<HTMLElement>(".oz-rail-item"));
+  const flyoutItems = (): HTMLElement[] => Array.from(sidebar.querySelectorAll<HTMLElement>(".oz-rail-item[data-rail-flyout]"));
+  const triggerOf = (item: HTMLElement): HTMLElement => item.querySelector<HTMLElement>(".oz-rail-trigger") || item;
+  const openFlyoutItems = (): HTMLElement[] => flyoutItems().filter((item) => item.classList.contains("open"));
+  const triggers = (): HTMLElement[] => railItems().map((item) => triggerOf(item)).filter(Boolean);
 
   function cancelarTemporizadorApertura() {
     if (temporizadorApertura) {
@@ -47,7 +31,7 @@
     }
   }
 
-  function setExpanded(item, open) {
+  function setExpanded(item: HTMLElement, open: boolean): void {
     item.classList.toggle("open", open);
     const trigger = triggerOf(item);
     if (trigger && trigger.setAttribute) {
@@ -55,8 +39,8 @@
     }
   }
 
-  function closeFlyouts(options) {
-    const opts = options || {};
+  function closeFlyouts(options: { restoreFocus?: boolean } = {}): boolean {
+    const opts = options;
     cancelarTemporizadorApertura();
     cancelarTemporizadorCierre();
     origenApertura = null;
@@ -71,8 +55,8 @@
     return true;
   }
 
-  function openFlyout(item, options) {
-    const opts = options || {};
+  function openFlyout(item: HTMLElement, options: { origen?: string; focusFirst?: boolean } = {}): void {
+    const opts = options;
     if (!item || !item.hasAttribute("data-rail-flyout")) return;
     cancelarTemporizadorApertura();
     cancelarTemporizadorCierre();
@@ -81,12 +65,12 @@
     origenApertura = opts.origen || "click";
     sidebar.classList.add("rail-flyout-open");
     if (opts.focusFirst) {
-      const first = item.querySelector(".oz-flyout-panel .oz-flyout-link");
-      if (first && first.focus) first.focus();
+      const first = item.querySelector<HTMLElement>(".oz-flyout-panel .oz-flyout-link");
+      if (first) first.focus();
     }
   }
 
-  function toggleFlyout(item, origen) {
+  function toggleFlyout(item: HTMLElement, origen: string): void {
     const modo = origen || "click";
     if (item.classList.contains("open")) {
       // Si el flyout se abrio como vista previa por hover, el primer clic lo
@@ -105,7 +89,7 @@
 
   // ── Hover-intent: abre el flyout al pasar el cursor y da margen para
   //    entrar al panel antes de cerrarlo. No aplica a modulos directos. ────
-  function programarAperturaHover(item) {
+  function programarAperturaHover(item: HTMLElement): void {
     cancelarTemporizadorCierre();
     if (item.classList.contains("open")) return;
     cancelarTemporizadorApertura();
@@ -115,7 +99,7 @@
     }, RETARDO_APERTURA_HOVER);
   }
 
-  function programarCierreHover() {
+  function programarCierreHover(): void {
     if (origenApertura !== "hover") return;
     cancelarTemporizadorApertura();
     cancelarTemporizadorCierre();
@@ -133,7 +117,7 @@
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
 
-    const option = target.closest(".oz-flyout-link");
+    const option = target.closest<HTMLElement>(".oz-flyout-link");
     if (option && sidebar.contains(option)) {
       // La accion de la opcion sigue su curso (data-action / delegado de
       // Tipos); aqui solo cerramos el despliegue.
@@ -141,7 +125,7 @@
       return;
     }
 
-    const item = target.closest(".oz-rail-item");
+    const item = target.closest<HTMLElement>(".oz-rail-item");
     if (!item || !sidebar.contains(item)) return;
 
     if (item.hasAttribute("data-rail-flyout")) {
@@ -187,11 +171,11 @@
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
 
-    const link = target.closest(".oz-flyout-link");
+    const link = target.closest<HTMLElement>(".oz-flyout-link");
     if (link && sidebar.contains(link)) {
       const panel = link.closest(".oz-flyout-panel");
       if (!panel) return;
-      const links = Array.from(panel.querySelectorAll(".oz-flyout-link"));
+      const links = Array.from(panel.querySelectorAll<HTMLElement>(".oz-flyout-link"));
       const index = links.indexOf(link);
       if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
         event.preventDefault();
@@ -205,7 +189,7 @@
       }
       if (event.key === "ArrowLeft") {
         event.preventDefault();
-        const item = link.closest(".oz-rail-item");
+        const item = link.closest<HTMLElement>(".oz-rail-item");
         if (item) {
           closeFlyouts();
           const trigger = triggerOf(item);
@@ -215,16 +199,16 @@
       return;
     }
 
-    const trigger = target.closest(".oz-rail-trigger, button.oz-rail-item");
+    const trigger = target.closest<HTMLElement>(".oz-rail-trigger, button.oz-rail-item");
     if (!trigger || !sidebar.contains(trigger)) return;
     const todos = triggers();
     const index = todos.indexOf(trigger);
     if (index < 0) return;
 
     if (event.key === "ArrowDown" || event.key === "ArrowUp" || event.key === "Home" || event.key === "End") {
-      const item = trigger.closest(".oz-rail-item");
+      const item = trigger.closest<HTMLElement>(".oz-rail-item");
       if (event.key === "ArrowDown" && item && item.classList.contains("open")) {
-        const first = item.querySelector(".oz-flyout-panel .oz-flyout-link");
+        const first = item.querySelector<HTMLElement>(".oz-flyout-panel .oz-flyout-link");
         if (first) {
           event.preventDefault();
           first.focus();
@@ -241,7 +225,7 @@
       return;
     }
 
-    const item = trigger.closest(".oz-rail-item");
+    const item = trigger.closest<HTMLElement>(".oz-rail-item");
     if (item && item.hasAttribute("data-rail-flyout") && event.key === "ArrowRight") {
       event.preventDefault();
       openFlyout(item, { focusFirst: true, origen: "keyboard" });
@@ -249,8 +233,8 @@
   });
 
   // ── Tooltip junto a la altura real del icono ────────────────────────────
-  function colocarTooltip(item) {
-    const tip = item && item.querySelector(".oz-simple-tooltip");
+  function colocarTooltip(item: HTMLElement): void {
+    const tip = item && item.querySelector<HTMLElement>(".oz-simple-tooltip");
     if (!tip) return;
     const rect = item.getBoundingClientRect();
     const base = sidebar.getBoundingClientRect();
@@ -259,7 +243,7 @@
 
   sidebar.addEventListener("pointerover", (event) => {
     const target = event.target instanceof Element ? event.target : null;
-    const item = target ? target.closest(".oz-rail-item") : null;
+    const item = target ? target.closest<HTMLElement>(".oz-rail-item") : null;
     if (!item || !sidebar.contains(item)) return;
     colocarTooltip(item);
     if (event.pointerType === "touch") return;
@@ -277,7 +261,7 @@
   sidebar.addEventListener("pointerout", (event) => {
     if (event.pointerType === "touch") return;
     const target = event.target instanceof Element ? event.target : null;
-    const item = target ? target.closest(".oz-rail-item") : null;
+    const item = target ? target.closest<HTMLElement>(".oz-rail-item") : null;
     if (!item || !sidebar.contains(item)) return;
     const hacia = event.relatedTarget instanceof Node ? event.relatedTarget : null;
     if (hacia && item.contains(hacia)) return;
@@ -289,7 +273,7 @@
 
   sidebar.addEventListener("focusin", (event) => {
     const target = event.target instanceof Element ? event.target : null;
-    const item = target ? target.closest(".oz-rail-item") : null;
+    const item = target ? target.closest<HTMLElement>(".oz-rail-item") : null;
     if (item) colocarTooltip(item);
   });
 
@@ -306,7 +290,7 @@
     }
   }
 
-  function itemActivo(item) {
+  function itemActivo(item: HTMLElement): boolean {
     if (item.getAttribute("data-rail-activo") === "true") return true;
     const key = item.getAttribute("data-rail");
     if (!key) return false;
@@ -315,7 +299,7 @@
     return false;
   }
 
-  function syncActive() {
+  function syncActive(): void {
     railItems().forEach((item) => {
       const activo = itemActivo(item);
       item.classList.toggle("active", activo);
@@ -326,7 +310,7 @@
     });
   }
 
-  function setOpenModules(keys) {
+  function setOpenModules(keys: string[]): void {
     abiertos.clear();
     (Array.isArray(keys) ? keys : []).forEach((key) => {
       if (key) abiertos.add(String(key));
@@ -341,18 +325,18 @@
     observer.observe(foldersPanel, { attributes: true, attributeFilter: ["class", "style"] });
   }
 
-  window.FTTHSidebar = {
+  (window as any).FTTHSidebar = {
     ready: true,
     setOpenModules,
     refresh: syncActive,
     closeFlyouts,
-    openFlyout(key) {
+    openFlyout(key: string) {
       const item = flyoutItems().find(
         (el) => el.getAttribute("data-rail-flyout") === key || el.id === key
       );
       if (item) openFlyout(item);
     },
-    isFlyoutOpen(key) {
+    isFlyoutOpen(key: string) {
       return openFlyoutItems().some(
         (el) => el.getAttribute("data-rail-flyout") === key || el.id === key
       );
@@ -360,4 +344,4 @@
   };
 
   syncActive();
-})();
+}
