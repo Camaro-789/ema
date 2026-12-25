@@ -1,6 +1,7 @@
 // --- MOTOR GRAFICO Y CONEXIONES DE POP_GESTOR_V25.HTML ---
 
 const $=id=>((document.getElementById("popModalV25Native")&&document.getElementById("popModalV25Native").querySelector("#"+id))||document.getElementById(id));
+let triggerAutoSave = () => {};
 
 
 const v25eNum=v=>{const s=String(v??'').trim();if(s!==''&&/^-?\d+$/.test(s)){const n=Number(s);if(Number.isSafeInteger(n))return n;}return v;};
@@ -7365,12 +7366,12 @@ window.onload=()=>{switchView('dyn');updateUI();};
   }
 
   let saveDebounceTimer = null;
-  function triggerAutoSave() {
+  triggerAutoSave = function () {
     clearTimeout(saveDebounceTimer);
     saveDebounceTimer = setTimeout(() => {
       sendAllConnections();
     }, 350);
-  }
+  };
 
   let guardadoPendiente = null;
 
