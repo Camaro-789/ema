@@ -292,13 +292,15 @@ def test_cable_nunca_desaparece_como_point_al_mover(db_session):
 
 
 def test_contrato_inspector_fibra_sin_reference_error():
-    """La geometria pura vive en ftth-fibra-geometria.js; el inspector legacy ya no existe."""
+    """La geometria pura vive en ui/src/lib/diagrama/fibraGeometria.ts; los JS legacy ya no existen."""
     raiz = pathlib.Path(__file__).resolve().parents[3]
     assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-inspector.js").exists()
-    geom_js = (raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-geometria.js").read_text(encoding="utf-8")
-    assert "function resolverRecorridoFibra(coords, features, postesIntermedios, trazadoRuta)" in geom_js
-    assert "objetosPorPosteRef" in geom_js
-    assert "global.FTTHFibraGeometria = api" in geom_js
+    assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-geometria.js").exists()
+    assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-fusiones.js").exists()
+    geom_ts = (raiz / "ui" / "src" / "lib" / "diagrama" / "fibraGeometria.ts").read_text(encoding="utf-8")
+    assert "export function resolverRecorridoFibra(" in geom_ts
+    assert "objetosPorPosteRef" in geom_ts
+    assert "export const FTTHFibraGeometria = Object.freeze" in geom_ts
     island = (raiz / "ui" / "src" / "islands" / "FiberInspectorIsland.tsx").read_text(encoding="utf-8")
     assert "FTTHFibraGeometria" in island
     controller = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
@@ -418,8 +420,9 @@ def test_contrato_migracion_isla_fiber_inspector():
     # La isla usa el módulo puro compartido y no el archivo legacy del inspector.
     assert "FTTHFibraGeometria" in island_content
     assert "FTTHFibraInspector" not in island_content
-    geom_path = raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-geometria.js"
+    geom_path = raiz / "ui" / "src" / "lib" / "diagrama" / "fibraGeometria.ts"
     assert geom_path.exists()
+    assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-geometria.js").exists()
     assert "resolverRecorridoFibra" in geom_path.read_text(encoding="utf-8")
 
     shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")

@@ -145,8 +145,6 @@ def test_frontend_js_sin_plantillas_html():
 ARCHIVOS_LEGACY_PERMITIDOS = frozenset({
     "frontend/js/app.js",
     "frontend/js/diagrama/ftth-diagrama.js",
-    "frontend/js/diagrama/ftth-fibra-geometria.js",
-    "frontend/js/diagrama/ftth-fusiones.js",
     "frontend/js/ftth-flags.js",
     "frontend/js/ftth-iconos.js",
     "frontend/js/ftth-pop-papel.js",

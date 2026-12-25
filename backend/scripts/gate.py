@@ -140,6 +140,13 @@ def main() -> int:
         imprimir_resumen()
         return 1
 
+    # 2b. Tests unitarios TypeScript (Node 24 nativo)
+    ok, dur, _ = _correr_paso("ui test", [NPM, "--prefix", "ui", "run", "test"])
+    registrar("ui test", ok, dur)
+    if not ok:
+        imprimir_resumen()
+        return 1
+
     # 3. Suite pytest backend + guardias arquitectura
     ok, dur, _ = _correr_paso(
         "pytest",
