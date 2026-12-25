@@ -428,21 +428,19 @@ const FTTHPopPapel = (() => {
     const dlg = document.createElement('div');
     dlg.id = 'oz-v7-info-dialog';
     dlg.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:540px; max-width:92%; max-height:80%; background:#ffffff; border:2px solid #0f172a; box-shadow:0 20px 50px rgba(0,0,0,0.35); z-index:260000; display:flex; flex-direction:column; font-family:inherit;';
-    dlg.replaceChildren(crearFragmentoLegacy(`
-      <div style="background:linear-gradient(135deg,#0284c7,#0f172a); color:#fff; padding:9px 14px; display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          <div style="font-size:9.5px; font-weight:800; text-transform:uppercase; color:#bae6fd; letter-spacing:0.6px;">${esc(subtitulo)}</div>
-          <div style="font-size:13px; font-weight:800;">${esc(titulo)}</div>
-        </div>
-        <button type="button" data-v7-dlg-close style="background:none; border:none; color:#fff; font-size:18px; font-weight:800; cursor:pointer; line-height:1;">&times;</button>
-      </div>
-      <div style="padding:14px; overflow-y:auto; font-size:11.5px; color:#1e293b; flex:1;">
-        ${contenidoHtml}
-      </div>
-      <div style="padding:8px 14px; background:#f8fafc; border-top:1px solid #cbd5e1; display:flex; justify-content:flex-end;">
-        <button type="button" data-v7-dlg-close style="padding:5px 14px; background:#0f172a; color:#fff; border:none; font-size:11px; font-weight:800; cursor:pointer; text-transform:uppercase;">Cerrar</button>
-      </div>
-    `));
+    dlg.replaceChildren(
+      popEl('div', { style: 'background:linear-gradient(135deg,#0284c7,#0f172a); color:#fff; padding:9px 14px; display:flex; justify-content:space-between; align-items:center;' },
+        popEl('div', null,
+          popEl('div', { style: 'font-size:9.5px; font-weight:800; text-transform:uppercase; color:#bae6fd; letter-spacing:0.6px;', text: subtitulo }),
+          popEl('div', { style: 'font-size:13px; font-weight:800;', text: titulo })
+        ),
+        popEl('button', { type: 'button', attrs: { 'data-v7-dlg-close': '' }, style: 'background:none; border:none; color:#fff; font-size:18px; font-weight:800; cursor:pointer; line-height:1;', text: '×' })
+      ),
+      popEl('div', { style: 'padding:14px; overflow-y:auto; font-size:11.5px; color:#1e293b; flex:1;' }, contenidoHtml instanceof Node ? contenidoHtml : String(contenidoHtml ?? '')),
+      popEl('div', { style: 'padding:8px 14px; background:#f8fafc; border-top:1px solid #cbd5e1; display:flex; justify-content:flex-end;' },
+        popEl('button', { type: 'button', attrs: { 'data-v7-dlg-close': '' }, style: 'padding:5px 14px; background:#0f172a; color:#fff; border:none; font-size:11px; font-weight:800; cursor:pointer; text-transform:uppercase;', text: 'Cerrar' })
+      )
+    );
     modal.querySelector('.pop-paper-shell').appendChild(dlg);
     dlg.querySelectorAll('[data-v7-dlg-close]').forEach(b => b.onclick = () => dlg.remove());
   }
@@ -496,74 +494,60 @@ const FTTHPopPapel = (() => {
     const cablesLado = todosCables.filter(c => String(c.lado).toLowerCase() === ladoFiltro);
     const cablesPrioritarios = cablesLado.length ? cablesLado : todosCables;
 
-    const cablesOpts = todosCables.length ? todosCables.map((c, idx) => {
+    const opcionesCable = todosCables.length ? todosCables.map((c) => {
       const isSel = preselectedCableId ? (String(c.id) === String(preselectedCableId)) : (cablesPrioritarios[0] && cablesPrioritarios[0].id === c.id);
       const ladoBadge = c.lado === 'salida' ? 'Lado Salida / Clientes' : 'Lado Entrada / OLT';
-      return `<option value="${c.id}" ${isSel ? 'selected' : ''}>${esc(c.nombre)} [${ladoBadge}]</option>`;
-    }).join('') : '<option value="0">No hay cables conectados a este nodo</option>';
-
-    const rowsHtml = muestra.length ? muestra.map((h, i) => {
+      return popOpt(c.id, `${c.nombre} [${ladoBadge}]`, isSel);
+    }) : [popOpt('0', 'No hay cables conectados a este nodo', true)];
+    const filas = muestra.length ? muestra.map((h, i) => {
       const pot = h.potencia_dbm != null ? `${Number(h.potencia_dbm) > 0 ? '+' : ''}${Number(h.potencia_dbm).toFixed(2)} dBm` : '— dBm';
       const orig = (h.trazabilidad && h.trazabilidad.origen_resumen) || h.origen || (isLeft ? 'Hacia Armario / OLT' : 'Hacia Distribución / Clientes');
       const loss = h.potencia_dbm != null ? `${(3.0 - Number(h.potencia_dbm)).toFixed(2)} dB` : `${(0.25 + i * 0.12).toFixed(2)} dB`;
-      return `<tr style="border-bottom:1px solid #e2e8f0;">
-        <td style="padding:6px; font-weight:700;">${esc(h.cable || `Cable #${h.cable_id}`)} · Hilo ${esc(h.hilo_global_no || h.nombre || (i + 1))}</td>
-        <td style="padding:6px;">${esc(h.color || 'Estándar')}</td>
-        <td style="padding:6px; font-weight:700; color:#0284c7;">${esc(loss)}</td>
-        <td style="padding:6px; font-weight:800; color:${h.potencia_dbm != null ? '#15803d' : '#64748b'};">${esc(pot)}</td>
-        <td style="padding:6px; font-size:10.5px;">${esc(orig)}</td>
-      </tr>`;
-    }).join('') : `<tr><td colspan="5" style="padding:12px; text-align:center; color:#64748b;">No hay fibras registradas en el sentido ${isLeft ? 'Izquierdo (Entrada)' : 'Derecho (Salida)'}.</td></tr>`;
-
-    const html = `
-      <div style="background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; margin-bottom:12px;">
-        <div style="font-weight:800; font-size:12px; color:#991b1b; margin-bottom:4px; display:flex; align-items:center; gap:6px;">
-          <span>🎯</span> Localizador Geográfico de Falla / Corte (OTDR)
-        </div>
-        <div style="font-size:11px; color:#7f1d1d; margin-bottom:8px;">
-          Ingresa la distancia en metros reportada por tu reflectómetro óptico para proyectar el punto exacto sobre la ruta del cable en el mapa exterior.
-        </div>
-        <div style="display:grid; grid-template-columns: 1.4fr 1fr auto; gap:8px; align-items:flex-end;">
-          <div>
-            <label style="display:block; font-size:10.5px; font-weight:700; color:#1e293b; margin-bottom:3px;">1. Selecciona el Cable de Fibra:</label>
-            <select id="v7-otdr-cable-sel" style="width:100%; padding:6px 8px; font-size:11.5px; border:1px solid #cbd5e1; background:#fff; font-weight:600;">
-              ${cablesOpts}
-            </select>
-          </div>
-          <div>
-            <label style="display:block; font-size:10.5px; font-weight:700; color:#1e293b; margin-bottom:3px;">2. Distancia OTDR (metros):</label>
-            <input type="number" id="v7-otdr-distancia" placeholder="Ej: 350" min="0" step="1" style="width:100%; padding:6px 8px; font-size:12px; border:1px solid #cbd5e1; background:#fff; font-weight:800; color:#0f172a;">
-          </div>
-          <div>
-            <button type="button" id="v7-otdr-btn-localizar" style="padding:7px 16px; background:#dc2626; color:#fff; border:none; font-size:11px; font-weight:800; cursor:pointer; text-transform:uppercase; display:inline-flex; align-items:center; gap:5px; height:32px; box-shadow:0 1px 3px rgba(0,0,0,0.2);">
-              🎯 Localizar en Mapa
-            </button>
-          </div>
-        </div>
-        <div id="v7-otdr-preview-box" style="margin-top:8px; font-size:10.5px; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; padding:5px 8px;">
-          💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.
-        </div>
-      </div>
-
-      <div style="display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; margin-bottom:10px;">
-        <div><b>Dirección OTDR:</b> ${isLeft ? '⇐ Izquierda (Hacia OLT / Armario)' : '⇒ Derecha (Hacia Clientes / Red)'}</div>
-        <div><b>λ:</b> 1490 / 1550 nm · <b>Empalmes activos:</b> ${empalmes.length} · <b>Puertos:</b> ${puertos.length}</div>
-      </div>
-      <table style="width:100%; border-collapse:collapse; font-size:11px; border:1px solid #cbd5e1;">
-        <thead>
-          <tr style="background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;">
-            <th style="padding:6px;">Cable / Hilo</th>
-            <th style="padding:6px;">Color</th>
-            <th style="padding:6px;">Atenuación</th>
-            <th style="padding:6px;">Nivel Rx</th>
-            <th style="padding:6px;">Trazabilidad / Destino</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-      <div style="margin-top:8px; font-size:10.5px; color:#475569;">💡 También puedes hacer clic directamente sobre cualquier hilo o puerto del diagrama para proyectar el pulso óptico en dirección ${isLeft ? 'izquierda' : 'derecha'}.</div>
-    `;
-    mostrarModalInformacionV7(`Reflectometría OTDR (${isLeft ? 'Izquierda' : 'Derecha'})`, 'DIAGNÓSTICO ÓPTICO OTDR', html);
+      return popEl('tr', { style: 'border-bottom:1px solid #e2e8f0;' },
+        popEl('td', { style: 'padding:6px; font-weight:700;', text: `${h.cable || `Cable #${h.cable_id}`} · Hilo ${h.hilo_global_no || h.nombre || (i + 1)}` }),
+        popEl('td', { style: 'padding:6px;', text: h.color || 'Estándar' }),
+        popEl('td', { style: 'padding:6px; font-weight:700; color:#0284c7;', text: loss }),
+        popEl('td', { style: `padding:6px; font-weight:800; color:${h.potencia_dbm != null ? '#15803d' : '#64748b'};`, text: pot }),
+        popEl('td', { style: 'padding:6px; font-size:10.5px;', text: orig })
+      );
+    }) : [popEl('tr', null, popEl('td', { colspan: '5', style: 'padding:12px; text-align:center; color:#64748b;', text: `No hay fibras registradas en el sentido ${isLeft ? 'Izquierdo (Entrada)' : 'Derecho (Salida)'}.` }))];
+    const contenido = document.createDocumentFragment();
+    contenido.append(
+      popEl('div', { style: 'background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; margin-bottom:12px;' },
+        popEl('div', { style: 'font-weight:800; font-size:12px; color:#991b1b; margin-bottom:4px; display:flex; align-items:center; gap:6px;' }, popEl('span', { text: '🎯' }), ' Localizador Geográfico de Falla / Corte (OTDR)'),
+        popEl('div', { style: 'font-size:11px; color:#7f1d1d; margin-bottom:8px;', text: 'Ingresa la distancia en metros reportada por tu reflectómetro óptico para proyectar el punto exacto sobre la ruta del cable en el mapa exterior.' }),
+        popEl('div', { style: 'display:grid; grid-template-columns: 1.4fr 1fr auto; gap:8px; align-items:flex-end;' },
+          popEl('div', null,
+            popEl('label', { style: 'display:block; font-size:10.5px; font-weight:700; color:#1e293b; margin-bottom:3px;', text: '1. Selecciona el Cable de Fibra:' }),
+            popEl('select', { id: 'v7-otdr-cable-sel', style: 'width:100%; padding:6px 8px; font-size:11.5px; border:1px solid #cbd5e1; background:#fff; font-weight:600;' }, ...opcionesCable)
+          ),
+          popEl('div', null,
+            popEl('label', { style: 'display:block; font-size:10.5px; font-weight:700; color:#1e293b; margin-bottom:3px;', text: '2. Distancia OTDR (metros):' }),
+            popEl('input', { type: 'number', id: 'v7-otdr-distancia', placeholder: 'Ej: 350', min: '0', step: '1', style: 'width:100%; padding:6px 8px; font-size:12px; border:1px solid #cbd5e1; background:#fff; font-weight:800; color:#0f172a;' })
+          ),
+          popEl('div', null,
+            popEl('button', { type: 'button', id: 'v7-otdr-btn-localizar', style: 'padding:7px 16px; background:#dc2626; color:#fff; border:none; font-size:11px; font-weight:800; cursor:pointer; text-transform:uppercase; display:inline-flex; align-items:center; gap:5px; height:32px; box-shadow:0 1px 3px rgba(0,0,0,0.2);', text: '🎯 Localizar en Mapa' })
+          )
+        ),
+        popEl('div', { id: 'v7-otdr-preview-box', style: 'margin-top:8px; font-size:10.5px; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; padding:5px 8px;', text: '💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.' })
+      ),
+      popEl('div', { style: 'display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; margin-bottom:10px;' },
+        popEl('div', null, popEl('b', { text: 'Dirección OTDR:' }), ` ${isLeft ? '⇐ Izquierda (Hacia OLT / Armario)' : '⇒ Derecha (Hacia Clientes / Red)'}`),
+        popEl('div', null, popEl('b', { text: 'λ:' }), ' 1490 / 1550 nm · ', popEl('b', { text: 'Empalmes activos:' }), ` ${empalmes.length} · `, popEl('b', { text: 'Puertos:' }), ` ${puertos.length}`)
+      ),
+      popEl('table', { style: 'width:100%; border-collapse:collapse; font-size:11px; border:1px solid #cbd5e1;' },
+        popEl('thead', null, popEl('tr', { style: 'background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;' },
+          popEl('th', { style: 'padding:6px;', text: 'Cable / Hilo' }),
+          popEl('th', { style: 'padding:6px;', text: 'Color' }),
+          popEl('th', { style: 'padding:6px;', text: 'Atenuación' }),
+          popEl('th', { style: 'padding:6px;', text: 'Nivel Rx' }),
+          popEl('th', { style: 'padding:6px;', text: 'Trazabilidad / Destino' })
+        )),
+        popEl('tbody', null, ...filas)
+      ),
+      popEl('div', { style: 'margin-top:8px; font-size:10.5px; color:#475569;', text: `💡 También puedes hacer clic directamente sobre cualquier hilo o puerto del diagrama para proyectar el pulso óptico en dirección ${isLeft ? 'izquierda' : 'derecha'}.` })
+    );
+    mostrarModalInformacionV7(`Reflectometría OTDR (${isLeft ? 'Izquierda' : 'Derecha'})`, 'DIAGNÓSTICO ÓPTICO OTDR', contenido);
 
     const dlg = modal && modal.querySelector('#oz-v7-info-dialog');
     if (dlg) {
