@@ -2266,12 +2266,15 @@ const FTTHPopPapel = (() => {
       const state = String(port.estado || 'libre').toLowerCase();
       const lit = port && (port.potencia_dbm != null || port.estado_luz === 'iluminado');
       const potVal = lit ? Number(port.potencia_dbm).toFixed(2) : null;
-      const extraTitle = lit ? ` · Potencia: +${potVal} dBm (${esc(port.origen || 'Señal activa')})` : '';
+      const extraTitle = lit ? ` ? Potencia: +${potVal} dBm (${port.origen || 'Se?al activa'})` : '';
       const portStyle = lit ? 'box-shadow:0 0 6px #22c55e, 0 0 10px #22c55e; background:#22c55e !important;' : '';
-      return `<span class="pop-paper-port ${side || ''} ${state !== 'libre' ? 'is-used' : ''}${lit ? ' is-lit' : ''}"
-        data-port-type="device" data-port-id="${port.id || ''}" data-device-id="${port.dispositivo_id || ''}"
-        style="${portStyle}"
-        title="${esc(port.etiqueta || `${port.direccion}-${port.puerto_no}`)}${extraTitle}"><i></i></span>`;
+      const span = popEl('span', {
+        class: `pop-paper-port ${side || ''} ${state !== 'libre' ? 'is-used' : ''}${lit ? ' is-lit' : ''}`,
+        attrs: { 'data-port-type': 'device', 'data-port-id': String(port.id || ''), 'data-device-id': String(port.dispositivo_id || '') },
+        style: portStyle,
+        title: `${port.etiqueta || `${port.direccion}-${port.puerto_no}`}${extraTitle}`,
+      }, popEl('i', null));
+      return popSlot(span);
     }
     return popSlot(renderRack(category));
   }
