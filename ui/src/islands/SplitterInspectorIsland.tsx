@@ -141,17 +141,23 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
   const [loadingHistory, setLoadingHistory] = useState(false)
   const [selectedHistoryDetail, setSelectedHistoryDetail] = useState<string | null>(null)
 
+  const deviceKey = open && deviceId ? String(deviceId) : null
+  const [prevDeviceKey, setPrevDeviceKey] = useState(deviceKey)
+  if (prevDeviceKey !== deviceKey) {
+    setPrevDeviceKey(deviceKey)
+    if (!deviceKey) setDevice(null)
+  }
+
   // Initial load
   useEffect(() => {
-    if (!open || !deviceId) {
-      setDevice(null)
-      return
-    }
+    if (!open || !deviceId) return
 
     let isCancelled = false
-    setLoading(true)
 
     const initData = async () => {
+      await Promise.resolve()
+      if (isCancelled) return
+      setLoading(true)
       try {
         const effectiveElemId =
           opts?.elemId ||

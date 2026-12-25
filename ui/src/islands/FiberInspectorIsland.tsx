@@ -113,9 +113,11 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
     }
 
     let isCancelled = false
-    setLoading(true)
 
     const loadData = async () => {
+      await Promise.resolve()
+      if (isCancelled) return
+      setLoading(true)
       try {
         const resCable = await fetch(`/api/elementos/${cableId}`)
         if (!resCable.ok) throw new Error("No se pudo cargar la fibra")

@@ -109,9 +109,11 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
     }
 
     let isCancelled = false
-    setLoading(true)
 
     const initData = async () => {
+      await Promise.resolve()
+      if (isCancelled) return
+      setLoading(true)
       try {
         const pid = currentProject.getId() || 1
 

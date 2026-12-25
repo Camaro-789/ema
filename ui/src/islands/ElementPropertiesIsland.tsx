@@ -163,97 +163,122 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
     lat = Number(elementGeometry.coordinates[1])
   }
 
-  // Inicializar formulario al abrir un elemento
+  // Inicializar formulario al abrir o cambiar elemento (estado ajustado en render)
+  const [prevOpen, setPrevOpen] = useState(open)
+  const [prevElementProps, setPrevElementProps] = useState(elementProps)
+  if (prevOpen !== open || prevElementProps !== elementProps) {
+    setPrevOpen(open)
+    setPrevElementProps(elementProps)
+    if (open && elementProps) {
+      setActiveTab("info")
+      setShowNewTag(false)
+      setFeedback(null)
+
+      const inst = parseJsonSafe(elementProps.propiedades_instancia)
+      const tipoNombre = elementProps.tipo_nombre || cat
+      const displayName =
+        inst.name || inst.nombre || `${tipoNombre} #${elementProps.numero || elementProps.id}`
+
+      setName(displayName)
+      setTipoId(elementProps.tipo_id ?? "")
+      setTipoVigente(elementProps.tipo_id ?? "")
+      setTipoNombreActual(elementProps.tipo_nombre || cat)
+      setNumeroActual(elementProps.numero ?? elementProps.id)
+      setColor(String(inst.color || elementProps.color || "#3B82F6"))
+      setLicencia(inst.licencia || "Desconocido")
+      setNotes(inst.notes || inst.observaciones || elementProps.observaciones || "")
+
+      setContrato(inst.contrato || "")
+      setCedula(inst.cedula || inst.dni || "")
+      setEstadoServicio(inst.estado_servicio || inst.estado || "Activo")
+
+      const estadoFeature = String(elementProps.estado || "")
+      if (esCajaRed) {
+        if (estadoFeature === "en_proyecto" || inst.en_proyecto === true || inst.draft === true) {
+          setEstadoRed("en_proyecto")
+        } else if (estadoFeature === "certificado" || inst.certificado === true || inst.certified === true || inst.certificada === true) {
+          setEstadoRed("certificado")
+        } else if (estadoFeature === "no_implantado" || inst.implantado === false || elementProps.implantado === false) {
+          setEstadoRed("no_implantado")
+        } else {
+          setEstadoRed("implantado")
+        }
+      } else if (esPosteRed) {
+        const usable = elementProps.usable !== false && inst.usable !== false && estadoFeature !== "no_usable"
+        setUsablePoste(usable ? "usable" : "no_usable")
+        setLicensingStatus(String(elementProps.licensing_status ?? inst.licensing_status ?? 0))
+        setLicensingProtocol(String(elementProps.licensing_protocol ?? inst.licensing_protocol ?? ""))
+      } else if (!isCliente) {
+        const noImp = estadoFeature === "no_implantado" || elementProps.implantado === false || inst.implantado === false
+        setEstadoRed(noImp ? "no_implantado" : "implantado")
+      }
+      setCajaNapNombre(inst.cajanap_nombre || inst.caja_asociada || "")
+      setPuertoNap(String(inst.puerto_nap || ""))
+      setSerialOnu(inst.serial_onu || inst.mac_onu || "")
+      setPotenciaRx(String(inst.potencia_rx || "-19.5"))
+      setDropMetros(String(inst.drop_metros || "45"))
+
+      setTags(normalizeTags(inst.etiquetas ?? inst.etiqueta ?? elementProps.etiquetas))
+      setTagsColors(inst.etiquetas_colores || elementProps.etiquetas_colores || {})
+
+      if (Array.isArray(inst.mantenimiento) && inst.mantenimiento.length > 0) {
+        setTasks(inst.mantenimiento)
+      } else {
+        setTasks(DEFAULT_TASKS)
+      }
+
+      const initialPhotos: string[] = []
+      if (elementProps.foto) initialPhotos.push(elementProps.foto)
+      if (Array.isArray(inst.fotos)) {
+        inst.fotos.forEach((f: string) => {
+          if (f && !initialPhotos.includes(f)) initialPhotos.push(f)
+        })
+      }
+      setPhotos(initialPhotos)
+    }
+  }
+
+  // Cargar catálogos al abrir
   useEffect(() => {
     if (!open || !elementProps) return
-
-    setActiveTab("info")
-    setShowNewTag(false)
-    setFeedback(null)
-
-    const inst = parseJsonSafe(elementProps.propiedades_instancia)
-    const tipoNombre = elementProps.tipo_nombre || cat
-    const displayName =
-      inst.name || inst.nombre || `${tipoNombre} #${elementProps.numero || elementProps.id}`
-
-    setName(displayName)
-    setTipoId(elementProps.tipo_id ?? "")
-    setTipoVigente(elementProps.tipo_id ?? "")
-    setTipoNombreActual(elementProps.tipo_nombre || cat)
-    setNumeroActual(elementProps.numero ?? elementProps.id)
-    setColor(String(inst.color || elementProps.color || "#3B82F6"))
-    setLicencia(inst.licencia || "Desconocido")
-    setNotes(inst.notes || inst.observaciones || elementProps.observaciones || "")
-
-    setContrato(inst.contrato || "")
-    setCedula(inst.cedula || inst.dni || "")
-    setEstadoServicio(inst.estado_servicio || inst.estado || "Activo")
-
-    const estadoFeature = String(elementProps.estado || "")
-    if (esCajaRed) {
-      if (estadoFeature === "en_proyecto" || inst.en_proyecto === true || inst.draft === true) {
-        setEstadoRed("en_proyecto")
-      } else if (estadoFeature === "certificado" || inst.certificado === true || inst.certified === true || inst.certificada === true) {
-        setEstadoRed("certificado")
-      } else if (estadoFeature === "no_implantado" || inst.implantado === false || elementProps.implantado === false) {
-        setEstadoRed("no_implantado")
-      } else {
-        setEstadoRed("implantado")
-      }
-    } else if (esPosteRed) {
-      const usable = elementProps.usable !== false && inst.usable !== false && estadoFeature !== "no_usable"
-      setUsablePoste(usable ? "usable" : "no_usable")
-      setLicensingStatus(String(elementProps.licensing_status ?? inst.licensing_status ?? 0))
-      setLicensingProtocol(String(elementProps.licensing_protocol ?? inst.licensing_protocol ?? ""))
-    } else if (!isCliente) {
-      const noImp = estadoFeature === "no_implantado" || elementProps.implantado === false || inst.implantado === false
-      setEstadoRed(noImp ? "no_implantado" : "implantado")
-    }
-    setCajaNapNombre(inst.cajanap_nombre || inst.caja_asociada || "")
-    setPuertoNap(String(inst.puerto_nap || ""))
-    setSerialOnu(inst.serial_onu || inst.mac_onu || "")
-    setPotenciaRx(String(inst.potencia_rx || "-19.5"))
-    setDropMetros(String(inst.drop_metros || "45"))
-
-    setTags(normalizeTags(inst.etiquetas ?? inst.etiqueta ?? elementProps.etiquetas))
-    setTagsColors(inst.etiquetas_colores || elementProps.etiquetas_colores || {})
-
-    if (Array.isArray(inst.mantenimiento) && inst.mantenimiento.length > 0) {
-      setTasks(inst.mantenimiento)
-    } else {
-      setTasks(DEFAULT_TASKS)
-    }
-
-    const initialPhotos: string[] = []
-    if (elementProps.foto) initialPhotos.push(elementProps.foto)
-    if (Array.isArray(inst.fotos)) {
-      inst.fotos.forEach((f: string) => {
-        if (f && !initialPhotos.includes(f)) initialPhotos.push(f)
-      })
-    }
-    setPhotos(initialPhotos)
-
-    // Cargar catálogos
+    let cancelled = false
     Promise.allSettled([
       api.getTipos(cat, pid),
       api.getColores(pid),
       api.getEtiquetas(pid, grupo),
     ]).then(([tRes, cRes, eRes]) => {
+      if (cancelled) return
       if (tRes.status === "fulfilled") setTiposCat(tRes.value)
       if (cRes.status === "fulfilled") setColoresCat(cRes.value)
       if (eRes.status === "fulfilled") setEtiquetasCat(eRes.value)
     })
+    return () => {
+      cancelled = true
+    }
   }, [open, elementProps, cat, grupo, pid])
 
   // Cargar nodo lógico al entrar en la pestaña Hilos
   useEffect(() => {
     if (!open || !elemId || activeTab !== "hilos") return
-    setLoadingNodo(true)
-    api
-      .getNodo(elemId)
-      .then((d) => setNodoData(d))
-      .catch(() => setNodoData(null))
-      .finally(() => setLoadingNodo(false))
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (cancelled) return
+      setLoadingNodo(true)
+      api
+        .getNodo(elemId)
+        .then((d) => {
+          if (!cancelled) setNodoData(d)
+        })
+        .catch(() => {
+          if (!cancelled) setNodoData(null)
+        })
+        .finally(() => {
+          if (!cancelled) setLoadingNodo(false)
+        })
+    })
+    return () => {
+      cancelled = true
+    }
   }, [open, elemId, activeTab])
 
   if (!open || !elementProps) return null

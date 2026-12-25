@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -40,7 +40,9 @@ export const CableExtremosModalIsland: React.FC<CableExtremosModalIslandProps> =
   // Quick Reserva Prompt State
   const [promptReserva, setPromptReserva] = useState<string>("")
 
-  useEffect(() => {
+  const [prevExtremos, setPrevExtremos] = useState(extremosPayload)
+  if (prevExtremos !== extremosPayload) {
+    setPrevExtremos(extremosPayload)
     if (extremosPayload) {
       const p = extremosPayload.instProps || {}
       setExtremoA(p.extremo_A_id != null ? String(p.extremo_A_id) : "")
@@ -48,13 +50,15 @@ export const CableExtremosModalIsland: React.FC<CableExtremosModalIslandProps> =
       setExtremoB(p.extremo_B_id != null ? String(p.extremo_B_id) : "")
       setReservaB(p.reserva_B_m != null ? String(p.reserva_B_m) : "0")
     }
-  }, [extremosPayload])
+  }
 
-  useEffect(() => {
+  const [prevReserva, setPrevReserva] = useState(reservaPromptPayload)
+  if (prevReserva !== reservaPromptPayload) {
+    setPrevReserva(reservaPromptPayload)
     if (reservaPromptPayload) {
       setPromptReserva("")
     }
-  }, [reservaPromptPayload])
+  }
 
   // Save Extremos
   const handleSaveExtremos = async () => {

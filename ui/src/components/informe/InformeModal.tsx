@@ -193,9 +193,11 @@ export const InformeModal: React.FC<InformeModalProps> = ({
     [filas, seleccion]
   )
 
-  useEffect(() => {
+  const [prevPoligono, setPrevPoligono] = useState(poligono)
+  if (prevPoligono !== poligono) {
+    setPrevPoligono(poligono)
     setSeleccion(new Set())
-  }, [poligono])
+  }
 
   useEffect(() => {
     if (!aviso) return

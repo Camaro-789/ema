@@ -99,8 +99,13 @@ export const DashboardIsland: React.FC<DashboardIslandProps> = ({
   }, [projectId])
 
   useEffect(() => {
-    if (open && projectId) {
-      loadStats()
+    if (!open || !projectId) return
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadStats()
+    })
+    return () => {
+      cancelled = true
     }
   }, [open, projectId, loadStats])
 

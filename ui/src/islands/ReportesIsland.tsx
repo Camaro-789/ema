@@ -200,7 +200,14 @@ export const ReportesIsland: React.FC<ReportesIslandProps> = ({
   }, [projectId])
 
   useEffect(() => {
-    if (open) cargar()
+    if (!open) return
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) void cargar()
+    })
+    return () => {
+      cancelled = true
+    }
   }, [open, cargar])
 
   const cargarProgramados = useCallback(async () => {
@@ -214,7 +221,14 @@ export const ReportesIsland: React.FC<ReportesIslandProps> = ({
   }, [projectId])
 
   useEffect(() => {
-    if (open) cargarProgramados()
+    if (!open) return
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) void cargarProgramados()
+    })
+    return () => {
+      cancelled = true
+    }
   }, [open, cargarProgramados])
 
   const crearProgramado = async () => {

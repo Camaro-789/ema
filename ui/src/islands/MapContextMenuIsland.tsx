@@ -1,5 +1,5 @@
 import { legacy } from "@/lib/legacy/contracts"
-import React, { useState, useEffect } from "react"
+import React, { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PopupShell } from "@/components/ui/popup-shell"
@@ -74,7 +74,9 @@ export const MapContextMenuIsland: React.FC<MapContextMenuIslandProps> = ({
   const [askingReserva, setAskingReserva] = useState(false)
   const [reservaMeters, setReservaMeters] = useState("10")
 
-  useEffect(() => {
+  const [prevPayload, setPrevPayload] = useState(payload)
+  if (prevPayload !== payload) {
+    setPrevPayload(payload)
     if (payload?.feature) {
       setActiveFeature(payload.feature)
       setRelatedFeature(payload.relatedFeature || null)
@@ -84,7 +86,7 @@ export const MapContextMenuIsland: React.FC<MapContextMenuIslandProps> = ({
       setActiveFeature(null)
       setRelatedFeature(null)
     }
-  }, [payload])
+  }
 
   if (!payload || !activeFeature) return null
 

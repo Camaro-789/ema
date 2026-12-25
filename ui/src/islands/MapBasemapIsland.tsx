@@ -26,20 +26,19 @@ const normalizarVista = (valor: unknown): VistaMapa => {
 }
 
 export const MapBasemapIsland: React.FC = () => {
-  const [vista, setVista] = useState<VistaMapa>("satellite")
+  const [vista, setVista] = useState<VistaMapa>(() => {
+    try {
+      return normalizarVista(localStorage.getItem("fibermap-basemap"))
+    } catch {
+      return "satellite"
+    }
+  })
   const [abierto, setAbierto] = useState(false)
   const contenedorRef = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    let inicial: VistaMapa = "satellite"
-    try {
-      inicial = normalizarVista(localStorage.getItem("fibermap-basemap"))
-    } catch {
-      inicial = "satellite"
-    }
-    setVista(inicial)
-    legacy.FTTHBasemap?.aplicar?.(inicial)
-  }, [])
+    legacy.FTTHBasemap?.aplicar?.(vista)
+  }, [vista])
 
   useEffect(() => {
     if (!abierto) return

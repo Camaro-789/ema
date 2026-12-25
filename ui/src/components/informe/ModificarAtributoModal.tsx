@@ -111,23 +111,29 @@ export const ModificarAtributoModal: React.FC<ModificarAtributoModalProps> = ({
     return Array.from(set).sort((a, b) => a.localeCompare(b))
   }, [elementos])
 
-  // Reinicia el formulario cada vez que la ventana se abre o cambia la selección.
-  useEffect(() => {
-    if (!open) return
-    setAtributo("")
-    setTipoElegido("")
-    setColorElegido("")
-    setEtiquetasNuevas(new Set())
-    setEtiquetasQuitar(new Set())
-    setResultado(null)
-  }, [open, filas])
+  const [prevOpen, setPrevOpen] = useState(open)
+  const [prevFilas, setPrevFilas] = useState(filas)
+  if (prevOpen !== open || prevFilas !== filas) {
+    setPrevOpen(open)
+    setPrevFilas(filas)
+    if (open) {
+      setAtributo("")
+      setTipoElegido("")
+      setColorElegido("")
+      setEtiquetasNuevas(new Set())
+      setEtiquetasQuitar(new Set())
+      setResultado(null)
+    }
+  }
 
   // Catálogos del proyecto (se piden sólo cuando hacen falta).
   useEffect(() => {
     if (!open || !atributo || !proyectoId) return
     let cancelado = false
-    setCargandoCatalogo(true)
     const cargar = async () => {
+      await Promise.resolve()
+      if (cancelado) return
+      setCargandoCatalogo(true)
       try {
         if (atributo === "tipo") {
           const categorias = Array.from(new Set(elementos.map(categoriaDe).filter(Boolean)))

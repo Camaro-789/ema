@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react"
+import React, { useMemo, useState } from "react"
 import { ModalShell } from "@/components/ui/modal-shell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -44,14 +44,17 @@ export const OtdrModalIsland: React.FC<OtdrModalIslandProps> = ({ payload, onClo
   const [dir, setDir] = useState<"right" | "left">("right")
   const [metros, setMetros] = useState("")
 
-  useEffect(() => {
-    if (!payload) return
-    const initialId =
-      payload.cableId ?? (payload.cables && payload.cables.length ? payload.cables[0].id : undefined)
-    setCableId(initialId != null ? String(initialId) : "")
-    setDir("right")
-    setMetros("")
-  }, [payload])
+  const [prevPayload, setPrevPayload] = useState(payload)
+  if (prevPayload !== payload) {
+    setPrevPayload(payload)
+    if (payload) {
+      const initialId =
+        payload.cableId ?? (payload.cables && payload.cables.length ? payload.cables[0].id : undefined)
+      setCableId(initialId != null ? String(initialId) : "")
+      setDir("right")
+      setMetros("")
+    }
+  }
 
   const preview: OtdrPreview = useMemo(() => {
     if (!payload) return { valid: false, calc: null }

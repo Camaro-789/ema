@@ -91,6 +91,7 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
 
   const cargarTipos = useCallback(async (cat: string) => {
     if (!projectId) return
+    setError(null)
     try {
       const data = await jsonFetch<Tipo[]>(`/api/tipos/${cat}?proyecto_id=${projectId}`)
       setTipos(data || [])
@@ -103,9 +104,13 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
   }, [projectId])
 
   useEffect(() => {
-    if (open && projectId) {
-      setError(null)
-      cargarTipos(categoria)
+    if (!open || !projectId) return
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) void cargarTipos(categoria)
+    })
+    return () => {
+      cancelled = true
     }
   }, [open, projectId, categoria, cargarTipos])
 

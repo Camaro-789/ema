@@ -71,12 +71,15 @@ export const WindowShell: React.FC<WindowShellProps> = ({
   const [pos, setPos] = useState({ x: 0, y: 0 })
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null)
 
-  useEffect(() => {
+  const resetKey = open ? `${String(title ?? "")}|${initialOffsetX}|${initialOffsetY}` : null
+  const [prevResetKey, setPrevResetKey] = useState(resetKey)
+  if (prevResetKey !== resetKey) {
+    setPrevResetKey(resetKey)
     if (open) {
       setMinimized(false)
       setPos({ x: initialOffsetX, y: initialOffsetY })
     }
-  }, [open, title, initialOffsetX, initialOffsetY])
+  }
 
   useEffect(() => {
     if (!open) return

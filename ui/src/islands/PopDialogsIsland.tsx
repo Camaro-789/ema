@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState } from "react"
 import { ModalShell } from "@/components/ui/modal-shell"
 import { PopupShell } from "@/components/ui/popup-shell"
 import { Button } from "@/components/ui/button"
@@ -66,14 +66,16 @@ export const PopDialogsIsland: React.FC<PopDialogsIslandProps> = ({
   const [potencia, setPotencia] = useState(6)
   const [slotSaving, setSlotSaving] = useState(false)
 
-  useEffect(() => {
+  const [prevSlot, setPrevSlot] = useState(slotPayload)
+  if (prevSlot !== slotPayload) {
+    setPrevSlot(slotPayload)
     if (slotPayload) {
       setTarjeta(slotPayload.tarjeta || "GTGH 16P")
       setPuertos(slotPayload.puertos !== undefined ? slotPayload.puertos : 16)
       setPotencia(slotPayload.potencia !== undefined ? slotPayload.potencia : 6)
       setSlotSaving(false)
     }
-  }, [slotPayload])
+  }
 
   const handleSaveSlot = async () => {
     if (!slotPayload) return
@@ -94,12 +96,14 @@ export const PopDialogsIsland: React.FC<PopDialogsIslandProps> = ({
   const [signalType, setSignalType] = useState<"ENLACE" | "ACCESO">("ENLACE")
   const [signalTx, setSignalTx] = useState(-2)
 
-  useEffect(() => {
+  const [prevSignal, setPrevSignal] = useState(signalPayload)
+  if (prevSignal !== signalPayload) {
+    setPrevSignal(signalPayload)
     if (signalPayload) {
       setSignalType(signalPayload.initialType || "ENLACE")
       setSignalTx(signalPayload.initialTx !== undefined ? signalPayload.initialTx : -2)
     }
-  }, [signalPayload])
+  }
 
   const handleConfirmSignal = () => {
     if (!signalPayload) return

@@ -66,12 +66,14 @@ export const InformeWindow: React.FC<InformeWindowProps> = ({
   const [pos, setPos] = useState({ x: 0, y: 0 })
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null)
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (prevOpen !== open) {
+    setPrevOpen(open)
     if (open) {
       setMinimized(false)
       setPos({ x: 0, y: 0 })
     }
-  }, [open])
+  }
 
   useEffect(() => {
     if (!open) return

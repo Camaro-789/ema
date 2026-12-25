@@ -130,7 +130,14 @@ export const OltIsland: React.FC<OltIslandProps> = ({
   }, [projectId, oltId, cargarOnus])
 
   useEffect(() => {
-    if (open) cargar()
+    if (!open) return
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) void cargar()
+    })
+    return () => {
+      cancelled = true
+    }
   }, [open, cargar])
 
   const sincronizar = async () => {

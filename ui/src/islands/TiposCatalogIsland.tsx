@@ -501,11 +501,28 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
     showToast(msg, type === "ok" ? "success" : "error")
   }
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open)
+  const [prevInitialCategory, setPrevInitialCategory] = useState(initialCategory)
+  if (prevOpen !== open || prevInitialCategory !== initialCategory) {
+    setPrevOpen(open)
+    setPrevInitialCategory(initialCategory)
     if (initialCategory) {
       setActiveCat(initialCategory)
     }
-  }, [initialCategory, open])
+    if (open) {
+      setFormOpen(false)
+      setEditingId(null)
+    }
+  }
+
+  const [prevActiveCat, setPrevActiveCat] = useState(activeCat)
+  if (prevActiveCat !== activeCat) {
+    setPrevActiveCat(activeCat)
+    if (open) {
+      setFormOpen(false)
+      setEditingId(null)
+    }
+  }
 
   const loadItems = useCallback(async () => {
     setLoading(true)
@@ -520,10 +537,13 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
   }, [activeCat, pid])
 
   useEffect(() => {
-    if (open) {
-      setFormOpen(false)
-      setEditingId(null)
-      loadItems()
+    if (!open) return
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) void loadItems()
+    })
+    return () => {
+      cancelled = true
     }
   }, [open, activeCat, loadItems])
 

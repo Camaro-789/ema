@@ -57,10 +57,7 @@ export const MapPropertiesPopupIsland: React.FC<MapPropertiesPopupIslandProps> =
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null)
 
   useEffect(() => {
-    if (!payload) {
-      setPos(null)
-      return
-    }
+    if (!payload) return
     const map = getMap()
     const actualizar = () => {
       if (map && typeof map.project === "function") {
@@ -72,20 +69,23 @@ export const MapPropertiesPopupIsland: React.FC<MapPropertiesPopupIslandProps> =
       }
       setPos({ x: window.innerWidth / 2, y: window.innerHeight / 2 })
     }
-    actualizar()
+    const raf = requestAnimationFrame(actualizar)
     if (map && typeof map.on === "function") {
       map.on("move", actualizar)
       map.on("zoom", actualizar)
       map.on("resize", actualizar)
       return () => {
+        cancelAnimationFrame(raf)
         map.off("move", actualizar)
         map.off("zoom", actualizar)
         map.off("resize", actualizar)
       }
     }
+    return () => cancelAnimationFrame(raf)
   }, [payload])
 
-  if (!payload || !pos) return null
+  const activePos = payload ? pos : null
+  if (!payload || !activePos) return null
 
   const icono = CAT_ICONS[payload.cat]
   const tags = payload.tags || []
@@ -110,8 +110,8 @@ export const MapPropertiesPopupIsland: React.FC<MapPropertiesPopupIslandProps> =
     <PopupShell
       open
       onClose={onClose}
-      x={pos.x}
-      y={pos.y}
+      x={activePos.x}
+      y={activePos.y}
       anchor="bottom-center"
       width={250}
       zIndexClassName="z-[255000]"

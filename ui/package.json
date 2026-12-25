@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "lint": "oxlint --deny-warnings",
     "preview": "vite preview",
     "gen:types": "npx openapi-typescript ./openapi.json -o ./src/lib/openapi-types.d.ts"
   },

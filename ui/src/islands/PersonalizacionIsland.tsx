@@ -95,9 +95,13 @@ export const PersonalizacionIsland: React.FC<PersonalizacionIslandProps> = ({
     setTimeout(() => setFeedback(null), 3200)
   }
 
-  useEffect(() => {
+  const [prevOpen, setPrevOpen] = useState(open)
+  const [prevInitialTab, setPrevInitialTab] = useState(initialTab)
+  if (prevOpen !== open || prevInitialTab !== initialTab) {
+    setPrevOpen(open)
+    setPrevInitialTab(initialTab)
     setActiveTab(initialTab)
-  }, [initialTab, open])
+  }
 
   const loadColores = useCallback(async () => {
     setLoadingColores(true)
@@ -125,8 +129,15 @@ export const PersonalizacionIsland: React.FC<PersonalizacionIslandProps> = ({
 
   useEffect(() => {
     if (!open) return
-    if (activeTab === "colores") loadColores()
-    if (activeTab === "etiquetas") loadEtiquetas()
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (cancelled) return
+      if (activeTab === "colores") void loadColores()
+      if (activeTab === "etiquetas") void loadEtiquetas()
+    })
+    return () => {
+      cancelled = true
+    }
   }, [open, activeTab, loadColores, loadEtiquetas])
 
   // --- Acciones Colores ---

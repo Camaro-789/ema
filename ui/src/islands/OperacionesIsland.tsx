@@ -251,7 +251,7 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
   const [guardando, setGuardando] = useState(false)
   const [nuevaCuadrilla, setNuevaCuadrilla] = useState({ nombre: "", lider: "", telefono: "" })
   const [firmaNombre, setFirmaNombre] = useState("")
-  const [colaPendiente, setColaPendiente] = useState(0)
+  const [colaPendiente, setColaPendiente] = useState(() => leerCola().length)
   const [nuevaOrden, setNuevaOrden] = useState({
     titulo: "", tipo: "instalacion", prioridad: "media", sla_horas: "24",
     cuadrilla_id: "", descripcion: "", fecha_programada: "", checklistTexto: "",
@@ -278,7 +278,14 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
   }, [projectId])
 
   useEffect(() => {
-    if (open) cargar()
+    if (!open) return
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) void cargar()
+    })
+    return () => {
+      cancelled = true
+    }
   }, [open, cargar])
 
   const flushQueue = useCallback(async () => {
@@ -319,12 +326,17 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
   }, [cargar])
 
   useEffect(() => {
-    setColaPendiente(leerCola().length)
+    let cancelled = false
     const alVolver = () => { void flushQueue() }
     window.addEventListener("online", alVolver)
     appEvents.addEventListener("mapolt:online", alVolver)
-    if (navigator.onLine) void flushQueue()
+    if (navigator.onLine) {
+      Promise.resolve().then(() => {
+        if (!cancelled) void flushQueue()
+      })
+    }
     return () => {
+      cancelled = true
       window.removeEventListener("online", alVolver)
       appEvents.removeEventListener("mapolt:online", alVolver)
     }

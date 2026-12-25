@@ -133,7 +133,14 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
   }, [])
 
   useEffect(() => {
-    if (open) cargar()
+    if (!open) return
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) void cargar()
+    })
+    return () => {
+      cancelled = true
+    }
   }, [open, cargar])
 
   const cargarEmpresas = useCallback(async () => {
@@ -153,7 +160,14 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
   }, [])
 
   useEffect(() => {
-    if (open) cargarEmpresas()
+    if (!open) return
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) void cargarEmpresas()
+    })
+    return () => {
+      cancelled = true
+    }
   }, [open, cargarEmpresas])
 
   const crearEmpresa = async (e: React.FormEvent) => {
@@ -210,7 +224,14 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
   }, [])
 
   useEffect(() => {
-    if (open) cargarApiKeys()
+    if (!open) return
+    let cancelled = false
+    Promise.resolve().then(() => {
+      if (!cancelled) void cargarApiKeys()
+    })
+    return () => {
+      cancelled = true
+    }
   }, [open, cargarApiKeys])
 
   const crearApiKey = async (e: React.FormEvent) => {
