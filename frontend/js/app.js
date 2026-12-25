@@ -3,6 +3,8 @@
 // La interfaz flotante (buscador de coordenadas, selector de vista, rail y
 // paneles) vive en islas React bajo ui/src/islands; aquí no se construye DOM.
 
+// Borde legacy temporal: solo para motores congelados. No agregar usos nuevos;
+// la guardia test_crear_fragmento_legacy_solo_puede_decrecer lo impide.
 function crearFragmentoLegacy(html) {
     const doc = new DOMParser().parseFromString(String(html ?? ''), 'text/html');
     const frag = document.createDocumentFragment();

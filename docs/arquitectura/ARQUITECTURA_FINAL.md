@@ -58,6 +58,13 @@ El `window` real no expone `FTTH*`, `ShadcnIslands`, `map` ni `currentProjectId`
 
 ### 2.3 Motores congelados
 
+**Pol?tica de migraci?n (decidida):** no se reescriben de golpe. La migraci?n es
+strangler por pantallas: primero caja/manga/splitter, luego armario (rack, panel
+din?mico, matriz y modales) una vista a la vez. Cada pantalla debe tener paridad,
+pruebas unitarias y E2E antes de retirar su c?digo legacy. `crearFragmentoLegacy`
+(`frontend/js/app.js`) es el ?nico borde de parseo HTML legacy y una guardia
+impide agregar usos nuevos: solo puede decrecer.
+
 No se reescriben de golpe; solo cambios puntuales con smoke obligatorio:
 
 - `frontend/js/ftth-pop-papel.js` — cajas, mangas y empalmes.
