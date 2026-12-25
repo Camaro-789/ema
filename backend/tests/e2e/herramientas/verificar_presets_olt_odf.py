@@ -48,6 +48,7 @@ def main() -> int:
         pagina.fill('input[autocomplete="current-password"]', args.password)
         pagina.click('button[type="submit"]')
         pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+        pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
         pagina.wait_for_timeout(4000)
         errores.clear()
 
@@ -69,12 +70,12 @@ def main() -> int:
         abrir_categoria("olt")
         pagina.get_by_role("button", name="Nuevo OLT").click()
         pagina.wait_for_timeout(700)
-        pagina.locator("form").get_by_role("combobox").first.click()
+        pagina.locator("#tipos-catalog-form").get_by_role("combobox").first.click()
         pagina.wait_for_timeout(350)
         pagina.get_by_role("option", name="C-Data FD6000-16G (16P GPON, 1U)").click()
         pagina.wait_for_timeout(700)
         nombre_olt = f"CDATA-E2E-{sufijo}"
-        pagina.locator('form input[required]').fill(nombre_olt)
+        pagina.locator('#tipos-catalog-form input[required]').fill(nombre_olt)
         pagina.screenshot(path=str(salida / "01_olt_cdata.png"), full_page=True)
         pagina.get_by_role("button", name="Guardar Plantilla").click()
         pagina.wait_for_timeout(1500)
@@ -97,11 +98,11 @@ def main() -> int:
         # ── OLT: preset ZTE C600 modular ────────────────────────────────
         pagina.get_by_role("button", name="Nuevo OLT").click()
         pagina.wait_for_timeout(600)
-        pagina.locator("form").get_by_role("combobox").first.click()
+        pagina.locator("#tipos-catalog-form").get_by_role("combobox").first.click()
         pagina.wait_for_timeout(300)
         pagina.get_by_role("option", name="ZTE ZXA10 C600 (Modular, configurable)").click()
         pagina.wait_for_timeout(700)
-        texto_mod = pagina.locator("form").inner_text().lower()
+        texto_mod = pagina.locator("#tipos-catalog-form").inner_text().lower()
         if "tarjetas / slots" not in texto_mod:
             fallos.append("No apareció el editor de slots para ZTE C600")
         if "total pon" not in texto_mod:
@@ -111,17 +112,17 @@ def main() -> int:
         pagina.wait_for_timeout(400)
 
         # ── ODF: preset 144 puertos ─────────────────────────────────────
-        pagina.evaluate("() => { try { window.FTTHTipos.closeModal(); } catch(_) {} }")
+        pagina.evaluate("() => { try { window.__e2eApp.tipos.closeModal(); } catch(_) {} }")
         pagina.wait_for_timeout(600)
         abrir_categoria("odf")
         pagina.get_by_role("button", name="Nuevo ODF").click()
         pagina.wait_for_timeout(700)
-        pagina.locator("form").get_by_role("combobox").first.click()
+        pagina.locator("#tipos-catalog-form").get_by_role("combobox").first.click()
         pagina.wait_for_timeout(350)
         pagina.get_by_role("option", name="ODF 144 puertos · 12 bandejas × 12 (4U)").click()
         pagina.wait_for_timeout(700)
         nombre_odf = f"ODF144-E2E-{sufijo}"
-        pagina.locator('form input[required]').fill(nombre_odf)
+        pagina.locator('#tipos-catalog-form input[required]').fill(nombre_odf)
         pagina.screenshot(path=str(salida / "03_odf_144.png"), full_page=True)
         pagina.get_by_role("button", name="Guardar Plantilla").click()
         pagina.wait_for_timeout(1500)
@@ -144,17 +145,17 @@ def main() -> int:
             notas.append(f"ODF #{odf['id']} guardado con {props.get('puertos')} puertos y conector {props.get('conector')}")
 
         # ── Cable: preset ADSS 48 hilos ─────────────────────────────────
-        pagina.evaluate("() => { try { window.FTTHTipos.closeModal(); } catch(_) {} }")
+        pagina.evaluate("() => { try { window.__e2eApp.tipos.closeModal(); } catch(_) {} }")
         pagina.wait_for_timeout(600)
         abrir_categoria("cables")
         pagina.get_by_role("button", name="Nuevo Cable").click()
         pagina.wait_for_timeout(700)
-        pagina.locator("form").get_by_role("combobox").first.click()
+        pagina.locator("#tipos-catalog-form").get_by_role("combobox").first.click()
         pagina.wait_for_timeout(350)
         pagina.get_by_role("option", name="ADSS 48 Hilos (4 Buffers × 12)").click()
         pagina.wait_for_timeout(700)
         nombre_cable = f"ADSS48-E2E-{sufijo}"
-        pagina.locator('form input[required]').fill(nombre_cable)
+        pagina.locator('#tipos-catalog-form input[required]').fill(nombre_cable)
         pagina.screenshot(path=str(salida / "04_cable_adss48.png"), full_page=True)
         pagina.get_by_role("button", name="Guardar Plantilla").click()
         pagina.wait_for_timeout(1500)
@@ -175,17 +176,17 @@ def main() -> int:
             notas.append(f"Cable ADSS #{cable['id']} guardado con {props.get('fibras')} fibras / {props.get('looses')} looses")
 
         # ── Cable: preset drop 8 hilos (sin buffer) ─────────────────────
-        pagina.evaluate("() => { try { window.FTTHTipos.closeModal(); } catch(_) {} }")
+        pagina.evaluate("() => { try { window.__e2eApp.tipos.closeModal(); } catch(_) {} }")
         pagina.wait_for_timeout(600)
         abrir_categoria("cables")
         pagina.get_by_role("button", name="Nuevo Cable").click()
         pagina.wait_for_timeout(700)
-        pagina.locator("form").get_by_role("combobox").first.click()
+        pagina.locator("#tipos-catalog-form").get_by_role("combobox").first.click()
         pagina.wait_for_timeout(350)
         pagina.get_by_role("option", name="Drop 8 Hilos (Compacto)").click()
         pagina.wait_for_timeout(700)
         nombre_drop = f"DROP8-E2E-{sufijo}"
-        pagina.locator('form input[required]').fill(nombre_drop)
+        pagina.locator('#tipos-catalog-form input[required]').fill(nombre_drop)
         pagina.screenshot(path=str(salida / "04b_cable_drop8.png"), full_page=True)
         pagina.get_by_role("button", name="Guardar Plantilla").click()
         pagina.wait_for_timeout(1500)
@@ -208,17 +209,17 @@ def main() -> int:
             notas.append(f"Cable drop #{drop['id']} guardado con {props.get('fibras')} hilos")
 
         # ── Splitter: preset 1x16 ──────────────────────────────────────
-        pagina.evaluate("() => { try { window.FTTHTipos.closeModal(); } catch(_) {} }")
+        pagina.evaluate("() => { try { window.__e2eApp.tipos.closeModal(); } catch(_) {} }")
         pagina.wait_for_timeout(600)
         abrir_categoria("splitter")
         pagina.get_by_role("button", name="Nuevo Splitter").click()
         pagina.wait_for_timeout(700)
-        pagina.locator("form").get_by_role("combobox").first.click()
+        pagina.locator("#tipos-catalog-form").get_by_role("combobox").first.click()
         pagina.wait_for_timeout(350)
         pagina.get_by_role("option", name="Splitter PLC 1x16 (SC/APC, balanceado)").click()
         pagina.wait_for_timeout(700)
         nombre_splitter = f"SPL16-E2E-{sufijo}"
-        pagina.locator('form input[required]').fill(nombre_splitter)
+        pagina.locator('#tipos-catalog-form input[required]').fill(nombre_splitter)
         pagina.screenshot(path=str(salida / "05_splitter_1x16.png"), full_page=True)
         pagina.get_by_role("button", name="Guardar Plantilla").click()
         pagina.wait_for_timeout(1500)
@@ -239,17 +240,17 @@ def main() -> int:
             notas.append(f"Splitter #{splitter['id']} guardado {props.get('division')} a {props.get('atenuacion')} dB")
 
         # ── Switch: preset 24 puertos ──────────────────────────────────
-        pagina.evaluate("() => { try { window.FTTHTipos.closeModal(); } catch(_) {} }")
+        pagina.evaluate("() => { try { window.__e2eApp.tipos.closeModal(); } catch(_) {} }")
         pagina.wait_for_timeout(600)
         abrir_categoria("switches")
         pagina.get_by_role("button", name="Nuevo Switch").click()
         pagina.wait_for_timeout(700)
-        pagina.locator("form").get_by_role("combobox").first.click()
+        pagina.locator("#tipos-catalog-form").get_by_role("combobox").first.click()
         pagina.wait_for_timeout(350)
         pagina.get_by_role("option", name="Switch 24 puertos (1U)").click()
         pagina.wait_for_timeout(700)
         nombre_switch = f"SW24-E2E-{sufijo}"
-        pagina.locator('form input[required]').fill(nombre_switch)
+        pagina.locator('#tipos-catalog-form input[required]').fill(nombre_switch)
         pagina.screenshot(path=str(salida / "06_switch_24.png"), full_page=True)
         pagina.get_by_role("button", name="Guardar Plantilla").click()
         pagina.wait_for_timeout(1500)
@@ -268,13 +269,13 @@ def main() -> int:
             notas.append(f"Switch #{switch['id']} guardado con {props.get('puertos')} puertos")
 
         # ── OLT manual (sin preset) ────────────────────────────────────
-        pagina.evaluate("() => { try { window.FTTHTipos.closeModal(); } catch(_) {} }")
+        pagina.evaluate("() => { try { window.__e2eApp.tipos.closeModal(); } catch(_) {} }")
         pagina.wait_for_timeout(600)
         abrir_categoria("olt")
         pagina.get_by_role("button", name="Nuevo OLT").click()
         pagina.wait_for_timeout(600)
         nombre_manual = f"MANUAL-E2E-{sufijo}"
-        pagina.locator('form input[required]').fill(nombre_manual)
+        pagina.locator('#tipos-catalog-form input[required]').fill(nombre_manual)
         pagina.get_by_role("button", name="Guardar Plantilla").click()
         pagina.wait_for_timeout(1500)
         tipos_olt = api("GET", f"/api/tipos/olt?proyecto_id={args.proyecto}").get("data") or []

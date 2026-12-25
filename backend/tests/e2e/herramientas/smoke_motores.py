@@ -81,6 +81,7 @@ def main() -> int:
         pagina.fill('input[autocomplete="current-password"]', args.password)
         pagina.click('button[type="submit"]')
         pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+        pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
         pagina.wait_for_timeout(4500)
         # Los 401 de la primera carga (antes de autenticar) no son del motor.
         limpiar()
@@ -88,19 +89,21 @@ def main() -> int:
 
         globals_ok = pagina.evaluate(
             """() => ({
-              mapa: !!window.map,
-              FTTHMapa: !!window.FTTHMapa,
-              FTTHPopPapel: !!window.FTTHPopPapel,
-              FTTHDiagrama: !!window.FTTHDiagrama,
-              FTTHFibraInspector: !!window.FTTHFibraInspector,
-              ShadcnIslands: !!window.ShadcnIslands,
+              mapa: !!window.__e2eApp?.mapa,
+              pop: !!window.__e2eApp?.pop,
+              popPapel: !!window.__e2eApp?.popPapel,
+              diagrama: !!window.__e2eApp?.diagrama,
+              fibraInspector: !!window.__e2eApp?.fibraInspector,
+              ui: !!window.__e2eApp?.ui,
+              getMap: !!window.__e2eApp?.getMap?.(),
+              sinGlobalFTTHMapa: !window.FTTHMapa,
             })"""
         )
-        print("Globals:", globals_ok)
+        print("API app:", globals_ok)
         for nombre, ok in globals_ok.items():
             if not ok:
-                errores.append(f"Falta el global {nombre}")
-        cerrar_seccion("Globals")
+                errores.append(f"Falló verificación de API app: {nombre}")
+        cerrar_seccion("API app")
 
         features = _elementos(pagina, args.proyecto)
         print("Elementos:", len(features))
@@ -114,7 +117,7 @@ def main() -> int:
             armario = armarios[0]
             aid = int((armario.get("properties") or {}).get("id"))
             limpiar()
-            pagina.evaluate("async (id) => { await window.FTTHPopPapel.abrir(id, {categoria:'armario'}); }", aid)
+            pagina.evaluate("async (id) => { await window.__e2eApp.pop.abrir(id, {categoria:'armario'}); }", aid)
             try:
                 pagina.wait_for_selector("#popModalV25Native", state="visible", timeout=20000)
                 pagina.wait_for_timeout(2500)
@@ -123,7 +126,7 @@ def main() -> int:
                 print("Armario:", aid, "|", " ".join(texto.split())[:120])
             except Exception as exc:
                 errores.append(f"Armario #{aid}: {exc}")
-            pagina.evaluate("() => { try { window.cerrarArmarioNativo(); } catch(_) {} }")
+            pagina.evaluate("() => { try { window.__e2eApp.pop.cerrar(); } catch(_) {} }")
             pagina.wait_for_timeout(500)
             cerrar_seccion("Armario")
         else:
@@ -140,7 +143,7 @@ def main() -> int:
             eid = int((el.get("properties") or {}).get("id"))
             limpiar()
             pagina.evaluate(
-                "async ([id, cat]) => { await window.FTTHPopPapel.abrir(id, {categoria: cat}); }",
+                "async ([id, cat]) => { await window.__e2eApp.popPapel.abrir(id, {categoria: cat}); }",
                 [eid, categoria],
             )
             try:
@@ -151,7 +154,7 @@ def main() -> int:
                 print(categoria, ":", eid, "|", " ".join(texto.split())[:120])
             except Exception as exc:
                 errores.append(f"{categoria} #{eid}: {exc}")
-            pagina.evaluate("() => { try { window.FTTHPopPapel.cerrar(); } catch(_) {} }")
+            pagina.evaluate("() => { try { window.__e2eApp.popPapel.cerrar(); } catch(_) {} }")
             pagina.wait_for_timeout(500)
             cerrar_seccion(categoria)
 
@@ -159,7 +162,7 @@ def main() -> int:
             cable = cables[0]
             cid = int((cable.get("properties") or {}).get("id"))
             limpiar()
-            pagina.evaluate("(id) => window.FTTHFibraInspector.abrir(id)", cid)
+            pagina.evaluate("(id) => window.__e2eApp.fibraInspector.abrir(id)", cid)
             try:
                 # El inspector moderno es la isla React; el #ffi-aside legado se oculta.
                 pagina.wait_for_selector("text=Propiedades de Fibra", state="visible", timeout=20000)
@@ -169,7 +172,7 @@ def main() -> int:
                 print("Cable:", cid, "|", " ".join(texto.split())[:120])
             except Exception as exc:
                 errores.append(f"Cable #{cid}: {exc}")
-            pagina.evaluate("() => { try { window.FTTHFibraInspector.cerrarInspector(); } catch(_) {} }")
+            pagina.evaluate("() => { try { window.__e2eApp.fibraInspector.cerrarInspector(); } catch(_) {} }")
             pagina.wait_for_timeout(500)
             cerrar_seccion("Cable")
         else:
@@ -180,7 +183,7 @@ def main() -> int:
             nid = int((caja.get("properties") or {}).get("id"))
             limpiar()
             pagina.evaluate(
-                "(id) => window.FTTHDiagrama.abrir(id, {categoria:'cajanap'})",
+                "(id) => window.__e2eApp.diagrama.abrir(id, {categoria:'cajanap'})",
                 nid,
             )
             try:
@@ -191,14 +194,14 @@ def main() -> int:
                 print("Diagrama:", nid, "|", " ".join(texto.split())[:120])
             except Exception as exc:
                 errores.append(f"Diagrama #{nid}: {exc}")
-            pagina.evaluate("() => { try { window.FTTHDiagrama.cerrar(); } catch(_) {} }")
+            pagina.evaluate("() => { try { window.__e2eApp.diagrama.cerrar(); } catch(_) {} }")
             pagina.wait_for_timeout(500)
             cerrar_seccion("Diagrama")
 
         # Módulos React
         limpiar()
         try:
-            pagina.locator('div[title="Clientes"]').click()
+            pagina.locator('button[title="Clientes"]').click()
             pagina.wait_for_selector("text=Clientes / Abonados", timeout=10000)
             pagina.wait_for_timeout(800)
             pagina.screenshot(path=str(salida / "06_clientes.png"), full_page=True)

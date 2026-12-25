@@ -30,6 +30,9 @@ export const app = {
   get diagrama() {
     return legacy.FTTHDiagrama
   },
+  get fibraInspector() {
+    return legacy.FTTHFibraInspector
+  },
   get fusiones() {
     return legacy.FTTHFusiones
   },

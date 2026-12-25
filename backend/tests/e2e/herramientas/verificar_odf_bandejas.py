@@ -50,6 +50,7 @@ def main() -> int:
         pagina.fill('input[autocomplete="current-password"]', args.password)
         pagina.click('button[type="submit"]')
         pagina.wait_for_selector("#auth-user-mount", timeout=30000)
+        pagina.evaluate("async () => { window.__e2eApp = (await import('/ui-islands/islands.js')).app; }")
         pagina.wait_for_timeout(4000)
         errores.clear()
 
@@ -100,7 +101,7 @@ def main() -> int:
             }""",
             args.armario,
         )
-        pagina.evaluate("async (id)=>await window.FTTHPopPapel.abrir(id,{categoria:'armario'})", args.armario)
+        pagina.evaluate("async (id)=>await window.__e2eApp.pop.abrir(id,{categoria:'armario'})", args.armario)
         pagina.wait_for_selector("#popModalV25Native", state="visible", timeout=20000)
         pagina.wait_for_timeout(2500)
 
@@ -132,19 +133,15 @@ def main() -> int:
             pagina.screenshot(path=str(salida / "01_dinamico.png"), full_page=True)
 
         # Matriz
-        pagina.evaluate("() => switchView('tree')")
+        pagina.locator("#tTree").click()
         pagina.wait_for_timeout(1200)
-        pagina.evaluate(
-            """() => {
-              const el=[...document.querySelectorAll('#treeViewList *')]
-                .find(e=>e.getAttribute && e.getAttribute('onclick') &&
-                         e.getAttribute('onclick').includes('toggleMatrixCab') &&
-                         e.textContent.includes('Armario #3'));
-              if(el) el.click();
-            }"""
-        )
+        cab_btn = pagina.locator(f'#treeViewList button[data-v25e-click="toggle-matrix-cab"]').filter(has_text=f"Armario #{args.armario}").first
+        if cab_btn.count() and cab_btn.get_attribute("aria-expanded") != "true":
+            cab_btn.click()
         pagina.wait_for_timeout(700)
-        pagina.evaluate("(id) => toggleMatrixPanel(String(id))", dev_id)
+        panel_head = pagina.locator(f'#mxpanel-{dev_id} [data-v25e-click="toggle-matrix-panel"]').first
+        if panel_head.count() and panel_head.get_attribute("aria-expanded") != "true":
+            panel_head.click()
         pagina.wait_for_timeout(800)
 
         paneles = pagina.locator(".mx-accordion")
@@ -174,6 +171,8 @@ def main() -> int:
             pagina.screenshot(path=str(salida / "02_matriz.png"), full_page=True)
 
         # Limpieza
+        pagina.evaluate("() => { try { window.__e2eApp.pop.cerrar(); } catch(_) {} }")
+        pagina.wait_for_timeout(300)
         api("DELETE", f"/api/contenedores/{args.armario}/dispositivos/{dev_id}?forzar=true")
         api("DELETE", f"/api/tipos/{tipo_id}")
         if errores:

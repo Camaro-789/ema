@@ -40,6 +40,15 @@ SUITE = [
     ("verificar_popups_herramientas.py", []),
     ("verificar_anclaje_caja_cable.py", []),
     ("verificar_topbar_busqueda_capas.py", []),
+    ("verificar_olt_faseD.py", []),
+    ("verificar_operaciones_faseC.py", []),
+    ("smoke_armario_ui.py", []),
+    ("verificar_odf_bandejas.py", ["--armario", "3"]),
+    ("smoke_funcional_motores.py", []),
+    ("smoke_motores.py", []),
+    ("verificar_presets_olt_odf.py", []),
+    ("check_caja_panel.py", []),
+    ("check_modales_papel.py", []),
 ]
 
 

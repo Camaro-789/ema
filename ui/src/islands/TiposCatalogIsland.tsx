@@ -924,6 +924,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
             {/* Formulario dinámico (Crear / Editar) */}
             {formOpen && (
               <form
+                id="tipos-catalog-form"
                 onSubmit={handleSave}
                 className="border border-[#09192d] bg-[#fafafa] p-4 space-y-3"
               >
