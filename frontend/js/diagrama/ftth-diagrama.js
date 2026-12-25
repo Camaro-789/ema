@@ -333,8 +333,8 @@ const FTTHDiagrama = (() => {
     porCable.forEach((g) => {
       const propsTipo = g.tipo || {};
       const clave = plantillasDiagrama.resolverTipo({ categoria: 'cables', propiedades: propsTipo });
-      const extremoA = propsTipo.extremo_A_id ? `A?Nodo #${propsTipo.extremo_A_id}` : 'A??';
-      const extremoB = propsTipo.extremo_B_id ? `B?Nodo #${propsTipo.extremo_B_id}` : 'B??';
+      const extremoA = propsTipo.extremo_A_id ? `A→Nodo #${propsTipo.extremo_A_id}` : 'A→—';
+      const extremoB = propsTipo.extremo_B_id ? `B→Nodo #${propsTipo.extremo_B_id}` : 'B→—';
       const reservaA = propsTipo.reserva_A_m ? ` ${propsTipo.reserva_A_m}m` : '';
       const reservaB = propsTipo.reserva_B_m ? ` ${propsTipo.reserva_B_m}m` : '';
       const grupo = crearEl('div', { class: 'diag-grupo diag-grupo--fibra-pura', style: 'margin-bottom:12px; background:transparent; border:none; box-shadow:none;' });
@@ -346,10 +346,10 @@ const FTTHDiagrama = (() => {
         if (card && typeof Node !== 'undefined' && card instanceof Node) { grupo.appendChild(card); frag.appendChild(grupo); return; }
       }
       const cab = crearEl('div', { class: 'diag-grupo-cab', style: 'background:transparent;border:none;' },
-        '?? ',
+        '🔌 ',
         crearEl('strong', { 'data-diag-cable-id': String(g.cable_id), style: 'cursor:pointer;text-decoration:underline;', text: g.nombre }),
         crearEl('span', { class: 'diag-grupo-info', text: `${g.items.length} hilo(s)` }),
-        crearEl('span', { style: 'font-size:10px;color:#64748b;margin-left:8px;font-family:monospace;', text: `${extremoA}${reservaA} ? ${extremoB}${reservaB}` })
+        crearEl('span', { style: 'font-size:10px;color:#64748b;margin-left:8px;font-family:monospace;', text: `${extremoA}${reservaA} · ${extremoB}${reservaB}` })
       );
       grupo.appendChild(cab);
       frag.appendChild(grupo);
@@ -368,12 +368,12 @@ const FTTHDiagrama = (() => {
     const puertos = d.puertos || [];
     const mapaSitios = sitios || _pos || {};
     const col = crearEl('div', { class: 'diag-col diag-col--libre' });
-    col.appendChild(crearEl('div', { class: 'diag-col-title' }, 'Dispositivos ', crearEl('span', { text: `(${dispositivos.length})` }), crearEl('span', { class: 'diag-col-nota', text: ' ? arr?stralos y pulsa el disquete para guardar el orden' })));
+    col.appendChild(crearEl('div', { class: 'diag-col-title' }, 'Dispositivos ', crearEl('span', { text: `(${dispositivos.length})` }), crearEl('span', { class: 'diag-col-nota', text: ' · arrástralos y pulsa el disquete para guardar el orden' })));
     const area = crearEl('div', { class: 'diag-area-dispositivos', id: 'diag-area-dispositivos', style: `width:${AREA_ANCHO_MIN}px; height:${AREA_ALTO_MIN}px;` });
     dispositivos.forEach((dev) => {
       const mios = puertos.filter((p) => p.dispositivo_id === dev.id);
       const libres = mios.filter((p) => p.estado === 'libre').length;
-      const extra = (dev.atenuacion_db != null ? ` ? ${dev.atenuacion_db} dB` : '') + (dev.serie ? ` ? ${dev.serie}` : '');
+      const extra = (dev.atenuacion_db != null ? ` · ${dev.atenuacion_db} dB` : '') + (dev.serie ? ` · ${dev.serie}` : '');
       const id = Number(dev.id);
       const sitio = mapaSitios[id] || { x: AREA_MARGEN, y: AREA_MARGEN };
       const nombre = dev.tipo + (dev.division ? ' ' + dev.division : '');

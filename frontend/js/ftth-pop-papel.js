@@ -2094,7 +2094,7 @@ const FTTHPopPapel = (() => {
       const state = String(port.estado || 'libre').toLowerCase();
       const lit = port && (port.potencia_dbm != null || port.estado_luz === 'iluminado');
       const potVal = lit ? Number(port.potencia_dbm).toFixed(2) : null;
-      const extraTitle = lit ? ` ? Potencia: +${potVal} dBm (${port.origen || 'Se?al activa'})` : '';
+      const extraTitle = lit ? ` · Potencia: +${potVal} dBm (${port.origen || 'Señal activa'})` : '';
       const portStyle = lit ? 'box-shadow:0 0 6px #22c55e, 0 0 10px #22c55e; background:#22c55e !important;' : '';
       const span = popEl('span', {
         class: `pop-paper-port ${side || ''} ${state !== 'libre' ? 'is-used' : ''}${lit ? ' is-lit' : ''}`,
@@ -2662,11 +2662,11 @@ const FTTHPopPapel = (() => {
       z-index: 500;
       font-family: inherit;
     `;
-    const nodosRuta = ruta.map((r) => popEl('div', { style: 'padding:4px 0; border-bottom:1px dashed #e2e8f0; font-size:10px; color:#334155;', text: `? ${r}` }));
+    const nodosRuta = ruta.map((r) => popEl('div', { style: 'padding:4px 0; border-bottom:1px dashed #e2e8f0; font-size:10px; color:#334155;', text: `➔ ${r}` }));
     dialog.replaceChildren(
       popEl('div', { style: 'background:#ffffff; color:#1d1d1f; padding:11px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f0f0f2;' },
-        popEl('b', { style: 'font-size:12px; font-weight:700;', text: 'Propiedades de Fusi?n ? Trazabilidad' }),
-        popEl('button', { type: 'button', attrs: { 'data-close-fusion': '' }, style: 'background:transparent; border:none; color:#6e6e73; font-size:16px; cursor:pointer; line-height:1;', text: '?' })
+        popEl('b', { style: 'font-size:12px; font-weight:700;', text: 'Propiedades de Fusión · Trazabilidad' }),
+        popEl('button', { type: 'button', attrs: { 'data-close-fusion': '' }, style: 'background:transparent; border:none; color:#6e6e73; font-size:16px; cursor:pointer; line-height:1;', text: '×' })
       ),
       popEl('div', { style: 'padding:14px; font-size:11px; display:flex; flex-direction:column; gap:10px;' },
         popEl('div', { style: 'display:grid; grid-template-columns:120px 1fr; gap:6px; align-items:center;' },
@@ -2674,19 +2674,19 @@ const FTTHPopPapel = (() => {
           popEl('span', { style: 'color:#0f172a; font-weight:600;', text: extremoATexto }),
           popEl('b', { style: 'color:#64748b;', text: 'Extremo B:' }),
           popEl('span', { style: 'color:#0f172a; font-weight:600;', text: extremoBTexto }),
-          popEl('b', { style: 'color:#64748b;', text: 'Tipo de Uni?n:' }),
-          popEl('span', { style: 'color:#0f172a;', text: `${empalme.tipo || 'Fusi?n ?ptica'} (P?rdida t?pica: 0.10 dB)` }),
-          popEl('b', { style: 'color:#64748b;', text: 'Potencia ?ptica:' }),
-          popEl('span', { style: 'color:#15803d; font-weight:700; font-size:12px;', text: potencia != null ? `${Number(potencia) > 0 ? '+' : ''}${Number(potencia).toFixed(2)} dBm (${senal})` : '? dBm (Sin luz)' }),
-          popEl('b', { style: 'color:#64748b;', text: 'Origen de la Se?al:' }),
+          popEl('b', { style: 'color:#64748b;', text: 'Tipo de Unión:' }),
+          popEl('span', { style: 'color:#0f172a;', text: `${empalme.tipo || 'Fusión óptica'} (Pérdida típica: 0.10 dB)` }),
+          popEl('b', { style: 'color:#64748b;', text: 'Potencia Óptica:' }),
+          popEl('span', { style: 'color:#15803d; font-weight:700; font-size:12px;', text: potencia != null ? `${Number(potencia) > 0 ? '+' : ''}${Number(potencia).toFixed(2)} dBm (${senal})` : '— dBm (Sin luz)' }),
+          popEl('b', { style: 'color:#64748b;', text: 'Origen de la Señal:' }),
           popEl('span', { style: 'color:#0f172a;', text: origen })
         ),
         popEl('div', { style: 'margin-top:4px;' },
-          popEl('b', { style: 'color:#64748b; font-size:10px; text-transform:uppercase;', text: 'Ruta de Trazabilidad ?ptica:' }),
+          popEl('b', { style: 'color:#64748b; font-size:10px; text-transform:uppercase;', text: 'Ruta de Trazabilidad Óptica:' }),
           popEl('div', { style: 'background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; padding:8px 10px; margin-top:4px; max-height:130px; overflow-y:auto;' }, ...nodosRuta)
         ),
         popEl('div', { style: 'display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid #e2e8f0;' },
-          popEl('button', { type: 'button', attrs: { 'data-cut-fusion': '' }, class: 'pop-paper-btn', style: 'background:#fee2e2; color:#b91c1c; border-color:#ef4444; font-weight:700; padding:6px 12px; cursor:pointer;', text: '? CORTAR FUSI?N' }),
+          popEl('button', { type: 'button', attrs: { 'data-cut-fusion': '' }, class: 'pop-paper-btn', style: 'background:#fee2e2; color:#b91c1c; border-color:#ef4444; font-weight:700; padding:6px 12px; cursor:pointer;', text: '✂ CORTAR FUSIÓN' }),
           popEl('button', { type: 'button', attrs: { 'data-close-fusion': '' }, class: 'pop-paper-btn', style: 'background:#f1f5f9; color:#0f172a; padding:6px 14px; cursor:pointer;', text: 'Cerrar' })
         )
       )

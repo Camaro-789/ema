@@ -298,9 +298,9 @@ export const FTTHPlantillas = (() => {
     });
   }
 
-  // Registro de plantillas visuales migradas a m?dulos TS (sin auto-registro global).
+  // Registro de plantillas visuales migradas a módulos TS (sin auto-registro global).
   registrar(plantillaFibra.CLAVE, plantillaFibra.render, {
-    etiqueta: 'Cable de Fibra ?ptica',
+    etiqueta: 'Cable de Fibra Óptica',
     categoria: 'cables',
     descripcion: 'Tarjeta visual del cable: jacket, buffers TIA-598 e hilos codificados por color.',
     generica: true,
