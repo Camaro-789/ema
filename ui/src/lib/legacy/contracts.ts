@@ -171,9 +171,7 @@ const SERVICE_ALIASES: Record<string, keyof typeof legacyContext.services> = {
 const legacyProxy = new Proxy(legacyWindow, {
   get(target, prop) {
     if (typeof prop === "string") {
-      if (Object.prototype.hasOwnProperty.call(legacyContext.modules, prop)) {
-        return legacyContext.modules[prop]
-      }
+      if (prop in legacyContext.modules) return legacyContext.modules[prop]
       const alias = SERVICE_ALIASES[prop]
       if (alias) return legacyContext.services[alias]
       if (prop in legacyContext.pop) return legacyContext.pop[prop]

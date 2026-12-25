@@ -88,16 +88,16 @@ function collectTopLevelBindings(source: string): TopLevelBindings {
   return { mutable: Array.from(mutable), readonly: Array.from(readonly) }
 }
 
-function exposureCode(bindings: TopLevelBindings): string {
+function exposureCode(bindings: TopLevelBindings, target = "window"): string {
   const lines: string[] = []
   for (const name of bindings.mutable) {
     lines.push(
-      `    Object.defineProperty(window, ${JSON.stringify(name)}, { configurable: true, enumerable: true, get() { return ${name}; }, set(v) { ${name} = v; } });`
+      `    Object.defineProperty(${target}, ${JSON.stringify(name)}, { configurable: true, enumerable: true, get() { return ${name}; }, set(v) { ${name} = v; } });`
     )
   }
   for (const name of bindings.readonly) {
     lines.push(
-      `    if (!(${JSON.stringify(name)} in window)) Object.defineProperty(window, ${JSON.stringify(name)}, { configurable: true, enumerable: true, get() { return ${name}; } });`
+      `    if (!(${JSON.stringify(name)} in ${target})) Object.defineProperty(${target}, ${JSON.stringify(name)}, { configurable: true, enumerable: true, get() { return ${name}; } });`
     )
   }
   return lines.join("\n")
@@ -166,7 +166,7 @@ ${body}
     if (__mapoltV25EngineInstalled) return;
     __mapoltV25EngineInstalled = true;
 ${engineSource}
-${exposureCode(engineBindings)}
+${exposureCode(engineBindings, "ctx.pop")}
   }
 
 ${exposureCode(mainBindings)}

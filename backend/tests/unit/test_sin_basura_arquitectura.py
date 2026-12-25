@@ -201,7 +201,7 @@ def test_eventos_document_en_legacy_solo_puede_decrecer():
         "frontend/js/diagrama/ftth-diagrama.js": 11,
         "frontend/js/ftth-pop-papel.js": 6,
         "frontend/js/mapa/ftth-mapa.js": 1,
-        "frontend/js/pop/v25-nativo-engine.js": 14,
+        "frontend/js/pop/v25-nativo-engine.js": 13,
         "frontend/js/pop/v25-nativo.js": 4,
         "frontend/js/pwa.js": 1,
     }
@@ -231,37 +231,12 @@ STD_WINDOW_PROPS = frozenset({
     "maplibregl", "Node", "Element", "HTMLElement", "SVGElement", "KeyboardEvent", "MouseEvent",
 })
 
-GLOBALS_WINDOW_LEGACY_PERMITIDOS = frozenset({
-    "EQUIP_COLOR", "FTTHArmarioPropsModal", "FTTHFibraInspector", "FTTHLuzGlobal",
-    "FTTHMapa", "FTTHSplitterInspector", "FTTHTipos", "MapOltV25", "ShadcnIslands",
-    "__cargandoEtiquetasEngine", "__despachandoLuzNativa", "__luzDesdePadre",
-    "__v25DespachadorNativo", "_catalogoEtiquetas", "_mapaColoresEtiquetas",
-    "_rawMapOltData", "_removeModalTag", "_setEdTab", "abrirArmarioNativo",
-    "abrirPropsArmario", "applyMapOltData", "applyZoom", "armarioDataCache",
-    "cableById", "cables", "cargarDatosNodo", "catalogTypes", "centrarDynArmario",
-    "cerrarArmarioNativo", "closeModal", "commOn", "currentArmarioId",
-    "currentProjectId", "deleteCable", "deleteEquipment", "dynAutoLayout",
-    "dynClosedBuffers", "dynRedo", "dynUndo", "dynZoom", "equipmentData",
-    "handleSaveEquipment", "handleSaveResult", "hideLineMenu", "hideOzDynNodeMenu",
-    "hiloInfo", "matrixCableCard", "matrixClosedBuffers", "matrixExpandBuffers",
-    "nodeCache", "onCatalogoTipoChange", "onload", "openAddSplitterQuick",
-    "openCableModal", "openCablePropsModal", "openModal", "pushUndoState",
-    "rackClosedBuffers", "redraw", "registrarColorEtiqueta", "removeConnection",
-    "renderCables", "setTorch", "showOzDynNodeMenu", "sincronizarLuzDesdePadre",
-    "switchView", "syncAddModal", "toast", "toggleComm", "toggleDynBufferUI",
-    "toggleDynCutMode", "toggleMatrixBufferUI", "toggleRackBufferUI", "torch",
-    "torchClear", "torchLock", "torchSanitize", "torchSetLock", "triggerOtdrArmario",
-    "tryConnect", "updateUI", "updateUndoRedoBtns", "v25SelectElement",
-    "v25ToggleRightDock",
-})
+GLOBALS_WINDOW_LEGACY_PERMITIDOS = frozenset()
 
 
 def test_globals_window_en_legacy_solo_puede_decrecer():
-    """Trinquete: accesos a window.* no estándar en frontend/js/ solo pueden bajar y sin nombres nuevos."""
-    maximos = {
-        "frontend/js/pop/v25-nativo-engine.js": 216,
-        "frontend/js/pop/v25-nativo.js": 111,
-    }
+    """Trinquete en 0: no se permiten accesos a window.* no estándar en frontend/js/."""
+    maximos: dict[str, int] = {}
     patron = re.compile(r"\bwindow\.([A-Za-z_][A-Za-z0-9_]*)")
     actual: dict[str, int] = {}
     encontrados: set[str] = set()

@@ -49,7 +49,8 @@ let lastRenderedArmarioId = null;
 let lastDataSig = '';
 let cachedCatalogs = null;
 const armarioDataCache = new Map();
-window.armarioDataCache = armarioDataCache;
+ctx.pop.armarioDataCache = armarioDataCache;
+ctx.pop.cargarDatosNodo = cargarDatosNodo;
 
 async function obtenerCatalogosNativo() {
   if (cachedCatalogs) return cachedCatalogs;
@@ -57,8 +58,8 @@ async function obtenerCatalogosNativo() {
   const catalogos = {};
   const cats = ['olt', 'odf', 'switches', 'splitter'];
   await Promise.all(cats.map(async (cat) => {
-    const tipos = window.FTTHTipos && window.FTTHTipos.getTipos
-      ? await window.FTTHTipos.getTipos(cat)
+    const tipos = ctx.services.tipos && ctx.services.tipos.getTipos
+      ? await ctx.services.tipos.getTipos(cat)
       : [];
     catalogTypes[cat] = tipos;
     catalogos[cat === 'switches' ? 'switch' : cat] = tipos[0] || {};
@@ -138,10 +139,10 @@ function actualizarCabeceraArmario(datos) {
 }
 
 function sincronizarLuzAlAbrir() {
-  if (window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.getEstado === 'function') {
-    const st = window.FTTHLuzGlobal.getEstado();
-    if (st && st.activa && typeof window.sincronizarLuzDesdePadre === 'function') {
-      window.sincronizarLuzDesdePadre(st);
+  if (ctx.modules.FTTHLuzGlobal && typeof ctx.modules.FTTHLuzGlobal.getEstado === 'function') {
+    const st = ctx.modules.FTTHLuzGlobal.getEstado();
+    if (st && st.activa && typeof ctx.pop.sincronizarLuzDesdePadre === 'function') {
+      ctx.pop.sincronizarLuzDesdePadre(st);
     }
   }
 }
@@ -150,25 +151,25 @@ function ejecutarAccionV25(el, tipo, event) {
   const accion = el.getAttribute(`data-v25-${tipo}`);
   const arg = el.getAttribute('data-v25-arg');
   switch (accion) {
-    case 'abrir-props': window.abrirPropsArmario?.(event); break;
-    case 'switch-dyn': window.switchView?.('dyn'); break;
-    case 'switch-tree': window.switchView?.('tree'); break;
-    case 'toggle-comm': window.toggleComm?.(); break;
-    case 'equip-color': window.EQUIP_COLOR = el.value; window.updateUI?.(); break;
-    case 'open-modal': window.openModal?.(); break;
-    case 'dyn-auto-layout': window.dynAutoLayout?.(); break;
-    case 'dyn-undo': window.dynUndo?.(); break;
-    case 'dyn-redo': window.dynRedo?.(); break;
-    case 'dyn-cut-mode': window.toggleDynCutMode?.(); break;
-    case 'open-cable-modal': window.openCableModal?.(); break;
-    case 'torch': window.setTorch?.(arg); break;
-    case 'otdr': window.triggerOtdrArmario?.(arg); break;
-    case 'zoom': window.dynZoom?.(Number(arg)); break;
-    case 'toggle-dock': window.v25ToggleRightDock?.(false); break;
-    case 'hide-line-menu': window.hideLineMenu?.(); break;
-    case 'close-modal': window.closeModal?.(); break;
-    case 'save-equipment': event.preventDefault(); window.handleSaveEquipment?.(event); break;
-    case 'catalogo-change': window.onCatalogoTipoChange?.(); break;
+    case 'abrir-props': ctx.pop.abrirPropsArmario?.(event); break;
+    case 'switch-dyn': ctx.pop.switchView?.('dyn'); break;
+    case 'switch-tree': ctx.pop.switchView?.('tree'); break;
+    case 'toggle-comm': ctx.pop.toggleComm?.(); break;
+    case 'equip-color': ctx.pop.EQUIP_COLOR = el.value; ctx.pop.updateUI?.(); break;
+    case 'open-modal': ctx.pop.openModal?.(); break;
+    case 'dyn-auto-layout': ctx.pop.dynAutoLayout?.(); break;
+    case 'dyn-undo': ctx.pop.dynUndo?.(); break;
+    case 'dyn-redo': ctx.pop.dynRedo?.(); break;
+    case 'dyn-cut-mode': ctx.pop.toggleDynCutMode?.(); break;
+    case 'open-cable-modal': ctx.pop.openCableModal?.(); break;
+    case 'torch': ctx.pop.setTorch?.(arg); break;
+    case 'otdr': ctx.pop.triggerOtdrArmario?.(arg); break;
+    case 'zoom': ctx.pop.dynZoom?.(Number(arg)); break;
+    case 'toggle-dock': ctx.pop.v25ToggleRightDock?.(false); break;
+    case 'hide-line-menu': ctx.pop.hideLineMenu?.(); break;
+    case 'close-modal': ctx.pop.closeModal?.(); break;
+    case 'save-equipment': event.preventDefault(); ctx.pop.handleSaveEquipment?.(event); break;
+    case 'catalogo-change': ctx.pop.onCatalogoTipoChange?.(); break;
     default: break;
   }
 }
@@ -190,7 +191,7 @@ function configurarAccionesV25(modal) {
 export function abrirArmarioNativo(armarioId, opciones = {}) {
   asegurarCssV25();
   currentArmarioId = armarioId;
-  window.currentArmarioId = armarioId;
+  ctx.pop.currentArmarioId = armarioId;
 
   const oldBackdrop = document.getElementById('popModalV25Backdrop');
   if (oldBackdrop) oldBackdrop.remove();
@@ -212,66 +213,66 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
   if (btnEditDirect) {
     btnEditDirect.onclick = (e) => {
       if (e) { e.preventDefault(); e.stopPropagation(); }
-      const target = (window.parent && window.parent.FTTHArmarioPropsModal) || window.FTTHArmarioPropsModal;
+      const target = ctx.services.armarioProps;
       if (target) target.abrir(currentArmarioId || 1);
     };
   }
   const btnClose = modalNativo.querySelector('#pop-v25-host-close');
   if (btnClose) btnClose.onclick = cerrarArmarioNativo;
 
-  window.__v25DespachadorNativo = async function (type, payload, requestId) {
+  ctx.pop.__v25DespachadorNativo = async function (type, payload, requestId) {
     try {
       if (type === 'ready') {
         const datos = await cargarDatosNodo(currentArmarioId);
         actualizarCabeceraArmario(datos);
-        const applyFn = window.applyMapOltData || (window.MapOltV25 && window.MapOltV25.applyMapOltData);
+        const applyFn = ctx.pop.applyMapOltData || (ctx.pop.MapOltV25 && ctx.pop.MapOltV25.applyMapOltData);
         if (typeof applyFn === 'function') {
           lastRenderedArmarioId = String(currentArmarioId);
           lastDataSig = firmaDatosNodo(datos);
           applyFn(datos);
           setTimeout(() => {
-            if (typeof window.switchView === 'function') window.switchView('dyn');
-            else if (typeof window.updateUI === 'function') window.updateUI();
+            if (typeof ctx.pop.switchView === 'function') ctx.pop.switchView('dyn');
+            else if (typeof ctx.pop.updateUI === 'function') ctx.pop.updateUI();
             sincronizarLuzAlAbrir();
           }, 40);
         }
       } else if (type === 'sync-connections') {
         const res = await sincronizarConexionesServidor(currentArmarioId, payload);
         armarioDataCache.delete(String(currentArmarioId));
-        if (typeof window.handleSaveResult === 'function') {
-          window.handleSaveResult(requestId, { ok: true, guardadas: res.guardadas || 0 });
+        if (typeof ctx.pop.handleSaveResult === 'function') {
+          ctx.pop.handleSaveResult(requestId, { ok: true, guardadas: res.guardadas || 0 });
         }
-        if (requestId && !String(requestId).startsWith('auto-') && typeof window.toast === 'function') {
-          window.toast('Conexiones guardadas exitosamente en el servidor');
+        if (requestId && !String(requestId).startsWith('auto-') && typeof ctx.pop.toast === 'function') {
+          ctx.pop.toast('Conexiones guardadas exitosamente en el servidor');
         }
       } else if (type === 'save-lienzo') {
         await guardarLienzoServidor(currentArmarioId, payload.lienzo);
       } else if (type === 'torch-lock') {
-        window.__despachandoLuzNativa = true;
+        ctx.pop.__despachandoLuzNativa = true;
         try {
           payload.fuente = 'armario';
           payload.origen = payload.origen || payload.origin || 'Armario OLT / Equipo';
           if (payload.potencia == null && payload.potVal != null) {
             payload.potencia = payload.potVal;
           }
-          if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(payload);
+          if (ctx.modules.FTTHLuzGlobal) ctx.modules.FTTHLuzGlobal.activar(payload);
         } finally {
-          window.__despachandoLuzNativa = false;
+          ctx.pop.__despachandoLuzNativa = false;
         }
       } else if (type === 'torch-unlock') {
-        window.__despachandoLuzNativa = true;
+        ctx.pop.__despachandoLuzNativa = true;
         try {
-          if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.apagar();
+          if (ctx.modules.FTTHLuzGlobal) ctx.modules.FTTHLuzGlobal.apagar();
         } finally {
-          window.__despachandoLuzNativa = false;
+          ctx.pop.__despachandoLuzNativa = false;
         }
       } else if (type === 'comm-toggle') {
-        if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.toggleComunicacion();
+        if (ctx.modules.FTTHLuzGlobal) ctx.modules.FTTHLuzGlobal.toggleComunicacion();
       } else if (type === 'equipment-add') {
         const p = payload || {};
         const tipoStr = String(p.tipo || '').toUpperCase();
         const cat = tipoStr === 'SWITCH' ? 'switches' : tipoStr.toLowerCase();
-        const list = (window.catalogTypes && window.catalogTypes[cat]) || [];
+        const list = (ctx.pop.catalogTypes && ctx.pop.catalogTypes[cat]) || [];
         const ratio = Number(p.ratio) || 8;
         let plantilla = p.tipo_id ? (list.find(x => Number(x.id) === Number(p.tipo_id)) || null) : null;
         if (!plantilla) plantilla = list[0] || null;
@@ -297,7 +298,7 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
           throw new Error(errData.detail || 'No se pudo guardar el equipo.');
         }
         const datos = await cargarDatosNodo(currentArmarioId);
-        const applyFn = window.applyMapOltData || (window.MapOltV25 && window.MapOltV25.applyMapOltData);
+        const applyFn = ctx.pop.applyMapOltData || (ctx.pop.MapOltV25 && ctx.pop.MapOltV25.applyMapOltData);
         if (typeof applyFn === 'function') {
           lastRenderedArmarioId = String(currentArmarioId);
           lastDataSig = firmaDatosNodo(datos);
@@ -318,14 +319,14 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
           if (!resp.ok) {
             const errJson = await resp.json().catch(() => ({}));
             console.error('[v25-nativo] Error al eliminar equipo:', errJson);
-            if (typeof window.toast === 'function') {
-              window.toast(errJson.detail || errJson.mensaje_es || 'No se pudo eliminar el equipo en el servidor.', 'err');
+            if (typeof ctx.pop.toast === 'function') {
+              ctx.pop.toast(errJson.detail || errJson.mensaje_es || 'No se pudo eliminar el equipo en el servidor.', 'err');
             }
           }
           // 3. Invalidar cache del armario y recargar datos limpios
           armarioDataCache.delete(String(currentArmarioId));
           const datos = await cargarDatosNodo(currentArmarioId);
-          const applyFn = window.applyMapOltData || (window.MapOltV25 && window.MapOltV25.applyMapOltData);
+          const applyFn = ctx.pop.applyMapOltData || (ctx.pop.MapOltV25 && ctx.pop.MapOltV25.applyMapOltData);
           if (typeof applyFn === 'function') {
             lastRenderedArmarioId = String(currentArmarioId);
             lastDataSig = firmaDatosNodo(datos);
@@ -347,7 +348,7 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
           }).catch(() => {});
           armarioDataCache.delete(String(currentArmarioId));
           const datos = await cargarDatosNodo(currentArmarioId);
-          const applyFn = window.applyMapOltData || (window.MapOltV25 && window.MapOltV25.applyMapOltData);
+          const applyFn = ctx.pop.applyMapOltData || (ctx.pop.MapOltV25 && ctx.pop.MapOltV25.applyMapOltData);
           if (typeof applyFn === 'function') {
             lastRenderedArmarioId = String(currentArmarioId);
             lastDataSig = firmaDatosNodo(datos);
@@ -357,19 +358,19 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
       }
     } catch (err) {
       console.error('[v25-nativo]', type, err);
-      if (typeof window.toast === 'function') window.toast(err.message, 'err');
-      if (type === 'sync-connections' && typeof window.handleSaveResult === 'function') {
-        window.handleSaveResult(requestId, { ok: false, error: err.message });
+      if (typeof ctx.pop.toast === 'function') ctx.pop.toast(err.message, 'err');
+      if (type === 'sync-connections' && typeof ctx.pop.handleSaveResult === 'function') {
+        ctx.pop.handleSaveResult(requestId, { ok: false, error: err.message });
       }
     }
   };
 
-  window._mapaColoresEtiquetas = window._mapaColoresEtiquetas || new Map();
+  ctx.pop._mapaColoresEtiquetas = ctx.pop._mapaColoresEtiquetas || new Map();
   if (!motorInyectado) {
     motorInyectado = true;
     if (typeof __mapoltInitV25Engine === 'function') __mapoltInitV25Engine();
   } else {
-    const applyFn = window.applyMapOltData || (window.MapOltV25 && window.MapOltV25.applyMapOltData);
+    const applyFn = ctx.pop.applyMapOltData || (ctx.pop.MapOltV25 && ctx.pop.MapOltV25.applyMapOltData);
     if (typeof applyFn === 'function') {
       const cached = armarioDataCache.get(String(currentArmarioId));
       if (cached) {
@@ -380,10 +381,10 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
       }
       // Forzar montaje y dibujo inmediato del papel dinámico
       setTimeout(() => {
-        if (typeof window.switchView === 'function') {
-          window.switchView('dyn');
-        } else if (typeof window.updateUI === 'function') {
-          window.updateUI();
+        if (typeof ctx.pop.switchView === 'function') {
+          ctx.pop.switchView('dyn');
+        } else if (typeof ctx.pop.updateUI === 'function') {
+          ctx.pop.updateUI();
         }
         sincronizarLuzAlAbrir();
       }, 50);
@@ -398,7 +399,7 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
           applyFn(d);
         }
         sincronizarLuzAlAbrir();
-        if (typeof window.updateUI === 'function') window.updateUI();
+        if (typeof ctx.pop.updateUI === 'function') ctx.pop.updateUI();
       }).catch(console.error);
     }
   }
@@ -410,36 +411,36 @@ export function cerrarArmarioNativo() {
   const backdrop = document.getElementById('popModalV25Backdrop');
   if (backdrop) backdrop.classList.add('hidden');
   // Ocultar leyendas y menús exclusivos del lienzo interno del armario para que no queden sobre el mapa
-  if (window.ShadcnIslands) {
-    if (typeof window.ShadcnIslands.setCommData === 'function') window.ShadcnIslands.setCommData({ commOn: false, rows: [] });
-    if (typeof window.ShadcnIslands.closeSlotConfig === 'function') window.ShadcnIslands.closeSlotConfig();
-    if (typeof window.ShadcnIslands.closeSignalConfig === 'function') window.ShadcnIslands.closeSignalConfig();
-    if (typeof window.ShadcnIslands.closeLineMenu === 'function') window.ShadcnIslands.closeLineMenu();
+  if (ctx.services.ui) {
+    if (typeof ctx.services.ui.setCommData === 'function') ctx.services.ui.setCommData({ commOn: false, rows: [] });
+    if (typeof ctx.services.ui.closeSlotConfig === 'function') ctx.services.ui.closeSlotConfig();
+    if (typeof ctx.services.ui.closeSignalConfig === 'function') ctx.services.ui.closeSignalConfig();
+    if (typeof ctx.services.ui.closeLineMenu === 'function') ctx.services.ui.closeLineMenu();
   }
   ['commLegend', 'hoverTrace', 'lineMenu', 'cableConnMenu', 'ozDynNodeMenu'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
   });
-  if (window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.getEstado === 'function') {
-    const st = window.FTTHLuzGlobal.getEstado();
-    if (st && st.activa && typeof window.FTTHLuzGlobal.mostrarVentanaTorch === 'function') {
-      window.FTTHLuzGlobal.mostrarVentanaTorch(st);
+  if (ctx.modules.FTTHLuzGlobal && typeof ctx.modules.FTTHLuzGlobal.getEstado === 'function') {
+    const st = ctx.modules.FTTHLuzGlobal.getEstado();
+    if (st && st.activa && typeof ctx.modules.FTTHLuzGlobal.mostrarVentanaTorch === 'function') {
+      ctx.modules.FTTHLuzGlobal.mostrarVentanaTorch(st);
     }
   }
 }
 
-window.abrirPropsArmario = function(ev) {
+ctx.pop.abrirPropsArmario = function(ev) {
   if (ev) {
     try { ev.preventDefault(); ev.stopPropagation(); } catch (_) {}
   }
   const aid = (typeof currentArmarioId !== 'undefined' && currentArmarioId) ? currentArmarioId : 1;
-  const target = (window.parent && window.parent.FTTHArmarioPropsModal) || window.FTTHArmarioPropsModal;
+  const target = ctx.services.armarioProps;
   if (target) {
     target.abrir(aid);
   }
 };
-window.abrirArmarioNativo = abrirArmarioNativo;
-window.cerrarArmarioNativo = cerrarArmarioNativo;
+ctx.pop.abrirArmarioNativo = abrirArmarioNativo;
+ctx.pop.cerrarArmarioNativo = cerrarArmarioNativo;
 
 
 function inicializarVentanaArmario(el) {
@@ -459,8 +460,8 @@ function inicializarVentanaArmario(el) {
         : 'fa-solid fa-up-right-and-down-left-from-center';
       btnMax.replaceChildren(icono);
       btnMax.title = isMax ? 'Reducir ventana' : 'Maximizar ventana';
-      if (typeof window.redraw === 'function') window.redraw();
-      if (typeof window.applyZoom === 'function') window.applyZoom();
+      if (typeof ctx.pop.redraw === 'function') ctx.pop.redraw();
+      if (typeof ctx.pop.applyZoom === 'function') ctx.pop.applyZoom();
     };
   }
 
@@ -500,7 +501,7 @@ function inicializarVentanaArmario(el) {
         const delta = startRX - ev.clientX;
         const newW = Math.max(240, Math.min(600, startRW + delta));
         dock.style.width = newW + 'px';
-        if (typeof window.applyZoom === 'function') window.applyZoom();
+        if (typeof ctx.pop.applyZoom === 'function') ctx.pop.applyZoom();
       };
       const onMouseUp = () => {
         isResizing = false;
@@ -529,20 +530,20 @@ function inicializarVentanaArmario(el) {
         };
         reader.readAsDataURL(f);
       });
-      if (typeof window.toast === 'function') window.toast(`📷 ${files.length} imagen(es) agregada(s)`);
+      if (typeof ctx.pop.toast === 'function') ctx.pop.toast(`📷 ${files.length} imagen(es) agregada(s)`);
     };
   }
 }
 
-window.v25ToggleRightDock = function(force) {
+ctx.pop.v25ToggleRightDock = function(force) {
   const dock = document.getElementById('v25RightDock');
   if (!dock) return;
   const isCol = typeof force === 'boolean' ? !force : !dock.classList.contains('is-collapsed');
   dock.classList.toggle('is-collapsed', isCol);
-  if (typeof window.applyZoom === 'function') setTimeout(window.applyZoom, 50);
+  if (typeof ctx.pop.applyZoom === 'function') setTimeout(ctx.pop.applyZoom, 50);
 };
 
-window.v25SelectElement = function(item) {
+ctx.pop.v25SelectElement = function(item) {
   const dock = document.getElementById('v25RightDock');
   if (dock && dock.classList.contains('is-collapsed')) {
     dock.classList.remove('is-collapsed');

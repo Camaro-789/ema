@@ -1,14 +1,12 @@
 /**
  * Registro interno compartido entre TypeScript y los motores legacy empaquetados.
  *
- * Sustituye progresivamente los accesos a globals legacy por inyección explícita (`ctx`).
- * Durante la transición (Partes 2A–2B), `modules` hace fallback de lectura a
- * `legacyWindow` para los módulos aún no migrados; ese fallback se retira en 2C.
+ * Sustituye los accesos a globals legacy por inyección explícita (`ctx`).
+ * `modules` y `pop` son almacenes limpios sin fallback a `window`/`legacyWindow`.
  */
 import { authSession } from "@/lib/auth/session"
 import { appEvents } from "@/lib/events/appEvents"
 import { layersBridge } from "@/lib/layers/layersBridge"
-import { legacyWindow } from "@/lib/legacy/windowFacade"
 import { getMap, setMap } from "@/lib/map/mapService"
 import { currentProject } from "@/lib/project/currentProject"
 import { dialogs } from "@/lib/ui/dialogs"
@@ -34,26 +32,6 @@ export interface LegacyContext {
   pop: Record<string, unknown>
 }
 
-const moduleStore: Record<PropertyKey, unknown> = Object.create(null)
-const popStore: Record<PropertyKey, unknown> = Object.create(null)
-
-// Fallback temporal de lectura hacia `legacyWindow` hasta completar Parte 2C.
-function createFallbackProxy(store: Record<PropertyKey, unknown>): Record<string, unknown> {
-  return new Proxy(store, {
-    get(target, prop) {
-      if (prop in target) return target[prop]
-      return Reflect.get(legacyWindow, prop)
-    },
-    set(target, prop, value) {
-      target[prop] = value
-      return true
-    },
-    has(target, prop) {
-      return prop in target || prop in legacyWindow
-    },
-  })
-}
-
 export const legacyContext: LegacyContext = {
   services: {
     project: currentProject,
@@ -70,6 +48,6 @@ export const legacyContext: LegacyContext = {
     splitterInspector: {},
     armarioProps: {},
   },
-  modules: createFallbackProxy(moduleStore),
-  pop: createFallbackProxy(popStore),
+  modules: Object.create(null),
+  pop: Object.create(null),
 }

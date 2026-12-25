@@ -69,13 +69,13 @@ function v25eEjecutar(accion,el,ev,arg,arg2,arg3){
     case 'set-matrix-status': setMatrixStatusFilter(arg); break;
     case 'matrix-expand-all': matrixExpandAll(); break;
     case 'matrix-collapse-all': matrixCollapseAll(); break;
-    case 'set-ed-tab': if(typeof window._setEdTab==='function')window._setEdTab(arg); break;
-    case 'remove-modal-tag': if(typeof window._removeModalTag==='function')window._removeModalTag(v25eNum(arg)); break;
+    case 'set-ed-tab': if(typeof ctx.pop._setEdTab==='function')ctx.pop._setEdTab(arg); break;
+    case 'remove-modal-tag': if(typeof ctx.pop._removeModalTag==='function')ctx.pop._removeModalTag(v25eNum(arg)); break;
     case 'toggle-comm': toggleComm(); break;
     case 'remove-edit-slot-modal': {const m=$('editSlotModal');if(m)m.remove();break;}
-    case 'matrix-expand-buffers': ev.preventDefault(); if(typeof window.matrixExpandBuffers==='function')window.matrixExpandBuffers(arg,v25eNum(arg2),arg3==='1'); break;
-    case 'toggle-matrix-buffer-ui': if(typeof window.toggleMatrixBufferUI==='function')window.toggleMatrixBufferUI(el,arg,v25eNum(arg2)); break;
-    case 'toggle-rack-buffer-ui': if(typeof window.toggleRackBufferUI==='function')window.toggleRackBufferUI(arg,v25eNum(arg2)); break;
+    case 'matrix-expand-buffers': ev.preventDefault(); if(typeof ctx.pop.matrixExpandBuffers==='function')ctx.pop.matrixExpandBuffers(arg,v25eNum(arg2),arg3==='1'); break;
+    case 'toggle-matrix-buffer-ui': if(typeof ctx.pop.toggleMatrixBufferUI==='function')ctx.pop.toggleMatrixBufferUI(el,arg,v25eNum(arg2)); break;
+    case 'toggle-rack-buffer-ui': if(typeof ctx.pop.toggleRackBufferUI==='function')ctx.pop.toggleRackBufferUI(arg,v25eNum(arg2)); break;
     default: break;
   }
 }
@@ -210,25 +210,25 @@ function getEqTags(e){
 }
 
 
-window._mapaColoresEtiquetas = window._mapaColoresEtiquetas || new Map();
-var _mapaColoresEtiquetas = window._mapaColoresEtiquetas;
+ctx.pop._mapaColoresEtiquetas = ctx.pop._mapaColoresEtiquetas || new Map();
+var _mapaColoresEtiquetas = ctx.pop._mapaColoresEtiquetas;
 
 function registrarColorEtiqueta(nombre, color) {
   if (!nombre || !color) return;
-  const mapa = window._mapaColoresEtiquetas || (window._mapaColoresEtiquetas = new Map());
+  const mapa = ctx.pop._mapaColoresEtiquetas || (ctx.pop._mapaColoresEtiquetas = new Map());
   mapa.set(String(nombre).trim().toLowerCase(), color);
 }
-window.registrarColorEtiqueta = registrarColorEtiqueta;
+ctx.pop.registrarColorEtiqueta = registrarColorEtiqueta;
 
 async function cargarCatalogoEtiquetasEngine() {
   try {
-    const pid = window.currentProjectId || 1;
+    const pid = ctx.services.project.getId() || 1;
     const res = await fetch(`/api/etiquetas?proyecto_id=${pid}`);
     if (res.ok) {
       const list = await res.json();
-      window._catalogoEtiquetas = list;
-      if (window.parent) window.parent._catalogoEtiquetas = list;
-      const mapa = window._mapaColoresEtiquetas || (window._mapaColoresEtiquetas = new Map());
+      ctx.pop._catalogoEtiquetas = list;
+      ctx.pop._catalogoEtiquetas = list;
+      const mapa = ctx.pop._mapaColoresEtiquetas || (ctx.pop._mapaColoresEtiquetas = new Map());
       list.forEach(e => {
         if (e.nombre && e.color) {
           mapa.set(String(e.nombre).trim().toLowerCase(), e.color);
@@ -249,11 +249,11 @@ function getTagColor(name, entity) {
     if (entity.cable_tipo && entity.cable_tipo.etiquetas_colores && entity.cable_tipo.etiquetas_colores[norm]) return entity.cable_tipo.etiquetas_colores[norm];
     if (entity.propiedades && entity.propiedades.etiquetas_colores && entity.propiedades.etiquetas_colores[name]) return entity.propiedades.etiquetas_colores[name];
   }
-  const mapa = window._mapaColoresEtiquetas || (window.parent && window.parent._mapaColoresEtiquetas);
+  const mapa = ctx.pop._mapaColoresEtiquetas;
   if (mapa && mapa.has && mapa.has(norm)) {
     return mapa.get(norm);
   }
-  const list = window._catalogoEtiquetas || (window.parent && window.parent._catalogoEtiquetas);
+  const list = ctx.pop._catalogoEtiquetas;
   if (Array.isArray(list)) {
     const f = list.find(x => (x.nombre || '').trim().toLowerCase() === norm);
     if (f && f.color) {
@@ -261,9 +261,9 @@ function getTagColor(name, entity) {
       return f.color;
     }
   }
-  if ((!mapa || mapa.size === 0) && !window.__cargandoEtiquetasEngine) {
-    window.__cargandoEtiquetasEngine = true;
-    cargarCatalogoEtiquetasEngine().finally(() => { window.__cargandoEtiquetasEngine = false; });
+  if ((!mapa || mapa.size === 0) && !ctx.pop.__cargandoEtiquetasEngine) {
+    ctx.pop.__cargandoEtiquetasEngine = true;
+    cargarCatalogoEtiquetasEngine().finally(() => { ctx.pop.__cargandoEtiquetasEngine = false; });
   }
   return '#0284c7';
 }
@@ -316,12 +316,12 @@ function mkEp(eqId,type,port,face=null,extra={}){const key=`${eqId}|${type}|${fa
 const eqOf=ep=>equipmentData.find(e=>String(e.id)===String(ep.eqId));
 
 const cableById=id=>cables.find(c=>String(c.id)===String(id));
-window.cableById=cableById;
-try { Object.defineProperty(window, 'cables', { get: () => cables, set: (v) => { cables = v; }, configurable: true }); } catch(_) { window.cables = cables; }
-try { Object.defineProperty(window, 'equipmentData', { get: () => equipmentData, set: (v) => { equipmentData = v; }, configurable: true }); } catch(_) { window.equipmentData = equipmentData; }
-window.cableById = cableById;
-window.updateUI = updateUI;
-window.updateUI=updateUI;
+ctx.pop.cableById=cableById;
+try { Object.defineProperty(window, 'cables', { get: () => cables, set: (v) => { cables = v; }, configurable: true }); } catch(_) { ctx.pop.cables = cables; }
+try { Object.defineProperty(ctx.pop, 'equipmentData', { get: () => equipmentData, set: (v) => { equipmentData = v; }, configurable: true }); } catch(_) { ctx.pop.equipmentData = equipmentData; }
+ctx.pop.cableById = cableById;
+ctx.pop.updateUI = updateUI;
+ctx.pop.updateUI=updateUI;
 
 const cabById=id=>cabinets.find(c=>c.id===id);
 
@@ -824,8 +824,7 @@ function showLineMenu(id,x,y){
 
   const c=connections.find(k=>k.id===id);if(!c)return;lastMenu={id,x,y};
 
-  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
-    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+  const islands = ctx.services.ui;
 
   if (islands && typeof islands.openLineMenu === 'function') {
     islands.openLineMenu({
@@ -909,8 +908,7 @@ function showLineMenu(id,x,y){
 }
 
 const hideLineMenu=()=>{
-  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
-    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+  const islands = ctx.services.ui;
   if (islands && typeof islands.closeLineMenu === 'function') {
     islands.closeLineMenu();
   }
@@ -1831,7 +1829,7 @@ const dyn={scale:1,layout:{},link:null,nodeDrag:null,raf:0,waypoints:{},waypoint
 
 function getStorageArmarioId(){
 
-  if(window.currentArmarioId) return window.currentArmarioId;
+  if(ctx.pop.currentArmarioId) return ctx.pop.currentArmarioId;
 
   try{
 
@@ -2506,7 +2504,7 @@ function centrarDynArmario(forzarScroll){
     saveDynView();
   }
 }
-window.centrarDynArmario=centrarDynArmario;
+ctx.pop.centrarDynArmario=centrarDynArmario;
 
 const dynAutoLayout=()=>{dyn.layout={};dyn.hasSavedLayout=false;try{localStorage.removeItem('popDynLayout_'+getStorageArmarioId());}catch(e){}dyn.waypoints={};saveWaypoints();renderDyn();setTimeout(()=>centrarDynArmario(true),40);};
 
@@ -2522,14 +2520,14 @@ function toggleDynCutMode(){
     toast('Modo CORTAR desactivado.');
   }
 }
-window.toggleDynCutMode=toggleDynCutMode;
+ctx.pop.toggleDynCutMode=toggleDynCutMode;
 
 function openAddSplitterQuick(){
   openModal();
   const sel=$('eqTipo');
   if(sel){sel.value='SPLITTER';syncAddModal();}
 }
-window.openAddSplitterQuick=openAddSplitterQuick;
+ctx.pop.openAddSplitterQuick=openAddSplitterQuick;
 
 function hideOzDynNodeMenu(){const m=$('ozDynNodeMenu');if(m)m.remove();}
 function showOzDynNodeMenu(nodeId,x,y){
@@ -2552,13 +2550,13 @@ function showOzDynNodeMenu(nodeId,x,y){
   $('ozCtxMove').onclick=()=>{hideOzDynNodeMenu();if(k)moveCable(k.id);else moveEquipment(eq.id);};
   $('ozCtxDel').onclick=()=>{hideOzDynNodeMenu();if(k)deleteCable(k.id);else deleteEquipment(eq.id);};
 }
-window.showOzDynNodeMenu=showOzDynNodeMenu;
-window.hideOzDynNodeMenu=hideOzDynNodeMenu;
+ctx.pop.showOzDynNodeMenu=showOzDynNodeMenu;
+ctx.pop.hideOzDynNodeMenu=hideOzDynNodeMenu;
 
 function openCablePropsModal(cableId){
   const k=cableById(cableId);if(!k)return;
   const cId = Number(k.id);
-  const inspector = window.FTTHFibraInspector || (window.parent && window.parent.FTTHFibraInspector);
+  const inspector = ctx.services.fibraInspector;
   if(cId && inspector && typeof inspector.abrir === 'function'){
     inspector.abrir(cId);
     return;
@@ -2587,7 +2585,7 @@ function openCablePropsModal(cableId){
     closeDynModal();updateUI();toast('Propiedades del cable actualizadas.');
   };
 }
-window.openCablePropsModal=openCablePropsModal;
+ctx.pop.openCablePropsModal=openCablePropsModal;
 
 function applyZoom(){
   const w=$('dynWorld');let W=3200,H=2400;
@@ -3134,9 +3132,9 @@ function setTorch(d){
 
 }
 
-window.setTorch = setTorch;
+ctx.pop.setTorch = setTorch;
 
-window.torch = torch;
+ctx.pop.torch = torch;
 
 const partnersOf=ep=>ep.type==='ODF'?[oppFace(ep)]:ep.type==='SPLITTER'?(ep.port==='IN'?Array.from({length:splitN(ep.eqId)},(_,i)=>mkEp(ep.eqId,'SPLITTER',`OUT ${i+1}`)):[mkEp(ep.eqId,'SPLITTER','IN')]):[];
 
@@ -3372,7 +3370,7 @@ function torchSetLock(target){
 
   L.origin = label; torchLock = L;
 
-  window.torchLock = L;
+  ctx.pop.torchLock = L;
 
   L.cableIds.forEach(id => matrixOpenPanels.add('cable-' + id)); L.eqIds.forEach(id => matrixOpenPanels.add(id)); L.cabIds.forEach(id => matrixOpenCabs.add(id));
 
@@ -3380,13 +3378,13 @@ function torchSetLock(target){
 
 }
 
-window.torchSetLock = torchSetLock;
+ctx.pop.torchSetLock = torchSetLock;
 
 function torchClear(){
 
   torchLock = null;
 
-  window.torchLock = null;
+  ctx.pop.torchLock = null;
 
   if (typeof torch !== 'undefined' && torch) { torch.dir = null; }
 
@@ -3400,7 +3398,7 @@ function torchClear(){
 
   updateUI();
 
-  if (!window.__luzDesdePadre && typeof post === 'function') {
+  if (!ctx.pop.__luzDesdePadre && typeof post === 'function') {
 
     post('torch-unlock', {});
 
@@ -3408,7 +3406,7 @@ function torchClear(){
 
 }
 
-window.torchClear = torchClear;
+ctx.pop.torchClear = torchClear;
 
 function torchSanitize(){
 
@@ -3434,16 +3432,15 @@ const pasosNodes=L=>{
 };
 
 function renderTorchWin(){
-  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
-    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+  const islands = ctx.services.ui;
 
   let w=$('torchWin');
   if(!w && !islands){w=document.createElement('div');w.id='torchWin';document.body.appendChild(w);}
 
-  const luzGlobal = (typeof window !== 'undefined' && window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.getEstado === 'function')
-    ? window.FTTHLuzGlobal.getEstado()
-    : ((window.parent && window.parent.FTTHLuzGlobal && typeof window.parent.FTTHLuzGlobal.getEstado === 'function')
-        ? window.parent.FTTHLuzGlobal.getEstado()
+  const luzGlobal = (typeof window !== 'undefined' && ctx.modules.FTTHLuzGlobal && typeof ctx.modules.FTTHLuzGlobal.getEstado === 'function')
+    ? ctx.modules.FTTHLuzGlobal.getEstado()
+    : ((ctx.modules.FTTHLuzGlobal && typeof ctx.modules.FTTHLuzGlobal.getEstado === 'function')
+        ? ctx.modules.FTTHLuzGlobal.getEstado()
         : null);
 
   const globalActiva = !!(luzGlobal && luzGlobal.activa);
@@ -3458,10 +3455,10 @@ function renderTorchWin(){
       lightEnsure();
       return;
     }
-    const targetLuz = (window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.mostrarVentanaTorch === 'function')
-      ? window.FTTHLuzGlobal
-      : ((window.parent && window.parent.FTTHLuzGlobal && typeof window.parent.FTTHLuzGlobal.mostrarVentanaTorch === 'function')
-          ? window.parent.FTTHLuzGlobal
+    const targetLuz = (ctx.modules.FTTHLuzGlobal && typeof ctx.modules.FTTHLuzGlobal.mostrarVentanaTorch === 'function')
+      ? ctx.modules.FTTHLuzGlobal
+      : ((ctx.modules.FTTHLuzGlobal && typeof ctx.modules.FTTHLuzGlobal.mostrarVentanaTorch === 'function')
+          ? ctx.modules.FTTHLuzGlobal
           : null);
     if (targetLuz) {
       targetLuz.mostrarVentanaTorch(luzGlobal);
@@ -3729,10 +3726,10 @@ $('dynWorld').addEventListener('mousedown',e=>{
 
     const id=n.dataset.node;
 
-    if(typeof window.v25SelectElement === 'function'){
+    if(typeof ctx.pop.v25SelectElement === 'function'){
       const k=cableById(id);
       const eq=!k?equipmentData.find(e=>String(e.id)===String(id)):null;
-      window.v25SelectElement(k || eq);
+      ctx.pop.v25SelectElement(k || eq);
     }
 
     if(id&&dyn.layout&&dyn.layout[id]){
@@ -3993,8 +3990,7 @@ function applyMatrixFilters(){
 let cableMenuCtx=null;
 
 function hideCableConnMenu(){
-  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
-    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+  const islands = ctx.services.ui;
   if (islands && typeof islands.closeLineMenu === 'function') {
     islands.closeLineMenu();
   }
@@ -4009,8 +4005,7 @@ function showCableConnMenu(ep,x,y){
 
   hideCableConnMenu();
 
-  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
-    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+  const islands = ctx.services.ui;
 
   if (islands && typeof islands.openLineMenu === 'function') {
     islands.openLineMenu({
@@ -4774,8 +4769,7 @@ function sessionSanitize(){
 /* ---- diálogo: tipo de señal de un hilo marcado como origen ---- */
 
 const closeSignal=()=>{
-  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
-    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+  const islands = ctx.services.ui;
   if (islands && typeof islands.closeSignalConfig === 'function') {
     islands.closeSignalConfig();
   }
@@ -4786,8 +4780,7 @@ function askSignal(ep,cb){
 
   closeSignal();
 
-  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
-    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+  const islands = ctx.services.ui;
 
   if (islands && typeof islands.openSignalConfig === 'function') {
     islands.openSignalConfig({
@@ -4925,9 +4918,9 @@ function onCatalogoTipoChange(){
 
   const t=$('eqTipo').value, catKey=t==='SWITCH'?'switches':t.toLowerCase();
 
-  const pid = window.currentProjectId || 1;
+  const pid = ctx.services.project.getId() || 1;
   const cacheKey = catKey + '_' + pid;
-  const list=(window.catalogTypes&&(window.catalogTypes[cacheKey]||window.catalogTypes[catKey]))||[];
+  const list=(ctx.pop.catalogTypes&&(ctx.pop.catalogTypes[cacheKey]||ctx.pop.catalogTypes[catKey]))||[];
 
   const el=list.find(x=>String(x.id)===String(sel.value));
 
@@ -4957,9 +4950,9 @@ function onCatalogoTipoChange(){
 
 async function cargarCatalogoParaTipo(catKey){
 
-  const pid = window.currentProjectId || 1;
+  const pid = ctx.services.project.getId() || 1;
   const cacheKey = catKey + '_' + pid;
-  if(window.catalogTypes&&window.catalogTypes[cacheKey]&&window.catalogTypes[cacheKey].length)return window.catalogTypes[cacheKey];
+  if(ctx.pop.catalogTypes&&ctx.pop.catalogTypes[cacheKey]&&ctx.pop.catalogTypes[cacheKey].length)return ctx.pop.catalogTypes[cacheKey];
 
   try{
 
@@ -4969,9 +4962,9 @@ async function cargarCatalogoParaTipo(catKey){
 
       const data=await res.json();
 
-      window.catalogTypes=window.catalogTypes||{};
+      ctx.pop.catalogTypes=ctx.pop.catalogTypes||{};
 
-      window.catalogTypes[cacheKey]=data;
+      ctx.pop.catalogTypes[cacheKey]=data;
 
       return data;
 
@@ -4979,7 +4972,7 @@ async function cargarCatalogoParaTipo(catKey){
 
   }catch(_){}
 
-  return (window.catalogTypes&&window.catalogTypes[cacheKey])||[];
+  return (ctx.pop.catalogTypes&&ctx.pop.catalogTypes[cacheKey])||[];
 
 }
 
@@ -5169,9 +5162,9 @@ function openEditModal(id){
 
   // Si el elemento es un SPLITTER, abrir el inspector oficial idéntico al de Caja NAP
   if(eq.tipo==='SPLITTER'){
-    const inspector = window.FTTHSplitterInspector || (window.parent && window.parent.FTTHSplitterInspector);
+    const inspector = ctx.services.splitterInspector;
     if(inspector && typeof inspector.abrir === 'function'){
-      const aid = (typeof currentArmarioId !== 'undefined' && currentArmarioId) ? currentArmarioId : (window.currentArmarioId || getStorageArmarioId());
+      const aid = (typeof currentArmarioId !== 'undefined' && currentArmarioId) ? currentArmarioId : (ctx.pop.currentArmarioId || getStorageArmarioId());
       inspector.abrir(eq.id, { elemId: aid, onUpdated: () => { if(typeof renderDyn==='function') renderDyn(); } });
       return;
     }
@@ -5258,7 +5251,7 @@ function openEditModal(id){
 
 
 
-  window._setEdTab = function(tab){
+  ctx.pop._setEdTab = function(tab){
 
     const pGen = $('edPaneGen');
 
@@ -5336,7 +5329,7 @@ function openEditModal(id){
   let availableTagsList = [];
 
   const getEffectiveProjectId = () => {
-    return window.currentProjectId || (window.parent && window.parent.currentProjectId) || (typeof currentArmarioId !== 'undefined' && currentArmarioId ? 5 : 1);
+    return ctx.services.project.getId() || (typeof currentArmarioId !== 'undefined' && currentArmarioId ? 5 : 1);
   };
 
   function renderModalTagBadges(){
@@ -5359,7 +5352,7 @@ function openEditModal(id){
     });
   }
 
-  window._removeModalTag = function(idx){
+  ctx.pop._removeModalTag = function(idx){
     currentModalTags.splice(idx, 1);
     renderModalTagBadges();
   };
@@ -5423,8 +5416,8 @@ function openEditModal(id){
         availableTagsList.push({ nombre: val, color: color });
 
         // Registrar en mapas de color global para que se pinte de inmediato en el lienzo
-        if(window._mapaColoresEtiquetas) window._mapaColoresEtiquetas.set(val.toLowerCase(), color);
-        if(window.parent && window.parent._mapaColoresEtiquetas) window.parent._mapaColoresEtiquetas.set(val.toLowerCase(), color);
+        if(ctx.pop._mapaColoresEtiquetas) ctx.pop._mapaColoresEtiquetas.set(val.toLowerCase(), color);
+        if (ctx.pop._mapaColoresEtiquetas) ctx.pop._mapaColoresEtiquetas.set(val.toLowerCase(), color);
 
         const sel = $('edTagSelect');
         if(sel){
@@ -5470,7 +5463,7 @@ function openEditModal(id){
     if(isOlt && $('edOltTipo') && $('edOltTipo').value){
       const elegido = Number($('edOltTipo').value);
       if(elegido && elegido !== Number(eq.tipo_id || eq.mapoltTipoId)){
-        const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : (window.currentArmarioId || 130);
+        const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : (ctx.pop.currentArmarioId || 130);
         if(popId){
           try{
             const r = await fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
@@ -5488,7 +5481,7 @@ function openEditModal(id){
         nuevoTipoId = elegido;
         eq.tipo_id = elegido;
         eq.mapoltTipoId = elegido;
-        const list = (window.catalogTypes && window.catalogTypes['olt']) || [];
+        const list = (ctx.pop.catalogTypes && ctx.pop.catalogTypes['olt']) || [];
         const tObj = list.find(x => Number(x.id) === elegido);
         if(tObj){
           const p = tObj.propiedades || {};
@@ -5506,10 +5499,10 @@ function openEditModal(id){
     }
 
     // Persistir nombre, etiquetas, estado en el backend (compatible con ventana modal o iframe)
-    const popId = (typeof currentArmarioId !== 'undefined' && currentArmarioId) ? currentArmarioId : (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : (window.currentArmarioId || 130));
+    const popId = (typeof currentArmarioId !== 'undefined' && currentArmarioId) ? currentArmarioId : (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : (ctx.pop.currentArmarioId || 130));
     if(popId && eq.id){
       try{
-        const fetchFn = (window.parent && window.parent.fetch) ? window.parent.fetch : fetch;
+        const fetchFn = fetch;
         await fetchFn(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
@@ -5522,14 +5515,12 @@ function openEditModal(id){
         });
 
         // Invalidar cachés para que refresque inmediatamente
-        if (window.armarioDataCache && typeof window.armarioDataCache.delete === 'function') {
-          window.armarioDataCache.delete(String(popId));
+        if (ctx.pop.armarioDataCache && typeof ctx.pop.armarioDataCache.delete === 'function') {
+          ctx.pop.armarioDataCache.delete(String(popId));
         }
-        if (window.parent && window.parent.armarioDataCache && typeof window.parent.armarioDataCache.delete === 'function') {
-          window.parent.armarioDataCache.delete(String(popId));
-        }
-        if (window.nodeCache && typeof window.nodeCache.delete === 'function') {
-          window.nodeCache.delete(Number(popId));
+        
+        if (ctx.pop.nodeCache && typeof ctx.pop.nodeCache.delete === 'function') {
+          ctx.pop.nodeCache.delete(Number(popId));
         }
       }catch(err){ console.warn('Error al persistir cambios del equipo:', err); }
     }
@@ -6009,8 +6000,7 @@ const lightEnsure=()=>{if(commOn&&!light.raf)light.raf=requestAnimationFrame(lig
 function buildPulse(){}   // (compatibilidad: ya no hace falta precalcular)
 
 function renderCommLegend(){
-  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
-    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+  const islands = ctx.services.ui;
 
   let w=$('commLegend');
   if(!commOn){
@@ -6081,8 +6071,7 @@ function editOltSlot(eqId, slotIdx){
 
   const sNum = s.slot !== undefined ? s.slot : (slotIdx + 1);
 
-  const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
-    || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+  const islands = ctx.services.ui;
 
   if (islands && typeof islands.openSlotConfig === 'function') {
     islands.openSlotConfig({
@@ -6103,11 +6092,11 @@ function editOltSlot(eqId, slotIdx){
         slots.forEach(x => { suma += (Number(x.puertos) || 0); });
         eq.pon = suma;
 
-        if (window.parent && window.parent.fetch) {
+        if (typeof fetch === 'function') {
           const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
           if (popId && eq.id) {
             try {
-              await window.parent.fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
+              await fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ slots_detalle: slots })
@@ -6196,7 +6185,7 @@ function editOltSlot(eqId, slotIdx){
 
     // Persistir si estamos bajo el puente MapOLT
 
-    if(window.parent && window.parent.fetch){
+    if(typeof fetch === 'function'){
 
       const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
 
@@ -6204,7 +6193,7 @@ function editOltSlot(eqId, slotIdx){
 
         try{
 
-          await window.parent.fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
+          await fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
 
             method: 'PATCH',
 
@@ -6236,7 +6225,7 @@ function editOltSlot(eqId, slotIdx){
 
 ['eqTipo','eqClase','eqRatio'].forEach(id=>$(id).addEventListener('change',()=>{if(id!=='eqTipo'&&$('eqTipo').value==='SPLITTER')$('eqNombre').value=splitName($('eqClase').value,$('eqRatio').value);syncAddModal();}));
 
-window.onload=()=>{switchView('dyn');updateUI();};
+ctx.pop.onEngineLoad = () => { switchView('dyn'); updateUI(); };
 
 
 
@@ -6248,15 +6237,15 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
   'use strict';
 
-  var _mapaColoresEtiquetas = window._mapaColoresEtiquetas || (window.parent && window.parent._mapaColoresEtiquetas) || (window._mapaColoresEtiquetas = new Map());
+  var _mapaColoresEtiquetas = ctx.pop._mapaColoresEtiquetas || (ctx.pop._mapaColoresEtiquetas = new Map());
 
 
 
   function post(type, payload, requestId) {
 
-    if (typeof window.__v25DespachadorNativo === 'function') {
+    if (typeof ctx.pop.__v25DespachadorNativo === 'function') {
 
-      window.__v25DespachadorNativo(type, payload, requestId);
+      ctx.pop.__v25DespachadorNativo(type, payload, requestId);
 
     }
 
@@ -6745,24 +6734,24 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
   function applyMapOltData(data) {
-    window._rawMapOltData = data;
+    ctx.pop._rawMapOltData = data;
 
     if (data.catalogTypes) {
 
-      window.catalogTypes = data.catalogTypes;
+      ctx.pop.catalogTypes = data.catalogTypes;
 
-      if (typeof window.syncAddModal === 'function') {
+      if (typeof ctx.pop.syncAddModal === 'function') {
 
-        try { window.syncAddModal(); } catch (_) {}
+        try { ctx.pop.syncAddModal(); } catch (_) {}
 
       }
 
     }
 
     if (Array.isArray(data.etiquetas_catalogo)) {
-      window._catalogoEtiquetas = data.etiquetas_catalogo;
-      if (window.parent) window.parent._catalogoEtiquetas = data.etiquetas_catalogo;
-      const mapa = window._mapaColoresEtiquetas || (window.parent && window.parent._mapaColoresEtiquetas) || (window._mapaColoresEtiquetas = new Map());
+      ctx.pop._catalogoEtiquetas = data.etiquetas_catalogo;
+      ctx.pop._catalogoEtiquetas = data.etiquetas_catalogo;
+      const mapa = ctx.pop._mapaColoresEtiquetas || (ctx.pop._mapaColoresEtiquetas = new Map());
       data.etiquetas_catalogo.forEach((it) => {
         if (it && it.nombre && it.color) {
           mapa.set(String(it.nombre).trim().toLowerCase(), it.color);
@@ -7399,16 +7388,16 @@ window.onload=()=>{switchView('dyn');updateUI();};
         btn.style.background = '#16a34a';
       }, 2600);
     }
-    if (typeof window.toast === 'function' && manual) {
+    if (typeof ctx.pop.toast === 'function' && manual) {
       if (ok) {
-        window.toast(`✓ ${Number(resultado.guardadas) || 0} conexión(es) guardadas en Map OLT.`);
+        ctx.pop.toast(`✓ ${Number(resultado.guardadas) || 0} conexión(es) guardadas en Map OLT.`);
       } else {
-        window.toast((resultado && resultado.error) || 'No se pudo guardar en Map OLT.', 'err');
+        ctx.pop.toast((resultado && resultado.error) || 'No se pudo guardar en Map OLT.', 'err');
       }
     }
   }
 
-  window.handleSaveResult = function (requestId, resultado) {
+  ctx.pop.handleSaveResult = function (requestId, resultado) {
     const manual = !!(guardadoPendiente && requestId && requestId === guardadoPendiente.requestId);
     terminarGuardado(resultado, manual);
   };
@@ -7495,9 +7484,9 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
 
-  const originalSaveEquipment = window.handleSaveEquipment;
+  const originalSaveEquipment = ctx.pop.handleSaveEquipment;
 
-  window.handleSaveEquipment = function (event) {
+  ctx.pop.handleSaveEquipment = function (event) {
 
     const type = String(document.getElementById('eqTipo').value || '').toUpperCase();
 
@@ -7533,9 +7522,9 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
 
-  const originalTryConnect = window.tryConnect;
+  const originalTryConnect = ctx.pop.tryConnect;
 
-  window.tryConnect = function (from, to, asOrigin, options) {
+  ctx.pop.tryConnect = function (from, to, asOrigin, options) {
 
     const result = originalTryConnect(from, to, asOrigin, options);
 
@@ -7551,9 +7540,9 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
 
-  const originalRemoveConn = window.removeConnection;
+  const originalRemoveConn = ctx.pop.removeConnection;
 
-  window.removeConnection = function (id) {
+  ctx.pop.removeConnection = function (id) {
 
     if (typeof originalRemoveConn === 'function') originalRemoveConn(id);
 
@@ -7569,7 +7558,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
      al padre, que lo borra en el BACKEND y recarga los datos del nodo. */
 
-  window.deleteEquipment = function (id) {
+  ctx.pop.deleteEquipment = function (id) {
 
     if (typeof session !== 'undefined' && session) {
 
@@ -7619,7 +7608,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
 
-  window.deleteCable = function (id) {
+  ctx.pop.deleteCable = function (id) {
 
     const k = cableById(id);
 
@@ -7657,9 +7646,9 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
 
-  window.openCableModal = async function () {
+  ctx.pop.openCableModal = async function () {
     const idsEnDiagrama = new Set(cables.map(c => Number(c.id)));
-    const armarioId = Number(currentArmarioId || (window._rawMapOltData && window._rawMapOltData.armario_id) || 130);
+    const armarioId = Number(currentArmarioId || (ctx.pop._rawMapOltData && ctx.pop._rawMapOltData.armario_id) || 130);
     const porId = new Map();
 
     // 1. Revisar cables_divisibles del nodo (en memoria y fresco del servidor)
@@ -7675,8 +7664,8 @@ window.onload=()=>{switchView('dyn');updateUI();};
       });
     };
 
-    if (window._rawMapOltData && Array.isArray(window._rawMapOltData.cables_divisibles)) {
-      window._rawMapOltData.cables_divisibles.forEach(agregarDivisible);
+    if (ctx.pop._rawMapOltData && Array.isArray(ctx.pop._rawMapOltData.cables_divisibles)) {
+      ctx.pop._rawMapOltData.cables_divisibles.forEach(agregarDivisible);
     }
 
     // 2. Consultar endpoint oficial del contenedor para obtener cables disponibles en tiempo real
@@ -7746,12 +7735,12 @@ window.onload=()=>{switchView('dyn');updateUI();};
           const errData = await putRes.json().catch(() => ({}));
           throw new Error(errData.detail || 'No se pudo vincular el cable.');
         }
-        if (window.armarioDataCache) window.armarioDataCache.delete(String(armarioId));
-        if (window.parent && typeof window.parent.cargarDatosNodo === 'function') {
-          const nuevosDatos = await window.parent.cargarDatosNodo(armarioId);
+        if (ctx.pop.armarioDataCache) ctx.pop.armarioDataCache.delete(String(armarioId));
+        if (typeof ctx.pop.cargarDatosNodo === 'function') {
+          const nuevosDatos = await ctx.pop.cargarDatosNodo(armarioId);
           applyMapOltData(nuevosDatos);
-        } else if (typeof window.cargarDatosNodo === 'function') {
-          const nuevosDatos = await window.cargarDatosNodo(armarioId);
+        } else if (typeof ctx.pop.cargarDatosNodo === 'function') {
+          const nuevosDatos = await ctx.pop.cargarDatosNodo(armarioId);
           applyMapOltData(nuevosDatos);
         }
         toast(`✓ Cable "${chosen.nombre}" agregado al diagrama.`);
@@ -7833,11 +7822,11 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
     };
 
-    const origTorchLock = window.torchSetLock;
+    const origTorchLock = ctx.pop.torchSetLock;
 
     if (typeof origTorchLock === 'function') {
 
-      window.torchSetLock = function (target) {
+      ctx.pop.torchSetLock = function (target) {
 
         const res = origTorchLock.apply(this, arguments);
 
@@ -7845,7 +7834,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
         // eco al padre: evita el bucle que pisaba el hilo elegido.
 
-        if (window.__luzDesdePadre) return res;
+        if (ctx.pop.__luzDesdePadre) return res;
 
         try {
 
@@ -8144,11 +8133,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
               else q.set('puerto_id', puertoRealId);
 
-              const url = (window.parent && typeof window.parent.apiUrl === 'function')
-
-                ? window.parent.apiUrl('/api/traza-luz?' + q.toString())
-
-                : ('/api/traza-luz?' + q.toString());
+              const url = ('/api/traza-luz?' + q.toString());
 
               const lockRef = L;
 
@@ -8252,9 +8237,9 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
           const pEp = pt && typeof EP !== 'undefined' && EP.get(pt.dataset.ep);
 
-          if (pEp && typeof window.torchSetLock === 'function') {
+          if (pEp && typeof ctx.pop.torchSetLock === 'function') {
 
-            window.torchSetLock({ ep: pEp });
+            ctx.pop.torchSetLock({ ep: pEp });
 
           }
 
@@ -8266,15 +8251,15 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
 
-    const origTorchClear = window.torchClear;
+    const origTorchClear = ctx.pop.torchClear;
 
     if (typeof origTorchClear === 'function') {
 
-      window.torchClear = function () {
+      ctx.pop.torchClear = function () {
 
         const res = origTorchClear.apply(this, arguments);
 
-        if (!window.__luzDesdePadre) { try { post('torch-unlock', {}); } catch (_) {} }
+        if (!ctx.pop.__luzDesdePadre) { try { post('torch-unlock', {}); } catch (_) {} }
 
         return res;
 
@@ -8284,15 +8269,15 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
 
-    const origToggleComm = window.toggleComm;
+    const origToggleComm = ctx.pop.toggleComm;
 
     if (typeof origToggleComm === 'function') {
 
-      window.toggleComm = function () {
+      ctx.pop.toggleComm = function () {
 
         const res = origToggleComm.apply(this, arguments);
 
-        try { post('comm-toggle', { commOn: !!window.commOn }); } catch (_) {}
+        try { post('comm-toggle', { commOn: !!ctx.pop.commOn }); } catch (_) {}
 
         return res;
 
@@ -8308,11 +8293,11 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
   (function protegerTrazaExterna() {
 
-    const orig = window.torchSanitize;
+    const orig = ctx.pop.torchSanitize;
 
     if (typeof orig !== 'function') return;
 
-    window.torchSanitize = function () {
+    ctx.pop.torchSanitize = function () {
 
       try { if (typeof torchLock !== 'undefined' && torchLock && torchLock.__externo) return; } catch (_) {}
 
@@ -8328,9 +8313,9 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
     if (!luzEstado) {
 
-      if (window.parent && window.parent.FTTHLuzGlobal && typeof window.parent.FTTHLuzGlobal.getEstado === 'function') {
+      if (ctx.modules.FTTHLuzGlobal && typeof ctx.modules.FTTHLuzGlobal.getEstado === 'function') {
 
-        luzEstado = window.parent.FTTHLuzGlobal.getEstado();
+        luzEstado = ctx.modules.FTTHLuzGlobal.getEstado();
 
       }
 
@@ -8338,7 +8323,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
     const lockActual = (() => { try { return typeof torchLock !== 'undefined' ? torchLock : null; } catch (_) { return null; } })();
 
-    window.__luzDesdePadre = true;
+    ctx.pop.__luzDesdePadre = true;
 
     try {
 
@@ -8534,7 +8519,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
           torchLock = null;
 
-          window.torchLock = null;
+          ctx.pop.torchLock = null;
 
           if (typeof updateUI === 'function') updateUI();
 
@@ -8630,7 +8615,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
     } finally {
 
-      window.__luzDesdePadre = false;
+      ctx.pop.__luzDesdePadre = false;
 
     }
 
@@ -8654,7 +8639,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
         currentArmarioId = String(payload.armario_id);
 
-        window.currentArmarioId = currentArmarioId;
+        ctx.pop.currentArmarioId = currentArmarioId;
 
       }
 
@@ -8736,11 +8721,11 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
         currentView: typeof currentView !== 'undefined' && currentView !== 'rack' ? currentView : 'dyn',
 
-        matrixClosedBuffers: Array.from(window.matrixClosedBuffers || []),
+        matrixClosedBuffers: Array.from(ctx.pop.matrixClosedBuffers || []),
 
-        dynClosedBuffers: Array.from(window.dynClosedBuffers || []),
+        dynClosedBuffers: Array.from(ctx.pop.dynClosedBuffers || []),
 
-        rackClosedBuffers: Array.from(window.rackClosedBuffers || []),
+        rackClosedBuffers: Array.from(ctx.pop.rackClosedBuffers || []),
 
         matrixOpenPanels: (typeof matrixOpenPanels !== 'undefined' && matrixOpenPanels) ? Array.from(matrixOpenPanels) : [],
 
@@ -8790,19 +8775,19 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
       if (Array.isArray(state.matrixClosedBuffers)) {
 
-        window.matrixClosedBuffers = new Set(state.matrixClosedBuffers);
+        ctx.pop.matrixClosedBuffers = new Set(state.matrixClosedBuffers);
 
       }
 
       if (Array.isArray(state.dynClosedBuffers)) {
 
-        window.dynClosedBuffers = new Set(state.dynClosedBuffers);
+        ctx.pop.dynClosedBuffers = new Set(state.dynClosedBuffers);
 
       }
 
       if (Array.isArray(state.rackClosedBuffers)) {
 
-        window.rackClosedBuffers = new Set(state.rackClosedBuffers);
+        ctx.pop.rackClosedBuffers = new Set(state.rackClosedBuffers);
 
       }
 
@@ -8942,17 +8927,17 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
 
-  window.matrixClosedBuffers = window.matrixClosedBuffers || new Set();
+  ctx.pop.matrixClosedBuffers = ctx.pop.matrixClosedBuffers || new Set();
 
-  window.dynClosedBuffers = window.dynClosedBuffers || new Set();
+  ctx.pop.dynClosedBuffers = ctx.pop.dynClosedBuffers || new Set();
 
 
 
   // Helper para hiloInfo con terminología BUFFER
 
-  const originalHiloInfo = window.hiloInfo;
+  const originalHiloInfo = ctx.pop.hiloInfo;
 
-  window.hiloInfo = function (cable, i) {
+  ctx.pop.hiloInfo = function (cable, i) {
 
     const fiberColors = (typeof FIBER_COLORS !== 'undefined') ? FIBER_COLORS : EIA598_BUFFERS;
 
@@ -8990,17 +8975,17 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
   // MODELO A PARA LA MATRIZ: Cables agrupados en BUFFERS con alto contraste
 
-  window.toggleMatrixBufferUI = function (header, cableId, bufferNum) {
+  ctx.pop.toggleMatrixBufferUI = function (header, cableId, bufferNum) {
 
     const key = `${cableId}-${bufferNum}`;
 
-    if (window.matrixClosedBuffers.has(key)) {
+    if (ctx.pop.matrixClosedBuffers.has(key)) {
 
-      window.matrixClosedBuffers.delete(key);
+      ctx.pop.matrixClosedBuffers.delete(key);
 
     } else {
 
-      window.matrixClosedBuffers.add(key);
+      ctx.pop.matrixClosedBuffers.add(key);
 
     }
 
@@ -9012,15 +8997,15 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
 
-  window.matrixExpandBuffers = function (cableId, totalBuffers, expand) {
+  ctx.pop.matrixExpandBuffers = function (cableId, totalBuffers, expand) {
 
     for (let b = 1; b <= totalBuffers; b++) {
 
       const key = `${cableId}-${b}`;
 
-      if (expand) window.matrixClosedBuffers.delete(key);
+      if (expand) ctx.pop.matrixClosedBuffers.delete(key);
 
-      else window.matrixClosedBuffers.add(key);
+      else ctx.pop.matrixClosedBuffers.add(key);
 
     }
 
@@ -9032,7 +9017,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
 
-  window.matrixCableCard = function (k) {
+  ctx.pop.matrixCableCard = function (k) {
     const pid = 'cable-' + k.id;
     const open = matrixOpenPanels.has(pid);
     const linked = typeof cableUsedCount === 'function' ? cableUsedCount(k) : 0;
@@ -9053,14 +9038,14 @@ window.onload=()=>{switchView('dyn');updateUI();};
       for (let b = 1; b <= numBuffers; b++) {
         const buf = EIA598_BUFFERS[(b - 1) % 12];
         const key = `${k.id}-${b}`;
-        const isBufferOpen = !window.matrixClosedBuffers.has(key);
+        const isBufferOpen = !ctx.pop.matrixClosedBuffers.has(key);
         const start = (b - 1) * bufferSize + 1;
         const end = Math.min(b * bufferSize, k.hilos);
         const portsInBuf = [];
         let enlacesEnBuf = 0;
         if (isBufferOpen) {
           for (let i = start - 1; i < end; i++) {
-            const h = window.hiloInfo(k, i);
+            const h = ctx.pop.hiloInfo(k, i);
             const ep = hiloEp(k, i);
             if (typeof connOf === 'function' && connOf(ep)) enlacesEnBuf++;
             portsInBuf.push(matrixPort(ep, `Hilo ${i + 1} (B${String(b).padStart(2, '0')}-H${String((i % 12) + 1).padStart(2, '0')}) · ${h.nombre.split(' ')[0]}`, h.hex));
@@ -9085,7 +9070,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
       }
     } else {
       const portNodes = Array.from({ length: k.hilos }, (_, i) => {
-        const h = window.hiloInfo(k, i);
+        const h = ctx.pop.hiloInfo(k, i);
         return matrixPort(hiloEp(k, i), `Hilo ${i + 1} · ${h.nombre}`, h.hex);
       });
       bodyKids.push(domEl('div', { class: 'mx-device-ports' }, ...portNodes));
@@ -9108,17 +9093,17 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
   // MODELO A PARA PAPEL DINÁMICO: Cable con sub-cabeceras de BUFFER con alto contraste
 
-  window.toggleDynBufferUI = function (header, cableId, bufferNum) {
+  ctx.pop.toggleDynBufferUI = function (header, cableId, bufferNum) {
 
     const key = `${cableId}-${bufferNum}`;
 
-    if (window.dynClosedBuffers.has(key)) {
+    if (ctx.pop.dynClosedBuffers.has(key)) {
 
-      window.dynClosedBuffers.delete(key);
+      ctx.pop.dynClosedBuffers.delete(key);
 
     } else {
 
-      window.dynClosedBuffers.add(key);
+      ctx.pop.dynClosedBuffers.add(key);
 
     }
 
@@ -9195,8 +9180,8 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
   function centrarDynWorld() {
-    if (typeof window.centrarDynArmario === 'function') {
-      window.centrarDynArmario(false);
+    if (typeof ctx.pop.centrarDynArmario === 'function') {
+      ctx.pop.centrarDynArmario(false);
     }
   }
 
@@ -9410,21 +9395,21 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
   /* ── RACK LEFT PANEL: Buffer grouping (same visual as Papel Dinámico) ────── */
 
-  window.rackClosedBuffers = window.rackClosedBuffers || new Set();
+  ctx.pop.rackClosedBuffers = ctx.pop.rackClosedBuffers || new Set();
 
 
 
-  window.toggleRackBufferUI = function (cableId, bufferNum) {
+  ctx.pop.toggleRackBufferUI = function (cableId, bufferNum) {
 
     const key = cableId + '-' + bufferNum;
 
-    if (window.rackClosedBuffers.has(key)) {
+    if (ctx.pop.rackClosedBuffers.has(key)) {
 
-      window.rackClosedBuffers.delete(key);
+      ctx.pop.rackClosedBuffers.delete(key);
 
     } else {
 
-      window.rackClosedBuffers.add(key);
+      ctx.pop.rackClosedBuffers.add(key);
 
     }
 
@@ -9440,9 +9425,9 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
   // Override renderCables to add buffer grouping to the Rack left panel
 
-  const originalRenderCables = window.renderCables;
+  const originalRenderCables = ctx.pop.renderCables;
 
-  window.renderCables = function () {
+  ctx.pop.renderCables = function () {
 
     if (typeof originalRenderCables === 'function') originalRenderCables();
 
@@ -9482,7 +9467,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
       const key = cur.id + '-' + b;
 
-      const isOpen = !window.rackClosedBuffers.has(key);
+      const isOpen = !ctx.pop.rackClosedBuffers.has(key);
 
       const start = (b - 1) * bufferSize + 1;
 
@@ -9509,7 +9494,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
       if (isOpen) {
         const body=document.createElement('div');
         for (let i = start - 1; i < end; i++) {
-          const h = window.hiloInfo(cur, i);
+          const h = ctx.pop.hiloInfo(cur, i);
           const ep = hiloEp(cur, i);
           const padB = String(b).padStart(2, '0');
           const padH = String((i % 12) + 1).padStart(2, '0');
@@ -9548,9 +9533,9 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
   // Hook into updateUI to apply our cleanup after each render
 
-  const originalUpdateUI = window.updateUI;
+  const originalUpdateUI = ctx.pop.updateUI;
 
-  window.updateUI = function () {
+  ctx.pop.updateUI = function () {
 
     if (typeof originalUpdateUI === 'function') originalUpdateUI();
 
@@ -9562,9 +9547,9 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
   // Also hook into switchView to apply cleanup when switching views
 
-  const originalSwitchView = window.switchView;
+  const originalSwitchView = ctx.pop.switchView;
 
-  window.switchView = function (v) {
+  ctx.pop.switchView = function (v) {
 
     if (typeof originalSwitchView === 'function') originalSwitchView(v);
 
@@ -9584,13 +9569,13 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
   post('ready');
 
-  window.applyMapOltData = applyMapOltData;
+  ctx.pop.applyMapOltData = applyMapOltData;
 
-  window.sincronizarLuzDesdePadre = sincronizarLuzDesdePadre;
+  ctx.pop.sincronizarLuzDesdePadre = sincronizarLuzDesdePadre;
 
-  window.addEventListener('ftth:luz-actualizada', (e) => {
+  ctx.services.events.addEventListener('ftth:luz-actualizada', (e) => {
 
-    if (window.__despachandoLuzNativa) return;
+    if (ctx.pop.__despachandoLuzNativa) return;
 
     if (e.detail && e.detail.fuente === 'armario') return;
 
@@ -9598,11 +9583,11 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
   });
 
-  window.addEventListener('ftth:luz-apagada', () => {
+  ctx.services.events.addEventListener('ftth:luz-apagada', () => {
 
-    if (window.__despachandoLuzNativa) return;
+    if (ctx.pop.__despachandoLuzNativa) return;
 
-    window.__luzDesdePadre = true;
+    ctx.pop.__luzDesdePadre = true;
 
     try {
 
@@ -9610,7 +9595,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
     } finally {
 
-      window.__luzDesdePadre = false;
+      ctx.pop.__luzDesdePadre = false;
 
     }
 
@@ -9618,7 +9603,7 @@ window.onload=()=>{switchView('dyn');updateUI();};
 
 
 
-  window.MapOltV25 = { applyMapOltData, sendAllConnections, ensureSaveButton, pedirGuardado };
+  ctx.pop.MapOltV25 = { applyMapOltData, sendAllConnections, ensureSaveButton, pedirGuardado };
 
 })();
 
@@ -9662,7 +9647,6 @@ function makeModalsDraggable(){
     });
   });
 }
-document.addEventListener('DOMContentLoaded', makeModalsDraggable);
 setTimeout(makeModalsDraggable, 500);
 
 
@@ -9687,7 +9671,7 @@ function pushUndoState() {
   dynRedoStack.length = 0;
   updateUndoRedoBtns();
 }
-window.pushUndoState = pushUndoState;
+ctx.pop.pushUndoState = pushUndoState;
 
 function dynUndo() {
   if (!dynUndoStack.length) {
@@ -9700,7 +9684,7 @@ function dynUndo() {
   applyDynSnapshot(prev);
   toast('↶ Acción deshecha.');
 }
-window.dynUndo = dynUndo;
+ctx.pop.dynUndo = dynUndo;
 
 function dynRedo() {
   if (!dynRedoStack.length) {
@@ -9713,7 +9697,7 @@ function dynRedo() {
   applyDynSnapshot(next);
   toast('↷ Acción rehecha.');
 }
-window.dynRedo = dynRedo;
+ctx.pop.dynRedo = dynRedo;
 
 function applyDynSnapshot(snap) {
   connections = JSON.parse(JSON.stringify(snap.connections));
@@ -9741,7 +9725,7 @@ function updateUndoRedoBtns() {
     btnR.style.cursor = dynRedoStack.length === 0 ? 'not-allowed' : 'pointer';
   }
 }
-window.updateUndoRedoBtns = updateUndoRedoBtns;
+ctx.pop.updateUndoRedoBtns = updateUndoRedoBtns;
 
 // Listener de atajos de teclado globales: Ctrl+Z, Ctrl+Y, Escape
 document.addEventListener('keydown', (e) => {
@@ -9751,7 +9735,7 @@ document.addEventListener('keydown', (e) => {
     if ($('dynModal') && !$('dynModal').classList.contains('hidden')) { closeDynModal(); handled = true; }
     if ($('equipmentModal') && !$('equipmentModal').classList.contains('hidden')) { closeModal(); handled = true; }
     if ($('popPropArmarioOverlay') && !$('popPropArmarioOverlay').classList.contains('hidden')) {
-      if (window.FTTHArmarioPropsModal && typeof window.FTTHArmarioPropsModal.cerrar === 'function') window.FTTHArmarioPropsModal.cerrar();
+      if (ctx.services.armarioProps && typeof ctx.services.armarioProps.cerrar === 'function') ctx.services.armarioProps.cerrar();
       else $('popPropArmarioOverlay').classList.add('hidden');
       handled = true;
     }
@@ -9793,7 +9777,7 @@ document.addEventListener('keydown', (e) => {
 
 /* ---- LOCALIZADOR OTDR EN ARMARIO / POP (PAPEL DINAMICO) ---- */
 function triggerOtdrArmario(dir, connId, cableId) {
-  const aid = (typeof currentArmarioId !== 'undefined' && currentArmarioId) ? currentArmarioId : (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : (window.currentArmarioId || 130));
+  const aid = (typeof currentArmarioId !== 'undefined' && currentArmarioId) ? currentArmarioId : (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : (ctx.pop.currentArmarioId || 130));
   const isLeft = (dir === 'L' || dir === 'left');
   const dirNorm = isLeft ? 'left' : 'right';
 
@@ -9806,8 +9790,8 @@ function triggerOtdrArmario(dir, connId, cableId) {
       tipo_nombre: c.tipo_nombre || 'Cable'
     }));
   }
-  if (window.FTTHMapa && typeof window.FTTHMapa.obtenerCablesDeNodo === 'function') {
-    const mapaCabs = window.FTTHMapa.obtenerCablesDeNodo(aid);
+  if (ctx.modules.FTTHMapa && typeof ctx.modules.FTTHMapa.obtenerCablesDeNodo === 'function') {
+    const mapaCabs = ctx.modules.FTTHMapa.obtenerCablesDeNodo(aid);
     mapaCabs.forEach(mc => {
       if (!listaCables.some(c => c.id === Number(mc.id))) {
         listaCables.push({
@@ -9907,8 +9891,8 @@ function triggerOtdrArmario(dir, connId, cableId) {
       prev.textContent = '💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.';
       return;
     }
-    if (window.FTTHMapa && typeof window.FTTHMapa.calcularEventoOTDR === 'function') {
-      const calc = window.FTTHMapa.calcularEventoOTDR(cId, d, aid, dirNorm);
+    if (ctx.modules.FTTHMapa && typeof ctx.modules.FTTHMapa.calcularEventoOTDR === 'function') {
+      const calc = ctx.modules.FTTHMapa.calcularEventoOTDR(cId, d, aid, dirNorm);
       if (calc) {
         const vano = calc.postePrev ? ('Cerca de Poste #' + calc.postePrev.numero) : 'Sobre el tendido del cable';
         const negrita=document.createElement('b');negrita.textContent='Punto a ' + d.toFixed(1) + ' m';
@@ -9928,14 +9912,14 @@ function triggerOtdrArmario(dir, connId, cableId) {
       return;
     }
     closeDlg();
-    if (typeof window.cerrarArmarioNativo === 'function') {
-      window.cerrarArmarioNativo();
+    if (typeof ctx.pop.cerrarArmarioNativo === 'function') {
+      ctx.pop.cerrarArmarioNativo();
     }
-    if (window.FTTHMapa && typeof window.FTTHMapa.localizarEventoOTDR === 'function') {
-      window.FTTHMapa.localizarEventoOTDR(cId, dist, aid, dirNorm);
+    if (ctx.modules.FTTHMapa && typeof ctx.modules.FTTHMapa.localizarEventoOTDR === 'function') {
+      ctx.modules.FTTHMapa.localizarEventoOTDR(cId, dist, aid, dirNorm);
     }
   };
 
   inp.focus();
 }
-window.triggerOtdrArmario = triggerOtdrArmario;
+ctx.pop.triggerOtdrArmario = triggerOtdrArmario;
