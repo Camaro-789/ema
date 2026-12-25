@@ -2089,15 +2089,22 @@ const FTTHPopPapel = (() => {
 
         let tabsHtml = '';
         if (sortedTubosOz.length > 1) {
-          tabsHtml = `<div class="oz-v6-buf-tabs" style="display:flex; gap:3px; flex-wrap:wrap; margin-bottom:4px; justify-content:${isLeft ? 'flex-start' : 'flex-end'};">` +
-            sortedTubosOz.map(bNum => {
+          const tabsEl = popEl('div', { class: 'oz-v6-buf-tabs', style: `display:flex; gap:3px; flex-wrap:wrap; margin-bottom:4px; justify-content:${isLeft ? 'flex-start' : 'flex-end'};` },
+            ...sortedTubosOz.map(bNum => {
               const bInfo = EIA598_BUFFERS[(bNum - 1) % 12];
               const bKey = `${cKey}-${bNum}`;
               const isCol = closedBuffers.has(bKey);
               const tCol = textOnFiberColor(bInfo.hex);
-              return `<button type="button" class="oz-v6-buf-tab ${isCol ? 'is-closed' : ''}" data-toggle-buf="${esc(bKey)}"
-                style="background:${isCol ? 'rgba(255,255,255,0.75)' : bInfo.hex}; color:${isCol ? '#1e293b' : tCol}; border:1px solid #111; border-radius:3px; font-size:7px; font-weight:800; padding:1px 4px; cursor:pointer;">B${bNum}</button>`;
-            }).join('') + `</div>`;
+              return popEl('button', {
+                type: 'button',
+                class: `oz-v6-buf-tab ${isCol ? 'is-closed' : ''}`,
+                attrs: { 'data-toggle-buf': bKey },
+                style: `background:${isCol ? 'rgba(255,255,255,0.75)' : bInfo.hex}; color:${isCol ? '#1e293b' : tCol}; border:1px solid #111; border-radius:3px; font-size:7px; font-weight:800; padding:1px 4px; cursor:pointer;`,
+                text: `B${bNum}`,
+              });
+            })
+          );
+          tabsHtml = popSlot(tabsEl);
         }
 
         const blocksHtml = sortedTubosOz.map(bNum => {
