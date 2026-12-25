@@ -33,7 +33,8 @@ def test_cajas_y_mangas_usan_circulo_nativo_sin_icono_svg():
 
 
 def test_poste_cuadrado_redondeado_y_tamano_proporcional():
-    iconos = _texto("frontend/js/ftth-iconos.js")
+    assert not (RAIZ / "frontend/js/ftth-iconos.js").exists()
+    iconos = _texto("ui/src/lib/map/iconos.ts")
     bloque = iconos.split("function _generarCuadradoSDF", 1)[1].split("ctx.putImageData", 1)[0]
     assert "halfExtent = 10" in bloque
     assert "corner = 3" in bloque

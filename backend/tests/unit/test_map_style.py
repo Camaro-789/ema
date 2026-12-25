@@ -39,7 +39,8 @@ def test_mapa_base_google_sin_osm_ni_esri():
 
 
 def test_app_js_usa_google_y_selectores_sin_google():
-    app = (RAIZ / "frontend" / "js" / "app.js").read_text(encoding="utf-8")
+    assert not (RAIZ / "frontend" / "js" / "app.js").exists()
+    app = (RAIZ / "ui" / "src" / "lib" / "app" / "basemap.ts").read_text(encoding="utf-8")
     assert "mt1.google.com/vt" not in app  # las URLs viven en map-style.json
     assert "OpenStreetMap contributors" not in app
     assert "nominatim" not in app.lower()

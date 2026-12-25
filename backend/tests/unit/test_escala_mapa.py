@@ -70,7 +70,8 @@ def test_modulo_clusters_opcional_y_gated():
 def test_mapa_integra_tiles_clusters_y_hidrata_features():
     mapa = _texto("ui/src/lib/map/mapa.ts")
     assert not (RAIZ / "frontend/js/mapa/ftth-mapa.js").exists()
-    flags = _texto("frontend/js/ftth-flags.js")
+    assert not (RAIZ / "frontend/js/ftth-flags.js").exists()
+    flags = _texto("ui/src/lib/app/flags.ts")
     index = _texto("frontend/index.html")
     carpetas = _texto("ui/src/islands/LayersIsland.tsx")
     assert "FTTHTilesMapa.crear({" in mapa
@@ -82,7 +83,7 @@ def test_mapa_integra_tiles_clusters_y_hidrata_features():
     assert "_clustersMapa.actualizar(map" in mapa
     assert "tiles_url: ''" in flags and "tiles_enabled: false" in flags
     assert "clustering_enabled: false" in flags
-    assert "ctx.services.events.emit('ftth:flags'" in flags
+    assert "appEvents.emit('ftth:flags'" in flags
     assert "ftth-tiles-ductos-layer" in carpetas
     assert "ftth-tiles-points-layer" in carpetas
     plugin = _texto("ui/vite-legacy-plugin.ts")

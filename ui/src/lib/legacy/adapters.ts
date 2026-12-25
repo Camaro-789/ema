@@ -8,6 +8,9 @@
  * `legacy` y los servicios de `lib/**`.
  */
 import { appController } from "@/lib/app/appController"
+import { instalarBasemap } from "@/lib/app/basemap"
+import { instalarFlags } from "@/lib/app/flags"
+import { instalarPwa } from "@/lib/app/pwa"
 import { authSession } from "@/lib/auth/session"
 import {
   CATS,
@@ -32,6 +35,7 @@ import { FTTHCapasMapa } from "@/lib/map/capas"
 import { FTTHCategoriasMapa } from "@/lib/map/categorias"
 import { FTTHClustersMapa } from "@/lib/map/clusters"
 import { FTTHColocacionMapa } from "@/lib/map/colocacion"
+import { FTTHIconos } from "@/lib/map/iconos"
 import { FTTHMapa } from "@/lib/map/mapa"
 import { FTTHOtdrMapa } from "@/lib/map/otdr"
 import { FTTHPulsosMapa } from "@/lib/map/pulsos"
@@ -181,6 +185,7 @@ export function initLegacyServices(): void {
   legacyContext.services.splitterInspector = splitterInspector
   legacyContext.services.armarioProps = armarioProps
 
+  legacyContext.modules.FTTHIconos = FTTHIconos
   legacyContext.modules.FTTHCategoriasMapa = FTTHCategoriasMapa
   legacyContext.modules.FTTHCapasMapa = FTTHCapasMapa
   legacyContext.modules.FTTHPulsosMapa = FTTHPulsosMapa
@@ -197,6 +202,9 @@ export function initLegacyServices(): void {
   legacyContext.modules.FTTHPopPapel = FTTHPopPapel
   legacyContext.modules.FTTHLuzGlobal = FTTHLuzGlobal
   instalarPopNativo()
+  instalarPwa()
+  instalarFlags()
+  instalarBasemap()
   legacyContext.modules.showPropertiesModal = FTTHMapa.showPropertiesModal
   legacyContext.modules.showPropertiesModalById = FTTHMapa.showPropertiesModalById
   legacyContext.modules.irAElemento = FTTHMapa.irAElemento

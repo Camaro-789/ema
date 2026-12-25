@@ -13,12 +13,7 @@ import type { Plugin } from "vite"
 const VIRTUAL_ID = "virtual:mapolt-legacy"
 const RESOLVED_ID = "\0" + VIRTUAL_ID
 
-const MAIN_FILES = [
-  "frontend/js/pwa.js",
-  "frontend/js/app.js",
-  "frontend/js/ftth-iconos.js",
-  "frontend/js/ftth-flags.js",
-]
+const MAIN_FILES: string[] = []
 
 const ENGINE_FILE = "frontend/js/pop/v25-nativo-engine.js"
 

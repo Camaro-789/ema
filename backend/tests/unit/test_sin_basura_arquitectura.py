@@ -143,11 +143,7 @@ def test_frontend_js_sin_plantillas_html():
 
 
 ARCHIVOS_LEGACY_PERMITIDOS = frozenset({
-    "frontend/js/app.js",
-    "frontend/js/ftth-flags.js",
-    "frontend/js/ftth-iconos.js",
     "frontend/js/pop/v25-nativo-engine.js",
-    "frontend/js/pwa.js",
 })
 
 
@@ -182,7 +178,6 @@ def test_eventos_document_en_legacy_solo_puede_decrecer():
     """Trinquete: listeners/dispatch en document dentro de frontend/js/ solo pueden bajar."""
     maximos = {
         "frontend/js/pop/v25-nativo-engine.js": 13,
-        "frontend/js/pwa.js": 1,
     }
     patron = re.compile(r"document\.(?:addEventListener|removeEventListener|dispatchEvent)\s*\(")
     actual: dict[str, int] = {}
