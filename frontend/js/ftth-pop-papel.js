@@ -421,7 +421,7 @@ const FTTHPopPapel = (() => {
     }).catch(err => mostrarAviso(err.message || 'No se pudo cargar catálogo de switches.', 'error'));
   }
 
-  function mostrarModalInformacionV7(titulo, subtitulo, contenidoHtml) {
+  function mostrarModalInformacionV7(titulo, subtitulo, contenido) {
     if (!modal) return;
     const prev = modal.querySelector('#oz-v7-info-dialog');
     if (prev) prev.remove();
@@ -436,7 +436,7 @@ const FTTHPopPapel = (() => {
         ),
         popEl('button', { type: 'button', attrs: { 'data-v7-dlg-close': '' }, style: 'background:none; border:none; color:#fff; font-size:18px; font-weight:800; cursor:pointer; line-height:1;', text: '×' })
       ),
-      popEl('div', { style: 'padding:14px; overflow-y:auto; font-size:11.5px; color:#1e293b; flex:1;' }, contenidoHtml instanceof Node ? contenidoHtml : String(contenidoHtml ?? '')),
+      popEl('div', { style: 'padding:14px; overflow-y:auto; font-size:11.5px; color:#1e293b; flex:1;' }, contenido),
       popEl('div', { style: 'padding:8px 14px; background:#f8fafc; border-top:1px solid #cbd5e1; display:flex; justify-content:flex-end;' },
         popEl('button', { type: 'button', attrs: { 'data-v7-dlg-close': '' }, style: 'padding:5px 14px; background:#0f172a; color:#fff; border:none; font-size:11px; font-weight:800; cursor:pointer; text-transform:uppercase;', text: 'Cerrar' })
       )
@@ -647,26 +647,28 @@ const FTTHPopPapel = (() => {
       return;
     }
 
-    const botonesHtml = vecinos.map(v => `
-      <button type="button" data-open-neighbor="${v.nodoId}" data-neighbor-cat="${esc(v.categoria)}" data-neighbor-name="${esc(v.nombre)}"
-        style="width:100%; text-align:left; padding:9px 12px; margin-bottom:6px; background:#f8fafc; border:1px solid #cbd5e1; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:700; color:#0f172a;">
-        <span>${esc(v.nombre)} <small style="color:#64748b; font-weight:600;">(${esc(v.categoria.toUpperCase())})</small></span>
-        <span style="font-size:10.5px; color:#0284c7;">vía ${esc(v.cableNombre)} ➔</span>
-      </button>
-    `).join('');
-    mostrarModalInformacionV7(`Seleccionar Diagrama ${isLeft ? 'Izquierdo' : 'Derecho'}`, 'NAVEGACIÓN ENTRE NODOS', botonesHtml);
-    const dlg = modal.querySelector('#oz-v7-info-dialog');
-    if (dlg) {
-      dlg.querySelectorAll('[data-open-neighbor]').forEach(btn => {
-        btn.onclick = () => {
-          const nid = Number(btn.dataset.openNeighbor);
-          const ncat = btn.dataset.neighborCat || 'cajanap';
-          const nname = btn.dataset.neighborName || `Nodo #${nid}`;
-          dlg.remove();
-          abrir(nid, { categoria: ncat, tipoNombre: nname });
-        };
+    const botones = vecinos.map(v => {
+      const btn = popEl('button', {
+        type: 'button',
+        attrs: { 'data-open-neighbor': String(v.nodoId), 'data-neighbor-cat': v.categoria, 'data-neighbor-name': v.nombre },
+        style: 'width:100%; text-align:left; padding:9px 12px; margin-bottom:6px; background:#f8fafc; border:1px solid #cbd5e1; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:700; color:#0f172a;',
+      },
+        popEl('span', null, `${v.nombre} `, popEl('small', { style: 'color:#64748b; font-weight:600;', text: `(${v.categoria.toUpperCase()})` })),
+        popEl('span', { style: 'font-size:10.5px; color:#0284c7;', text: `vía ${v.cableNombre} ➔` })
+      );
+      btn.addEventListener('click', () => {
+        const dlg = modal.querySelector('#oz-v7-info-dialog');
+        if (dlg) dlg.remove();
+        const nid = Number(btn.dataset.openNeighbor);
+        const ncat = btn.dataset.neighborCat || 'cajanap';
+        const nname = btn.dataset.neighborName || `Nodo #${nid}`;
+        abrir(nid, { categoria: ncat, tipoNombre: nname });
       });
-    }
+      return btn;
+    });
+    const contenidoNav = document.createDocumentFragment();
+    contenidoNav.append(...botones);
+    mostrarModalInformacionV7(`Seleccionar Diagrama ${isLeft ? 'Izquierdo' : 'Derecho'}`, 'NAVEGACIÓN ENTRE NODOS', contenidoNav);
   }
 
   async function mostrarResumenPotenciaV7() {
@@ -684,49 +686,39 @@ const FTTHPopPapel = (() => {
     const puertosConLuz = puertos.filter(p => p.potencia_dbm != null);
     const hilosConLuz = hilos.filter(h => h.potencia_dbm != null);
 
-    const rowsPuertos = puertos.length ? puertos.map(p => {
+    const filaPotencia = p => {
       const dev = devMap.get(Number(p.dispositivo_id));
       const devNom = dev ? (dev.serie || dev.tipo_nombre || `Splitter #${dev.id}`) : 'Equipo';
       const pot = p.potencia_dbm != null ? `${Number(p.potencia_dbm) > 0 ? '+' : ''}${Number(p.potencia_dbm).toFixed(2)} dBm` : 'Sin señal (— dBm)';
       const orig = p.origen || (p.trazabilidad && p.trazabilidad.origen_resumen) || '—';
-      return `<tr style="border-bottom:1px solid #e2e8f0;">
-        <td style="padding:5px 6px; font-weight:700;">${esc(devNom)}</td>
-        <td style="padding:5px 6px;">${esc(p.etiqueta || `${p.direccion} ${p.puerto_no}`)}</td>
-        <td style="padding:5px 6px; font-weight:800; color:${p.potencia_dbm != null ? '#15803d' : '#94a3b8'};">${esc(pot)}</td>
-        <td style="padding:5px 6px; font-size:10.5px;">${esc(orig)}</td>
-      </tr>`;
-    }).join('') : `<tr><td colspan="4" style="padding:10px; text-align:center; color:#64748b;">No hay puertos de splitter o equipo en esta caja.</td></tr>`;
-
-    const html = `
-      <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:10px;">
-        <div style="background:#f0fdf4; border:1px solid #86efac; padding:8px; text-align:center;">
-          <div style="font-size:10px; color:#166534; font-weight:800; text-transform:uppercase;">Hilos Iluminados</div>
-          <div style="font-size:16px; font-weight:800; color:#15803d;">${hilosConLuz.length} / ${hilos.length}</div>
-        </div>
-        <div style="background:#e0f2fe; border:1px solid #7dd3fc; padding:8px; text-align:center;">
-          <div style="font-size:10px; color:#0369a1; font-weight:800; text-transform:uppercase;">Puertos con Potencia</div>
-          <div style="font-size:16px; font-weight:800; color:#0284c7;">${puertosConLuz.length} / ${puertos.length}</div>
-        </div>
-        <div style="background:#f8fafc; border:1px solid #cbd5e1; padding:8px; text-align:center;">
-          <div style="font-size:10px; color:#475569; font-weight:800; text-transform:uppercase;">Equipos / Splitters</div>
-          <div style="font-size:16px; font-weight:800; color:#0f172a;">${dispositivos.length}</div>
-        </div>
-      </div>
-      <div style="max-height:240px; overflow-y:auto; border:1px solid #cbd5e1;">
-        <table style="width:100%; border-collapse:collapse; font-size:11px;">
-          <thead>
-            <tr style="background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;">
-              <th style="padding:6px;">Equipo / Splitter</th>
-              <th style="padding:6px;">Puerto</th>
-              <th style="padding:6px;">Potencia Calculada</th>
-              <th style="padding:6px;">Origen PON</th>
-            </tr>
-          </thead>
-          <tbody>${rowsPuertos}</tbody>
-        </table>
-      </div>
-    `;
-    mostrarModalInformacionV7('Cálculo de Potencia Óptica PON', 'PRESUPUESTO DE POTENCIA (dBm)', html);
+      return popEl('tr', { style: 'border-bottom:1px solid #e2e8f0;' },
+        popEl('td', { style: 'padding:5px 6px; font-weight:700;', text: devNom }),
+        popEl('td', { style: 'padding:5px 6px;', text: p.etiqueta || `${p.direccion} ${p.puerto_no}` }),
+        popEl('td', { style: `padding:5px 6px; font-weight:800; color:${p.potencia_dbm != null ? '#15803d' : '#94a3b8'};`, text: pot }),
+        popEl('td', { style: 'padding:5px 6px; font-size:10.5px;', text: orig }));
+    };
+    const rowsPuertos = puertos.length
+      ? puertos.map(filaPotencia)
+      : [popEl('tr', null, popEl('td', { colspan: '4', style: 'padding:10px; text-align:center; color:#64748b;', text: 'No hay puertos de splitter o equipo en esta caja.' }))];
+    const statCard = (bg, borde, colorLabel, label, colorVal, valor) => popEl('div', { style: `background:${bg}; border:1px solid ${borde}; padding:8px; text-align:center;` },
+      popEl('div', { style: `font-size:10px; color:${colorLabel}; font-weight:800; text-transform:uppercase;`, text: label }),
+      popEl('div', { style: `font-size:16px; font-weight:800; color:${colorVal};`, text: valor }));
+    const contenidoPotencia = document.createDocumentFragment();
+    contenidoPotencia.append(
+      popEl('div', { style: 'display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:10px;' },
+        statCard('#f0fdf4', '#86efac', '#166534', 'Hilos Iluminados', '#15803d', `${hilosConLuz.length} / ${hilos.length}`),
+        statCard('#e0f2fe', '#7dd3fc', '#0369a1', 'Puertos con Potencia', '#0284c7', `${puertosConLuz.length} / ${puertos.length}`),
+        statCard('#f8fafc', '#cbd5e1', '#475569', 'Equipos / Splitters', '#0f172a', String(dispositivos.length))),
+      popEl('div', { style: 'max-height:240px; overflow-y:auto; border:1px solid #cbd5e1;' },
+        popEl('table', { style: 'width:100%; border-collapse:collapse; font-size:11px;' },
+          popEl('thead', null, popEl('tr', { style: 'background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;' },
+            popEl('th', { style: 'padding:6px;', text: 'Equipo / Splitter' }),
+            popEl('th', { style: 'padding:6px;', text: 'Puerto' }),
+            popEl('th', { style: 'padding:6px;', text: 'Potencia Calculada' }),
+            popEl('th', { style: 'padding:6px;', text: 'Origen PON' }))),
+          popEl('tbody', null, ...rowsPuertos)))
+    );
+    mostrarModalInformacionV7('Cálculo de Potencia Óptica PON', 'PRESUPUESTO DE POTENCIA (dBm)', contenidoPotencia);
   }
 
   function mostrarInicioFinFibraV7() {
@@ -735,30 +727,24 @@ const FTTHPopPapel = (() => {
       const f0 = (c.fibras && c.fibras[0]) || {};
       const orig = (f0.trazabilidad && f0.trazabilidad.origen_resumen) || f0.origen || (c.lado === 'entrada' ? 'Armario / Nodo Anterior' : `Esta Caja (#${current.id})`);
       const dest = c.lado === 'entrada' ? `Esta Caja (#${current.id})` : 'Red de Distribución / Clientes';
-      return `<tr style="border-bottom:1px solid #e2e8f0;">
-        <td style="padding:6px; font-weight:700;">${esc(c.nombreVisible || c.nombre)}</td>
-        <td style="padding:6px;"><span style="padding:2px 6px; font-size:10px; font-weight:800; background:${c.lado === 'entrada' ? '#e0f2fe' : '#dcfce7'}; color:${c.lado === 'entrada' ? '#0284c7' : '#15803d'};">${esc(c.lado.toUpperCase())}</span></td>
-        <td style="padding:6px;">${(c.fibras || []).length} hilos</td>
-        <td style="padding:6px;">${esc(orig)}</td>
-        <td style="padding:6px;">${esc(dest)}</td>
-      </tr>`;
-    }).join('') : `<tr><td colspan="5" style="padding:12px; text-align:center; color:#64748b;">No hay cables asociados a esta caja.</td></tr>`;
+      return popEl('tr', { style: 'border-bottom:1px solid #e2e8f0;' },
+        popEl('td', { style: 'padding:6px; font-weight:700;', text: c.nombreVisible || c.nombre }),
+        popEl('td', { style: 'padding:6px;' },
+          popEl('span', { style: `padding:2px 6px; font-size:10px; font-weight:800; background:${c.lado === 'entrada' ? '#e0f2fe' : '#dcfce7'}; color:${c.lado === 'entrada' ? '#0284c7' : '#15803d'};`, text: String(c.lado || '').toUpperCase() })),
+        popEl('td', { style: 'padding:6px;', text: `${(c.fibras || []).length} hilos` }),
+        popEl('td', { style: 'padding:6px;', text: orig }),
+        popEl('td', { style: 'padding:6px;', text: dest }));
+    }) : [popEl('tr', null, popEl('td', { colspan: '5', style: 'padding:12px; text-align:center; color:#64748b;', text: 'No hay cables asociados a esta caja.' }))];
 
-    const html = `
-      <table style="width:100%; border-collapse:collapse; font-size:11px; border:1px solid #cbd5e1;">
-        <thead>
-          <tr style="background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;">
-            <th style="padding:6px;">Cable</th>
-            <th style="padding:6px;">Lado</th>
-            <th style="padding:6px;">Capacidad</th>
-            <th style="padding:6px;">Inicio de Fibra (Extremo A)</th>
-            <th style="padding:6px;">Fin de Fibra (Extremo B)</th>
-          </tr>
-        </thead>
-        <tbody>${rows}</tbody>
-      </table>
-    `;
-    mostrarModalInformacionV7('Inicio y Fin de Fibra', 'CONTINUIDAD DE CABLES Y FIBRAS', html);
+    const tabla = popEl('table', { style: 'width:100%; border-collapse:collapse; font-size:11px; border:1px solid #cbd5e1;' },
+      popEl('thead', null, popEl('tr', { style: 'background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;' },
+        popEl('th', { style: 'padding:6px;', text: 'Cable' }),
+        popEl('th', { style: 'padding:6px;', text: 'Lado' }),
+        popEl('th', { style: 'padding:6px;', text: 'Capacidad' }),
+        popEl('th', { style: 'padding:6px;', text: 'Inicio de Fibra (Extremo A)' }),
+        popEl('th', { style: 'padding:6px;', text: 'Fin de Fibra (Extremo B)' }))),
+      popEl('tbody', null, ...rows));
+    mostrarModalInformacionV7('Inicio y Fin de Fibra', 'CONTINUIDAD DE CABLES Y FIBRAS', tabla);
   }
 
   function exportarDiagramaCajaV7(fmt) {
@@ -1270,7 +1256,7 @@ const FTTHPopPapel = (() => {
     }
   }
 
-  function renderEtiquetasPillsNode(etiquetas, coloresMap, entity) {
+  function renderEtiquetasPills(etiquetas, coloresMap, entity) {
     const list = Array.isArray(etiquetas) ? etiquetas : (etiquetas ? [etiquetas] : []);
     if (!list.length) return null;
     const getColor = (name) => {
@@ -1350,10 +1336,10 @@ const FTTHPopPapel = (() => {
     document.body.appendChild(_ozTipEl);
     return _ozTipEl;
   }
-  function showOzTip(e, html) {
-    if (!html || dragging) return;
+  function showOzTip(e, texto) {
+    if (!texto || dragging) return;
     const t = ensureOzTip();
-    t.textContent = String(html ?? '');
+    t.textContent = String(texto ?? '');
     t.classList.add('visible');
     const r = t.getBoundingClientRect();
     let x = e.clientX + 12, y = e.clientY + 12;
@@ -1491,9 +1477,6 @@ const FTTHPopPapel = (() => {
     });
   }
   let connectionSelection = null;
-  const esc = value => String(value == null ? '' : value)
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   function ensureModal() {
     if (modal) return modal;
     modal = document.createElement('div');
@@ -1773,8 +1756,8 @@ const FTTHPopPapel = (() => {
           const pIn = inputs[0] || ports.find(p => String(p.direccion || '').toUpperCase() === 'IN') || { id: null, etiqueta: 'IN 1', direccion: 'IN', puerto_no: 1 };
           const pInLit = pIn.potencia_dbm != null;
           const pInPot = pInLit ? `${Number(pIn.potencia_dbm) > 0 ? '+' : ''}${Number(pIn.potencia_dbm).toFixed(2)} dBm` : 'IN';
-          const pInExtra = pInLit ? ` · Potencia: ${pInPot} (${esc(pIn.origen || 'PON')})` : '';
-          const titleIn = `Puerto Entrada ${esc(pIn.etiqueta || 'IN 1')}${pInExtra}`;
+          const pInExtra = pInLit ? ` · Potencia: ${pInPot} (${pIn.origen || 'PON'})` : '';
+          const titleIn = `Puerto Entrada ${pIn.etiqueta || 'IN 1'}${pInExtra}`;
           const outList = outputs.length ? outputs : ports.filter(p => String(p.direccion || '').toUpperCase() !== 'IN');
           const outRows = outList.map((outPort, idx) => {
             const color = EIA598_BUFFERS[idx % 12] || { name: 'Gris', hex: '#64748b' };
@@ -1793,7 +1776,7 @@ const FTTHPopPapel = (() => {
           const devProps = device.propiedades || {};
           const devTagsList = Array.isArray(device.etiquetas) && device.etiquetas.length ? device.etiquetas : (Array.isArray(devProps.etiquetas) && devProps.etiquetas.length ? devProps.etiquetas : (device.etiqueta ? [device.etiqueta] : (devProps.etiqueta ? [devProps.etiqueta] : [])));
           const devColores = device.etiquetas_colores || devProps.etiquetas_colores || {};
-          const ozTagsNode = renderEtiquetasPillsNode(devTagsList, devColores, device);
+          const ozTagsNode = renderEtiquetasPills(devTagsList, devColores, device);
           const subtitulo = `SPLITTER ${claseSplitter} · ${divisionStr} · ${device.atenuacion_db != null ? device.atenuacion_db + ' dB' : '14.0 dB'} · IN: ${pInPot}`;
           if (esDisenoOzmap()) {
             const SPL_W = 38;
@@ -1864,7 +1847,7 @@ const FTTHPopPapel = (() => {
             ? devPropsGen.etiquetas
             : (device.etiqueta ? [device.etiqueta] : (devPropsGen.etiqueta ? [devPropsGen.etiqueta] : [])));
         const devGenCols = device.etiquetas_colores || devPropsGen.etiquetas_colores || {};
-        const devGenTagsNode = renderEtiquetasPillsNode(devGenTags, devGenCols, device);
+        const devGenTagsNode = renderEtiquetasPills(devGenTags, devGenCols, device);
         const article = popEl('article', {
           class: `pop-paper-device pop-paper-device--${visualType.toLowerCase()}`,
           attrs: { 'data-drag-item': 'device', 'data-item-id': String(device.id) },
@@ -1980,7 +1963,7 @@ const FTTHPopPapel = (() => {
           const isCollapsed = closedBuffers.has(bKey) && sortedTubosOz.length > 1;
           const subCode = `${bFibers.length}-${cable.nombre} ${bNum}`;
           const cableTip = `${cable.nombreVisible || cable.nombre} · ${fibers.length} Hilos · ${isLeft ? 'Entrada (L)' : 'Salida (R)'} · Arrastra para mover · Clic der. = Opciones`;
-          const tagsNode = renderEtiquetasPillsNode(cable.etiquetas, cable.etiquetas_colores, cable);
+          const tagsNode = renderEtiquetasPills(cable.etiquetas, cable.etiquetas_colores, cable);
           const sheath = popEl('div', { class: `oz-v6-sheath ${isLeft ? 'is-left' : 'is-right'}`, attrs: { 'data-oz-tip': cableTip } },
             popEl('div', { class: 'oz-v6-sheath-text', attrs: { 'data-edit-cable': String(cable.id) } },
               popEl('b', { text: cable.nombreVisible || cable.nombre }),
@@ -2094,7 +2077,7 @@ const FTTHPopPapel = (() => {
         });
         bodyNodes.push(...(rows.length ? rows : [popEl('span', { class: 'pop-paper-cable-empty', text: 'Sin hilos declarados' })]));
       }
-      const tagsNode = renderEtiquetasPillsNode(cable.etiquetas, cable.etiquetas_colores, cable);
+      const tagsNode = renderEtiquetasPills(cable.etiquetas, cable.etiquetas_colores, cable);
       const classic = popEl('article', { class: `pop-paper-cable pop-paper-cable--${side}`, attrs: { 'data-drag-item': 'cable', 'data-item-id': cKey, 'data-cable-id': String(cable.id) }, style: `left:${x}px;top:${y}px;width:250px;` },
         popEl('div', { class: 'pop-paper-cable-head' },
           popEl('div', { style: 'display:flex; justify-content:space-between; align-items:center; gap:4px;' },
@@ -4246,7 +4229,7 @@ const FTTHPopPapel = (() => {
         const gFus = document.createElementNS('http://www.w3.org/2000/svg', 'g');
         gFus.setAttribute('class', 'oz-v6-fus-badge');
         gFus.setAttribute('data-conn-key', key);
-        gFus.setAttribute('data-oz-tip', `<b>FUS</b> · ${esc(tooltipText.replace(/\n/g, ' · '))}`);
+        gFus.setAttribute('data-oz-tip', `FUS · ${tooltipText.replace(/\n/g, ' · ')}`);
         const rectFus = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
         rectFus.setAttribute('x', String(midPt.x - 14));
         rectFus.setAttribute('y', String(midPt.y - 5.5));

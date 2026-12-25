@@ -58,21 +58,23 @@ El `window` real no expone `FTTH*`, `ShadcnIslands`, `map` ni `currentProjectId`
 
 ### 2.3 Motores congelados
 
-**Pol?tica de migraci?n (decidida):** no se reescriben de golpe. La migraci?n es
+**Política de migración (decidida):** no se reescriben de golpe. La migración es
 strangler por pantallas: primero caja/manga/splitter, luego armario (rack, panel
-din?mico, matriz y modales) una vista a la vez. Cada pantalla debe tener paridad,
-pruebas unitarias y E2E antes de retirar su c?digo legacy. `crearFragmentoLegacy`
-(`frontend/js/app.js`) es el ?nico borde de parseo HTML legacy y una guardia
+dinámico, matriz y modales) una vista a la vez. Cada pantalla debe tener paridad,
+pruebas unitarias y E2E antes de retirar su código legacy. `crearFragmentoLegacy`
+(`frontend/js/app.js`) es el único borde de parseo HTML legacy y una guardia
 impide agregar usos nuevos: solo puede decrecer.
 
 **Deuda congelada restante (estado actual):**
-- `ftth-pop-papel.js` (3 usos): n?cleo de render de la caja (`renderTab`,
-  `renderWorld`, `renderMatrix`, tooltips `data-oz-tip` y modal informativo OTDR).
-  Depende de decenas de productores HTML; migrarlo es un proyecto propio, no un paso.
-- `v25-nativo-engine.js` (7 usos): rack, panel din?mico y matriz del armario.
-- `frontend/js/app.js`: helper `crearFragmentoLegacy`, se elimina cuando ambos motores
-  lleguen a cero.
-Decisi?n: no reescribir estos motores de golpe. Se migran por pantalla, con E2E
+- `ftth-pop-papel.js` (0 usos): caja/manga migradas a DOM directo (`renderTab`,
+  `renderWorld`, `renderMatrix`, cables, splitters, modales y tooltips). Sin usos
+  de `crearFragmentoLegacy`.
+- `v25-nativo-engine.js` (7 usos): rack, panel dinámico y matriz del armario
+  (`renderRackView`, `showOzDynTip`, `renderDyn`, `renderTorchWin`,
+  `showHoverTrace`, `renderTreeView`, `openDynModal`).
+- `frontend/js/app.js`: helper `crearFragmentoLegacy`, se elimina cuando el motor
+  de armario llegue a cero.
+Decisión: no reescribir estos motores de golpe. Se migran por pantalla, con E2E
 por cada pantalla, y las guardias impiden que la cifra suba.
 
 No se reescriben de golpe; solo cambios puntuales con smoke obligatorio:
