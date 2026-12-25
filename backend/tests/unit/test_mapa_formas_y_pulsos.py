@@ -14,8 +14,8 @@ def _texto(rel: str) -> str:
 
 def test_cajas_y_mangas_usan_circulo_nativo_sin_icono_svg():
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
-    capas = _texto("frontend/js/mapa/ftth-capas.js")
-    cats = _texto("frontend/js/mapa/ftth-categorias.js")
+    capas = _texto("ui/src/lib/map/capas.ts")
+    cats = _texto("ui/src/lib/map/categorias.ts")
     for alias in ("cajanap", "caja", "cajas", "nap", "caja-nap", "caja_nap", "cto", "manga", "mangas"):
         assert f"'{alias}'" in cats
     assert "id: 'ftth-cajas-mangas-layer'" in capas
@@ -40,7 +40,7 @@ def test_poste_cuadrado_redondeado_y_tamano_proporcional():
     assert "Math.hypot(Math.max(px, 0), Math.max(py, 0))" in bloque
     assert "Math.sqrt(px * px + py * py)" not in bloque
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
-    capas = _texto("frontend/js/mapa/ftth-capas.js")
+    capas = _texto("ui/src/lib/map/capas.ts")
     postes = capas.split("id: 'ftth-postes-layer'", 1)[1].split("paint:", 1)[0]
     assert "'icon-size': 0.75" in postes
     assert "'icon-image': 'ftth-shape-square'" in postes
@@ -62,18 +62,18 @@ def test_carpetas_filtra_nuevas_capas_de_cajas_y_mangas():
 
 
 def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
-    categorias = _texto("frontend/js/mapa/ftth-categorias.js")
-    capas = _texto("frontend/js/mapa/ftth-capas.js")
-    pulsos = _texto("frontend/js/mapa/ftth-pulsos.js")
+    categorias = _texto("ui/src/lib/map/categorias.ts")
+    capas = _texto("ui/src/lib/map/capas.ts")
+    pulsos = _texto("ui/src/lib/map/pulsos.ts")
     otdr = _texto("frontend/js/mapa/ftth-otdr.js")
     trazado = _texto("frontend/js/mapa/ftth-trazado.js")
     seleccion = _texto("frontend/js/mapa/ftth-seleccion-elemento.js")
     colocacion = _texto("frontend/js/mapa/ftth-colocacion.js")
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
     index = _texto("frontend/index.html")
-    assert "global.FTTHCategoriasMapa = Object.freeze" in categorias
-    assert "global.FTTHCapasMapa = Object.freeze" in capas
-    assert "global.FTTHPulsosMapa = Object.freeze" in pulsos
+    assert "export const FTTHCategoriasMapa = Object.freeze" in categorias
+    assert "export const FTTHCapasMapa = Object.freeze" in capas
+    assert "export const FTTHPulsosMapa = Object.freeze" in pulsos
     assert "global.FTTHOtdrMapa = Object.freeze" in otdr
     assert "global.FTTHTrazadoMapa = Object.freeze" in trazado
     assert "global.FTTHSeleccionMapa = Object.freeze" in seleccion
@@ -89,15 +89,17 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     assert "ctx.modules.FTTHColocacionMapa.crear({" in mapa
     assert "ctx.modules.FTTHCapasMapa.asegurarCapasBase(map, srcId)" in mapa
     plugin = _texto("ui/vite-legacy-plugin.ts")
-    for mod in ("ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js", "ftth-otdr.js",
-                "ftth-trazado.js", "ftth-seleccion-elemento.js",
+    for migrado in ("ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js"):
+        assert not (RAIZ / "frontend" / "js" / "mapa" / migrado).exists()
+        assert f"js/mapa/{migrado}" not in plugin
+    for mod in ("ftth-otdr.js", "ftth-trazado.js", "ftth-seleccion-elemento.js",
                 "ftth-colocacion.js"):
         assert plugin.index(f"js/mapa/{mod}") < plugin.index("js/mapa/ftth-mapa.js")
     assert "ftth-propiedades.js" not in plugin and "js/mapa/ftth-propiedades.js" not in index
 
 
 def test_pulso_azul_doble_en_trazado_de_cables():
-    pulsos = _texto("frontend/js/mapa/ftth-pulsos.js")
+    pulsos = _texto("ui/src/lib/map/pulsos.ts")
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
     colocacion = _texto("frontend/js/mapa/ftth-colocacion.js")
     assert "ftth-trazado-pulso-source" in pulsos

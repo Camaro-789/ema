@@ -22,6 +22,11 @@ import {
   nominalDe,
 } from "@/lib/catalogo/tipos"
 import { layersBridge } from "@/lib/layers/layersBridge"
+import { FTTHCapasMapa } from "@/lib/map/capas"
+import { FTTHCategoriasMapa } from "@/lib/map/categorias"
+import { FTTHClustersMapa } from "@/lib/map/clusters"
+import { FTTHPulsosMapa } from "@/lib/map/pulsos"
+import { FTTHTilesMapa } from "@/lib/map/tiles"
 import { currentProject } from "@/lib/project/currentProject"
 import { dialogs } from "@/lib/ui/dialogs"
 import { showToast } from "@/lib/ui/toast"
@@ -164,6 +169,12 @@ export function initLegacyServices(): void {
   legacyContext.services.fibraInspector = fibraInspector
   legacyContext.services.splitterInspector = splitterInspector
   legacyContext.services.armarioProps = armarioProps
+
+  legacyContext.modules.FTTHCategoriasMapa = FTTHCategoriasMapa
+  legacyContext.modules.FTTHCapasMapa = FTTHCapasMapa
+  legacyContext.modules.FTTHPulsosMapa = FTTHPulsosMapa
+  legacyContext.modules.FTTHTilesMapa = FTTHTilesMapa
+  legacyContext.modules.FTTHClustersMapa = FTTHClustersMapa
 }
 
 export function installLegacyAdapters(): void {

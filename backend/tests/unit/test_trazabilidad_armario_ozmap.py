@@ -562,7 +562,7 @@ def test_guardia_cartografia_postes_coincide_con_cables():
     raiz = pathlib.Path(__file__).resolve().parents[3]
     mapa_file = raiz / "frontend" / "js" / "mapa" / "ftth-mapa.js"
     mapa_content = mapa_file.read_text(encoding="utf-8")
-    capas_file = raiz / "frontend" / "js" / "mapa" / "ftth-capas.js"
+    capas_file = raiz / "ui" / "src" / "lib" / "map" / "capas.ts"
     capas_content = capas_file.read_text(encoding="utf-8")
 
     assert "'icon-image': 'ftth-shape-square'" in capas_content

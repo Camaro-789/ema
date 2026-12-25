@@ -35,8 +35,9 @@ def test_flags_de_escala_expuestos_por_la_api():
 
 
 def test_modulo_teselas_vectoriales_opcional_y_gated():
-    tiles = _texto("frontend/js/mapa/ftth-tiles.js")
-    assert "global.FTTHTilesMapa = Object.freeze" in tiles
+    tiles = _texto("ui/src/lib/map/tiles.ts")
+    assert not (RAIZ / "frontend/js/mapa/ftth-tiles.js").exists()
+    assert "export const FTTHTilesMapa = Object.freeze" in tiles
     assert "SOURCE_ID = 'ftth-tiles'" in tiles
     assert "`${base}/${FUENTE_CAPA}/{z}/{x}/{y}`" in tiles
     assert "const FUENTE_CAPA = 'ftth_elementos'" in tiles
@@ -45,14 +46,15 @@ def test_modulo_teselas_vectoriales_opcional_y_gated():
     assert "LAYER_CABLES = 'ftth-tiles-cables-layer'" in tiles
     assert "LAYER_POINTS = 'ftth-tiles-points-layer'" in tiles
     assert "'source-layer': FUENTE_CAPA" in tiles
-    assert "map.setLayoutProperty(id, 'visibility', 'none')" in tiles
+    assert "m.setLayoutProperty(id, 'visibility', 'none')" in tiles
     assert "tiles:[plantilla()]" in tiles or "tiles: [plantilla()]" in tiles
     assert "const estiloListo" in tiles
 
 
 def test_modulo_clusters_opcional_y_gated():
-    clusters = _texto("frontend/js/mapa/ftth-clusters.js")
-    assert "global.FTTHClustersMapa = Object.freeze" in clusters
+    clusters = _texto("ui/src/lib/map/clusters.ts")
+    assert not (RAIZ / "frontend/js/mapa/ftth-clusters.js").exists()
+    assert "export const FTTHClustersMapa = Object.freeze" in clusters
     assert "SOURCE_ID = 'ftth-elementos-cluster'" in clusters
     assert "cluster: true" in clusters
     assert "clusterMaxZoom: CLUSTER_MAX_ZOOM" in clusters
@@ -60,7 +62,7 @@ def test_modulo_clusters_opcional_y_gated():
     assert "tiles_enabled === true" in clusters
     assert "LAYER_CLUSTERS = 'ftth-clusters-layer'" in clusters
     assert "LAYER_COUNT = 'ftth-clusters-count-layer'" in clusters
-    assert "setLayerZoomRange(id, 'minzoom', CLUSTER_MAX_ZOOM)" in clusters
+    assert "setLayerZoomRange(id, CLUSTER_MAX_ZOOM, 24)" in clusters
     assert "getClusterExpansionZoom" in clusters
     assert "const estiloListo" in clusters
 
@@ -83,8 +85,11 @@ def test_mapa_integra_tiles_clusters_y_hidrata_features():
     assert "ftth-tiles-ductos-layer" in carpetas
     assert "ftth-tiles-points-layer" in carpetas
     plugin = _texto("ui/vite-legacy-plugin.ts")
-    assert plugin.index("frontend/js/mapa/ftth-tiles.js") < plugin.index("frontend/js/mapa/ftth-mapa.js")
-    assert plugin.index("frontend/js/mapa/ftth-clusters.js") < plugin.index("frontend/js/mapa/ftth-mapa.js")
+    adapters = _texto("ui/src/lib/legacy/adapters.ts")
+    assert "legacyContext.modules.FTTHTilesMapa = FTTHTilesMapa" in adapters
+    assert "legacyContext.modules.FTTHClustersMapa = FTTHClustersMapa" in adapters
+    assert "frontend/js/mapa/ftth-tiles.js" not in plugin
+    assert "frontend/js/mapa/ftth-clusters.js" not in plugin
     assert index.count("<script") == 2  # MapLibre + bundle único de islas
 
 

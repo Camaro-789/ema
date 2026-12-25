@@ -236,7 +236,8 @@ def test_inspectores_leen_implantado_del_feature():
 
 
 def test_mapa_pinta_cables_rayados_en_su_propia_capa():
-    capas = (RAIZ / "frontend" / "js" / "mapa" / "ftth-capas.js").read_text(encoding="utf-8")
+    capas = (RAIZ / "ui" / "src" / "lib" / "map" / "capas.ts").read_text(encoding="utf-8")
+    assert not (RAIZ / "frontend" / "js" / "mapa" / "ftth-capas.js").exists()
     assert "id: 'ftth-cables-rayado-layer'" in capas
     bloque_rayado = capas.split("id: 'ftth-cables-rayado-layer'", 1)[1].split("});", 1)[0]
     assert "'line-dasharray': [3, 2]" in bloque_rayado
@@ -262,7 +263,8 @@ def test_mapa_pinta_cables_rayados_en_su_propia_capa():
     assert "'ftth-cables-rayado-layer'" in mapa
     assert "ftth-cables-no-imp-layer" not in mapa
 
-    tiles = (RAIZ / "frontend" / "js" / "mapa" / "ftth-tiles.js").read_text(encoding="utf-8")
+    tiles = (RAIZ / "ui" / "src" / "lib" / "map" / "tiles.ts").read_text(encoding="utf-8")
+    assert not (RAIZ / "frontend" / "js" / "mapa" / "ftth-tiles.js").exists()
     assert "'ftth-cables-rayado-layer'" in tiles
     assert "ftth-cables-no-imp-layer" not in tiles
 
