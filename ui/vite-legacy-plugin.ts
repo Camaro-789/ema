@@ -19,8 +19,6 @@ const MAIN_FILES = [
   "frontend/js/ftth-iconos.js",
   "frontend/js/ftth-flags.js",
   "frontend/js/trazabilidad/ftth-luz-global.js",
-  "frontend/js/mapa/ftth-colocacion.js",
-  "frontend/js/mapa/ftth-mapa.js",
   "frontend/js/ftth-pop-papel.js",
   "frontend/js/diagrama/ftth-fibra-geometria.js",
   "frontend/js/diagrama/ftth-fusiones.js",

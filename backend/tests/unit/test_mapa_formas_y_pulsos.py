@@ -13,7 +13,7 @@ def _texto(rel: str) -> str:
 
 
 def test_cajas_y_mangas_usan_circulo_nativo_sin_icono_svg():
-    mapa = _texto("frontend/js/mapa/ftth-mapa.js")
+    mapa = _texto("ui/src/lib/map/mapa.ts")
     capas = _texto("ui/src/lib/map/capas.ts")
     cats = _texto("ui/src/lib/map/categorias.ts")
     for alias in ("cajanap", "caja", "cajas", "nap", "caja-nap", "caja_nap", "cto", "manga", "mangas"):
@@ -28,8 +28,8 @@ def test_cajas_y_mangas_usan_circulo_nativo_sin_icono_svg():
     assert "'armario'" in cats
     assert "ftth-ico-" in bloque
     # El mapa delega la creación de capas al módulo compartido.
-    assert "ctx.modules.FTTHCapasMapa.asegurarCapasBase" in mapa
-    assert "ctx.modules.FTTHCapasMapa.asegurarCapasEtiquetas" in mapa
+    assert "FTTHCapasMapa.asegurarCapasBase" in mapa
+    assert "FTTHCapasMapa.asegurarCapasEtiquetas" in mapa
 
 
 def test_poste_cuadrado_redondeado_y_tamano_proporcional():
@@ -39,7 +39,7 @@ def test_poste_cuadrado_redondeado_y_tamano_proporcional():
     assert "corner = 3" in bloque
     assert "Math.hypot(Math.max(px, 0), Math.max(py, 0))" in bloque
     assert "Math.sqrt(px * px + py * py)" not in bloque
-    mapa = _texto("frontend/js/mapa/ftth-mapa.js")
+    mapa = _texto("ui/src/lib/map/mapa.ts")
     capas = _texto("ui/src/lib/map/capas.ts")
     postes = capas.split("id: 'ftth-postes-layer'", 1)[1].split("paint:", 1)[0]
     assert "'icon-size': 0.75" in postes
@@ -68,8 +68,8 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     otdr = _texto("ui/src/lib/map/otdr.ts")
     trazado = _texto("ui/src/lib/map/trazado.ts")
     seleccion = _texto("ui/src/lib/map/seleccion.ts")
-    colocacion = _texto("frontend/js/mapa/ftth-colocacion.js")
-    mapa = _texto("frontend/js/mapa/ftth-mapa.js")
+    colocacion = _texto("ui/src/lib/map/colocacion.ts")
+    mapa = _texto("ui/src/lib/map/mapa.ts")
     index = _texto("frontend/index.html")
     assert "export const FTTHCategoriasMapa = Object.freeze" in categorias
     assert "export const FTTHCapasMapa = Object.freeze" in capas
@@ -80,30 +80,31 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     assert not (RAIZ / "frontend" / "js" / "mapa" / "ftth-propiedades.js").exists()
     assert "FTTHPropiedadesMapa" not in mapa
     assert "openElementProperties" in mapa
-    assert "global.FTTHColocacionMapa = Object.freeze" in colocacion
-    assert "const catsMapa = ctx.modules.FTTHCategoriasMapa;" in mapa
-    assert "ctx.modules.FTTHPulsosMapa.crear({ maxPulsos: 24 })" in mapa
-    assert "ctx.modules.FTTHOtdrMapa.crear({" in mapa
-    assert "ctx.modules.FTTHTrazadoMapa.crear({" in mapa
-    assert "ctx.modules.FTTHSeleccionMapa.crear({" in mapa
-    assert "ctx.modules.FTTHColocacionMapa.crear({" in mapa
-    assert "ctx.modules.FTTHCapasMapa.asegurarCapasBase(map, srcId)" in mapa
+    assert "export const FTTHColocacionMapa = Object.freeze" in colocacion
+    assert "export const FTTHMapa =" in mapa
+    assert "const catsMapa = FTTHCategoriasMapa" in mapa
+    assert "FTTHPulsosMapa.crear({ maxPulsos: 24 })" in mapa
+    assert "FTTHOtdrMapa.crear({" in mapa
+    assert "FTTHTrazadoMapa.crear({" in mapa
+    assert "FTTHSeleccionMapa.crear({" in mapa
+    assert "FTTHColocacionMapa.crear({" in mapa
+    assert "FTTHCapasMapa.asegurarCapasBase(map, srcId)" in mapa
     plugin = _texto("ui/vite-legacy-plugin.ts")
     for migrado in (
         "ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js",
         "ftth-otdr.js", "ftth-trazado.js", "ftth-seleccion-elemento.js",
+        "ftth-colocacion.js", "ftth-mapa.js",
     ):
         assert not (RAIZ / "frontend" / "js" / "mapa" / migrado).exists()
         assert f"js/mapa/{migrado}" not in plugin
-    for mod in ("ftth-colocacion.js",):
-        assert plugin.index(f"js/mapa/{mod}") < plugin.index("js/mapa/ftth-mapa.js")
+    assert not (RAIZ / "frontend" / "js" / "mapa").exists()
     assert "ftth-propiedades.js" not in plugin and "js/mapa/ftth-propiedades.js" not in index
 
 
 def test_pulso_azul_doble_en_trazado_de_cables():
     pulsos = _texto("ui/src/lib/map/pulsos.ts")
-    mapa = _texto("frontend/js/mapa/ftth-mapa.js")
-    colocacion = _texto("frontend/js/mapa/ftth-colocacion.js")
+    mapa = _texto("ui/src/lib/map/mapa.ts")
+    colocacion = _texto("ui/src/lib/map/colocacion.ts")
     assert "ftth-trazado-pulso-source" in pulsos
     assert "ftth-trazado-pulso-layer" in pulsos
     assert "for (let k = 0; k < 2; k++)" in pulsos
@@ -113,7 +114,7 @@ def test_pulso_azul_doble_en_trazado_de_cables():
     assert "FTTHPulsosMapa.crear({ maxPulsos: 24 })" in mapa
     # Cada clic en poste durante el trazado dispara el pulso.
     assert "_pulsarElemento(posteId)" in mapa
-    assert "_pulsarElemento(feat.properties.id)" in colocacion
+    assert "_pulsarElemento(featId)" in colocacion
     # Salir del modo de colocación limpia y oculta el pulso.
     desactivar = colocacion.split("function desactivarModoColocacion", 1)[1].split("function showPlacementHint", 1)[0]
     assert "_detenerPulsosTrazado()" in desactivar
@@ -121,7 +122,7 @@ def test_pulso_azul_doble_en_trazado_de_cables():
 
 
 def test_pulso_azul_en_ruta_de_fibra_desde_propiedades():
-    mapa = _texto("frontend/js/mapa/ftth-mapa.js")
+    mapa = _texto("ui/src/lib/map/mapa.ts")
     seleccion = _texto("ui/src/lib/map/seleccion.ts")
     assert "resaltarElemento(id)" in mapa
     resaltar = seleccion.split("async function resaltarElemento", 1)[1].split("function textoPuntosRuta", 1)[0]

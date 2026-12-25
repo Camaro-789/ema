@@ -512,7 +512,8 @@ def test_contrato_migracion_isla_cable_extremos_y_picker():
     assert "openReservaPrompt" in controller_content
     assert "openTypePicker" in controller_content
 
-    mapa_file = raiz / "frontend" / "js" / "mapa" / "ftth-mapa.js"
+    mapa_file = raiz / "ui" / "src" / "lib" / "map" / "mapa.ts"
+    assert not (raiz / "frontend" / "js" / "mapa" / "ftth-mapa.js").exists()
     mapa_content = mapa_file.read_text(encoding="utf-8")
     assert "openCableExtremos" in mapa_content
     assert "openReservaPrompt" in mapa_content
@@ -560,7 +561,7 @@ def test_guardia_cartografia_postes_coincide_con_cables():
     evitando desplazamientos visuales al norte por anclaje inferior de pines.
     """
     raiz = pathlib.Path(__file__).resolve().parents[3]
-    mapa_file = raiz / "frontend" / "js" / "mapa" / "ftth-mapa.js"
+    mapa_file = raiz / "ui" / "src" / "lib" / "map" / "mapa.ts"
     mapa_content = mapa_file.read_text(encoding="utf-8")
     capas_file = raiz / "ui" / "src" / "lib" / "map" / "capas.ts"
     capas_content = capas_file.read_text(encoding="utf-8")
@@ -568,7 +569,7 @@ def test_guardia_cartografia_postes_coincide_con_cables():
     assert "'icon-image': 'ftth-shape-square'" in capas_content
     assert "'icon-offset': [0, 0]" in capas_content
     assert "'icon-anchor': 'center'" in capas_content
-    assert "ctx.modules.FTTHCapasMapa.asegurarCapasEtiquetas" in mapa_content
+    assert "FTTHCapasMapa.asegurarCapasEtiquetas" in mapa_content
 
 
 def test_calculo_splitters_balanceados_y_desbalanceados_fbt():
@@ -631,7 +632,7 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
     # Contrato Frontend ftth-mapa.js
     import re
     raiz = pathlib.Path(__file__).resolve().parents[3]
-    mapa_js = (raiz / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
+    mapa_js = (raiz / "ui" / "src" / "lib" / "map" / "mapa.ts").read_text(encoding="utf-8")
     otdr_js = (raiz / "ui" / "src" / "lib" / "map" / "otdr.ts").read_text(encoding="utf-8")
     assert "localizarEventoOTDR" in mapa_js
     assert "calcularEventoOTDR" in mapa_js

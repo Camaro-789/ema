@@ -150,8 +150,6 @@ ARCHIVOS_LEGACY_PERMITIDOS = frozenset({
     "frontend/js/ftth-flags.js",
     "frontend/js/ftth-iconos.js",
     "frontend/js/ftth-pop-papel.js",
-    "frontend/js/mapa/ftth-colocacion.js",
-    "frontend/js/mapa/ftth-mapa.js",
     "frontend/js/pop/entrada.js",
     "frontend/js/pop/v25-nativo-engine.js",
     "frontend/js/pop/v25-nativo.js",
@@ -192,7 +190,6 @@ def test_eventos_document_en_legacy_solo_puede_decrecer():
     maximos = {
         "frontend/js/diagrama/ftth-diagrama.js": 11,
         "frontend/js/ftth-pop-papel.js": 6,
-        "frontend/js/mapa/ftth-mapa.js": 1,
         "frontend/js/pop/v25-nativo-engine.js": 13,
         "frontend/js/pop/v25-nativo.js": 4,
         "frontend/js/pwa.js": 1,

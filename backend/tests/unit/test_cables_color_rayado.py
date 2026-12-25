@@ -259,7 +259,8 @@ def test_mapa_pinta_cables_rayados_en_su_propia_capa():
     assert "ftth-cables-no-imp-layer" not in carpetas
     assert "['get', 'implantado']" not in carpetas.split("filterBaseCablesImp", 1)[1].split("\n", 1)[0]
 
-    mapa = (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
+    mapa = (RAIZ / "ui" / "src" / "lib" / "map" / "mapa.ts").read_text(encoding="utf-8")
+    assert not (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").exists()
     assert "'ftth-cables-rayado-layer'" in mapa
     assert "ftth-cables-no-imp-layer" not in mapa
 

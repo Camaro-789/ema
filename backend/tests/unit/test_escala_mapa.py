@@ -68,15 +68,16 @@ def test_modulo_clusters_opcional_y_gated():
 
 
 def test_mapa_integra_tiles_clusters_y_hidrata_features():
-    mapa = _texto("frontend/js/mapa/ftth-mapa.js")
+    mapa = _texto("ui/src/lib/map/mapa.ts")
+    assert not (RAIZ / "frontend/js/mapa/ftth-mapa.js").exists()
     flags = _texto("frontend/js/ftth-flags.js")
     index = _texto("frontend/index.html")
     carpetas = _texto("ui/src/islands/LayersIsland.tsx")
-    assert "ctx.modules.FTTHTilesMapa.crear({" in mapa
-    assert "ctx.modules.FTTHClustersMapa.crear({" in mapa
+    assert "FTTHTilesMapa.crear({" in mapa
+    assert "FTTHClustersMapa.crear({" in mapa
     assert "function _hidratarFeatureEvento" in mapa
     assert "_actualizarEscalaMapa(" in mapa
-    assert "ctx.services.events.addEventListener('ftth:flags', _alCambiarFlagsEscala)" in mapa
+    assert "appEvents.addEventListener('ftth:flags', _alCambiarFlagsEscala)" in mapa
     assert "_tilesMapa.capas" in mapa
     assert "_clustersMapa.actualizar(map" in mapa
     assert "tiles_url: ''" in flags and "tiles_enabled: false" in flags
@@ -88,8 +89,10 @@ def test_mapa_integra_tiles_clusters_y_hidrata_features():
     adapters = _texto("ui/src/lib/legacy/adapters.ts")
     assert "legacyContext.modules.FTTHTilesMapa = FTTHTilesMapa" in adapters
     assert "legacyContext.modules.FTTHClustersMapa = FTTHClustersMapa" in adapters
+    assert "legacyContext.modules.FTTHMapa = FTTHMapa" in adapters
     assert "frontend/js/mapa/ftth-tiles.js" not in plugin
     assert "frontend/js/mapa/ftth-clusters.js" not in plugin
+    assert "frontend/js/mapa/ftth-mapa.js" not in plugin
     assert index.count("<script") == 2  # MapLibre + bundle único de islas
 
 

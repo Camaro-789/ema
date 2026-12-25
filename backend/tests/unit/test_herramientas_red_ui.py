@@ -239,13 +239,15 @@ def test_resumen_colocacion_y_descarte_de_provisionales():
     ):
         assert token in objetos, f"ObjectDockIsland no contiene {token}"
 
-    mapa = _leer("frontend/js/mapa/ftth-mapa.js")
-    assert "function descartarPendientes(tempIds)" in mapa
+    mapa = _leer("ui/src/lib/map/mapa.ts")
+    assert not (RAIZ / "frontend/js/mapa/ftth-mapa.js").exists()
+    assert "function descartarPendientes(tempIds" in mapa
     assert "descartarPendientes," in mapa
     assert "getPendientes: () => _pendientesGuardar" in mapa
     assert "cancelarColocacionPorEscape" in mapa
-    colocacion = _leer("frontend/js/mapa/ftth-colocacion.js")
+    colocacion = _leer("ui/src/lib/map/colocacion.ts")
+    assert not (RAIZ / "frontend/js/mapa/ftth-colocacion.js").exists()
     assert "ftth:colocacion-resumen" in colocacion
-    assert "ctx.services.events.emit('ftth:colocacion-resumen'" in colocacion
+    assert "appEvents.emit('ftth:colocacion-resumen'" in colocacion
     assert "loteColocado" in colocacion
     assert "cancelarColocacionPorEscape" in colocacion
