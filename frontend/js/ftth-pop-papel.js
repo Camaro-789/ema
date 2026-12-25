@@ -1372,7 +1372,7 @@ const FTTHPopPapel = (() => {
   function showOzTip(e, html) {
     if (!html || dragging) return;
     const t = ensureOzTip();
-    t.replaceChildren(crearFragmentoLegacy(html));
+    t.textContent = String(html ?? '');
     t.classList.add('visible');
     const r = t.getBoundingClientRect();
     let x = e.clientX + 12, y = e.clientY + 12;
@@ -1942,7 +1942,7 @@ const FTTHPopPapel = (() => {
             const SPL_H = Math.max(78, Math.round((outCount - 1) * STEP_OUT + 14));
             const inY = Math.round(SPL_H / 2);
             const inPotStr = pInLit ? `${Number(pIn.potencia_dbm) > 0 ? '+' : ''}${Number(pIn.potencia_dbm).toFixed(2)} dBm` : '— dBm';
-            const inTipHtml = `<b>${esc(titulo)} · IN</b> · Potencia: <b>${esc(inPotStr)}</b>`;
+            const inTipHtml = `${titulo} · IN · Potencia: ${inPotStr}`;
             const outPortsHtml = outList.map((outPort, idx) => {
               const oy = Math.round(7 + idx * STEP_OUT);
               const pOutLit = outPort.potencia_dbm != null;
@@ -1953,14 +1953,14 @@ const FTTHPopPapel = (() => {
                 Number(e.fibra_a_id) === -Number(outPort.id) ||
                 Number(e.fibra_b_id) === -Number(outPort.id)
               );
-              const tipOut = `<b>${esc(titulo)} · OUT ${idx + 1}</b> · ${usedOut ? 'Conectado' : 'Libre'} · Potencia: <b>${esc(pOutPotStr)}</b>`;
+              const tipOut = `${titulo} · OUT ${idx + 1} · ${usedOut ? 'Conectado' : 'Libre'} · Potencia: ${pOutPotStr}`;
               return `<span class="pop-paper-cable-port right oz-v6-spl-out"
                 data-port-type="device" data-port-id="${outPort.id || ''}" data-device-id="${device.id}" data-color="#000000"
                 data-oz-tip="${esc(tipOut)}"
                 style="position:absolute; left:${SPL_W - 4}px; top:${oy - 4}px; width:8px; height:8px; border-radius:50%; background:#ffffff; border:1.5px solid #000000; z-index:16;"></span>`;
             }).join('');
             const divNorm = String(divisionStr).replace(':', 'x');
-            const splTip = `<b>${esc(titulo)}</b> (${esc(divNorm)} ${esc(claseSplitter)}) · Atenuación: -${device.atenuacion_db != null ? device.atenuacion_db : '10.5'} dB · Arrastra para mover · Clic der. = Opciones`;
+            const splTip = `${titulo} (${divNorm} ${claseSplitter}) · Atenuación: -${device.atenuacion_db != null ? device.atenuacion_db : '10.5'} dB · Arrastra para mover · Clic der. = Opciones`;
             return `<article class="pop-paper-cable pop-paper-cable--splitter oz-v6-splitter" data-drag-item="device" data-item-id="${device.id}" style="left:${Number(position.x) || 0}px;top:${Number(position.y) || 0}px; position:absolute;">
               <div class="oz-v6-spl-stage" style="position:relative; width:${SPL_W}px; height:${SPL_H}px;" data-oz-tip="${esc(splTip)}">
                 <svg width="${SPL_W}" height="${SPL_H}" viewBox="0 0 ${SPL_W} ${SPL_H}" style="overflow:visible; display:block;">
@@ -2124,7 +2124,7 @@ const FTTHPopPapel = (() => {
             const lit = fiber && (fiber.potencia_dbm != null || fiber.estado_luz === 'iluminado');
             const potVal = fiber && fiber.potencia_dbm != null ? `${Number(fiber.potencia_dbm) > 0 ? '+' : ''}${Number(fiber.potencia_dbm).toFixed(2)} dBm` : '';
             const origTxt = fiber && fiber.origen ? ` · ${esc(fiber.origen)}` : '';
-            const tipHtml = `<span class="oz-tip-dot" style="background:${fColor}"></span><b>${sideLetter}${globalNum}</b> (${esc(cable.nombre)})${potVal ? ` · <b>${potVal}</b>` : ''}${origTxt}`;
+            const tipHtml = `${sideLetter}${globalNum} (${cable.nombre})${potVal ? ` · ${potVal}` : ''}${fiber && fiber.origen ? ` · ${fiber.origen}` : ''}`;
             const bgCircle = used ? fColor : '#f8fafc';
             const fgText = used ? textOnFiberColor(fColor) : '#111111';
             const arrowHtml = used
@@ -2141,7 +2141,7 @@ const FTTHPopPapel = (() => {
           }).join('');
 
           const subCode = `${bFibers.length}-${esc(cable.nombre)} ${bNum}`;
-          const cableTip = `<b>${esc(cable.nombreVisible || cable.nombre)}</b> · ${fibers.length} Hilos · ${isLeft ? 'Entrada (L)' : 'Salida (R)'} · Arrastra para mover · Clic der. = Opciones`;
+          const cableTip = `${cable.nombreVisible || cable.nombre} · ${fibers.length} Hilos · ${isLeft ? 'Entrada (L)' : 'Salida (R)'} · Arrastra para mover · Clic der. = Opciones`;
           const tagsCableHtml = renderEtiquetasPills(cable.etiquetas, cable.etiquetas_colores, cable);
 
           const sheathEl = `<div class="oz-v6-sheath ${isLeft ? 'is-left' : 'is-right'}" data-oz-tip="${esc(cableTip)}">
