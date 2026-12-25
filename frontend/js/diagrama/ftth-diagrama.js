@@ -17,6 +17,8 @@
  */
 const FTTHDiagrama = (() => {
   const crearFragmento = (html) => { const r = document.createRange(); r.selectNodeContents(document.body); return r.createContextualFragment(String(html ?? '')); };
+  let _diagSlotsNodo = [];
+  const crearSlotNodo = (nodo) => { const key = String(_diagSlotsNodo.length); _diagSlotsNodo.push({ key, nodo }); return `<div data-diag-slot-nodo="${key}" style="display:contents"></div>`; };
 
   const NODOS = ['cajanap', 'manga', 'odf', 'armario', 'olt', 'splitter', 'fusion'];
   const ETIQUETA = {
@@ -254,10 +256,16 @@ const FTTHDiagrama = (() => {
 
     // Columnas: ENTRADA (izquierda) · SALIDA (derecha) · Dispositivos (centro/libre).
     // Las bandejas de empalme físicas ya no se muestran como columnas en el diagrama visual.
+    _diagSlotsNodo = [];
     cuerpo().replaceChildren(crearFragmento(
       `<div class="diag-col">${colHilos(d, 'entrada')}</div>` +
       `<div class="diag-col">${colHilos(d, 'salida')}</div>` +
       colDispositivos(d, sitios)));
+    _diagSlotsNodo.forEach(({ key, nodo }) => {
+      const slot = cuerpo().querySelector(`[data-diag-slot-nodo="${key}"]`);
+      if (slot) slot.replaceWith(nodo);
+    });
+    _diagSlotsNodo = [];
 
     pintarPie();
     bindClicks();
@@ -398,7 +406,8 @@ const FTTHDiagrama = (() => {
         const puertoSel = (_sel && _sel.tipo === 'puerto') ? _sel.id : null;
         const vistaSel = plantillasDiagrama.paraDispositivo(dev, mios, { puertoSeleccionado: puertoSel });
         if (vistaSel) {
-          h += `<div class="diag-dispositivo-vista">${vistaSel}</div>`;
+          const contenido = (typeof Node !== 'undefined' && vistaSel instanceof Node) ? crearSlotNodo(vistaSel) : vistaSel;
+          h += `<div class="diag-dispositivo-vista">${contenido}</div>`;
           h += '</div>';
           return;   // ya esta pintado: no se duplica con la tarjeta clasica
         }

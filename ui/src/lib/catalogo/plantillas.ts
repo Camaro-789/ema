@@ -61,13 +61,14 @@ export const FTTHPlantillas = (() => {
     return listar().filter((k) => REGISTRO[k].meta.categoria === cat);
   }
 
-  /** Pinta una plantilla. Devuelve '' si no existe (nunca lanza). */
-  function render(clave: any, datos: any) {
+  /** Pinta una plantilla: devuelve nodo DOM o string HTML, o '' si no existe. */
+  function render(clave: any, datos: any): any {
     const entrada = obtener(clave);
     if (!entrada) return '';
     try {
-      const html = entrada.render(datos || {});
-      return typeof html === 'string' ? html : '';
+      const salida = entrada.render(datos || {});
+      if (typeof Node !== 'undefined' && salida instanceof Node) return salida;
+      return typeof salida === 'string' ? salida : '';
     } catch (e) {
       console.error(`[plantillas] error al renderizar «${clave}»:`, e);
       return '';

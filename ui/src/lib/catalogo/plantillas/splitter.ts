@@ -37,17 +37,21 @@ export const plantillaSplitter = (() => {
 
 
 
-  function escapeHtml(v: any) {
-
-    return String(v == null ? '' : v)
-
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-
+  function crear(tag: string, props: Record<string, any> = {}, ...hijos: any[]) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = String(v);
+      else if (k === 'text') el.textContent = String(v);
+      else if (k === 'style') el.style.cssText = String(v);
+      else el.setAttribute(k, String(v));
+    }
+    for (const h of hijos.flat()) {
+      if (h == null || h === false) continue;
+      el.append(h instanceof Node ? h : document.createTextNode(String(h)));
+    }
+    return el;
   }
-
-
 
   /** Texto limpio: '' en vez de undefined/null/'null'. */
 
@@ -138,57 +142,33 @@ export const plantillaSplitter = (() => {
   /** Una fila de puerto de salida (número · teórica · OTDR · color). */
 
   function filaSalida(salida: any, indice: any) {
-
     const s = salida || {};
-
     const color = colorDeSalida(s, indice);
-
     const numeroPuerto = numero(s.numero) === null ? indice + 1 : numero(s.numero);
-
-
-
     const detalles = [texto(s.etiqueta), texto(s.estado), texto(s.conector)].filter(Boolean);
-
-    const titulo = detalles.length ? ` title="${escapeHtml(detalles.join(' · '))}"` : '';
-
-
-
     const id = numero(s.id);
-
-    // data-puerto: el diagrama ya escucha [data-puerto] dentro de #diag-body,
-
-    // asi que la fila se selecciona igual que en la tarjeta clasica.
-
-    const clic = id === null ? '' : ` data-puerto="${id}" data-puerto-no="${numeroPuerto}" data-color="${escapeHtml(color.nombre)}" data-hex="${escapeHtml(color.hex)}" data-dbm="${escapeHtml(fDbm(s.teorica_dbm))}" data-port-type="device" data-port-id="${id}"`;
-
-
-
-    const pintura = color.hex ? ` style="--pv-color:${escapeHtml(color.hex)}"` : '';
-
-    const atajo = color.nombre ? ` title="${escapeHtml(color.nombre)}"` : '';
-
-
-
     const lit = s.teorica_dbm !== null && s.teorica_dbm !== undefined;
-
     const clases = 'pv-splitter__fila' + (s.seleccionado ? ' pv-splitter__fila--sel' : '') + (lit ? ' is-lit-row' : '');
-
-
-
-    return `<div class="${clases}"${clic}${titulo}>`
-
-      + `<span class="pv-splitter__num">${escapeHtml(numeroPuerto)}</span>`
-
-      + `<span class="pv-splitter__val ${lit ? 'is-lit-val' : ''}">${escapeHtml(fDbm(s.teorica_dbm))}</span>`
-
-      + `<span class="pv-splitter__val">${escapeHtml(fDbm(s.otdr_dbm))}</span>`
-
-      + `<span class="pv-splitter__def">`
-
-      + `<span class="pv-splitter__color ${lit ? 'is-lit' : ''}"${pintura}${atajo}></span>`
-
-      + '</span></div>';
-
+    const props: Record<string, any> = { class: clases };
+    if (detalles.length) props.title = detalles.join(' · ');
+    if (id !== null) {
+      props['data-puerto'] = id;
+      props['data-puerto-no'] = numeroPuerto;
+      props['data-color'] = color.nombre;
+      props['data-hex'] = color.hex;
+      props['data-dbm'] = fDbm(s.teorica_dbm);
+      props['data-port-type'] = 'device';
+      props['data-port-id'] = id;
+    }
+    const colorProps: Record<string, any> = { class: 'pv-splitter__color' + (lit ? ' is-lit' : '') };
+    if (color.hex) colorProps.style = `--pv-color:${color.hex}`;
+    if (color.nombre) colorProps.title = color.nombre;
+    return crear('div', props,
+      crear('span', { class: 'pv-splitter__num', text: String(numeroPuerto) }),
+      crear('span', { class: 'pv-splitter__val' + (lit ? ' is-lit-val' : ''), text: fDbm(s.teorica_dbm) }),
+      crear('span', { class: 'pv-splitter__val', text: fDbm(s.otdr_dbm) }),
+      crear('span', { class: 'pv-splitter__def' }, crear('span', colorProps))
+    );
   }
 
 
@@ -250,165 +230,85 @@ export const plantillaSplitter = (() => {
    */
 
   function render(datos: any) {
-
     const d = datos || {};
-
-
-
     const modelo = texto(d.modelo) || texto(d.nombre) || 'Splitter';
-
     const serie = texto(d.serie);
-
-    // La serie del aparato es mas util que la leyenda decorativa: si existe, manda.
-
     const subtitulo = serie ? `S/N ${serie}` : texto(d.subtitulo);
-
     const relacion = texto(d.relacion);
-
     const icono = texto(d.icono) || ICONO;
-
     const listaSalidas = Array.isArray(d.salidas) ? d.salidas : [];
-
     const totalSalidas = listaSalidas.length || (numero(d.salidasDeclaradas) || 0);
-
     const arrancaNeutro = d.colorPorHilo === false;
-
-
-
     const herramienta = [texto(d.serie), texto(d.estado)].filter(Boolean).join(' · ');
-
-    const attrTarjeta = herramienta ? ` title="${escapeHtml(herramienta)}"` : '';
-
-    // data-borrar: permite que el modo eliminar del diagrama identifique la
-
-    // tarjeta (el clic sobre ella borra el aparato). El id tiene que ser SIEMPRE
-
-    // el del DISPOSITIVO: se pide por su nombre (`dispositivo_id`) y solo se cae a
-
-    // `id` para no romper a quien ya lo pasa bien (un cable, por ejemplo, NO es un
-
-    // dispositivo y jamás debe llegar por aquí).
-
     const idDev = numero(d.dispositivo_id !== undefined ? d.dispositivo_id : d.id);
+    const propsRaiz: Record<string, any> = {
+      class: `pv-splitter ${arrancaNeutro ? 'pv-neutro' : 'pv-coloreado'}`,
+      'data-pv-plantilla': CLAVE,
+    };
+    if (herramienta) propsRaiz.title = herramienta;
+    if (idDev !== null) propsRaiz['data-borrar'] = `dispositivo:${idDev}`;
 
-    const attrBorrar = idDev === null ? '' : ` data-borrar="dispositivo:${idDev}"`;
-
-
-
-    // ── Cabecera ──
-
-    let html = `<div class="pv-splitter ${arrancaNeutro ? 'pv-neutro' : 'pv-coloreado'}"`
-
-      + ` data-pv-plantilla="${escapeHtml(CLAVE)}"${attrTarjeta}${attrBorrar}>`
-
-      + '<div class="pv-splitter__cab">'
-
-      + '<span class="pv-splitter__cab-izq">'
-
-      + `<span class="pv-splitter__icono"><i class="${escapeHtml(icono)}"></i></span>`
-
-      + '<span class="pv-splitter__textos">'
-
-      + `<span class="pv-splitter__titulo">${escapeHtml(modelo)}</span>`
-
-      + (subtitulo ? `<span class="pv-splitter__subtitulo">${escapeHtml(subtitulo)}</span>` : '')
-
-      + '</span></span>'
-
-      + (relacion ? `<span class="pv-splitter__badge">${escapeHtml(relacion)}</span>` : '')
-
-      + '</div>';
-
-
-
-    // ── Cuerpo: entrada + salidas ──
+    const cab = crear('div', { class: 'pv-splitter__cab' },
+      crear('span', { class: 'pv-splitter__cab-izq' },
+        crear('span', { class: 'pv-splitter__icono' }, crear('i', { class: icono })),
+        crear('span', { class: 'pv-splitter__textos' },
+          crear('span', { class: 'pv-splitter__titulo', text: modelo }),
+          subtitulo ? crear('span', { class: 'pv-splitter__subtitulo', text: subtitulo }) : null
+        )
+      ),
+      relacion ? crear('span', { class: 'pv-splitter__badge', text: relacion }) : null
+    );
 
     const entrada = d.entrada || {};
-
     const etiquetaIn = texto(entrada.etiqueta) || 'IN';
-
-
-
     const idIn = numero(entrada.id);
-
-    const clicIn = idIn === null ? '' : ` data-puerto="${idIn}" data-color="Entrada" data-hex="#1d1d1f" data-dbm="${escapeHtml(fDbm(entrada.potencia_dbm))}" data-port-type="device" data-port-id="${idIn}"`;
-
     const litIn = entrada.potencia_dbm !== null && entrada.potencia_dbm !== undefined;
+    const propsIn: Record<string, any> = {
+      class: 'pv-splitter__entrada' + (entrada.seleccionado ? ' pv-splitter__entrada--sel' : '') + (litIn ? ' is-lit-row' : ''),
+    };
+    if (idIn !== null) {
+      propsIn['data-puerto'] = idIn;
+      propsIn['data-color'] = 'Entrada';
+      propsIn['data-hex'] = '#1d1d1f';
+      propsIn['data-dbm'] = fDbm(entrada.potencia_dbm);
+      propsIn['data-port-type'] = 'device';
+      propsIn['data-port-id'] = idIn;
+    }
+    const filas = listaSalidas.length
+      ? listaSalidas.map(filaSalida)
+      : crear('div', { class: 'pv-splitter__vacio', text: 'Este splitter no tiene puertos de salida.' });
+    const cuerpo = crear('div', { class: 'pv-splitter__cuerpo' },
+      crear('div', propsIn,
+        crear('span', { class: 'pv-splitter__nodo' + (litIn ? ' is-lit' : '') }),
+        crear('span', { class: 'pv-splitter__in-label', text: etiquetaIn }),
+        crear('span', { class: 'pv-splitter__in-val' + (litIn ? ' is-lit-val' : ''), text: fDbm(entrada.potencia_dbm) })
+      ),
+      crear('div', { class: 'pv-splitter__salidas' },
+        crear('div', { class: 'pv-splitter__thead' },
+          crear('span', { class: 'pv-splitter__th', text: '#' }),
+          crear('span', { class: 'pv-splitter__th' }, crear('i', { class: 'fa-solid fa-calculator' }), 'Teórica'),
+          crear('span', { class: 'pv-splitter__th' }, crear('i', { class: 'fa-solid fa-wave-square' }), 'OTDR'),
+          crear('span', { class: 'pv-splitter__th pv-splitter__th--accion' },
+            crear('button', { type: 'button', class: 'pv-boton-paleta', 'data-pv-accion': 'colores', title: 'Alternar colores norma / neutro', 'data-splitter-toggle': '1', style: 'cursor:pointer;' },
+              crear('i', { class: 'fa-solid fa-palette' })
+            )
+          )
+        ),
+        crear('div', { class: 'pv-splitter__filas' }, ...(Array.isArray(filas) ? filas : [filas]))
+      )
+    );
 
-    const claseIn = 'pv-splitter__entrada' + (entrada.seleccionado ? ' pv-splitter__entrada--sel' : '') + (litIn ? ' is-lit-row' : '');
+    const libres = numero(d.salidasLibres);
+    const pie = crear('div', { class: 'pv-splitter__pie' },
+      crear('span', { class: 'pv-splitter__pie-tag', text: modelo }),
+      crear('span', { class: 'pv-splitter__pie-item' }, 'Atenuación ', crear('strong', { text: fDb(d.atenuacion_db) })),
+      crear('span', { class: 'pv-splitter__pie-dot' }),
+      crear('span', { class: 'pv-splitter__pie-item' }, crear('strong', { text: String(totalSalidas) }), ` puerto${totalSalidas === 1 ? '' : 's'}`),
+      libres === null ? null : crear('span', { class: 'pv-splitter__pie-dot' }),
+      libres === null ? null : crear('span', { class: 'pv-splitter__pie-item' }, crear('strong', { text: String(libres) }), ` libre${libres === 1 ? '' : 's'}`)
+    );
 
-
-
-    html += '<div class="pv-splitter__cuerpo">'
-
-      + `<div class="${claseIn}"${clicIn}>`
-
-      + `<span class="pv-splitter__nodo ${litIn ? 'is-lit' : ''}"></span>`
-
-      + `<span class="pv-splitter__in-label">${escapeHtml(etiquetaIn)}</span>`
-
-      + `<span class="pv-splitter__in-val ${litIn ? 'is-lit-val' : ''}">${escapeHtml(fDbm(entrada.potencia_dbm))}</span>`
-
-      + '</div>'
-
-      + '<div class="pv-splitter__salidas">'
-
-      + '<div class="pv-splitter__thead">'
-
-      + '<span class="pv-splitter__th">#</span>'
-
-      + '<span class="pv-splitter__th"><i class="fa-solid fa-calculator"></i>Teórica</span>'
-
-      + '<span class="pv-splitter__th"><i class="fa-solid fa-wave-square"></i>OTDR</span>'
-
-      + '<span class="pv-splitter__th pv-splitter__th--accion">'
-
-      + '<button type="button" class="pv-boton-paleta" data-pv-accion="colores"'
-
-      + ' title="Alternar colores norma / neutro"'
-
-      + ' data-splitter-toggle="1" style="cursor:pointer;">'
-
-      + '<i class="fa-solid fa-palette"></i></button>'
-
-      + '</span></div>'
-
-      + '<div class="pv-splitter__filas">'
-
-      + (listaSalidas.length
-
-          ? listaSalidas.map(filaSalida).join('')
-
-          : '<div class="pv-splitter__vacio">Este splitter no tiene puertos de salida.</div>')
-
-      + '</div></div></div>';
-
-
-
-    // ── Pie ──
-
-    html += '<div class="pv-splitter__pie">'
-
-      + `<span class="pv-splitter__pie-tag">${escapeHtml(modelo)}</span>`
-
-      + `<span class="pv-splitter__pie-item">Atenuación <strong>${escapeHtml(fDb(d.atenuacion_db))}</strong></span>`
-
-      + '<span class="pv-splitter__pie-dot"></span>'
-
-      + `<span class="pv-splitter__pie-item"><strong>${escapeHtml(totalSalidas)}</strong> puerto${totalSalidas === 1 ? '' : 's'}</span>`
-
-      + (numero(d.salidasLibres) === null ? ''
-
-          : '<span class="pv-splitter__pie-dot"></span>'
-
-            + `<span class="pv-splitter__pie-item"><strong>${escapeHtml(numero(d.salidasLibres))}</strong> libre${numero(d.salidasLibres) === 1 ? '' : 's'}</span>`)
-
-      + '</div>';
-
-
-
-    return html + '</div>';
-
+    return crear('div', propsRaiz, cab, cuerpo, pie);
   }
 
 
