@@ -2273,24 +2273,32 @@ const FTTHPopPapel = (() => {
         style="${portStyle}"
         title="${esc(port.etiqueta || `${port.direccion}-${port.puerto_no}`)}${extraTitle}"><i></i></span>`;
     }
-    return renderRack(category);
+    return popSlot(renderRack(category));
   }
   function renderRack(category) {
     const devices = nodeData && nodeData.dispositivos || [];
     const rows = devices.map((device, index) => {
       const type = String(device.tipo || device.tipo_nombre || 'EQUIPO').toUpperCase();
-      return `<div class="pop-paper-rack-unit" data-drag-item="device" data-item-id="${device.id}">
-        <span class="pop-paper-rack-u">${index + 1}U</span>
-        <b>${esc(device.serie || type)}</b><small>${esc(device.division || 'Puertos y conexiones')}</small>
-        <button type="button" data-edit-device="${device.id}">✎</button>
-      </div>`;
-    }).join('');
-    return `<section class="pop-paper-view pop-paper-v25-rack"><div class="pop-paper-rackwrap">
-      <div class="pop-paper-rack">
-        <div class="pop-paper-rack-head"><b>▣ ${esc(category)}</b><small>${devices.length} equipos · ${(nodeData && nodeData.empalmes || []).length} conexiones</small></div>
-        <div class="pop-paper-rack-slots">${rows || '<div class="pop-paper-rack-empty">RACK 19" VACÍO<br>Agrega OLT, ODF o Switch Core desde la MATRIZ.</div>'}</div>
-      </div>
-    </div></section>`;
+      return popEl('div', { class: 'pop-paper-rack-unit', attrs: { 'data-drag-item': 'device', 'data-item-id': String(device.id) } },
+        popEl('span', { class: 'pop-paper-rack-u', text: `${index + 1}U` }),
+        popEl('b', { text: device.serie || type }),
+        popEl('small', { text: device.division || 'Puertos y conexiones' }),
+        popEl('button', { type: 'button', attrs: { 'data-edit-device': String(device.id) }, text: '✎' })
+      );
+    });
+    return popEl('section', { class: 'pop-paper-view pop-paper-v25-rack' },
+      popEl('div', { class: 'pop-paper-rackwrap' },
+        popEl('div', { class: 'pop-paper-rack' },
+          popEl('div', { class: 'pop-paper-rack-head' },
+            popEl('b', { text: `▣ ${category}` }),
+            popEl('small', { text: `${devices.length} equipos · ${(nodeData && nodeData.empalmes || []).length} conexiones` })
+          ),
+          popEl('div', { class: 'pop-paper-rack-slots' },
+            ...(rows.length ? rows : [popEl('div', { class: 'pop-paper-rack-empty', text: 'RACK 19" VACÍO Agrega OLT, ODF o Switch Core desde la MATRIZ.' })])
+          )
+        )
+      )
+    );
   }
   function renderMatrix() {
     const devices = nodeData && nodeData.dispositivos || [];
