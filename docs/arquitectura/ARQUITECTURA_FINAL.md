@@ -65,6 +65,16 @@ pruebas unitarias y E2E antes de retirar su c?digo legacy. `crearFragmentoLegacy
 (`frontend/js/app.js`) es el ?nico borde de parseo HTML legacy y una guardia
 impide agregar usos nuevos: solo puede decrecer.
 
+**Deuda congelada restante (estado actual):**
+- `ftth-pop-papel.js` (3 usos): n?cleo de render de la caja (`renderTab`,
+  `renderWorld`, `renderMatrix`, tooltips `data-oz-tip` y modal informativo OTDR).
+  Depende de decenas de productores HTML; migrarlo es un proyecto propio, no un paso.
+- `v25-nativo-engine.js` (7 usos): rack, panel din?mico y matriz del armario.
+- `frontend/js/app.js`: helper `crearFragmentoLegacy`, se elimina cuando ambos motores
+  lleguen a cero.
+Decisi?n: no reescribir estos motores de golpe. Se migran por pantalla, con E2E
+por cada pantalla, y las guardias impiden que la cifra suba.
+
 No se reescriben de golpe; solo cambios puntuales con smoke obligatorio:
 
 - `frontend/js/ftth-pop-papel.js` — cajas, mangas y empalmes.
