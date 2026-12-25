@@ -684,8 +684,9 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
             f"El diálogo OTDR del armario quedaría oculto tras el modal v25 en {css_rel}"
         )
 
-    diag_js = (raiz / "frontend" / "js" / "diagrama" / "ftth-diagrama.js").read_text(encoding="utf-8")
-    assert "triggerOtdrDiagrama" in diag_js
+    diag_ts = (raiz / "ui" / "src" / "lib" / "diagrama" / "diagrama.ts").read_text(encoding="utf-8")
+    assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-diagrama.js").exists()
+    assert "triggerOtdrDiagrama" in diag_ts
 
 
 

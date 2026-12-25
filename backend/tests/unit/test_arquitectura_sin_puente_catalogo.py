@@ -29,9 +29,10 @@ def test_modulos_ts_de_catalogo_existen_y_no_hay_archivos_legacy():
 
 
 def test_no_existen_globals_de_catalogo_y_el_diagrama_usa_el_bundle():
+    assert not (RAIZ / "frontend/js/diagrama/ftth-diagrama.js").exists()
     for rel in (
         "frontend/index.html",
-        "frontend/js/diagrama/ftth-diagrama.js",
+        "ui/src/lib/diagrama/diagrama.ts",
         "ui/src/islands-entry.tsx",
         "ui/src/lib/legacy/adapters.ts",
     ):
@@ -58,9 +59,12 @@ def test_no_existen_globals_de_catalogo_y_el_diagrama_usa_el_bundle():
     assert "/ui-islands/islands.js" in index
     assert "/ui-islands/diagrama.js" not in index
     assert not (RAIZ / "ui/src/diagrama-entry.ts").exists()
+    diagrama_ts = _texto("ui/src/lib/diagrama/diagrama.ts")
+    assert "from '@/lib/catalogo/plantillas'" in diagrama_ts
+    assert "FTTHPlantillas" in diagrama_ts
     plugin = _texto("ui/vite-legacy-plugin.ts")
-    assert "plantillas" in plugin and "FTTHPlantillas" in _texto("ui/vite-legacy-plugin.ts") or "plantillas" in plugin
-    assert "plantillasDiagrama" in plugin
+    assert "ftth-diagrama.js" not in plugin
+    assert "plantillasDiagrama" not in plugin
 
 
 def test_reglas_y_paleta_tienen_fuente_unica_en_ts():

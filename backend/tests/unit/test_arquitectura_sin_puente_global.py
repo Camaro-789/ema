@@ -87,8 +87,11 @@ def test_adaptador_publica_en_el_facade_interno_no_en_window_real():
 
 def test_diagrama_y_pop_se_empaquetan_sin_scripts_clasicos():
     plugin = _texto("ui/vite-legacy-plugin.ts")
+    adapters = _texto("ui/src/lib/legacy/adapters.ts")
+    assert not (RAIZ / "frontend/js/diagrama/ftth-diagrama.js").exists()
+    assert "ftth-diagrama.js" not in plugin
+    assert "legacyContext.modules.FTTHDiagrama = FTTHDiagrama" in adapters
     for rel in (
-        "frontend/js/diagrama/ftth-diagrama.js",
         "frontend/js/pop/v25-nativo.js",
         "frontend/js/pop/v25-nativo-engine.js",
         "frontend/js/pop/entrada.js",

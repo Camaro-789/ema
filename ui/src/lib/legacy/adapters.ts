@@ -21,6 +21,7 @@ import {
   getCategorias,
   nominalDe,
 } from "@/lib/catalogo/tipos"
+import { FTTHDiagrama } from "@/lib/diagrama/diagrama"
 import { FTTHFibraGeometria } from "@/lib/diagrama/fibraGeometria"
 import { FTTHFusiones } from "@/lib/diagrama/fusiones"
 import { layersBridge } from "@/lib/layers/layersBridge"
@@ -189,6 +190,7 @@ export function initLegacyServices(): void {
   legacyContext.modules.FTTHMapa = FTTHMapa
   legacyContext.modules.FTTHFibraGeometria = FTTHFibraGeometria
   legacyContext.modules.FTTHFusiones = FTTHFusiones
+  legacyContext.modules.FTTHDiagrama = FTTHDiagrama
   legacyContext.modules.showPropertiesModal = FTTHMapa.showPropertiesModal
   legacyContext.modules.showPropertiesModalById = FTTHMapa.showPropertiesModalById
   legacyContext.modules.irAElemento = FTTHMapa.irAElemento

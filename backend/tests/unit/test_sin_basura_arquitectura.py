@@ -144,7 +144,6 @@ def test_frontend_js_sin_plantillas_html():
 
 ARCHIVOS_LEGACY_PERMITIDOS = frozenset({
     "frontend/js/app.js",
-    "frontend/js/diagrama/ftth-diagrama.js",
     "frontend/js/ftth-flags.js",
     "frontend/js/ftth-iconos.js",
     "frontend/js/ftth-pop-papel.js",
@@ -186,7 +185,6 @@ def test_dialogos_nativos_en_legacy_solo_puede_decrecer():
 def test_eventos_document_en_legacy_solo_puede_decrecer():
     """Trinquete: listeners/dispatch en document dentro de frontend/js/ solo pueden bajar."""
     maximos = {
-        "frontend/js/diagrama/ftth-diagrama.js": 11,
         "frontend/js/ftth-pop-papel.js": 6,
         "frontend/js/pop/v25-nativo-engine.js": 13,
         "frontend/js/pop/v25-nativo.js": 4,

@@ -20,7 +20,6 @@ const MAIN_FILES = [
   "frontend/js/ftth-flags.js",
   "frontend/js/trazabilidad/ftth-luz-global.js",
   "frontend/js/ftth-pop-papel.js",
-  "frontend/js/diagrama/ftth-diagrama.js",
   "frontend/js/pop/v25-nativo.js",
   "frontend/js/pop/entrada.js",
 ]
@@ -29,10 +28,6 @@ const ENGINE_FILE = "frontend/js/pop/v25-nativo-engine.js"
 
 function preprocess(rel: string, source: string): string {
   let text = source.replace(/\r\n/g, "\n")
-  if (rel === "frontend/js/diagrama/ftth-diagrama.js") {
-    // El registro de plantillas se inyecta como alias léxico en el wrapper.
-    text = text.replace(/^import\s+\{[^}]*\}\s+from\s+["'][^"']*["'];?\s*\n/, "")
-  }
   if (rel === "frontend/js/pop/v25-nativo.js") {
     text = text.replace(/^export\s+/gm, "")
   }
@@ -143,10 +138,7 @@ export function legacyBundlePlugin(repoRoot: string): Plugin {
         .join("\n")
 
       return `
-import { FTTHPlantillas as __plantillasCatalogo } from "/src/lib/catalogo/plantillas";
-
 export function installLegacy(window, ctx) {
-  const plantillasDiagrama = __plantillasCatalogo;
 ${body}
 
   let __mapoltV25EngineInstalled = false;
