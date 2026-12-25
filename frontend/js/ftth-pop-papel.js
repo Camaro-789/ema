@@ -2696,13 +2696,13 @@ const FTTHPopPapel = (() => {
           const dev = (nodeData && nodeData.dispositivos || []).find(d => Number(d.id) === devId);
           if (!dev) return;
           const menu = ensureOzCtx();
-          menu.replaceChildren(crearFragmentoLegacy(`
-            <div class="oz-ctx-head"><span>${esc(dev.serie || 'Splitter')}</span><span>${esc(dev.division || '')}</span></div>
-            <div class="oz-ctx-item" data-ctx="edit">⚙️ Propiedades, Etiquetas y Potencia</div>
-            <div class="oz-ctx-item" data-ctx="light-l">⇐ Pasar luz hacia OLT (Izq)</div>
-            <div class="oz-ctx-item" data-ctx="light-r">⇒ Pasar luz hacia Clientes (Der)</div>
-            <div class="oz-ctx-item is-danger" data-ctx="del">🗑️ Eliminar Splitter</div>
-          `));
+          menu.replaceChildren(
+            popEl('div', { class: 'oz-ctx-head' }, popEl('span', { text: dev.serie || 'Splitter' }), popEl('span', { text: dev.division || '' })),
+            popEl('div', { class: 'oz-ctx-item', attrs: { 'data-ctx': 'edit' }, text: '⚙️ Propiedades, Etiquetas y Potencia' }),
+            popEl('div', { class: 'oz-ctx-item', attrs: { 'data-ctx': 'light-l' }, text: '⇐ Pasar luz hacia OLT (Izq)' }),
+            popEl('div', { class: 'oz-ctx-item', attrs: { 'data-ctx': 'light-r' }, text: '⇒ Pasar luz hacia Clientes (Der)' }),
+            popEl('div', { class: 'oz-ctx-item is-danger', attrs: { 'data-ctx': 'del' }, text: '🗑️ Eliminar Splitter' })
+          );
           menu.style.left = `${Math.min(ev.clientX, window.innerWidth - 220)}px`;
           menu.style.top = `${Math.min(ev.clientY, window.innerHeight - 190)}px`;
           menu.classList.add('visible');
@@ -2737,14 +2737,15 @@ const FTTHPopPapel = (() => {
           const sampleHilo = (nodeData && nodeData.hilos || []).find(h => Number(h.cable_id) === cId && h.lado === cSide);
           const extremo = sampleHilo && sampleHilo.extremo ? String(sampleHilo.extremo).toUpperCase() : null;
           const menu = ensureOzCtx();
-          menu.replaceChildren(crearFragmentoLegacy(`
-            <div class="oz-ctx-head"><span>${esc((sampleHilo && sampleHilo.cable) || ('Cable #' + cId))}</span><span>${cSide === 'entrada' ? 'Entrada (L)' : 'Salida (R)'}</span></div>
-            <div class="oz-ctx-item" data-ctx="otdr-l">🎯 OTDR hacia Izquierda (OLT)</div>
-            <div class="oz-ctx-item" data-ctx="otdr-r">🎯 OTDR hacia Derecha (Clientes)</div>
-            <div class="oz-ctx-item" data-ctx="props">⚙️ Propiedades de Fibra y Etiquetas</div>
-            ${extremo ? `<div class="oz-ctx-item" data-ctx="flip">⇄ Cambiar a ${cSide === 'entrada' ? 'Salida (R)' : 'Entrada (L)'}</div>` : ''}
-            <div class="oz-ctx-item is-danger" data-ctx="del">🗑️ Quitar cable de esta caja</div>
-          `));
+          const nodosMenu = [
+            popEl('div', { class: 'oz-ctx-head' }, popEl('span', { text: (sampleHilo && sampleHilo.cable) || ('Cable #' + cId) }), popEl('span', { text: cSide === 'entrada' ? 'Entrada (L)' : 'Salida (R)' })),
+            popEl('div', { class: 'oz-ctx-item', attrs: { 'data-ctx': 'otdr-l' }, text: '🎯 OTDR hacia Izquierda (OLT)' }),
+            popEl('div', { class: 'oz-ctx-item', attrs: { 'data-ctx': 'otdr-r' }, text: '🎯 OTDR hacia Derecha (Clientes)' }),
+            popEl('div', { class: 'oz-ctx-item', attrs: { 'data-ctx': 'props' }, text: '⚙️ Propiedades de Fibra y Etiquetas' })
+          ];
+          if (extremo) nodosMenu.push(popEl('div', { class: 'oz-ctx-item', attrs: { 'data-ctx': 'flip' }, text: `⇄ Cambiar a ${cSide === 'entrada' ? 'Salida (R)' : 'Entrada (L)'}` }));
+          nodosMenu.push(popEl('div', { class: 'oz-ctx-item is-danger', attrs: { 'data-ctx': 'del' }, text: '🗑️ Quitar cable de esta caja' }));
+          menu.replaceChildren(...nodosMenu);
           menu.style.left = `${Math.min(ev.clientX, window.innerWidth - 220)}px`;
           menu.style.top = `${Math.min(ev.clientY, window.innerHeight - 170)}px`;
           menu.classList.add('visible');
