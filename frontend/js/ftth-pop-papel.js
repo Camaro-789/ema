@@ -2831,38 +2831,35 @@ const FTTHPopPapel = (() => {
       z-index: 500;
       font-family: inherit;
     `;
-    const rutaHtml = ruta.map(r => `<div style="padding:4px 0; border-bottom:1px dashed #e2e8f0; font-size:10px; color:#334155;">➔ ${esc(r)}</div>`).join('');
-    dialog.replaceChildren(crearFragmentoLegacy(`
-      <div style="background:#ffffff; color:#1d1d1f; padding:11px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f0f0f2;">
-        <b style="font-size:12px; font-weight:700;">Propiedades de Fusión · Trazabilidad</b>
-        <button type="button" data-close-fusion style="background:transparent; border:none; color:#6e6e73; font-size:16px; cursor:pointer; line-height:1;">&times;</button>
-      </div>
-      <div style="padding:14px; font-size:11px; display:flex; flex-direction:column; gap:10px;">
-        <div style="display:grid; grid-template-columns:120px 1fr; gap:6px; align-items:center;">
-          <b style="color:#64748b;">Extremo A:</b>
-          <span style="color:#0f172a; font-weight:600;">${extremoATexto}</span>
-          
-          <b style="color:#64748b;">Extremo B:</b>
-          <span style="color:#0f172a; font-weight:600;">${extremoBTexto}</span>
-          <b style="color:#64748b;">Tipo de Unión:</b>
-          <span style="color:#0f172a;">${esc(empalme.tipo || 'Fusión óptica')} (Pérdida típica: 0.10 dB)</span>
-          <b style="color:#64748b;">Potencia Óptica:</b>
-          <span style="color:#15803d; font-weight:700; font-size:12px;">${potencia != null ? `${Number(potencia) > 0 ? '+' : ''}${Number(potencia).toFixed(2)} dBm (${senal})` : '— dBm (Sin luz)'}</span>
-          <b style="color:#64748b;">Origen de la Señal:</b>
-          <span style="color:#0f172a;">${esc(origen)}</span>
-        </div>
-        <div style="margin-top:4px;">
-          <b style="color:#64748b; font-size:10px; text-transform:uppercase;">Ruta de Trazabilidad Óptica:</b>
-          <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; padding:8px 10px; margin-top:4px; max-height:130px; overflow-y:auto;">
-            ${rutaHtml}
-          </div>
-        </div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid #e2e8f0;">
-          <button type="button" data-cut-fusion class="pop-paper-btn" style="background:#fee2e2; color:#b91c1c; border-color:#ef4444; font-weight:700; padding:6px 12px; cursor:pointer;">✂ CORTAR FUSIÓN</button>
-          <button type="button" data-close-fusion class="pop-paper-btn" style="background:#f1f5f9; color:#0f172a; padding:6px 14px; cursor:pointer;">Cerrar</button>
-        </div>
-      </div>
-    `));
+    const nodosRuta = ruta.map((r) => popEl('div', { style: 'padding:4px 0; border-bottom:1px dashed #e2e8f0; font-size:10px; color:#334155;', text: `? ${r}` }));
+    dialog.replaceChildren(
+      popEl('div', { style: 'background:#ffffff; color:#1d1d1f; padding:11px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f0f0f2;' },
+        popEl('b', { style: 'font-size:12px; font-weight:700;', text: 'Propiedades de Fusi?n ? Trazabilidad' }),
+        popEl('button', { type: 'button', attrs: { 'data-close-fusion': '' }, style: 'background:transparent; border:none; color:#6e6e73; font-size:16px; cursor:pointer; line-height:1;', text: '?' })
+      ),
+      popEl('div', { style: 'padding:14px; font-size:11px; display:flex; flex-direction:column; gap:10px;' },
+        popEl('div', { style: 'display:grid; grid-template-columns:120px 1fr; gap:6px; align-items:center;' },
+          popEl('b', { style: 'color:#64748b;', text: 'Extremo A:' }),
+          popEl('span', { style: 'color:#0f172a; font-weight:600;', text: extremoATexto }),
+          popEl('b', { style: 'color:#64748b;', text: 'Extremo B:' }),
+          popEl('span', { style: 'color:#0f172a; font-weight:600;', text: extremoBTexto }),
+          popEl('b', { style: 'color:#64748b;', text: 'Tipo de Uni?n:' }),
+          popEl('span', { style: 'color:#0f172a;', text: `${empalme.tipo || 'Fusi?n ?ptica'} (P?rdida t?pica: 0.10 dB)` }),
+          popEl('b', { style: 'color:#64748b;', text: 'Potencia ?ptica:' }),
+          popEl('span', { style: 'color:#15803d; font-weight:700; font-size:12px;', text: potencia != null ? `${Number(potencia) > 0 ? '+' : ''}${Number(potencia).toFixed(2)} dBm (${senal})` : '? dBm (Sin luz)' }),
+          popEl('b', { style: 'color:#64748b;', text: 'Origen de la Se?al:' }),
+          popEl('span', { style: 'color:#0f172a;', text: origen })
+        ),
+        popEl('div', { style: 'margin-top:4px;' },
+          popEl('b', { style: 'color:#64748b; font-size:10px; text-transform:uppercase;', text: 'Ruta de Trazabilidad ?ptica:' }),
+          popEl('div', { style: 'background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; padding:8px 10px; margin-top:4px; max-height:130px; overflow-y:auto;' }, ...nodosRuta)
+        ),
+        popEl('div', { style: 'display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid #e2e8f0;' },
+          popEl('button', { type: 'button', attrs: { 'data-cut-fusion': '' }, class: 'pop-paper-btn', style: 'background:#fee2e2; color:#b91c1c; border-color:#ef4444; font-weight:700; padding:6px 12px; cursor:pointer;', text: '? CORTAR FUSI?N' }),
+          popEl('button', { type: 'button', attrs: { 'data-close-fusion': '' }, class: 'pop-paper-btn', style: 'background:#f1f5f9; color:#0f172a; padding:6px 14px; cursor:pointer;', text: 'Cerrar' })
+        )
+      )
+    );
     modal.querySelector('.pop-paper-shell').appendChild(dialog);
     dialog.querySelectorAll('[data-close-fusion]').forEach(btn => btn.onclick = () => dialog.remove());
     dialog.querySelector('[data-cut-fusion]').onclick = async () => {

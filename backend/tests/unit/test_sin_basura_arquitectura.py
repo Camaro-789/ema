@@ -96,7 +96,7 @@ def test_crear_fragmento_legacy_solo_puede_decrecer():
     """El parser legacy es deuda congelada: no se agregan usos nuevos y debe decrecer."""
     maximos = {
         "frontend/js/app.js": 1,
-        "frontend/js/ftth-pop-papel.js": 4,
+        "frontend/js/ftth-pop-papel.js": 3,
         "frontend/js/pop/v25-nativo-engine.js": 7,
     }
     usos = {}
