@@ -1308,15 +1308,13 @@ const FTTHPopPapel = (() => {
       if (mapGlobal && mapGlobal.has && mapGlobal.has(norm)) return mapGlobal.get(norm);
       return '#0284c7';
     };
-    return `<div class="oz-v6-tags" style="display:flex; flex-wrap:wrap; gap:3px; margin-top:3px; align-items:center;">` +
-      list.map(t => {
-        const col = getColor(t);
-        return `<span class="oz-v6-tag-pill" title="Etiqueta: ${esc(t)}" style="display:inline-flex; align-items:center; gap:4.5px; background:#ffffff; border:1px solid #cbd5e1; padding:1.5px 6px; border-radius:5px; box-shadow:0 1px 2px rgba(0,0,0,0.06); line-height:1.2;">` +
-          `<span style="width:6.5px; height:6.5px; border-radius:50%; background:${col}; display:inline-block; flex-shrink:0;"></span>` +
-          `<span style="color:#0f172a; font-size:9px; font-weight:700;">${esc(t)}</span>` +
-          `</span>`;
-      }).join('') +
-      `</div>`;
+    const wrap = popEl('div', { class: 'oz-v6-tags', style: 'display:flex; flex-wrap:wrap; gap:3px; margin-top:3px; align-items:center;' },
+      ...list.map(t => popEl('span', { class: 'oz-v6-tag-pill', title: `Etiqueta: ${t}`, style: 'display:inline-flex; align-items:center; gap:4.5px; background:#ffffff; border:1px solid #cbd5e1; padding:1.5px 6px; border-radius:5px; box-shadow:0 1px 2px rgba(0,0,0,0.06); line-height:1.2;' },
+        popEl('span', { style: `width:6.5px; height:6.5px; border-radius:50%; background:${getColor(t)}; display:inline-block; flex-shrink:0;` }),
+        popEl('span', { style: 'color:#0f172a; font-size:9px; font-weight:700;', text: t })
+      ))
+    );
+    return popSlot(wrap);
   }
   window.renderEtiquetasPills = renderEtiquetasPills;
 
