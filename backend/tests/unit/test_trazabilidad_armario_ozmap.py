@@ -663,8 +663,8 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
 
     # Contrato OTDR en Papel Dinámico y Armario
     v25_nativo_js = (raiz / "frontend" / "js" / "pop" / "v25-nativo.js").read_text(encoding="utf-8")
-    assert 'id="popOtdrL"' in v25_nativo_js
-    assert 'id="popOtdrR"' in v25_nativo_js
+    assert '"id":"popOtdrL"' in v25_nativo_js
+    assert '"id":"popOtdrR"' in v25_nativo_js
 
     v25_engine_js = (raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js").read_text(encoding="utf-8")
     assert "triggerOtdrArmario" in v25_engine_js

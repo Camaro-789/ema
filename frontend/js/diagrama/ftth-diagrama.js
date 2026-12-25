@@ -16,8 +16,21 @@
  * Se abre desde ftth-mapa.js con un clic izquierdo en un nodo (o desde el menú contextual).
  */
 const FTTHDiagrama = (() => {
-  let _diagSlotsNodo = [];
-  const crearSlotNodo = (nodo) => { const key = String(_diagSlotsNodo.length); _diagSlotsNodo.push({ key, nodo }); return `<div data-diag-slot-nodo="${key}" style="display:contents"></div>`; };
+  const crearEl = (tag, props = {}, ...hijos) => {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = String(v);
+      else if (k === 'text') el.textContent = String(v);
+      else if (k === 'style') el.style.cssText = String(v);
+      else el.setAttribute(k, String(v));
+    }
+    for (const h of hijos.flat()) {
+      if (h == null || h === false) continue;
+      el.append(h instanceof Node ? h : document.createTextNode(String(h)));
+    }
+    return el;
+  };
 
   const NODOS = ['cajanap', 'manga', 'odf', 'armario', 'olt', 'splitter', 'fusion'];
   const ETIQUETA = {
@@ -255,16 +268,16 @@ const FTTHDiagrama = (() => {
 
     // Columnas: ENTRADA (izquierda) · SALIDA (derecha) · Dispositivos (centro/libre).
     // Las bandejas de empalme físicas ya no se muestran como columnas en el diagrama visual.
-    _diagSlotsNodo = [];
-    cuerpo().replaceChildren(crearFragmentoLegacy(
-      `<div class="diag-col">${colHilos(d, 'entrada')}</div>` +
-      `<div class="diag-col">${colHilos(d, 'salida')}</div>` +
-      colDispositivos(d, sitios)));
-    _diagSlotsNodo.forEach(({ key, nodo }) => {
-      const slot = cuerpo().querySelector(`[data-diag-slot-nodo="${key}"]`);
-      if (slot) slot.replaceWith(nodo);
-    });
-    _diagSlotsNodo = [];
+    const celdas = [];
+    for (const lado of ['entrada', 'salida']) {
+      const col = crearEl('div', { class: 'diag-col' });
+      const contenido = colHilos(d, lado);
+      if (contenido && (contenido.childNodes ? contenido.childNodes.length : true)) col.appendChild(contenido);
+      celdas.push(col);
+    }
+    const colDisp = colDispositivos(d, sitios);
+    if (colDisp) celdas.push(colDisp);
+    cuerpo().replaceChildren(...celdas);
 
     pintarPie();
     bindClicks();
@@ -309,61 +322,40 @@ const FTTHDiagrama = (() => {
   function colHilos(d, lado) {
     const esEntrada = lado === 'entrada';
     const hilos = (d.hilos_que_terminan || d.hilos || []).filter((x) => ladoDeHilo(x) === lado);
-    if (!hilos.length) return '';
-    let h = `<div class="diag-col-title">${esEntrada ? 'Entrada' : 'Salida'} <span>(${hilos.length})</span></div>`;
+    const frag = document.createDocumentFragment();
+    if (!hilos.length) return frag;
+    frag.appendChild(crearEl('div', { class: 'diag-col-title' }, `${esEntrada ? 'Entrada' : 'Salida'} `, crearEl('span', { text: `(${hilos.length})` })));
     const porCable = new Map();
     hilos.forEach((x) => {
-      if (!porCable.has(x.cable_id)) {
-        porCable.set(x.cable_id, {
-          cable_id: x.cable_id,
-          nombre: x.cable,
-          tipo: x.cable_tipo || null,
-          items: [],
-        });
-      }
+      if (!porCable.has(x.cable_id)) porCable.set(x.cable_id, { cable_id: x.cable_id, nombre: x.cable, tipo: x.cable_tipo || null, items: [] });
       porCable.get(x.cable_id).items.push(x);
     });
-
     porCable.forEach((g) => {
       const propsTipo = g.tipo || {};
       const clave = plantillasDiagrama.resolverTipo({ categoria: 'cables', propiedades: propsTipo });
-
-      // Cable OZmap: extremos lógicos y reservas
-      const extremoA = propsTipo.extremo_A_id ? `A→Nodo #${propsTipo.extremo_A_id}` : 'A→—';
-      const extremoB = propsTipo.extremo_B_id ? `B→Nodo #${propsTipo.extremo_B_id}` : 'B→—';
+      const extremoA = propsTipo.extremo_A_id ? `A?Nodo #${propsTipo.extremo_A_id}` : 'A??';
+      const extremoB = propsTipo.extremo_B_id ? `B?Nodo #${propsTipo.extremo_B_id}` : 'B??';
       const reservaA = propsTipo.reserva_A_m ? ` ${propsTipo.reserva_A_m}m` : '';
       const reservaB = propsTipo.reserva_B_m ? ` ${propsTipo.reserva_B_m}m` : '';
-      const extremosInfo = `<span style="font-size:10px;color:#64748b;margin-left:8px;font-family:monospace;">${extremoA}${reservaA} · ${extremoB}${reservaB}</span>`;
-
+      const grupo = crearEl('div', { class: 'diag-grupo diag-grupo--fibra-pura', style: 'margin-bottom:12px; background:transparent; border:none; box-shadow:none;' });
       if (plantillasDiagrama && typeof plantillasDiagrama.render === 'function' && clave) {
-        const datosVisuales = plantillasDiagrama.datosFibra(
-          { id: g.cable_id, tipo: 'cables', nombre: g.nombre, propiedades_tipo: propsTipo },
-          [],
-          g.nombre
-        );
+        const datosVisuales = plantillasDiagrama.datosFibra({ id: g.cable_id, tipo: 'cables', nombre: g.nombre, propiedades_tipo: propsTipo }, [], g.nombre);
         datosVisuales.hilosReales = g.items;
-        // Dirección: la columna de SALIDA se dibuja con los hilos hacia la izquierda
         datosVisuales.orientacion = esEntrada ? 'in' : 'out';
-        const cardHtml = plantillasDiagrama.render(clave, datosVisuales);
-        if (cardHtml) {
-          const cardContenido = (typeof Node !== 'undefined' && cardHtml instanceof Node) ? crearSlotNodo(cardHtml) : cardHtml;
-          h += '<div class="diag-grupo diag-grupo--fibra-pura" style="margin-bottom:12px; background:transparent; border:none; box-shadow:none;">';
-          h += cardContenido;
-          h += '</div>';
-          return;
-        }
+        const card = plantillasDiagrama.render(clave, datosVisuales);
+        if (card && typeof Node !== 'undefined' && card instanceof Node) { grupo.appendChild(card); frag.appendChild(grupo); return; }
       }
-
-      // Fallback mínimo si no hay plantilla visual
-      h += '<div class="diag-grupo diag-grupo--fibra-pura" style="margin-bottom:12px; background:transparent; border:none; box-shadow:none;">';
-      h += `<div class="diag-grupo-cab" style="background:transparent;border:none;">🔌 <strong data-diag-cable-id="${g.cable_id}" style="cursor:pointer;text-decoration:underline;">${escapeHtml(g.nombre)}</strong>`
-        + `<span class="diag-grupo-info">${g.items.length} hilo(s)</span></div>`;
-      h += '</div>';
+      const cab = crearEl('div', { class: 'diag-grupo-cab', style: 'background:transparent;border:none;' },
+        '?? ',
+        crearEl('strong', { 'data-diag-cable-id': String(g.cable_id), style: 'cursor:pointer;text-decoration:underline;', text: g.nombre }),
+        crearEl('span', { class: 'diag-grupo-info', text: `${g.items.length} hilo(s)` }),
+        crearEl('span', { style: 'font-size:10px;color:#64748b;margin-left:8px;font-family:monospace;', text: `${extremoA}${reservaA} ? ${extremoB}${reservaB}` })
+      );
+      grupo.appendChild(cab);
+      frag.appendChild(grupo);
     });
-
-    return h;
+    return frag;
   }
-
 
   /**
    * Columna de aparatos: un área libre donde cada splitter/adaptador tiene su
@@ -372,78 +364,60 @@ const FTTHDiagrama = (() => {
    */
   function colDispositivos(d, sitios) {
     const dispositivos = d.dispositivos || [];
-    if (!dispositivos.length) return '';
+    if (!dispositivos.length) return null;
     const puertos = d.puertos || [];
     const mapaSitios = sitios || _pos || {};
-
-    let h = '<div class="diag-col diag-col--libre">';
-    h += `<div class="diag-col-title">Dispositivos <span>(${dispositivos.length})</span>`
-      + '<span class="diag-col-nota"> · arrástralos y pulsa el disquete para guardar el orden</span></div>';
-    h += `<div class="diag-area-dispositivos" id="diag-area-dispositivos"`
-      + ` style="width:${AREA_ANCHO_MIN}px; height:${AREA_ALTO_MIN}px;">`;
-
+    const col = crearEl('div', { class: 'diag-col diag-col--libre' });
+    col.appendChild(crearEl('div', { class: 'diag-col-title' }, 'Dispositivos ', crearEl('span', { text: `(${dispositivos.length})` }), crearEl('span', { class: 'diag-col-nota', text: ' ? arr?stralos y pulsa el disquete para guardar el orden' })));
+    const area = crearEl('div', { class: 'diag-area-dispositivos', id: 'diag-area-dispositivos', style: `width:${AREA_ANCHO_MIN}px; height:${AREA_ALTO_MIN}px;` });
     dispositivos.forEach((dev) => {
       const mios = puertos.filter((p) => p.dispositivo_id === dev.id);
       const libres = mios.filter((p) => p.estado === 'libre').length;
-      const extra = (dev.atenuacion_db != null ? ` · ${dev.atenuacion_db} dB` : '')
-        + (dev.serie ? ` · ${dev.serie}` : '');
+      const extra = (dev.atenuacion_db != null ? ` ? ${dev.atenuacion_db} dB` : '') + (dev.serie ? ` ? ${dev.serie}` : '');
       const id = Number(dev.id);
       const sitio = mapaSitios[id] || { x: AREA_MARGEN, y: AREA_MARGEN };
-      const nombre = escapeHtml(dev.tipo + (dev.division ? ' ' + dev.division : ''));
-
-      // Cada aparato va en su propia caja móvil, con su agarre arriba.
-      h += `<div class="diag-nodo-dispositivo" data-dispositivo="${id}"`
-        + ` style="left:${Math.round(sitio.x)}px; top:${Math.round(sitio.y)}px;">`;
-      h += `<div class="diag-nodo-agarre" data-mover="${id}"`
-        + ' title="Arrastra para mover este aparato dentro del diagrama">'
-        + '<i class="fa-solid fa-grip-lines"></i>'
-        + `<span class="diag-nodo-agarre-nombre">${nombre}</span>`
-        + `<span class="diag-nodo-agarre-info">${mios.length} puerto(s) · ${libres} libre(s)</span>`
-        + '</div>';
-
-      // 1º) La plantilla visual del objeto: es la ÚNICA tarjeta que se pinta.
+      const nombre = dev.tipo + (dev.division ? ' ' + dev.division : '');
+      const nodo = crearEl('div', { class: 'diag-nodo-dispositivo', 'data-dispositivo': id, style: `left:${Math.round(sitio.x)}px; top:${Math.round(sitio.y)}px;` });
+      nodo.appendChild(crearEl('div', { class: 'diag-nodo-agarre', 'data-mover': id, title: 'Arrastra para mover este aparato dentro del diagrama' },
+        crearEl('i', { class: 'fa-solid fa-grip-lines' }),
+        crearEl('span', { class: 'diag-nodo-agarre-nombre', text: nombre }),
+        crearEl('span', { class: 'diag-nodo-agarre-info', text: `${mios.length} puerto(s) ? ${libres} libre(s)` })
+      ));
       if (plantillasDiagrama && typeof plantillasDiagrama.paraDispositivo === 'function') {
         const puertoSel = (_sel && _sel.tipo === 'puerto') ? _sel.id : null;
         const vistaSel = plantillasDiagrama.paraDispositivo(dev, mios, { puertoSeleccionado: puertoSel });
-        if (vistaSel) {
-          const contenido = (typeof Node !== 'undefined' && vistaSel instanceof Node) ? crearSlotNodo(vistaSel) : vistaSel;
-          h += `<div class="diag-dispositivo-vista">${contenido}</div>`;
-          h += '</div>';
-          return;   // ya esta pintado: no se duplica con la tarjeta clasica
+        if (vistaSel && typeof Node !== 'undefined' && vistaSel instanceof Node) {
+          nodo.appendChild(crearEl('div', { class: 'diag-dispositivo-vista' }, vistaSel));
+          area.appendChild(nodo);
+          return;
         }
       }
-
-      // 2º) Respaldo para los tipos SIN plantilla (adaptador, WDM, pigtail,
-      //     switch): si no, desaparecerian del diagrama sin avisar.
-      h += `<div class="diag-dispositivo" data-borrar="dispositivo:${dev.id}">`;
-      h += `<div class="diag-dispositivo-cab">${dev.tipo === 'splitter' ? '🔀' : '🔌'} `
-        + `<strong>${escapeHtml(dev.tipo + (dev.division ? ' ' + dev.division : ''))}</strong>`
-        + `<span class="diag-dispositivo-info">${mios.length} puerto(s) · ${libres} libre(s)${escapeHtml(extra)}</span></div>`;
-
-      // (la vista visual se pinta antes, en el paso 1º)
-      h += '<div class="diag-dispositivo-puertos">';
+      const tarjeta = crearEl('div', { class: 'diag-dispositivo', 'data-borrar': `dispositivo:${dev.id}` });
+      tarjeta.appendChild(crearEl('div', { class: 'diag-dispositivo-cab' },
+        `${dev.tipo === 'splitter' ? '??' : '??'} `,
+        crearEl('strong', { text: nombre }),
+        crearEl('span', { class: 'diag-dispositivo-info', text: `${mios.length} puerto(s) ? ${libres} libre(s)${extra}` })
+      ));
+      const contPorts = crearEl('div', { class: 'diag-dispositivo-puertos' });
       mios.forEach((p) => {
         const sel = (_sel && _sel.tipo === 'puerto' && _sel.id === p.id) ? ' sel' : '';
         let clase = `diag-puerto--${String(p.direccion || '').toLowerCase()}`;
         if (p.estado === 'ocupado') clase += ' diag-puerto--ocupado';
         if (p.estado === 'reservado') clase += ' diag-puerto--reservado';
-        const t = `${p.etiqueta} · ${p.estado}${p.tipo_conector ? ' · ' + p.tipo_conector : ''}`;
-        h += `<button type="button" class="diag-puerto ${clase}${sel}" data-puerto="${p.id}" title="${escapeHtml(t)}">`
-          + `<strong>${escapeHtml(p.etiqueta)}</strong>`
-          + (p.tipo_conector ? `<span class="diag-hilo-ext">${escapeHtml(p.tipo_conector)}</span>` : '')
-          + '</button>';
+        const titulo = `${p.etiqueta} ? ${p.estado}${p.tipo_conector ? ' ? ' + p.tipo_conector : ''}`;
+        const btn = crearEl('button', { type: 'button', class: `diag-puerto ${clase}${sel}`, 'data-puerto': p.id, title: titulo },
+          crearEl('strong', { text: p.etiqueta }),
+          p.tipo_conector ? crearEl('span', { class: 'diag-hilo-ext', text: p.tipo_conector }) : null
+        );
+        contPorts.appendChild(btn);
       });
-      h += '</div></div></div>';
+      tarjeta.appendChild(contPorts);
+      nodo.appendChild(tarjeta);
+      area.appendChild(nodo);
     });
-
-    h += '</div>';   // fin del área de aparatos
-    h += '</div>';   // fin de la columna
-    // OJO: aquí NO va botón de "Añadir splitter". El único mando para agregar
-    // aparatos es la barra inferior de herramientas del diagrama.
-
-    return h;
+    col.appendChild(area);
+    return col;
   }
-
 
   function crearDetalle() {
     if (!_sel || !_datos) return null;
