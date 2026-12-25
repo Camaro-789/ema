@@ -2112,49 +2112,43 @@ const FTTHPopPapel = (() => {
           const bufInfo = EIA598_BUFFERS[(bNum - 1) % 12] || { name: 'Azul', hex: '#009fe3' };
           const bKey = `${cKey}-${bNum}`;
           const isCollapsed = closedBuffers.has(bKey) && sortedTubosOz.length > 1;
-
-          const strandRowsHtml = bFibers.map((fiber, idx) => {
+          const subCode = `${bFibers.length}-${cable.nombre} ${bNum}`;
+          const cableTip = `${cable.nombreVisible || cable.nombre} · ${fibers.length} Hilos · ${isLeft ? 'Entrada (L)' : 'Salida (R)'} · Arrastra para mover · Clic der. = Opciones`;
+          const tagsNode = renderEtiquetasPillsNode(cable.etiquetas, cable.etiquetas_colores, cable);
+          const sheath = popEl('div', { class: `oz-v6-sheath ${isLeft ? 'is-left' : 'is-right'}`, attrs: { 'data-oz-tip': cableTip } },
+            popEl('div', { class: 'oz-v6-sheath-text', attrs: { 'data-edit-cable': String(cable.id) } },
+              popEl('b', { text: cable.nombreVisible || cable.nombre }),
+              popEl('small', { text: subCode }),
+              ...(tagsNode ? [tagsNode] : [])
+            )
+          );
+          const bufferBar = popEl('div', { class: 'oz-v6-buffer-bar', attrs: { 'data-oz-tip': cableTip }, style: `background:${bufInfo.hex};` });
+          // filas de hilos y ensamblado de la unidad segun orientacion
+          const rowSlots = [];
+          bFibers.forEach((fiber, idx) => { rowSlots.push(strandRowNode(fiber, idx)); });
+          function strandRowNode(fiber, idx) {
             const globalNum = fiber.hilo_global_no || fiber.global || (idx + 1);
             const fColor = fiber.color_hex || EIA598_BUFFERS[((fiber.hilo_no_en_tubo || (idx + 1)) - 1) % 12].hex;
             const strokeCol = strokeForFiberColor(fColor);
             const used = isFiberEmpalmada(fiber.fibra_id);
             const lit = fiber && (fiber.potencia_dbm != null || fiber.estado_luz === 'iluminado');
             const potVal = fiber && fiber.potencia_dbm != null ? `${Number(fiber.potencia_dbm) > 0 ? '+' : ''}${Number(fiber.potencia_dbm).toFixed(2)} dBm` : '';
-            const origTxt = fiber && fiber.origen ? ` · ${esc(fiber.origen)}` : '';
-            const tipHtml = `${sideLetter}${globalNum} (${cable.nombre})${potVal ? ` · ${potVal}` : ''}${fiber && fiber.origen ? ` · ${fiber.origen}` : ''}`;
-            const bgCircle = used ? fColor : '#f8fafc';
-            const fgText = used ? textOnFiberColor(fColor) : '#111111';
-            const arrowHtml = used
-              ? `<span class="oz-v6-strand-arrow ${isLeft ? 'is-left' : 'is-right'}"></span>`
-              : '';
-            const circleEl = `<span class="pop-paper-cable-port ${side === 'salida' ? 'left' : 'right'} oz-v6-strand-port ${lit ? 'is-lit' : ''}"
-              data-port-type="cable" data-cable-id="${cable.id}" data-fibra-id="${fiber.fibra_id}" data-lado="${side}" data-color="${esc(fColor)}"
-              data-oz-tip="${esc(tipHtml)}"
-              style="background:${bgCircle}; border:1.2px solid ${strokeCol}; color:${fgText};">${globalNum}${arrowHtml}</span>`;
-            const dottedEl = `<span class="oz-v6-dotted" style="border-top-color:${strokeCol};"></span>`;
-            return `<div class="pop-paper-cable-row oz-v6-strand-row ${isLeft ? 'is-left' : 'is-right'}" data-oz-tip="${esc(tipHtml)}">
-              ${isLeft ? `${dottedEl}${circleEl}` : `${circleEl}${dottedEl}`}
-            </div>`;
-          }).join('');
-
-          const subCode = `${bFibers.length}-${esc(cable.nombre)} ${bNum}`;
-          const cableTip = `${cable.nombreVisible || cable.nombre} · ${fibers.length} Hilos · ${isLeft ? 'Entrada (L)' : 'Salida (R)'} · Arrastra para mover · Clic der. = Opciones`;
-          const tagsCableHtml = renderEtiquetasPills(cable.etiquetas, cable.etiquetas_colores, cable);
-
-          const sheathEl = `<div class="oz-v6-sheath ${isLeft ? 'is-left' : 'is-right'}" data-oz-tip="${esc(cableTip)}">
-            <div class="oz-v6-sheath-text" data-edit-cable="${cable.id}">
-              <b>${esc(cable.nombreVisible || cable.nombre)}</b>
-              <small>${subCode}</small>
-              ${tagsCableHtml}
-            </div>
-          </div>`;
-
-          const bufferBarEl = `<div class="oz-v6-buffer-bar" style="background:${bufInfo.hex};" data-oz-tip="${esc(cableTip)}"></div>`;
-          const strandsColEl = `<div class="oz-v6-strands-col ${isCollapsed ? 'is-collapsed' : ''}">${strandRowsHtml}</div>`;
-
-          return `<div class="oz-v6-cable-unit ${isLeft ? 'is-left' : 'is-right'} ${isCollapsed ? 'is-collapsed' : ''}" data-cable-id="${cable.id}" data-buffer="${bNum}">
-            ${isLeft ? `${sheathEl}${bufferBarEl}${strandsColEl}` : `${strandsColEl}${bufferBarEl}${sheathEl}`}
-          </div>`;
+            const tip = `${sideLetter}${globalNum} (${cable.nombre})${potVal ? ` · ${potVal}` : ''}${fiber && fiber.origen ? ` · ${fiber.origen}` : ''}`;
+            const circle = popEl('span', {
+              class: `pop-paper-cable-port ${side === 'salida' ? 'left' : 'right'} oz-v6-strand-port ${lit ? 'is-lit' : ''}`,
+              attrs: { 'data-port-type': 'cable', 'data-cable-id': String(cable.id), 'data-fibra-id': String(fiber.fibra_id), 'data-lado': side, 'data-color': String(fColor ?? ''), 'data-oz-tip': tip },
+              style: `background:${used ? fColor : '#f8fafc'}; border:1.2px solid ${strokeCol}; color:${used ? textOnFiberColor(fColor) : '#111111'};`,
+            }, `${globalNum}`, used ? popEl('span', { class: `oz-v6-strand-arrow ${isLeft ? 'is-left' : 'is-right'}` }) : null);
+            const dotted = popEl('span', { class: 'oz-v6-dotted', style: `border-top-color:${strokeCol};` });
+            return popEl('div', { class: `pop-paper-cable-row oz-v6-strand-row ${isLeft ? 'is-left' : 'is-right'}`, attrs: { 'data-oz-tip': tip } },
+              ...(isLeft ? [dotted, circle] : [circle, dotted])
+            );
+          }
+          const strandsCol = popEl('div', { class: `oz-v6-strands-col ${isCollapsed ? 'is-collapsed' : ''}` }, ...rowSlots);
+          const unit = popEl('div', { class: `oz-v6-cable-unit ${isLeft ? 'is-left' : 'is-right'} ${isCollapsed ? 'is-collapsed' : ''}`, attrs: { 'data-cable-id': String(cable.id), 'data-buffer': String(bNum) } },
+            ...(isLeft ? [sheath, bufferBar, strandsCol] : [strandsCol, bufferBar, sheath])
+          );
+          return popSlot(unit);
         }).join('');
 
         return `<article class="pop-paper-cable pop-paper-cable--${side} oz-v6-cable" data-drag-item="cable" data-item-id="${cKey}" data-cable-id="${cable.id}" data-cable-side="${side}" style="left:${x}px;top:${y}px;">
