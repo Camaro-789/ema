@@ -54,6 +54,6 @@ Comando único obligatorio: `python backend/scripts/gate.py` (ejecuta los 4 prim
 1. **Build Frontend Islas:** `cd ui && npm.cmd run build` $\rightarrow$ 0 errores de TypeScript, 0 errores de Vite.
 2. **Lint Frontend Islas:** `cd ui && npm.cmd run lint` $\rightarrow$ 0 errores y warnings $\le$ `MAX_LINT_WARNINGS` en `backend/scripts/gate.py` (trinquete hacia 0).
 3. **Suite de Pruebas Backend + Guardias Frontend:**
-   `python -m pytest backend/tests -q` $\rightarrow$ **100% en verde (808 tests colectados: 805 passed, 3 skipped, exit 0)**.
+   `python -m pytest backend/tests -q` $\rightarrow$ **100% en verde (804 tests colectados: 801 passed, 3 skipped, exit 0)**.
 4. **Suite E2E Smoke:** `python backend/scripts/run_e2e_smoke.py` $\rightarrow$ 22/22 scripts en verde sobre copia sintética.
 5. **Verificación de No-Regresión en Proyecto `sasa`:** Confirmar que no se rompieron cables, diagramas de Armario/Caja/Manga, lámparas/potencias ni inspectores.

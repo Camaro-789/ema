@@ -18,12 +18,21 @@ import type {
 } from './types'
 
 export interface ConnectionEndpoint {
-  kind: 'fiber' | 'port'
-  id: number
-  side?: string
-  cableId?: number
-  label?: string
-  el?: HTMLElement | null
+  element: HTMLElement
+  type?: string
+  fibraId: number | null
+  portId: number | null
+}
+
+export interface DraggingState {
+  kind?: 'cable' | 'device'
+  id?: string | number
+  cableId?: number | null
+  element?: HTMLElement
+  x: number
+  y: number
+  left: number
+  top: number
 }
 
 export interface PopPapelState {
@@ -32,7 +41,7 @@ export interface PopPapelState {
   zoom: number
   lampOn: boolean
   torchDirection: 'left' | 'right' | null
-  dragging: Record<string, unknown> | null
+  dragging: DraggingState | null
   current: CurrentCajaRef | null
   nodeData: PopNodoDto | null
   splitterTypes: CatalogoTipoItem[]

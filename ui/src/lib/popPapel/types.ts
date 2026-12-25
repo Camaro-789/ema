@@ -1,7 +1,7 @@
 /**
  * types.ts
  * Contratos compartidos del motor de Caja/Manga (`ui/src/lib/popPapel/*`).
- * Cero `any`, cero globals.
+ * Libre de tipos DOM para que los módulos puros corran en Node 24.
  */
 
 export interface BufferColor {
@@ -30,6 +30,9 @@ export interface OrthoRoute {
 
 export interface TrazabilidadResumen {
   origen_resumen?: string
+  senal?: string
+  ruta?: string[]
+  cable_ids?: Array<number | string>
   [key: string]: unknown
 }
 
@@ -37,9 +40,10 @@ export interface PopHiloDto {
   id?: number | string
   fibra_id?: number | string
   cable_id?: number | string
-  cable?: string
+  cable?: string | { id?: number | string }
   cable_tipo?: Record<string, unknown> | null
   lado?: string
+  extremo?: string
   tubo?: string | number
   tubo_no?: number | string
   tubo_color?: string
@@ -50,11 +54,15 @@ export interface PopHiloDto {
   color_borde?: string
   global?: number | string
   hilo_no?: number | string
+  hilo_no_en_tubo?: number
   hilo_global_no?: number | string
   numero?: number | string
   potencia_dbm?: number | string | null
   origen?: string
   estado?: string
+  estado_luz?: string
+  senal?: string
+  empalme?: unknown
   etiqueta?: string
   etiquetas?: string[]
   etiquetas_colores?: Record<string, string>
@@ -69,9 +77,11 @@ export interface PopPuertoDto {
   direccion?: string
   puerto_no?: number | string
   estado?: string
+  estado_luz?: string
   tipo_conector?: string
   potencia_dbm?: number | string | null
   origen?: string
+  senal?: string
   trazabilidad?: TrazabilidadResumen | null
   [key: string]: unknown
 }
@@ -79,10 +89,18 @@ export interface PopPuertoDto {
 export interface PopDispositivoDto {
   id?: number | string
   tipo?: string
+  tipo_id?: number | string | null
   tipo_nombre?: string
+  nombre?: string
   division?: string
   serie?: string
+  estado?: string
+  puertos_out?: number
   atenuacion_db?: number | string | null
+  etiqueta?: string
+  etiquetas?: string[]
+  etiquetas_colores?: Record<string, string>
+  propiedades?: Record<string, unknown>
   [key: string]: unknown
 }
 
@@ -90,14 +108,26 @@ export interface PopEmpalmeDto {
   id?: number | string
   fibra_a_id?: number | string | null
   fibra_b_id?: number | string | null
+  fibra_a_cable_id?: number | string | null
+  fibra_b_cable_id?: number | string | null
   puerto_id?: number | string | null
+  puerto_origen_id?: number | string | null
+  puerto_destino_id?: number | string | null
   puerto_b_id?: number | string | null
   extremo_a?: string | null
   extremo_b?: string | null
   tipo?: string | null
   atenuacion_db?: number | string | null
+  propiedades?: Record<string, unknown>
   waypoints?: Waypoint[]
   [key: string]: unknown
+}
+
+export interface PopCableRefDto {
+  id: number | string
+  nombre?: string
+  nombreVisible?: string
+  lado?: string
 }
 
 export interface PopCableDivisibleDto {
@@ -105,6 +135,7 @@ export interface PopCableDivisibleDto {
   nombre?: string
   accion?: string
   extremo?: string
+  lado?: string
   fibras?: Array<{ id: number | string; nombre?: string; color_hex?: string }>
 }
 
@@ -137,6 +168,10 @@ export interface PopNodoDto {
   puertos?: PopPuertoDto[]
   dispositivos?: PopDispositivoDto[]
   empalmes?: PopEmpalmeDto[]
+  posiciones?: Record<string, Pos2D>
+  cables?: PopCableRefDto[]
+  cables_entrada?: PopCableRefDto[]
+  cables_salida?: PopCableRefDto[]
   cables_divisibles?: PopCableDivisibleDto[]
   cables_proyecto_total?: number
   [key: string]: unknown
@@ -214,37 +249,50 @@ export interface CurrentCajaRef {
 
 export type UndoAction =
   | {
-      type: 'move_cable' | 'move_device'
-      id: string
-      from?: Pos2D
-      to?: Pos2D
-    }
-  | {
-      type: 'move_waypoint'
-      key: string
-      from?: Waypoint[]
-      to?: Waypoint[]
-    }
-  | {
-      type: 'create_conn' | 'delete_conn'
+      type: 'crear_conexion'
       empalmeId?: number | string
-      payload?: Record<string, unknown>
-      key?: string
-      waypoints?: Waypoint[]
+      payload: Record<string, unknown>
     }
   | {
-      type: 'generic'
-      label?: string
-      undo?: () => Promise<void> | void
-      redo?: () => Promise<void> | void
+      type: 'borrar_conexion'
+      empalmeId?: number | string
+      nuevoEmpalmeId?: number | string
+      payload: Record<string, unknown>
+    }
+  | {
+      type: 'mover'
+      kind: 'cable' | 'device'
+      id: string | number
+      cableId?: number | null
+      oldPos: Pos2D
+      newPos: Pos2D
     }
 
-export interface TorchTraceState {
-  dir?: 'left' | 'right' | null
-  litKeys?: string[]
-  litFibers?: number[]
-  litPorts?: number[]
-  origin?: { tipo?: string; id?: number | string; label?: string }
-  [key: string]: unknown
+export interface HiloIluminadoLuz {
+  cableId?: number | string
+  cable_id?: number | string
+  hiloNum?: number | string
+  hilo_num?: number | string
 }
 
+export interface TorchTraceState {
+  activa?: boolean
+  direccion?: 'left' | 'right' | 'L' | 'R'
+  origen?: string
+  color?: string
+  potencia?: number | string | null
+  cableIds?: number[]
+  connKeys?: Set<string> | string[]
+  litFibers?: number[]
+  litPorts?: number[]
+  items?: string[]
+  nodosIds?: Array<number | string>
+  hilosIluminados?: HiloIluminadoLuz[]
+  fibraId?: number | null
+  puertoId?: number | null
+  empalmeId?: number | null
+  cableId?: number | null
+  hiloNum?: number | null
+  fuente?: string
+  [key: string]: unknown
+}
