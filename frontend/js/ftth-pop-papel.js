@@ -48,6 +48,19 @@ const FTTHPopPapel = (() => {
   const nodeCache = new Map();
   let cachedCatalogPromise = null;
 
+  let _popSlots = [];
+  function popSlot(nodo) {
+    const key = String(_popSlots.length);
+    _popSlots.push({ key, nodo });
+    return `<div data-pop-slot="${key}" style="display:contents"></div>`;
+  }
+  function montarPopSlots(root) {
+    _popSlots.forEach(({ key, nodo }) => {
+      const slot = root && root.querySelector(`[data-pop-slot="${key}"]`);
+      if (slot) slot.replaceWith(nodo);
+    });
+    _popSlots = [];
+  }
   function popOpt(valor, texto, seleccionado) {
     const o = document.createElement('option');
     o.value = String(valor);
@@ -1841,13 +1854,14 @@ const FTTHPopPapel = (() => {
           </div>
         </div>
       </div>`));
+    montarPopSlots(root);
     bind();
     applyZoom();
     dibujarConexiones();
   }
   function renderTab(category) {
     if (activeTab === 'matrix') {
-      return renderMatrix();
+      return popSlot(renderMatrix());
     }
     if (activeTab === 'dyn') {
       return `<section class="pop-paper-dyn" id="pop-paper-dyn">
@@ -2281,15 +2295,31 @@ const FTTHPopPapel = (() => {
   function renderMatrix() {
     const devices = nodeData && nodeData.dispositivos || [];
     const cables = agruparCables();
-    const rows = devices.map(device => `<div class="pop-paper-matrix-row"><b>${esc(device.serie || device.tipo || 'Equipo')}</b><span>${esc(device.division || 'Puertos')}</span><span>${device.estado || 'Implementado'}</span></div>`).join('');
-    const cableRows = cables.map(cable => `<div class="pop-paper-matrix-row is-cable"><b>▰ ${esc(cable.nombre)}</b><span>${cable.fibras.length} hilos</span><span>${cable.lado.toUpperCase()}</span></div>`).join('');
-    return `<section class="pop-paper-matrix"><div class="pop-paper-matrix-card">
-      <div class="pop-paper-matrix-title"><div><h2>MATRIZ · EQUIPOS Y CABLES</h2><p>Los elementos agregados aquí se representan en el papel dinámico del POP.</p></div>
-      <button type="button" class="pop-paper-btn is-dark" data-action="add-equipment">+ AGREGAR ELEMENTO</button></div>
-      <div class="pop-paper-matrix-actions"><button type="button" class="pop-paper-btn" data-matrix-cable="entrada">+ CABLE DE ENTRADA</button><button type="button" class="pop-paper-btn" data-matrix-cable="salida">+ CABLE DE SALIDA</button></div>
-      <div class="pop-paper-matrix-head"><span>Elemento</span><span>Puertos / hilos</span><span>Estado / lado</span></div>
-      ${rows || '<div class="pop-paper-empty">No hay equipos instalados.</div>'}${cableRows || ''}
-    </div></section>`;
+    const rows = devices.map(device => popEl('div', { class: 'pop-paper-matrix-row' },
+      popEl('b', { text: device.serie || device.tipo || 'Equipo' }),
+      popEl('span', { text: device.division || 'Puertos' }),
+      popEl('span', { text: device.estado || 'Implementado' })
+    ));
+    const cableRows = cables.map(cable => popEl('div', { class: 'pop-paper-matrix-row is-cable' },
+      popEl('b', { text: `▰ ${cable.nombre}` }),
+      popEl('span', { text: `${cable.fibras.length} hilos` }),
+      popEl('span', { text: cable.lado.toUpperCase() })
+    ));
+    return popEl('section', { class: 'pop-paper-matrix' },
+      popEl('div', { class: 'pop-paper-matrix-card' },
+        popEl('div', { class: 'pop-paper-matrix-title' },
+          popEl('div', null, popEl('h2', { text: 'MATRIZ · EQUIPOS Y CABLES' }), popEl('p', { text: 'Los elementos agregados aquí se representan en el papel dinámico del POP.' })),
+          popEl('button', { type: 'button', class: 'pop-paper-btn is-dark', attrs: { 'data-action': 'add-equipment' }, text: '+ AGREGAR ELEMENTO' })
+        ),
+        popEl('div', { class: 'pop-paper-matrix-actions' },
+          popEl('button', { type: 'button', class: 'pop-paper-btn', attrs: { 'data-matrix-cable': 'entrada' }, text: '+ CABLE DE ENTRADA' }),
+          popEl('button', { type: 'button', class: 'pop-paper-btn', attrs: { 'data-matrix-cable': 'salida' }, text: '+ CABLE DE SALIDA' })
+        ),
+        popEl('div', { class: 'pop-paper-matrix-head' }, popEl('span', { text: 'Elemento' }), popEl('span', { text: 'Puertos / hilos' }), popEl('span', { text: 'Estado / lado' })),
+        ...(rows.length ? rows : [popEl('div', { class: 'pop-paper-empty', text: 'No hay equipos instalados.' })]),
+        ...cableRows
+      )
+    );
   }
   function renderArmarioInventory() {
     const cablesById = new Map();
