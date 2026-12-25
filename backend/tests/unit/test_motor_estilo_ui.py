@@ -125,7 +125,7 @@ def test_emergentes_usan_shells_compartidos():
     assert "Exportar GeoJSON" in otdr_result
 
     mapa_src = (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
-    otdr_src = (RAIZ / "frontend" / "js" / "mapa" / "ftth-otdr.js").read_text(encoding="utf-8")
+    otdr_src = (RAIZ / "ui" / "src" / "lib" / "map" / "otdr.ts").read_text(encoding="utf-8")
     assert "FTTHOtdrMapa.crear({" in mapa_src
     assert "ftth-otdr-pulse-layer" in otdr_src
     assert "_iniciarPulsoOtdr" in otdr_src and "_detenerPulsoOtdr" in otdr_src
@@ -139,8 +139,8 @@ def test_emergentes_usan_shells_compartidos():
 
 def test_ftth_mapa_delega_emergentes_al_motor_react():
     mapa = (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
-    otdr = (RAIZ / "frontend" / "js" / "mapa" / "ftth-otdr.js").read_text(encoding="utf-8")
-    seleccion = (RAIZ / "frontend" / "js" / "mapa" / "ftth-seleccion-elemento.js").read_text(encoding="utf-8")
+    otdr = (RAIZ / "ui" / "src" / "lib" / "map" / "otdr.ts").read_text(encoding="utf-8")
+    seleccion = (RAIZ / "ui" / "src" / "lib" / "map" / "seleccion.ts").read_text(encoding="utf-8")
     assert "openMapPropertiesPopup" in seleccion
     assert "openMapContextMenu" in seleccion
     assert "openCablePosteMenu" in mapa

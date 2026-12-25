@@ -25,8 +25,11 @@ import { layersBridge } from "@/lib/layers/layersBridge"
 import { FTTHCapasMapa } from "@/lib/map/capas"
 import { FTTHCategoriasMapa } from "@/lib/map/categorias"
 import { FTTHClustersMapa } from "@/lib/map/clusters"
+import { FTTHOtdrMapa } from "@/lib/map/otdr"
 import { FTTHPulsosMapa } from "@/lib/map/pulsos"
+import { FTTHSeleccionMapa } from "@/lib/map/seleccion"
 import { FTTHTilesMapa } from "@/lib/map/tiles"
+import { FTTHTrazadoMapa } from "@/lib/map/trazado"
 import { currentProject } from "@/lib/project/currentProject"
 import { dialogs } from "@/lib/ui/dialogs"
 import { showToast } from "@/lib/ui/toast"
@@ -175,6 +178,9 @@ export function initLegacyServices(): void {
   legacyContext.modules.FTTHPulsosMapa = FTTHPulsosMapa
   legacyContext.modules.FTTHTilesMapa = FTTHTilesMapa
   legacyContext.modules.FTTHClustersMapa = FTTHClustersMapa
+  legacyContext.modules.FTTHTrazadoMapa = FTTHTrazadoMapa
+  legacyContext.modules.FTTHSeleccionMapa = FTTHSeleccionMapa
+  legacyContext.modules.FTTHOtdrMapa = FTTHOtdrMapa
 }
 
 export function installLegacyAdapters(): void {

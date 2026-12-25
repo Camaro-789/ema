@@ -632,7 +632,7 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
     import re
     raiz = pathlib.Path(__file__).resolve().parents[3]
     mapa_js = (raiz / "frontend" / "js" / "mapa" / "ftth-mapa.js").read_text(encoding="utf-8")
-    otdr_js = (raiz / "frontend" / "js" / "mapa" / "ftth-otdr.js").read_text(encoding="utf-8")
+    otdr_js = (raiz / "ui" / "src" / "lib" / "map" / "otdr.ts").read_text(encoding="utf-8")
     assert "localizarEventoOTDR" in mapa_js
     assert "calcularEventoOTDR" in mapa_js
     assert "limpiarEventoOTDR" in mapa_js

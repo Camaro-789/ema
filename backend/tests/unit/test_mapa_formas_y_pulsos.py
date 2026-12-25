@@ -65,18 +65,18 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     categorias = _texto("ui/src/lib/map/categorias.ts")
     capas = _texto("ui/src/lib/map/capas.ts")
     pulsos = _texto("ui/src/lib/map/pulsos.ts")
-    otdr = _texto("frontend/js/mapa/ftth-otdr.js")
-    trazado = _texto("frontend/js/mapa/ftth-trazado.js")
-    seleccion = _texto("frontend/js/mapa/ftth-seleccion-elemento.js")
+    otdr = _texto("ui/src/lib/map/otdr.ts")
+    trazado = _texto("ui/src/lib/map/trazado.ts")
+    seleccion = _texto("ui/src/lib/map/seleccion.ts")
     colocacion = _texto("frontend/js/mapa/ftth-colocacion.js")
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
     index = _texto("frontend/index.html")
     assert "export const FTTHCategoriasMapa = Object.freeze" in categorias
     assert "export const FTTHCapasMapa = Object.freeze" in capas
     assert "export const FTTHPulsosMapa = Object.freeze" in pulsos
-    assert "global.FTTHOtdrMapa = Object.freeze" in otdr
-    assert "global.FTTHTrazadoMapa = Object.freeze" in trazado
-    assert "global.FTTHSeleccionMapa = Object.freeze" in seleccion
+    assert "export const FTTHOtdrMapa = Object.freeze" in otdr
+    assert "export const FTTHTrazadoMapa = Object.freeze" in trazado
+    assert "export const FTTHSeleccionMapa = Object.freeze" in seleccion
     assert not (RAIZ / "frontend" / "js" / "mapa" / "ftth-propiedades.js").exists()
     assert "FTTHPropiedadesMapa" not in mapa
     assert "openElementProperties" in mapa
@@ -89,11 +89,13 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     assert "ctx.modules.FTTHColocacionMapa.crear({" in mapa
     assert "ctx.modules.FTTHCapasMapa.asegurarCapasBase(map, srcId)" in mapa
     plugin = _texto("ui/vite-legacy-plugin.ts")
-    for migrado in ("ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js"):
+    for migrado in (
+        "ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js",
+        "ftth-otdr.js", "ftth-trazado.js", "ftth-seleccion-elemento.js",
+    ):
         assert not (RAIZ / "frontend" / "js" / "mapa" / migrado).exists()
         assert f"js/mapa/{migrado}" not in plugin
-    for mod in ("ftth-otdr.js", "ftth-trazado.js", "ftth-seleccion-elemento.js",
-                "ftth-colocacion.js"):
+    for mod in ("ftth-colocacion.js",):
         assert plugin.index(f"js/mapa/{mod}") < plugin.index("js/mapa/ftth-mapa.js")
     assert "ftth-propiedades.js" not in plugin and "js/mapa/ftth-propiedades.js" not in index
 
@@ -120,10 +122,10 @@ def test_pulso_azul_doble_en_trazado_de_cables():
 
 def test_pulso_azul_en_ruta_de_fibra_desde_propiedades():
     mapa = _texto("frontend/js/mapa/ftth-mapa.js")
-    seleccion = _texto("frontend/js/mapa/ftth-seleccion-elemento.js")
+    seleccion = _texto("ui/src/lib/map/seleccion.ts")
     assert "resaltarElemento(id)" in mapa
     resaltar = seleccion.split("async function resaltarElemento", 1)[1].split("function textoPuntosRuta", 1)[0]
-    assert "lanzarPulso(`ruta:${numId}`, coord, 1500)" in resaltar
+    assert "deps.lanzarPulso(`ruta:${numId}`, coord, 1500)" in resaltar
     # El mapa inyecta el lanzador del motor compartido en el módulo de selección.
     assert "lanzarPulso: (clave, coord, duracion) => _lanzarPulsoEnCoordenada(clave, coord, duracion)" in mapa
     # Ya no se usa el marcador DOM con clases CSS inexistentes (.radar-wave).
