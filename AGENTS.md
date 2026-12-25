@@ -30,11 +30,12 @@ Estas reglas son **OBLIGATORIAS** en cada conversación, auditoría o modificaci
    * **Aislamiento CSS:** Todos los estilos y portales Radix (`#shadcn-portal-root`) viven bajo `.shadcn-island` para garantizar **cero colisiones** con las hojas de estilo del mapa y los diagramas.
    * **Cero estética "Windows XP":** Evitar `<select>` nativos del navegador, `window.prompt()`, bordes negros duros (`border: 1px solid #000`) y estilos inline dispersos. Usar componentes compuestos de `shadcn/ui` (`Dialog`, `Select`, `ContextMenu`, `Popover`, `Tabs`, `Badge`, `Switch`, `Input`, `Textarea`, `ScrollArea`, `Separator`) con sistema de diseño moderno coherente con OZMap (cabeceras navy `#09192d`, superficies limpias `#ffffff` / `#f8fafc`, acento `#0085c8`, bordes suaves `#e2e8f0`, tipografía `Inter` + `monospace` para datos ópticos/GPS).
 4. **Cero puente global:** prohibido exponer `window.FTTH*`, `window.ShadcnIslands`, `window.map`, `window.currentProjectId` o cualquier API de la aplicación en el `window` real. Los motores legacy se empaquetan y reciben un facade interno (`ui/src/lib/legacy/**`); las islas consumen servicios TS (`lib/app`, `lib/auth`, `lib/map`, `lib/project`, `lib/layers`, `lib/rail`, `lib/catalogo`) y los adaptadores tipados de los motores. Las pruebas E2E importan la API pública del bundle (`app`) sin crear globals productivos.
-5. **Reglas permanentes anti-basura (ver `.agents/skills/anti-patch-refactor/SKILL.md` y `.agents/skills/sin-basura-arquitectura/SKILL.md`):**
+5. **Reglas permanentes anti-basura (ver `.agents/skills/anti-patch-refactor/SKILL.md`, `.agents/skills/sin-basura-arquitectura/SKILL.md` y `.agents/skills/ozmap-feature-checklist/SKILL.md`):**
    - Toda UI nueva/modificada va en `ui/src/islands/` o `ui/src/components/ui/`; nunca HTML manual en `index.html` ni scripts UI nuevos en `frontend/js/`.
    - La lógica pura/compartida va en `ui/src/lib/**` (TS) con fuente única; no duplicar presets, reglas ni constantes.
-   - Prohibido `innerHTML`, `onclick` inline, `prompt/confirm/alert`, `@ts-nocheck`, `@ts-ignore`, eventos internos por `document` y scripts inline nuevos. Usa `useDialogs()`, `appEvents` y los servicios de `lib/**`.
-   - Al migrar, eliminar el fallback/archivo/HTML/CSS legacy en la misma entrega y actualizar las pruebas de contrato.
+   - Prohibido `innerHTML`, `onclick` inline, `prompt/confirm/alert`, `@ts-nocheck`, `@ts-ignore`, `@ts-expect-error`, eventos internos por `document` y scripts inline nuevos. Usa `useDialogs()`, `appEvents` y los servicios de `lib/**`.
+   - `backend/tests/unit/test_sin_basura_arquitectura.py` mantiene guardias **trinquete** (solo pueden bajar): lista cerrada de archivos en `frontend/js/`, diálogos nativos, eventos en `document`, accesos `window.*` y lista cerrada de globals, y `any`/`as unknown as` en `ui/src/`.
+   - Al migrar, eliminar el fallback/archivo/HTML/CSS legacy en la misma entrega, bajar los topes del trinquete y actualizar las pruebas de contrato.
 
 ---
 
@@ -48,8 +49,11 @@ Toda lógica de red óptica debe respetar [`.agents/skills/ftth-ozmap-design/SKI
 
 ## 4. Gate de Verificación Obligatorio (Antes de Responder "Listo")
 
-Ninguna tarea se considera terminada hasta cumplir los 3 cheques:
+Comando único obligatorio: `python backend/scripts/gate.py` (ejecuta los 4 primeros cheques y verifica que `backend/tachira_maps.db` siga intacta).
+
 1. **Build Frontend Islas:** `cd ui && npm.cmd run build` $\rightarrow$ 0 errores de TypeScript, 0 errores de Vite.
-2. **Suite de Pruebas Backend + Guardias Frontend:**
-   `python -m pytest backend/tests -q` $\rightarrow$ **100% en verde (812 tests colectados: 809 passed, 3 skipped, exit 0)**.
-3. **Verificación de No-Regresión en Proyecto `sasa`:** Confirmar que no se rompieron cables, diagramas de Armario/Caja/Manga, lámparas/potencias ni inspectores.
+2. **Lint Frontend Islas:** `cd ui && npm.cmd run lint` $\rightarrow$ 0 errores y warnings $\le$ `MAX_LINT_WARNINGS` en `backend/scripts/gate.py` (trinquete hacia 0).
+3. **Suite de Pruebas Backend + Guardias Frontend:**
+   `python -m pytest backend/tests -q` $\rightarrow$ **100% en verde (818 tests colectados: 815 passed, 3 skipped, exit 0)**.
+4. **Suite E2E Smoke:** `python backend/scripts/run_e2e_smoke.py` $\rightarrow$ 22/22 scripts en verde sobre copia sintética.
+5. **Verificación de No-Regresión en Proyecto `sasa`:** Confirmar que no se rompieron cables, diagramas de Armario/Caja/Manga, lámparas/potencias ni inspectores.
