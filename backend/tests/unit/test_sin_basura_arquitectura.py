@@ -93,12 +93,8 @@ def test_sin_manejadores_inline_en_frontend():
         assert not patron.search(texto), f"{rel} conserva manejadores inline; usa delegaci?n/event listeners"
 
 def test_crear_fragmento_legacy_solo_puede_decrecer():
-    """El parser legacy es deuda congelada: no se agregan usos nuevos y debe decrecer."""
-    maximos = {
-        "frontend/js/app.js": 1,
-        "frontend/js/ftth-pop-papel.js": 0,
-        "frontend/js/pop/v25-nativo-engine.js": 0,
-    }
+    """El helper crearFragmentoLegacy fue retirado: no se permiten usos en frontend/js."""
+    maximos = {}
     usos = {}
     for path in FRONTEND_JS.rglob("*.js"):
         rel = path.relative_to(RAIZ).as_posix()

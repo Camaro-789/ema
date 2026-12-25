@@ -51,5 +51,5 @@ Toda lógica de red óptica debe respetar [`.agents/skills/ftth-ozmap-design/SKI
 Ninguna tarea se considera terminada hasta cumplir los 3 cheques:
 1. **Build Frontend Islas:** `cd ui && npm.cmd run build` $\rightarrow$ 0 errores de TypeScript, 0 errores de Vite.
 2. **Suite de Pruebas Backend + Guardias Frontend:**
-   `python -m pytest backend/tests -q` $\rightarrow$ **100% en verde (607/607)**.
+   `python -m pytest backend/tests -q` $\rightarrow$ **100% en verde (812 tests colectados: 809 passed, 3 skipped, exit 0)**.
 3. **Verificación de No-Regresión en Proyecto `sasa`:** Confirmar que no se rompieron cables, diagramas de Armario/Caja/Manga, lámparas/potencias ni inspectores.

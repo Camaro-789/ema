@@ -60,20 +60,22 @@ El `window` real no expone `FTTH*`, `ShadcnIslands`, `map` ni `currentProjectId`
 
 **Política de migración (decidida):** no se reescriben de golpe. La migración es
 strangler por pantallas: primero caja/manga/splitter, luego armario (rack, panel
-dinámico, matriz y modales) una vista a la vez. Cada pantalla debe tener paridad,
-pruebas unitarias y E2E antes de retirar su código legacy. `crearFragmentoLegacy`
-(`frontend/js/app.js`) es el único borde de parseo HTML legacy y una guardia
-impide agregar usos nuevos: solo puede decrecer.
+dinámico, tooltips `WeakMap`, linterna/trazas, matriz y modales) una vista a la
+vez. Cada pantalla debe tener paridad, pruebas unitarias y E2E antes de retirar
+su código legacy. El borde legacy `crearFragmentoLegacy` (`DOMParser`) ya fue
+retirado de `frontend/js/app.js` y la guardia
+`test_crear_fragmento_legacy_solo_puede_decrecer` mantiene **0 usos permitidos**.
 
-**Deuda congelada restante (estado actual):**
+**Estado de la migración DOM directo:**
 - `ftth-pop-papel.js` (0 usos): caja/manga migradas a DOM directo (`renderTab`,
   `renderWorld`, `renderMatrix`, cables, splitters, modales y tooltips). Sin usos
   de `crearFragmentoLegacy`.
-- `v25-nativo-engine.js` (7 usos): rack, panel dinámico y matriz del armario
-  (`renderRackView`, `showOzDynTip`, `renderDyn`, `renderTorchWin`,
-  `showHoverTrace`, `renderTreeView`, `openDynModal`).
-- `frontend/js/app.js`: helper `crearFragmentoLegacy`, se elimina cuando el motor
-  de armario llegue a cero.
+- `v25-nativo-engine.js` (0 usos): armario completo migrado a DOM directo
+  (`renderRackView`, `showOzDynTip` con `WeakMap`, panel dinámico `renderDyn`,
+  `renderTorchWin`, `showHoverTrace`, matriz `renderTreeView` / `matrixCableCard`
+  y modales `openDynModal` / `askConfirm` / `askSelect`). Sin plantillas HTML ni
+  usos de `crearFragmentoLegacy`.
+- `frontend/js/app.js`: helper `crearFragmentoLegacy` eliminado por completo.
 Decisión: no reescribir estos motores de golpe. Se migran por pantalla, con E2E
 por cada pantalla, y las guardias impiden que la cifra suba.
 
