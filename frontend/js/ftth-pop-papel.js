@@ -48,7 +48,6 @@ const FTTHPopPapel = (() => {
   const nodeCache = new Map();
   let cachedCatalogPromise = null;
 
-  function popFragmento(html){const r=document.createRange();r.selectNodeContents(document.body);return r.createContextualFragment(String(html??''));}
   function popOpt(valor, texto, seleccionado) {
     const o = document.createElement('option');
     o.value = String(valor);
@@ -429,7 +428,7 @@ const FTTHPopPapel = (() => {
     const dlg = document.createElement('div');
     dlg.id = 'oz-v7-info-dialog';
     dlg.style.cssText = 'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:540px; max-width:92%; max-height:80%; background:#ffffff; border:2px solid #0f172a; box-shadow:0 20px 50px rgba(0,0,0,0.35); z-index:260000; display:flex; flex-direction:column; font-family:inherit;';
-    dlg.replaceChildren(popFragmento(`
+    dlg.replaceChildren(crearFragmentoLegacy(`
       <div style="background:linear-gradient(135deg,#0284c7,#0f172a); color:#fff; padding:9px 14px; display:flex; justify-content:space-between; align-items:center;">
         <div>
           <div style="font-size:9.5px; font-weight:800; text-transform:uppercase; color:#bae6fd; letter-spacing:0.6px;">${esc(subtitulo)}</div>
@@ -1373,7 +1372,7 @@ const FTTHPopPapel = (() => {
   function showOzTip(e, html) {
     if (!html || dragging) return;
     const t = ensureOzTip();
-    t.replaceChildren(popFragmento(html));
+    t.replaceChildren(crearFragmentoLegacy(html));
     t.classList.add('visible');
     const r = t.getBoundingClientRect();
     let x = e.clientX + 12, y = e.clientY + 12;
@@ -1546,7 +1545,7 @@ const FTTHPopPapel = (() => {
       return;
     }
     root.classList.add('oz-v7-modal-mode');
-    root.replaceChildren(popFragmento(`
+    root.replaceChildren(crearFragmentoLegacy(`
       <div class="pop-paper-shell oz-v7-window ${isWinMaximized ? 'is-maximized' : ''}" id="oz-v7-main-win" role="dialog" aria-modal="true" aria-label="Diagrama de Caja y Manga" style="${(!isWinMaximized && savedWinRect) ? `width:${savedWinRect.w}px;height:${savedWinRect.h}px;` : ''}">
         <!-- 8 Orillos y esquinas para redimensionamiento libre con el cursor -->
         <div class="oz-v7-resizer-n"  data-v7-resize="n"></div>
@@ -2697,7 +2696,7 @@ const FTTHPopPapel = (() => {
           const dev = (nodeData && nodeData.dispositivos || []).find(d => Number(d.id) === devId);
           if (!dev) return;
           const menu = ensureOzCtx();
-          menu.replaceChildren(popFragmento(`
+          menu.replaceChildren(crearFragmentoLegacy(`
             <div class="oz-ctx-head"><span>${esc(dev.serie || 'Splitter')}</span><span>${esc(dev.division || '')}</span></div>
             <div class="oz-ctx-item" data-ctx="edit">⚙️ Propiedades, Etiquetas y Potencia</div>
             <div class="oz-ctx-item" data-ctx="light-l">⇐ Pasar luz hacia OLT (Izq)</div>
@@ -2738,7 +2737,7 @@ const FTTHPopPapel = (() => {
           const sampleHilo = (nodeData && nodeData.hilos || []).find(h => Number(h.cable_id) === cId && h.lado === cSide);
           const extremo = sampleHilo && sampleHilo.extremo ? String(sampleHilo.extremo).toUpperCase() : null;
           const menu = ensureOzCtx();
-          menu.replaceChildren(popFragmento(`
+          menu.replaceChildren(crearFragmentoLegacy(`
             <div class="oz-ctx-head"><span>${esc((sampleHilo && sampleHilo.cable) || ('Cable #' + cId))}</span><span>${cSide === 'entrada' ? 'Entrada (L)' : 'Salida (R)'}</span></div>
             <div class="oz-ctx-item" data-ctx="otdr-l">🎯 OTDR hacia Izquierda (OLT)</div>
             <div class="oz-ctx-item" data-ctx="otdr-r">🎯 OTDR hacia Derecha (Clientes)</div>
@@ -2832,7 +2831,7 @@ const FTTHPopPapel = (() => {
       font-family: inherit;
     `;
     const rutaHtml = ruta.map(r => `<div style="padding:4px 0; border-bottom:1px dashed #e2e8f0; font-size:10px; color:#334155;">➔ ${esc(r)}</div>`).join('');
-    dialog.replaceChildren(popFragmento(`
+    dialog.replaceChildren(crearFragmentoLegacy(`
       <div style="background:#ffffff; color:#1d1d1f; padding:11px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f0f0f2;">
         <b style="font-size:12px; font-weight:700;">Propiedades de Fusión · Trazabilidad</b>
         <button type="button" data-close-fusion style="background:transparent; border:none; color:#6e6e73; font-size:16px; cursor:pointer; line-height:1;">&times;</button>
@@ -3254,7 +3253,7 @@ const FTTHPopPapel = (() => {
     rootEl.className = 'inspector-root active';
     rootEl.style.cssText = 'position:fixed; inset:0; pointer-events:none; z-index:120000;';
 
-    rootEl.replaceChildren(popFragmento(`
+    rootEl.replaceChildren(crearFragmentoLegacy(`
       <aside class="inspector" id="fsi-aside" role="dialog" style="position:fixed; top:64px; right:24px; width:572px; max-width:95vw; max-height:86vh; display:flex; flex-direction:column; background:#ffffff; border-radius:10px; border:1px solid #cbd5e1; box-shadow:0 14px 40px rgba(0,0,0,0.22); overflow:hidden; pointer-events:auto; z-index:120000;">
         <header class="inspector-header" id="fsi-header" style="background:#ffffff; border-bottom:1px solid #e2e8f0; border-top:3.5px solid #0284c7; padding:9px 14px; display:flex; justify-content:space-between; align-items:center; cursor:grab; user-select:none;">
           <div style="pointer-events:none;">
@@ -3609,7 +3608,7 @@ const FTTHPopPapel = (() => {
       histRoot.id = 'fsi-history-modal-root';
       histRoot.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.45); display:flex; align-items:center; justify-content:center; z-index:130000; padding:16px;';
 
-      histRoot.replaceChildren(popFragmento(`
+      histRoot.replaceChildren(crearFragmentoLegacy(`
         <div id="fsi-history-dialog" style="width:780px; max-width:96vw; max-height:85vh; background:#ffffff; border-radius:6px; box-shadow:0 18px 45px rgba(0,0,0,0.3); display:flex; flex-direction:column; overflow:hidden; font-family:inherit; border:1px solid #94a3b8;">
           <!-- Barra superior celeste/azul exactamente como la imagen -->
           <div style="background:#5b9bd5; color:#ffffff; padding:8px 12px; display:flex; justify-content:space-between; align-items:center; user-select:none;">
@@ -3778,7 +3777,7 @@ const FTTHPopPapel = (() => {
             const jsonText = btn.getAttribute('data-json') || '{}';
             const detailModal = document.createElement('div');
             detailModal.style.cssText = 'position:fixed; inset:0; background:rgba(15,23,42,0.5); display:flex; align-items:center; justify-content:center; z-index:140000; padding:16px;';
-            detailModal.replaceChildren(popFragmento(`
+            detailModal.replaceChildren(crearFragmentoLegacy(`
               <div id="fsi-detail-dialog" style="width:520px; max-width:92vw; background:#ffffff; border-radius:6px; box-shadow:0 15px 35px rgba(0,0,0,0.3); overflow:hidden; border:1px solid #cbd5e1; display:flex; flex-direction:column;">
                 <div style="background:#5b9bd5; color:#ffffff; padding:8px 12px; display:flex; justify-content:space-between; align-items:center;">
                   <span style="font-size:12px; font-weight:700;">Detalle completo de la solicitud</span>
@@ -3942,7 +3941,7 @@ const FTTHPopPapel = (() => {
         justify-content: center;
       `;
 
-      editDialog.replaceChildren(popFragmento(`
+      editDialog.replaceChildren(crearFragmentoLegacy(`
         <div id="fpi-dialog" style="background:#ffffff; width:380px; max-width:92vw; border-radius:4px; overflow:hidden; box-shadow:0 12px 30px rgba(0,0,0,0.25); font-family:inherit; display:flex; flex-direction:column;">
           <div style="background:#0f172a; color:#ffffff; padding:10px 14px; display:flex; justify-content:space-between; align-items:center;">
             <div style="display:flex; align-items:center; gap:8px;">

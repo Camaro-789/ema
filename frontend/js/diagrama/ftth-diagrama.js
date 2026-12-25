@@ -16,7 +16,6 @@
  * Se abre desde ftth-mapa.js con un clic izquierdo en un nodo (o desde el menú contextual).
  */
 const FTTHDiagrama = (() => {
-  const crearFragmento = (html) => { const r = document.createRange(); r.selectNodeContents(document.body); return r.createContextualFragment(String(html ?? '')); };
   let _diagSlotsNodo = [];
   const crearSlotNodo = (nodo) => { const key = String(_diagSlotsNodo.length); _diagSlotsNodo.push({ key, nodo }); return `<div data-diag-slot-nodo="${key}" style="display:contents"></div>`; };
 
@@ -257,7 +256,7 @@ const FTTHDiagrama = (() => {
     // Columnas: ENTRADA (izquierda) · SALIDA (derecha) · Dispositivos (centro/libre).
     // Las bandejas de empalme físicas ya no se muestran como columnas en el diagrama visual.
     _diagSlotsNodo = [];
-    cuerpo().replaceChildren(crearFragmento(
+    cuerpo().replaceChildren(crearFragmentoLegacy(
       `<div class="diag-col">${colHilos(d, 'entrada')}</div>` +
       `<div class="diag-col">${colHilos(d, 'salida')}</div>` +
       colDispositivos(d, sitios)));
@@ -768,7 +767,7 @@ const FTTHDiagrama = (() => {
       ? cand.map(tarjeta).join('')
       : mensajeVacio;
 
-    picker.replaceChildren(crearFragmento(`<h4 style="margin:0 0 12px;color:#1e293b;font-size:14px;">`
+    picker.replaceChildren(crearFragmentoLegacy(`<h4 style="margin:0 0 12px;color:#1e293b;font-size:14px;">`
       + `Agregar cable de ${ladoTxt}</h4>${lista}`
       + '<div style="display:flex;justify-content:flex-end;margin-top:6px;">'
       + '<button type="button" id="diag-cable-cancel" style="padding:6px 12px;border:1px solid #ccc;'
@@ -1862,7 +1861,7 @@ const FTTHDiagrama = (() => {
         document.body.appendChild(picker);
       }
       
-      picker.replaceChildren(crearFragmento(`
+      picker.replaceChildren(crearFragmentoLegacy(`
         <h4 style="margin-top:0; margin-bottom:15px; color:#1e293b;">Añadir ${escapeHtml(etiqueta)} al Nodo</h4>
         ${selectHtml}
         <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:15px;">
@@ -1977,7 +1976,7 @@ const FTTHDiagrama = (() => {
     const dlg = document.createElement('div');
     dlg.id = 'oz-diag-otdr-dialog';
     dlg.style.cssText = 'position:fixed; inset:0; z-index:100050; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,0.65); backdrop-filter:blur(2px);';
-    dlg.replaceChildren(crearFragmento(`
+    dlg.replaceChildren(crearFragmentoLegacy(`
       <div style="background:#ffffff; border:1px solid #cbd5e1; box-shadow:0 20px 25px -5px rgba(0,0,0,0.3); width:90%; max-width:540px; border-radius:0; overflow:hidden; font-family:Inter,system-ui,sans-serif;">
         <div style="background:#09192d; color:#ffffff; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #0085c8;">
           <div style="font-weight:800; font-size:12px; display:flex; align-items:center; gap:8px; text-transform:uppercase; letter-spacing:0.5px;">

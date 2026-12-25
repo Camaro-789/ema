@@ -3,6 +3,13 @@
 // La interfaz flotante (buscador de coordenadas, selector de vista, rail y
 // paneles) vive en islas React bajo ui/src/islands; aquí no se construye DOM.
 
+function crearFragmentoLegacy(html) {
+    const doc = new DOMParser().parseFromString(String(html ?? ''), 'text/html');
+    const frag = document.createDocumentFragment();
+    while (doc.body.firstChild) frag.appendChild(doc.body.firstChild);
+    return frag;
+}
+
 let map = null;
 let vistaBaseActual = 'satellite';
 

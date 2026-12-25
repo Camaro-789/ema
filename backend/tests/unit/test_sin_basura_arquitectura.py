@@ -36,7 +36,7 @@ def test_ui_y_legacy_sin_innerhtml_ni_html_peligroso():
                 continue
             rel = path.relative_to(RAIZ).as_posix()
             texto = path.read_text(encoding="utf-8")
-            for prohibido in ("innerHTML", "outerHTML", "insertAdjacentHTML", "dangerouslySetInnerHTML"):
+            for prohibido in ("innerHTML", "outerHTML", "insertAdjacentHTML", "dangerouslySetInnerHTML", "createContextualFragment"):
                 assert prohibido not in texto, f"{rel} no puede construir DOM con {prohibido}"
 
 

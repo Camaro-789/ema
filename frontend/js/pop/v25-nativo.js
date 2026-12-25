@@ -5,8 +5,6 @@
  * en la aplicación principal.
  */
 
-const crearFragmentoV25 = (html) => { const r = document.createRange(); r.selectNodeContents(document.body); return r.createContextualFragment(String(html ?? '')); };
-
 export const V25_BODY_DOM = `<svg class="cables-svg" id="cablesOverlay"><defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="blur"/><feComposite in="SourceGraphic" in2="blur" operator="over"/></filter></defs></svg>
 
 <div class="top">
@@ -291,7 +289,7 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
     modalNativo = document.createElement('div');
     modalNativo.className = 'pop-modal-v25-native';
     modalNativo.id = 'popModalV25Native';
-    modalNativo.replaceChildren(crearFragmentoV25(V25_BODY_DOM));
+    modalNativo.replaceChildren(crearFragmentoLegacy(V25_BODY_DOM));
     document.body.appendChild(modalNativo);
     configurarAccionesV25(modalNativo);
   }

@@ -111,7 +111,7 @@ abre con el motor nativo. Smoke de caja/manga/armario en verde tras la limpieza.
 - No quedan `innerHTML`, `insertAdjacentHTML`, `outerHTML` ni handlers inline
   `on*` en `frontend/js/` ni `ui/src/`; las guardias de arquitectura lo exigen.
 - Los motores legacy conservan plantillas HTML/SVG como strings que se insertan
-  como fragmentos DOM (`createContextualFragment`) y handlers por propiedad;
-  la deuda pendiente es migrarlas a DOM/React.
+  con un parser DOM aislado (`crearFragmentoLegacy` sobre `DOMParser`) y handlers
+  por propiedad; la deuda pendiente es migrarlas a DOM/React directo.
 - La regla vigente es: **toda UI nueva va a islas**; el host se migra por
   pantalla, no de golpe.
