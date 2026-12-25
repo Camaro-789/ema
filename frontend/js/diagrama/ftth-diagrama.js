@@ -87,8 +87,15 @@ const FTTHDiagrama = (() => {
   }
 
   function aviso(msg, tipo) {
-    if (window.FTTHTipos && window.FTTHTipos.showToast) window.FTTHTipos.showToast(msg, tipo || 'info');
+    const t = window.FTTHTipos;
+    if (t && t.showToast) t.showToast(msg, tipo || 'info');
     else console.log('[diagrama]', msg);
+  }
+
+  async function confirmar(message, opts) {
+    const ui = window.ShadcnIslands;
+    if (!ui || typeof ui.confirm !== 'function') return false;
+    return ui.confirm(Object.assign({ title: 'Confirmar acción', message }, opts));
   }
 
   function esNodo(categoria) {
@@ -514,7 +521,10 @@ const FTTHDiagrama = (() => {
     const que = modo === 'sangrado'
       ? 'Se SANGRA el cable: las fibras elegidas se pican (quedan abiertas) y las demás siguen de paso.'
       : 'Se CORTA el cable: se parte en DOS y se empalman de paso TODAS las fibras.';
-    if (!window.confirm(`${que}\n\nEl cable original desaparecerá y cada cable nuevo conservará sus hilos.\n¿Continuar?`)) return;
+    if (!(await confirmar(
+      `${que}\n\nEl cable original desaparecerá y cada cable nuevo conservará sus hilos.\n¿Continuar?`,
+      { title: modo === 'sangrado' ? 'Sangrar cable' : 'Cortar cable', danger: true }
+    ))) return;
     aviso(modo === 'sangrado' ? 'Sangrando el cable...' : 'Cortando el cable...', 'info');
     try {
       const res = await fetch(apiUrl(`/api/elementos/${_boxId}/cables/${cableId}/dividir`), {
@@ -546,7 +556,10 @@ const FTTHDiagrama = (() => {
    */
   async function sangrarCableAqui(cableId) {
     if (!cableId || !_boxId) return;
-    if (!window.confirm('Se sangrará este cable en la caja (conservando el cable continuo y creando empalmes de paso por defecto).\n¿Continuar?')) return;
+    if (!(await confirmar(
+      'Se sangrará este cable en la caja (conservando el cable continuo y creando empalmes de paso por defecto).\n¿Continuar?',
+      { title: 'Sangrar cable' }
+    ))) return;
     aviso('Sangrando el cable...', 'info');
     try {
       const res = await fetch(apiUrl(`/api/elementos/${_boxId}/cables/${cableId}/sangrar`), {
@@ -579,7 +592,10 @@ const FTTHDiagrama = (() => {
     if (!cableId || !_boxId || !extremo) return;
     const et = String(extremo).toUpperCase();
     const ladoTxt = String(lado).toLowerCase() === 'salida' ? 'salida' : 'entrada';
-    if (!window.confirm(`Se anclará el extremo ${et} de este cable a esta caja como ${ladoTxt.toUpperCase()}.\n¿Continuar?`)) return;
+    if (!(await confirmar(
+      `Se anclará el extremo ${et} de este cable a esta caja como ${ladoTxt.toUpperCase()}.\n¿Continuar?`,
+      { title: 'Anclar extremo' }
+    ))) return;
     const props = {};
     props['lado_' + et] = ladoTxt;
     const cuerpo = et === 'A'
@@ -1025,7 +1041,10 @@ const FTTHDiagrama = (() => {
       aviso('Ese objeto todavia no se puede eliminar desde el diagrama', 'info');
       return;
     }
-    if (typeof confirm === 'function' && !confirm(`¿Eliminar ${baja.que} #${id} de este nodo?`)) return;
+    if (!(await confirmar(
+      `¿Eliminar ${baja.que} #${id} de este nodo?`,
+      { title: 'Eliminar objeto', confirmLabel: 'Eliminar', danger: true }
+    ))) return;
     try {
       const res = await fetch(apiUrl(baja.ruta(_boxId, id)), { method: 'DELETE' });
       if (!res.ok) {

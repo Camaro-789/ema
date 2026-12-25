@@ -22,7 +22,7 @@ from pathlib import Path
 RAIZ = Path(__file__).resolve().parents[2]
 NPM = "npm.cmd" if os.name == "nt" else "npm"
 # Trinquete de warnings de oxlint: solo puede bajar hasta llegar a 0 en Fase 1.
-MAX_LINT_WARNINGS = 46
+MAX_LINT_WARNINGS = 33
 
 
 def _correr_paso(nombre: str, cmd: list[str], *, capturar: bool = False) -> tuple[bool, float, str]:

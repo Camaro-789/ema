@@ -441,18 +441,23 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         if (!response.ok) throw new Error(data.detail || "No se pudo actualizar el splitter.")
       }
 
-      // Sincronizar memoria
-      if (device) {
-        device.serie = serie.trim()
-        device.observaciones = observaciones.trim()
-        device.cliente = esCliente
-        device.clase = esCliente ? "AC" : "AF"
-        device.implantado = implantado
-        device.etiquetas = selectedTags
-        device.etiqueta = selectedTags.join(", ")
-        device.etiquetas_colores = tagColMap
-        device.propiedades = payload.propiedades
-      }
+      // Sincronizar memoria de forma inmutable
+      setDevice((prev: typeof device) =>
+        prev
+          ? {
+              ...prev,
+              serie: serie.trim(),
+              observaciones: observaciones.trim(),
+              cliente: esCliente,
+              clase: esCliente ? "AC" : "AF",
+              implantado,
+              etiquetas: selectedTags,
+              etiqueta: selectedTags.join(", "),
+              etiquetas_colores: tagColMap,
+              propiedades: payload.propiedades,
+            }
+          : prev
+      )
 
       if (typeof legacy.eqById === "function") {
         const eq = legacy.eqById(deviceId)

@@ -1151,10 +1151,15 @@ const FTTHMapa = (() => {
     el('stat-odfs',   count('odf'));
   }
 
+  function _toast(msg, tipo) {
+    const t = window.FTTHTipos;
+    if (t && t.showToast) t.showToast(msg, tipo);
+  }
+
   // ── Selección Directa de Objeto desde la Barra Lateral ───────────────────
   async function seleccionarObjeto(categoria) {
     if (!window.currentProjectId) {
-      alert("⚠️ Debes seleccionar o crear un proyecto arriba a la izquierda antes de agregar elementos.");
+      _toast('Debes seleccionar o crear un proyecto arriba a la izquierda antes de agregar elementos.', 'warning');
       return;
     }
 
@@ -1281,7 +1286,13 @@ const FTTHMapa = (() => {
   }
 
   async function eliminarElemento(id, nombre, numero) {
-    if (!confirm(`¿Eliminar ${nombre} #${numero || id}?`)) return;
+    const ui = window.ShadcnIslands;
+    if (!ui || typeof ui.confirm !== 'function' || !(await ui.confirm({
+      title: 'Eliminar elemento',
+      message: `¿Eliminar ${nombre} #${numero || id}?`,
+      confirmLabel: 'Eliminar',
+      danger: true,
+    }))) return;
     try {
       const res = await fetch(apiUrl(`/api/elementos/${id}`), { method: 'DELETE' });
       if (!res.ok) throw new Error(`Error ${res.status}`);
@@ -1289,10 +1300,10 @@ const FTTHMapa = (() => {
       const src = getMap().getSource('ftth-elementos');
       if (src) src.setData({ type: 'FeatureCollection', features: _currentFeatures });
       if (window.FTTHCarpetas) window.FTTHCarpetas.loadCarpetas();
-      if (window.FTTHTipos) window.FTTHTipos.showToast('Elemento eliminado ✓', 'success');
+      _toast('Elemento eliminado ✓', 'success');
       _updateStats();
     } catch (err) {
-      if (window.FTTHTipos) window.FTTHTipos.showToast(err.message, 'error');
+      _toast(err.message, 'error');
     }
   }
 

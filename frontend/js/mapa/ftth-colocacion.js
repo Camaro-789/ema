@@ -495,16 +495,21 @@
       d.removeDuctPreview();
     }
 
+    function _toast(msg, tipo, cat) {
+      const t = window.FTTHTipos;
+      if (t && t.showToast) t.showToast(msg, tipo, cat);
+    }
+
     // ── Guardado en Base de Datos de Elementos ────────────────────────────────
     async function colocarElemento(categoria, tipoId, tipoNombre, { lat, lon }, color, posteRefId = null, extraInstProps = {}) {
       if (!window.currentProjectId) {
-        alert("⚠️ Selecciona un proyecto primero.");
+        _toast('Selecciona un proyecto primero.', 'warning');
         return;
       }
 
       // Sin plantilla (tipo) no se puede insertar: el backend exige tipo_id válido.
       if (!tipoId) {
-        if (window.FTTHTipos) window.FTTHTipos.showToast('Elige una plantilla de tipo antes de colocar el objeto', 'error');
+        _toast('Elige una plantilla de tipo antes de colocar el objeto', 'error');
         desactivarModoColocacion();
         return;
       }
@@ -628,7 +633,7 @@
         lat = Number(geometry.coordinates[1]);
       }
       if (!lat || !lon) {
-        if (window.FTTHTipos) window.FTTHTipos.showToast('No se pudieron obtener las coordenadas del poste', 'error');
+        _toast('No se pudieron obtener las coordenadas del poste', 'error');
         return;
       }
 
@@ -652,7 +657,14 @@
       if (categoriaTarget === 'reserva') {
         let m = reservaM;
         if (m == null || !Number.isFinite(Number(m))) {
-          const resMStr = prompt('Cantidad de metros de reserva en este poste (m):', '10');
+          const ui = window.ShadcnIslands;
+          const resMStr = ui && typeof ui.prompt === 'function'
+            ? await ui.prompt({
+                title: 'Reserva de cable',
+                label: 'Cantidad de metros de reserva en este poste (m):',
+                initialValue: '10',
+              })
+            : null;
           if (resMStr === null) return;
           m = parseFloat(resMStr) || 10;
         }
@@ -675,7 +687,7 @@
     estado.postesIntermedios = [];
     estado.rutaTrazo = [];
     desactivarModoColocacion();
-    if (window.FTTHTipos) window.FTTHTipos.showToast('Trazado de cable cancelado', 'info');
+    _toast('Trazado de cable cancelado', 'info');
   }
 
   // Escape en colocación: suelta el modo activo y cierra el lote actual.

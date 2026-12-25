@@ -1,6 +1,7 @@
 import React, { useEffect } from "react"
 import { createPortal } from "react-dom"
 import { AuthIsland } from "@/islands/AuthIsland"
+import { GlobalDialogHost } from "@/components/ui/confirm-dialog"
 import { AuthUserIsland } from "@/islands/AuthUserIsland"
 import { DashboardIsland } from "@/islands/DashboardIsland"
 import { ClientesIsland } from "@/islands/ClientesIsland"
@@ -76,6 +77,7 @@ export const AppShell: React.FC = () => {
   return (
     <>
       <AuthIsland />
+      <GlobalDialogHost />
       <PortalTo id="project-manager-mount">
         <ProjectManagerIsland
           currentProjectId={project.id}

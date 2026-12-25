@@ -26,7 +26,7 @@ def test_ui_sin_dialogos_nativos_ni_supresiones_de_tipos():
         assert "@ts-ignore" not in texto, f"{rel} no puede usar @ts-ignore"
         assert "@ts-expect-error" not in texto, f"{rel} no puede usar @ts-expect-error"
         assert not dialogo_nativo.search(texto), (
-            f"{rel} usa prompt/confirm/alert nativo; usa useDialogs() de components/ui/confirm-dialog.tsx"
+            f"{rel} usa prompt/confirm/alert nativo; usa useDialogs() de lib/ui/useDialogs.ts"
         )
 
 
@@ -179,14 +179,8 @@ def test_lista_cerrada_archivos_legacy_en_frontend_js():
 
 
 def test_dialogos_nativos_en_legacy_solo_puede_decrecer():
-    """Trinquete: prompt/confirm/alert en frontend/js/ solo puede bajar hasta 0."""
-    maximos = {
-        "frontend/js/diagrama/ftth-diagrama.js": 4,
-        "frontend/js/diagrama/ftth-fusiones.js": 1,
-        "frontend/js/ftth-pop-papel.js": 5,
-        "frontend/js/mapa/ftth-colocacion.js": 2,
-        "frontend/js/mapa/ftth-mapa.js": 2,
-    }
+    """Trinquete en 0: prompt/confirm/alert prohibidos en frontend/js/; usa ShadcnIslands.confirm/prompt."""
+    maximos: dict[str, int] = {}
     patron = re.compile(r"(?<![\w.])(?:window\.)?(?:prompt|confirm|alert)\s*\(")
     actual: dict[str, int] = {}
     for path in FRONTEND_JS.rglob("*.js"):
@@ -268,13 +262,13 @@ def test_globals_window_en_legacy_solo_puede_decrecer():
     """Trinquete: accesos a window.* no estándar en frontend/js/ solo pueden bajar y sin nombres nuevos."""
     maximos = {
         "frontend/js/app.js": 5,
-        "frontend/js/diagrama/ftth-diagrama.js": 37,
-        "frontend/js/diagrama/ftth-fusiones.js": 31,
+        "frontend/js/diagrama/ftth-diagrama.js": 36,
+        "frontend/js/diagrama/ftth-fusiones.js": 30,
         "frontend/js/ftth-flags.js": 7,
         "frontend/js/ftth-iconos.js": 1,
-        "frontend/js/ftth-pop-papel.js": 78,
-        "frontend/js/mapa/ftth-colocacion.js": 40,
-        "frontend/js/mapa/ftth-mapa.js": 82,
+        "frontend/js/ftth-pop-papel.js": 77,
+        "frontend/js/mapa/ftth-colocacion.js": 36,
+        "frontend/js/mapa/ftth-mapa.js": 80,
         "frontend/js/mapa/ftth-otdr.js": 7,
         "frontend/js/mapa/ftth-seleccion-elemento.js": 25,
         "frontend/js/mapa/ftth-trazado.js": 2,

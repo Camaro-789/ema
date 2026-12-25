@@ -303,7 +303,7 @@ export function installRailController(): void {
     if (panel.style.display === "none") return false;
     try {
       return window.getComputedStyle(panel).display !== "none";
-    } catch (_) {
+    } catch {
       return true;
     }
   }

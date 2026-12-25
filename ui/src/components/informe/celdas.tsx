@@ -39,11 +39,11 @@ function Bandera({ valor }: { valor: boolean }) {
   return <span className="text-emerald-600 font-bold">✓</span>
 }
 
-export function renderCelda(
-  colId: string,
-  fila: InformeFeature,
+export const CeldaInforme: React.FC<{
+  colId: string
+  fila: InformeFeature
   acciones: AccionesFila
-): React.ReactNode {
+}> = ({ colId, fila, acciones }) => {
   const valores = fila.properties?.informe || {}
 
   if (colId === "acciones") {

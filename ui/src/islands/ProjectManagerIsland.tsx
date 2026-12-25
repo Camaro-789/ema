@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useCallback, useRef } from "react"
 import { ModalShell } from "@/components/ui/modal-shell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -37,7 +37,14 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
   const puedeEscribir = useCanWrite()
   const [projects, setProjects] = useState<ProjectItem[]>([])
   const [activeId, setActiveId] = useState<number | null>(currentProjectId)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const onProjectChangeRef = useRef(onProjectChange)
+  const currentProjectIdRef = useRef(currentProjectId)
+
+  useEffect(() => {
+    onProjectChangeRef.current = onProjectChange
+    currentProjectIdRef.current = currentProjectId
+  }, [onProjectChange, currentProjectId])
 
   // Create Project Modal
   const [createOpen, setCreateOpen] = useState(false)
@@ -47,44 +54,70 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
   const [newZoom, setNewZoom] = useState("17")
   const [creating, setCreating] = useState(false)
 
-  const loadProjects = async () => {
+  const syncProjectGlobal = useCallback((proj: ProjectItem) => {
+    currentProject.setActive(proj.id, proj.name)
+    void layersBridge.loadCarpetas()
+    void legacy.FTTHMapa?.cargarTodosElementos?.()
+    onProjectChangeRef.current(proj)
+  }, [])
+
+  const applyProjects = useCallback(
+    (data: ProjectItem[]) => {
+      setProjects(data)
+
+      // Select initial
+      const savedId = localStorage.getItem("fibermap-project-id")
+      const target =
+        data.find((p: ProjectItem) => String(p.id) === String(savedId)) ||
+        data.find((p: ProjectItem) => String(p.id) === String(currentProjectIdRef.current)) ||
+        data[0]
+
+      if (target) {
+        setActiveId(target.id)
+        syncProjectGlobal(target)
+      }
+    },
+    [syncProjectGlobal]
+  )
+
+  const loadProjects = useCallback(async () => {
     try {
       setLoading(true)
-      const res = await fetch(`/api/v1/maps/projects?_t=${Date.now()}`, { cache: "no-store" })
+      const res = await fetch("/api/v1/maps/projects", { cache: "no-store" })
       if (!res.ok) throw new Error("Error cargando proyectos")
       const data = await res.json()
       if (Array.isArray(data)) {
-        setProjects(data)
-
-        // Select initial
-        const savedId = localStorage.getItem("fibermap-project-id")
-        const target =
-          data.find((p: ProjectItem) => String(p.id) === String(savedId)) ||
-          data.find((p: ProjectItem) => String(p.id) === String(currentProjectId)) ||
-          data[0]
-
-        if (target) {
-          setActiveId(target.id)
-          syncProjectGlobal(target)
-        }
+        applyProjects(data)
       }
     } catch (err) {
       console.warn("[ProjectManagerIsland] Error:", err)
     } finally {
       setLoading(false)
     }
-  }
-
-  const syncProjectGlobal = (proj: ProjectItem) => {
-    currentProject.setActive(proj.id, proj.name)
-    void layersBridge.loadCarpetas()
-    void legacy.FTTHMapa?.cargarTodosElementos?.()
-    onProjectChange(proj)
-  }
+  }, [applyProjects])
 
   useEffect(() => {
-    loadProjects()
-  }, [])
+    let cancelled = false
+    fetch("/api/v1/maps/projects", { cache: "no-store" })
+      .then((res) => {
+        if (!res.ok) throw new Error("Error cargando proyectos")
+        return res.json()
+      })
+      .then((data) => {
+        if (!cancelled && Array.isArray(data)) {
+          applyProjects(data)
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) console.warn("[ProjectManagerIsland] Error:", err)
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [applyProjects])
 
   const handleSelectValue = (valor: string) => {
     const id = Number(valor)

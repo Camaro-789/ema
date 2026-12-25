@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { cn } from "@/lib/utils"
 import type { InformeFeature } from "@/lib/informe/geo"
 import type { InformeColumn } from "./columns"
-import { renderCelda, type AccionesFila } from "./celdas"
+import { CeldaInforme, type AccionesFila } from "./celdas"
 
 export interface InformeGridProps {
   columnas: InformeColumn[]
@@ -136,7 +136,7 @@ export const InformeGrid: React.FC<InformeGridProps> = ({
                       col.align === "center" && "text-center"
                     )}
                   >
-                    {renderCelda(col.id, fila, acciones)}
+                    <CeldaInforme colId={col.id} fila={fila} acciones={acciones} />
                   </td>
                 ))}
               </tr>

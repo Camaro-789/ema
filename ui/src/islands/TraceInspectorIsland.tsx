@@ -21,7 +21,7 @@ export interface TraceStepItem {
   isIndented: boolean
 }
 
-export function parseStepItem(rawText: string, index: number): TraceStepItem {
+function parseStepItem(rawText: string, index: number): TraceStepItem {
   const s = String(rawText || "").trim()
   const isIndented = s.startsWith("↳")
   const clean = isIndented ? s.replace(/^↳\s*/, "") : s

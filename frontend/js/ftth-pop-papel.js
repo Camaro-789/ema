@@ -2747,7 +2747,7 @@ const FTTHPopPapel = (() => {
       return;
     }
 
-    if (!window.confirm('¿Desea quitar el cable ' + nombreCable + sideSuffix + ' de este nodo?')) return;
+    if (!(await confirmarAccion('¿Desea quitar el cable ' + nombreCable + sideSuffix + ' de este nodo?', { title: 'Quitar cable', confirmLabel: 'Quitar', danger: true }))) return;
 
     try {
       const response = await fetch(apiUrl('/api/elementos/' + current.id + '/cables/' + cId), {
@@ -2817,7 +2817,7 @@ const FTTHPopPapel = (() => {
       }
     }
 
-    if (!window.confirm('¿Desea eliminar ' + nombreDev + '? Se liberará su conexión de entrada.')) return;
+    if (!(await confirmarAccion('¿Desea eliminar ' + nombreDev + '? Se liberará su conexión de entrada.', { title: 'Eliminar equipo', confirmLabel: 'Eliminar', danger: true }))) return;
 
     try {
       const response = await fetch(apiUrl('/api/elementos/' + current.id + '/dispositivos/' + dId), {
@@ -2880,7 +2880,7 @@ const FTTHPopPapel = (() => {
       mostrarAviso('No se pudo identificar el empalme para cortar.', 'error');
       return;
     }
-    if (!window.confirm('¿Desea cortar esta conexión / fusión?')) return;
+    if (!(await confirmarAccion('¿Desea cortar esta conexión / fusión?', { title: 'Cortar conexión', confirmLabel: 'Cortar', danger: true }))) return;
     const empalmePrev = (nodeData && nodeData.empalmes || []).find(e => Number(e.id) === Number(id));
     let payloadPrev = null;
     if (empalmePrev) {
@@ -3095,7 +3095,11 @@ const FTTHPopPapel = (() => {
     return data;
   }
   async function dividirCable(cableId, item, lado) {
-    const modo = window.confirm('El cable pasa por este nodo. ¿Desea sangrarlo en lugar de cortarlo?') ? 'sangrado' : 'corte';
+    const sangrar = await confirmarAccion(
+      'El cable pasa por este nodo. ¿Desea sangrarlo en lugar de cortarlo?',
+      { title: 'Incorporar cable', confirmLabel: 'Sangrar', cancelLabel: 'Cortar' }
+    );
+    const modo = sangrar ? 'sangrado' : 'corte';
     const response = await fetch(apiUrl(`/api/elementos/${current.id}/cables/${cableId}/dividir`), {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ modo, fibras: modo === 'sangrado' ? (item.fibras || []).map(fiber => fiber.id) : [], lado }),
@@ -3272,7 +3276,13 @@ const FTTHPopPapel = (() => {
     return props.relacion_division || props.division || (props.entradas && props.salidas ? `${props.entradas}x${props.salidas}` : '');
   }
   function mostrarAviso(message, type) {
-    if (window.FTTHTipos && window.FTTHTipos.showToast) window.FTTHTipos.showToast(message, type || 'info');
+    const t = window.FTTHTipos;
+    if (t && t.showToast) t.showToast(message, type || 'info');
+  }
+  async function confirmarAccion(message, opts) {
+    const ui = window.ShadcnIslands;
+    if (!ui || typeof ui.confirm !== 'function') return false;
+    return ui.confirm(Object.assign({ title: 'Confirmar acción', message }, opts));
   }
   async function cargarNodo() {
     const catalogosPromise = obtenerCatalogos();
@@ -4254,7 +4264,7 @@ const FTTHPopPapel = (() => {
     };
     if (!svg.__listenersAttached) {
       svg.__listenersAttached = true;
-      svg.addEventListener('contextmenu', e => {
+      svg.addEventListener('contextmenu', async e => {
         const handleWrap = e.target.closest('.conn-handle-wrap');
         if (handleWrap) {
           e.preventDefault(); e.stopPropagation();
@@ -4278,7 +4288,12 @@ const FTTHPopPapel = (() => {
           const emp = (nodeData && nodeData.empalmes || []).find(item => item.id === empId || `emp_${item.id}` === k);
           if (emp) {
             mostrarPropiedadesFusion(emp, k);
-          } else if (window.confirm('¿Desea CORTAR esta conexión o fusión?\n\n- Aceptar: CORTAR conexión\n- Cancelar: Mantener')) {
+          } else if (await confirmarAccion('¿Desea cortar esta conexión o fusión?', {
+            title: 'Cortar conexión',
+            confirmLabel: 'Cortar',
+            cancelLabel: 'Mantener',
+            danger: true,
+          })) {
             cortarConexionPorClave(k, empId);
           }
         }

@@ -417,10 +417,16 @@ const FTTHFusiones = (() => {
 
         hit.addEventListener('mousedown', insertHandler);
         hit.addEventListener('touchstart', insertHandler, { passive: false });
-        hit.addEventListener('contextmenu', (e) => {
+        hit.addEventListener('contextmenu', async (e) => {
           e.preventDefault();
           e.stopPropagation();
-          if (confirm('¿Cortar / eliminar esta fusión?')) {
+          const ui = window.ShadcnIslands;
+          if (ui && typeof ui.confirm === 'function' && await ui.confirm({
+            title: 'Cortar fusión',
+            message: '¿Cortar / eliminar esta fusión?',
+            confirmLabel: 'Cortar',
+            danger: true,
+          })) {
             cortarFusionBackend(fusion);
           }
         });
@@ -538,8 +544,9 @@ const FTTHFusiones = (() => {
   }
 
   function mostrarAviso(msg, tipo) {
-    if (window.FTTHTipos && typeof window.FTTHTipos.showToast === 'function') {
-      window.FTTHTipos.showToast(msg, tipo || 'info');
+    const t = window.FTTHTipos;
+    if (t && typeof t.showToast === 'function') {
+      t.showToast(msg, tipo || 'info');
     } else if (window.FTTHDiagrama && typeof window.FTTHDiagrama.aviso === 'function') {
       window.FTTHDiagrama.aviso(msg, tipo);
     } else {

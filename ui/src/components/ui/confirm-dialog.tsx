@@ -3,28 +3,7 @@ import { AlertTriangle, HelpCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ModalShell } from "@/components/ui/modal-shell"
-
-export interface ConfirmOptions {
-  title?: string
-  message: React.ReactNode
-  confirmLabel?: string
-  cancelLabel?: string
-  danger?: boolean
-}
-
-export interface PromptOptions {
-  title?: string
-  label?: string
-  initialValue?: string
-  placeholder?: string
-  confirmLabel?: string
-  cancelLabel?: string
-}
-
-type DialogState =
-  | { kind: "confirm"; options: ConfirmOptions }
-  | { kind: "prompt"; options: PromptOptions }
-  | null
+import { dialogs, type ConfirmOptions, type PromptOptions } from "@/lib/ui/dialogs"
 
 const ConfirmDialog: React.FC<{
   options: ConfirmOptions
@@ -43,6 +22,8 @@ const ConfirmDialog: React.FC<{
       )
     }
     widthClassName="w-[440px] max-w-[95vw]"
+    contentClassName="z-[565000]"
+    overlayClassName="z-[564999]"
     footer={
       <>
         <Button
@@ -84,6 +65,8 @@ const PromptDialog: React.FC<{
       title={options.title || "Ingresa un valor"}
       icon={<HelpCircle className="w-4 h-4 text-sky-600" />}
       widthClassName="w-[440px] max-w-[95vw]"
+      contentClassName="z-[565000]"
+      overlayClassName="z-[564999]"
       footer={
         <>
           <Button
@@ -128,41 +111,20 @@ const PromptDialog: React.FC<{
   )
 }
 
-export function useDialogs() {
-  const [state, setState] = React.useState<DialogState>(null)
-  const resolverRef = React.useRef<((value: unknown) => void) | null>(null)
-
-  const resolve = React.useCallback((value: unknown) => {
-    const resolver = resolverRef.current
-    resolverRef.current = null
-    setState(null)
-    resolver?.(value)
-  }, [])
-
-  const askConfirm = React.useCallback(
-    (options: ConfirmOptions) =>
-      new Promise<boolean>((resolver) => {
-        resolverRef.current = (value) => resolver(Boolean(value))
-        setState({ kind: "confirm", options })
-      }),
-    []
+export const GlobalDialogHost: React.FC = () => {
+  const state = React.useSyncExternalStore(
+    dialogs.subscribe,
+    dialogs.getSnapshot,
+    dialogs.getSnapshot
   )
 
-  const askPrompt = React.useCallback(
-    (options: PromptOptions) =>
-      new Promise<string | null>((resolver) => {
-        resolverRef.current = (value) => resolver(typeof value === "string" ? value : null)
-        setState({ kind: "prompt", options })
-      }),
-    []
-  )
-
-  let dialogs: React.ReactNode = null
   if (state?.kind === "confirm") {
-    dialogs = <ConfirmDialog options={state.options} onResolve={(v) => resolve(v)} />
-  } else if (state?.kind === "prompt") {
-    dialogs = <PromptDialog options={state.options} onResolve={(v) => resolve(v)} />
+    return <ConfirmDialog options={state.options} onResolve={(v) => dialogs.resolve(v)} />
   }
-
-  return { askConfirm, askPrompt, dialogs }
+  if (state?.kind === "prompt") {
+    return <PromptDialog options={state.options} onResolve={(v) => dialogs.resolve(v)} />
+  }
+  return null
 }
+
+export { ConfirmDialog, PromptDialog }

@@ -23,6 +23,7 @@ import {
 } from "@/lib/catalogo/tipos"
 import { layersBridge } from "@/lib/layers/layersBridge"
 import { currentProject } from "@/lib/project/currentProject"
+import { dialogs } from "@/lib/ui/dialogs"
 import { showToast } from "@/lib/ui/toast"
 import { legacy } from "./contracts"
 import { legacyWindow } from "./windowFacade"
@@ -85,6 +86,8 @@ function buildIslandsBridge() {
     openInforme: appController.openInforme,
     openInformeDemo: appController.openInformeDemo,
     closeInforme: appController.closeInforme,
+    confirm: dialogs.confirm,
+    prompt: dialogs.prompt,
   }
 }
 

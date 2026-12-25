@@ -1,5 +1,5 @@
 import { appEvents } from "@/lib/events/appEvents"
-import { useDialogs } from "@/components/ui/confirm-dialog"
+import { useDialogs } from "@/lib/ui/useDialogs"
 import React, { useState, useEffect, useCallback } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
