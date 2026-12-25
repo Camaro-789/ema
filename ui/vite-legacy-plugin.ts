@@ -18,7 +18,6 @@ const MAIN_FILES = [
   "frontend/js/app.js",
   "frontend/js/ftth-iconos.js",
   "frontend/js/ftth-flags.js",
-  "frontend/js/trazabilidad/ftth-luz-global.js",
   "frontend/js/pop/v25-nativo.js",
   "frontend/js/pop/entrada.js",
 ]

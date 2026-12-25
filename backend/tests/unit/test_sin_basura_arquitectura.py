@@ -150,7 +150,6 @@ ARCHIVOS_LEGACY_PERMITIDOS = frozenset({
     "frontend/js/pop/v25-nativo-engine.js",
     "frontend/js/pop/v25-nativo.js",
     "frontend/js/pwa.js",
-    "frontend/js/trazabilidad/ftth-luz-global.js",
 })
 
 

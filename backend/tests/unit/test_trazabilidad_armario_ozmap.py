@@ -361,7 +361,8 @@ def test_contrato_migracion_isla_trace_inspector():
     assert "openTrace" in controller_content
     assert "setCommData" in controller_content
 
-    luz_global_file = raiz / "frontend" / "js" / "trazabilidad" / "ftth-luz-global.js"
+    assert not (raiz / "frontend" / "js" / "trazabilidad" / "ftth-luz-global.js").exists()
+    luz_global_file = raiz / "ui" / "src" / "lib" / "trazabilidad" / "luzGlobal.ts"
     luz_content = luz_global_file.read_text(encoding="utf-8")
     assert "islands.openTrace" in luz_content
 
