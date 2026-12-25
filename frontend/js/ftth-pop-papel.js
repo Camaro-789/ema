@@ -2329,28 +2329,6 @@ const FTTHPopPapel = (() => {
       )
     );
   }
-  function renderArmarioInventory() {
-    const cablesById = new Map();
-    (nodeData && nodeData.hilos || []).forEach(hilo => {
-      const id = Number(hilo.cable_id);
-      if (!id) return;
-      if (!cablesById.has(id)) cablesById.set(id, { id, nombre: hilo.cable || `Cable #${id}`, lado: hilo.lado === 'salida' ? 'salida' : 'entrada', fibras: [] });
-      const cable = cablesById.get(id);
-      cable.fibras.push(hilo);
-      if (hilo.lado === 'salida') cable.lado = 'salida';
-    });
-    const cables = Array.from(cablesById.values());
-    const devices = nodeData && nodeData.dispositivos || [];
-    const cableRows = cables.map(cable => `<div class="pop-paper-inventory-item">
-      <span class="pop-paper-inventory-icon">▰</span><div><b>${esc(cable.nombre)}</b><small>${cable.fibras.length} hilos · ${cable.lado}</small></div>
-      <button type="button" data-matrix-cable="${cable.lado}">↗</button></div>`).join('');
-    const deviceRows = devices.map(device => `<div class="pop-paper-inventory-item">
-      <span class="pop-paper-inventory-icon">▣</span><div><b>${esc(device.serie || device.tipo || 'Equipo')}</b><small>${esc(device.division || 'Puertos')}</small></div>
-      <button type="button" data-tab="dyn">↗</button></div>`).join('');
-    return `<div class="pop-paper-inventory-actions"><button type="button" class="pop-paper-btn" data-matrix-cable="entrada">+ CABLE</button><button type="button" class="pop-paper-btn" data-action="add-equipment">+ EQUIPO</button></div>
-      ${cableRows || '<div class="pop-paper-empty">No hay cables en el POP.</div>'}
-      ${deviceRows}`;
-  }
   function agruparCables() {
     const grupos = new Map();
     (nodeData && nodeData.hilos || []).forEach(hilo => {
