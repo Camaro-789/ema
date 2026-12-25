@@ -5,118 +5,28 @@
  * en la aplicación principal.
  */
 
-export const V25_BODY_DOM = `<svg class="cables-svg" id="cablesOverlay"><defs><filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="blur"/><feComposite in="SourceGraphic" in2="blur" operator="over"/></filter></defs></svg>
+const V25_BODY_ARBOL = [["svg",{"class":"cables-svg","id":"cablesOverlay"},1,[["defs",{},1,[["filter",{"id":"glow","x":"-20%","y":"-20%","width":"140%","height":"140%"},1,[["feGaussianBlur",{"stddeviation":"3","result":"blur"},1,[]],["feComposite",{"in":"SourceGraphic","in2":"blur","operator":"over"},1,[]]]]]]]],"\n\n",["div",{"class":"top"},0,["\n  ",["div",{"class":"brand","style":"padding:0 16px;display:flex;flex-direction:row;align-items:center;border-right:1px solid #E5E5EA;"},0,[["div",{"id":"popBrandInfo","style":"display:flex;flex-direction:column;justify-content:center;"},0,[["b",{},0,["POP · CO_1"]],["small",{"style":"color:#666;font-size:9.5px;margin-top:1px;"},0,["Central Office Principal · BASTIDOR_A1"]]]],["button",{"type":"button","class":"btn-pop-edit-props","id":"btnEditArmarioProps","title":"Editar propiedades del POP / Armario","data-v25-click":"abrir-props","style":"background:#0284c7;border:1px solid #0284c7;color:#ffffff;border-radius:6px;width:30px;height:30px;min-width:30px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 4px rgba(2,132,199,0.3);transition:all 0.15s;margin-left:10px;"},0,[["svg",{"width":"15","height":"15","viewbox":"0 0 24 24","fill":"none","stroke":"#ffffff","stroke-width":"2.3","stroke-linecap":"round","stroke-linejoin":"round"},1,[["path",{"d":"M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"},1,[]]]]]]]],"\n  ",["div",{"class":"tab","id":"tRack","style":"display:none","data-v25-click":"switch-dyn"},0,["RACK 19\""]],"\n  ",["div",{"class":"tab on","id":"tDyn","data-v25-click":"switch-dyn"},0,["PANEL DINÁMICO"]],"\n  ",["div",{"class":"tab","id":"tTree","data-v25-click":"switch-tree"},0,["MATRIZ"]],"\n  ",["div",{"class":"spacer"},0,[]],"\n  ",["button",{"class":"btn sm","id":"animToggle","data-v25-click":"toggle-comm","title":"Envía pulsos de luz de ida y vuelta (origen ⇄ destino) por todas las rutas con señal, cada 1.5 s, hasta que lo apagues."},0,["VER COMUNICACIÓN"]],"\n  ",["label",{"class":"eqc","style":"display:none"},0,["COLOR EQUIPOS ",["input",{"type":"color","id":"equipColor","value":"#dae2e1","data-v25-input":"equip-color"},0,[]]]],"\n  ",["button",{"class":"btn sm","id":"pop-v25-host-close","style":"margin-right:8px;background:#fff;color:#000;border-color:#000;font-weight:700"},0,["CERRAR"]],"\n  ",["button",{"class":"btn dark","data-v25-click":"open-modal"},0,["+ EQUIPO"]],"\n"]],"\n\n",["div",{"id":"editBar","class":"hidden","style":"display:none !important"},0,[]],"\n",["div",{"class":"body"},0,["\n  ",["aside",{"class":"side hidden","id":"leftPanel","style":"display:none"},0,["\n    ",["div",{"class":"sh","id":"cablesHead"},0,["Cables"]],"\n    ",["div",{"class":"list","id":"cablesList","data-v25-scroll":"redraw"},0,[]],"\n    ",["div",{"class":"help"},0,[]],"\n  "]],"\n\n  ",["section",{"id":"stage","data-v25-scroll":"redraw"},0,["\n    ",["div",{"id":"viewRack","class":"rackwrap hidden","style":"display:none"},0,["\n      ",["div",{"id":"cabBar"},0,[]],"\n      ",["div",{"class":"rack","id":"rackArea"},0,["\n        ",["div",{"class":"rack-h","id":"rackHead"},0,[]],"\n        ",["div",{"id":"rackUnitsList"},0,[]],"\n      "]],"\n    "]],"\n\n    ",["div",{"id":"dynWrap"},0,["\n      ",["div",{"class":"dbar"},0,["\n        ",["div",{"style":"display:flex;align-items:center;gap:6px;flex-wrap:wrap;"},0,["\n          ",["button",{"class":"btn sm","data-v25-click":"dyn-auto-layout","title":"Ordenar automáticamente todos los elementos"},0,["AUTO-ORDENAR"]],"\n          ",["button",{"class":"btn sm","id":"btnDynUndo","data-v25-click":"dyn-undo","title":"Deshacer cambio (Ctrl+Z)","style":"opacity:0.45;cursor:not-allowed;","disabled":""},0,["↶ DESHACER"]],"\n          ",["button",{"class":"btn sm","id":"btnDynRedo","data-v25-click":"dyn-redo","title":"Rehacer cambio (Ctrl+Y)","style":"opacity:0.45;cursor:not-allowed;","disabled":""},0,["↷ REHACER"]],"\n          ",["button",{"class":"btn sm","id":"btnDynCutMode","data-v25-click":"dyn-cut-mode","title":"Modo Cortar: haz clic en una línea para desconectarla o en un elemento para eliminarlo"},0,["✂ CORTAR"]],"\n          ",["button",{"class":"btn sm","data-v25-click":"open-modal","title":"Agregar OLT, ODF, Switch o Splitter"},0,["+ EQUIPO"]],"\n          ",["button",{"class":"btn sm","data-v25-click":"open-cable-modal","title":"Seleccionar o vincular Cable"},0,["+ CABLE"]],"\n          ",["span",{"id":"dynCabs","class":"dcabs","style":"display:none"},0,[]],"\n        "]],"\n        ",["div",{"class":"r"},0,[["button",{"class":"btn sm tb","id":"torchL","data-v25-click":"torch","data-v25-arg":"L","title":"Linterna izquierda: pasa la luz hacia la IZQUIERDA"},0,[["svg",{"viewbox":"0 0 26 24","width":"22","height":"18","fill":"none","stroke":"currentColor","stroke-width":"1.7","style":"transform:scaleX(-1)"},1,[["rect",{"x":"2","y":"9","width":"9","height":"6","fill":"currentColor"},1,[]],["path",{"d":"M11 8 L15 6 V18 L11 16Z","fill":"currentColor"},1,[]],["path",{"d":"M18 8 L23 5 M19 12 H25 M18 16 L23 19"},1,[]]]]]],["button",{"class":"btn sm tb","id":"torchR","data-v25-click":"torch","data-v25-arg":"R","title":"Linterna derecha: pasa la luz hacia la DERECHA"},0,[["svg",{"viewbox":"0 0 26 24","width":"22","height":"18","fill":"none","stroke":"currentColor","stroke-width":"1.7"},1,[["rect",{"x":"2","y":"9","width":"9","height":"6","fill":"currentColor"},1,[]],["path",{"d":"M11 8 L15 6 V18 L11 16Z","fill":"currentColor"},1,[]],["path",{"d":"M18 8 L23 5 M19 12 H25 M18 16 L23 19"},1,[]]]]]],["button",{"class":"btn sm tb","id":"popOtdrL","data-v25-click":"otdr","data-v25-arg":"L","title":"OTDR Izquierda: Localizar falla hacia la IZQUIERDA (origen/OLT)","style":"border-radius:0;"},0,[["svg",{"viewbox":"0 0 28 24","width":"20","height":"17","fill":"none","stroke":"currentColor","stroke-linecap":"round","stroke-linejoin":"round"},1,[["rect",{"x":"1.5","y":"2","width":"25","height":"20","stroke-width":"1.8"},1,[]],["polyline",{"points":"5,5 5,18 23,18","stroke-width":"1.1","opacity":"0.5"},1,[]],["path",{"d":"M13 6H7M7 6L9.5 4M7 6L9.5 8","stroke-width":"1.6"},1,[]]]]]],["button",{"class":"btn sm tb","id":"popOtdrR","data-v25-click":"otdr","data-v25-arg":"R","title":"OTDR Derecha: Localizar falla hacia la DERECHA (clientes/distribución)","style":"border-radius:0;"},0,[["svg",{"viewbox":"0 0 28 24","width":"20","height":"17","fill":"none","stroke":"currentColor","stroke-linecap":"round","stroke-linejoin":"round"},1,[["rect",{"x":"1.5","y":"2","width":"25","height":"20","stroke-width":"1.8"},1,[]],["polyline",{"points":"5,5 5,18 23,18","stroke-width":"1.1","opacity":"0.5"},1,[]],["path",{"d":"M7 6h6M13 6l-2.5-2M13 6l-2.5 2","stroke-width":"1.6"},1,[]]]]]],["span",{"style":"width:10px"},0,[]],["button",{"class":"btn sm","data-v25-click":"zoom","data-v25-arg":"-0.1"},0,["−"]],["span",{"class":"zl","id":"zoomLbl"},0,["100%"]],["button",{"class":"btn sm","data-v25-click":"zoom","data-v25-arg":"0.1"},0,["+"]]]],"\n      "]],"\n      ",["div",{"id":"dynScroll"},0,[["div",{"id":"dynSizer"},0,[["div",{"id":"dynWorld"},0,[["svg",{"id":"dynSvg","style":"position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none"},1,[["defs",{},1,[["filter",{"id":"glow2","x":"-20%","y":"-20%","width":"140%","height":"140%"},1,[["feGaussianBlur",{"stddeviation":"3","result":"blur"},1,[]],["feComposite",{"in":"SourceGraphic","in2":"blur","operator":"over"},1,[]]]]]]]]]]]]]],"\n    "]],"\n\n    ",["div",{"id":"viewTree","class":"mx hidden"},0,[["div",{"class":"card"},0,[["div",{"class":"sh"},0,["Matriz de conexiones"]],["div",{"id":"treeViewList"},0,[]]]]]],"\n  "]],"\n\n  ",["aside",{"class":"v25-right-dock is-collapsed","id":"v25RightDock"},0,["\n    ",["div",{"class":"v25-dock-resizer","id":"v25DockResizer"},0,[]],"\n    ",["div",{"class":"v25-dock-header"},0,["\n      ",["div",{"class":"v25-dock-tabs","id":"v25DockTabs"},0,["\n        ",["button",{"type":"button","class":"v25-dock-tab is-active","data-dock-tab":"info"},0,["INFORMACIÓN"]],"\n        ",["button",{"type":"button","class":"v25-dock-tab","data-dock-tab":"history"},0,["HISTORIAL"]],"\n        ",["button",{"type":"button","class":"v25-dock-tab","data-dock-tab":"images"},0,["FOTOS"]],"\n      "]],"\n      ",["button",{"type":"button","class":"v25-dock-close-btn","data-v25-click":"toggle-dock","title":"Cerrar panel"},0,["✕"]],"\n    "]],"\n    ",["div",{"class":"v25-dock-content"},0,["\n      ",["div",{"class":"v25-dock-page is-active","id":"v25DockPageInfo"},0,["\n        ",["div",{"class":"v25-dock-card"},0,["\n          ",["b",{"id":"v25DockInfoTitle","style":"font-size:12px;color:#09192d;"},0,["Propiedades de Elemento"]],"\n          ",["small",{"id":"v25DockInfoDesc","style":"color:#64748b;"},0,["Selecciona un elemento en el diagrama para ver sus detalles"]],"\n        "]],"\n        ",["div",{"class":"v25-dock-card","id":"v25DockInfoDetails","style":"display:none; flex-direction:column; gap:6px;"},0,[]],"\n      "]],"\n      ",["div",{"class":"v25-dock-page","id":"v25DockPageHistory"},0,["\n        ",["div",{"class":"v25-dock-card"},0,["\n          ",["b",{"style":"font-size:12px;color:#09192d;"},0,["Historial de Modificaciones"]],"\n          ",["small",{"style":"color:#64748b"},0,["Registro de cambios en este elemento."]],"\n          ",["div",{"style":"margin-top:8px;font-size:10.5px;color:#334155;"},0,["Elemento activo y sincronizado en el armario."]],"\n        "]],"\n      "]],"\n      ",["div",{"class":"v25-dock-page","id":"v25DockPageImages"},0,["\n        ",["div",{"class":"v25-dock-card"},0,["\n          ",["b",{"style":"font-size:12px;color:#09192d;"},0,["Fotografías y Adjuntos"]],"\n          ",["input",{"type":"file","id":"v25DockFileInput","accept":"image/*","multiple":"","style":"margin-top:8px;font-size:10.5px;"},0,[]],"\n          ",["div",{"id":"v25DockImagesPreview","style":"display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"},0,[]],"\n        "]],"\n      "]],"\n    "]],"\n  "]],"\n\n\n"]],"\n\n",["div",{"id":"lineMenu","class":"hidden"},0,[["div",{"class":"k"},0,["CONEXIÓN"]],["div",{"id":"lineMenuTxt"},0,[]],["div",{"id":"lineMenuExtra"},0,[]],"\n  ",["div",{"class":"bts"},0,[["button",{"class":"btn red","id":"lineMenuDel"},0,["✂ CORTAR / DESCONECTAR"]],["button",{"class":"btn","data-v25-click":"hide-line-menu"},0,["CERRAR"]]]]]],"\n",["div",{"id":"toast","class":"hidden"},0,[]],"\n\n",["div",{"class":"ov hidden","id":"equipmentModal"},0,[["div",{"class":"modal"},0,["\n  ",["h2",{},0,[["span",{},0,["Añadir equipo"]],["span",{"style":"cursor:pointer","data-v25-click":"close-modal"},0,["✕"]]]],"\n  ",["form",{"id":"equipmentForm","data-v25-submit":"save-equipment"},0,["\n    ",["div",{"class":"bd"},0,["\n      ",["div",{},0,[["label",{},0,["Gabinete"]],["select",{"id":"eqCab"},0,[]]]],"\n      ",["div",{},0,[["label",{},0,["Tipo de equipo"]],["select",{"id":"eqTipo"},0,[["option",{"value":"OLT"},0,["OLT"]],["option",{"value":"ODF"},0,["ODF"]],["option",{"value":"SWITCH"},0,["Switch"]],["option",{"value":"SPLITTER"},0,["Splitter"]]]]]],"\n      ",["div",{"id":"eqCatalogoGroup","style":"display:none;margin-top:2px;"},0,["\n        ",["label",{},0,["Modelo / Plantilla (Tipos de Objetos)"]],"\n        ",["select",{"id":"eqCatalogoTipo","data-v25-change":"catalogo-change"},0,[]],"\n      "]],"\n      ",["div",{"id":"eqSplit","style":"display:none;gap:10px;flex-direction:column"},0,[["div",{},0,[["label",{},0,["Clase de splitter"]],["select",{"id":"eqClase"},0,[["option",{"value":"AF"},0,["AF · Primario (feeder): recibe de PON o calle"]],["option",{"value":"AC"},0,["AC · Cliente: cuelga de un AF"]]]]]],["div",{},0,[["label",{},0,["Modelo (balanceado)"]],["select",{"id":"eqRatio"},0,[]]]]]],"\n      ",["div",{},0,[["label",{},0,["Nombre"]],["input",{"id":"eqNombre","required":"","placeholder":"Ej. OLT 2"},0,[]]]],"\n      ",["div",{},0,[["label",{},0,["Etiqueta (opcional)"]],["input",{"id":"eqEtiqueta","placeholder":"Ej. Nodo Norte"},0,[]]]],"\n      ",["div",{},0,[["label",{},0,["Estado"]],["select",{"id":"eqEstado"},0,[]]]],"\n      ",["div",{},0,[["label",{},0,["Tamaño (U)"]],["select",{"id":"eqTamano"},0,[["option",{"value":"1"},0,["1U"]],["option",{"value":"2"},0,["2U"]]]]]],"\n    "]],"\n    ",["div",{"class":"ft"},0,[["button",{"type":"button","class":"btn","data-v25-click":"close-modal"},0,["CANCELAR"]],["button",{"type":"submit","class":"btn dark"},0,["GUARDAR"]]]],"\n  "]],"\n"]]]],"\n"];
 
-<div class="top">
-  <div class="brand" style="padding:0 16px;display:flex;flex-direction:row;align-items:center;border-right:1px solid #E5E5EA;"><div id="popBrandInfo" style="display:flex;flex-direction:column;justify-content:center;"><b>POP · CO_1</b><small style="color:#666;font-size:9.5px;margin-top:1px;">Central Office Principal · BASTIDOR_A1</small></div><button type="button" class="btn-pop-edit-props" id="btnEditArmarioProps" title="Editar propiedades del POP / Armario" data-v25-click="abrir-props" style="background:#0284c7;border:1px solid #0284c7;color:#ffffff;border-radius:6px;width:30px;height:30px;min-width:30px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 1px 4px rgba(2,132,199,0.3);transition:all 0.15s;margin-left:10px;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"></path></svg></button></div>
-  <div class="tab" id="tRack" style="display:none" data-v25-click="switch-dyn">RACK 19"</div>
-  <div class="tab on" id="tDyn" data-v25-click="switch-dyn">PANEL DINÁMICO</div>
-  <div class="tab" id="tTree" data-v25-click="switch-tree">MATRIZ</div>
-  <div class="spacer"></div>
-  <button class="btn sm" id="animToggle" data-v25-click="toggle-comm" title="Envía pulsos de luz de ida y vuelta (origen ⇄ destino) por todas las rutas con señal, cada 1.5 s, hasta que lo apagues.">VER COMUNICACIÓN</button>
-  <label class="eqc" style="display:none">COLOR EQUIPOS <input type="color" id="equipColor" value="#dae2e1" data-v25-input="equip-color"></label>
-  <button class="btn sm" id="pop-v25-host-close" style="margin-right:8px;background:#fff;color:#000;border-color:#000;font-weight:700">CERRAR</button>
-  <button class="btn dark" data-v25-click="open-modal">+ EQUIPO</button>
-</div>
+function crearNodoV25(nodo, svgPadre) {
+  if (typeof nodo === 'string') return document.createTextNode(nodo);
+  const [tag, attrs, svg, hijos] = nodo;
+  const esSvg = !!svg || svgPadre;
+  const el = esSvg ? document.createElementNS('http://www.w3.org/2000/svg', tag) : document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null) continue;
+    if (k === 'class') el.setAttribute('class', String(v));
+    else if (k === 'for') el.setAttribute('for', String(v));
+    else el.setAttribute(k, String(v));
+  }
+  for (const h of hijos || []) el.appendChild(crearNodoV25(h, esSvg));
+  return el;
+}
 
-<div id="editBar" class="hidden" style="display:none !important"></div>
-<div class="body">
-  <aside class="side hidden" id="leftPanel" style="display:none">
-    <div class="sh" id="cablesHead">Cables</div>
-    <div class="list" id="cablesList" data-v25-scroll="redraw"></div>
-    <div class="help"></div>
-  </aside>
-
-  <section id="stage" data-v25-scroll="redraw">
-    <div id="viewRack" class="rackwrap hidden" style="display:none">
-      <div id="cabBar"></div>
-      <div class="rack" id="rackArea">
-        <div class="rack-h" id="rackHead"></div>
-        <div id="rackUnitsList"></div>
-      </div>
-    </div>
-
-    <div id="dynWrap">
-      <div class="dbar">
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-          <button class="btn sm" data-v25-click="dyn-auto-layout" title="Ordenar automáticamente todos los elementos">AUTO-ORDENAR</button>
-          <button class="btn sm" id="btnDynUndo" data-v25-click="dyn-undo" title="Deshacer cambio (Ctrl+Z)" style="opacity:0.45;cursor:not-allowed;" disabled>↶ DESHACER</button>
-          <button class="btn sm" id="btnDynRedo" data-v25-click="dyn-redo" title="Rehacer cambio (Ctrl+Y)" style="opacity:0.45;cursor:not-allowed;" disabled>↷ REHACER</button>
-          <button class="btn sm" id="btnDynCutMode" data-v25-click="dyn-cut-mode" title="Modo Cortar: haz clic en una línea para desconectarla o en un elemento para eliminarlo">✂ CORTAR</button>
-          <button class="btn sm" data-v25-click="open-modal" title="Agregar OLT, ODF, Switch o Splitter">+ EQUIPO</button>
-          <button class="btn sm" data-v25-click="open-cable-modal" title="Seleccionar o vincular Cable">+ CABLE</button>
-          <span id="dynCabs" class="dcabs" style="display:none"></span>
-        </div>
-        <div class="r"><button class="btn sm tb" id="torchL" data-v25-click="torch" data-v25-arg="L" title="Linterna izquierda: pasa la luz hacia la IZQUIERDA"><svg viewBox="0 0 26 24" width="22" height="18" fill="none" stroke="currentColor" stroke-width="1.7" style="transform:scaleX(-1)"><rect x="2" y="9" width="9" height="6" fill="currentColor"/><path d="M11 8 L15 6 V18 L11 16Z" fill="currentColor"/><path d="M18 8 L23 5 M19 12 H25 M18 16 L23 19"/></svg></button><button class="btn sm tb" id="torchR" data-v25-click="torch" data-v25-arg="R" title="Linterna derecha: pasa la luz hacia la DERECHA"><svg viewBox="0 0 26 24" width="22" height="18" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="9" width="9" height="6" fill="currentColor"/><path d="M11 8 L15 6 V18 L11 16Z" fill="currentColor"/><path d="M18 8 L23 5 M19 12 H25 M18 16 L23 19"/></svg></button><button class="btn sm tb" id="popOtdrL" data-v25-click="otdr" data-v25-arg="L" title="OTDR Izquierda: Localizar falla hacia la IZQUIERDA (origen/OLT)" style="border-radius:0;"><svg viewBox="0 0 28 24" width="20" height="17" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2" width="25" height="20" stroke-width="1.8"/><polyline points="5,5 5,18 23,18" stroke-width="1.1" opacity="0.5"/><path d="M13 6H7M7 6L9.5 4M7 6L9.5 8" stroke-width="1.6"/></svg></button><button class="btn sm tb" id="popOtdrR" data-v25-click="otdr" data-v25-arg="R" title="OTDR Derecha: Localizar falla hacia la DERECHA (clientes/distribución)" style="border-radius:0;"><svg viewBox="0 0 28 24" width="20" height="17" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="1.5" y="2" width="25" height="20" stroke-width="1.8"/><polyline points="5,5 5,18 23,18" stroke-width="1.1" opacity="0.5"/><path d="M7 6h6M13 6l-2.5-2M13 6l-2.5 2" stroke-width="1.6"/></svg></button><span style="width:10px"></span><button class="btn sm" data-v25-click="zoom" data-v25-arg="-0.1">−</button><span class="zl" id="zoomLbl">100%</span><button class="btn sm" data-v25-click="zoom" data-v25-arg="0.1">+</button></div>
-      </div>
-      <div id="dynScroll"><div id="dynSizer"><div id="dynWorld"><svg id="dynSvg" style="position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none"><defs><filter id="glow2" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3" result="blur"/><feComposite in="SourceGraphic" in2="blur" operator="over"/></filter></defs></svg></div></div></div>
-    </div>
-
-    <div id="viewTree" class="mx hidden"><div class="card"><div class="sh">Matriz de conexiones</div><div id="treeViewList"></div></div></div>
-  </section>
-
-  <aside class="v25-right-dock is-collapsed" id="v25RightDock">
-    <div class="v25-dock-resizer" id="v25DockResizer"></div>
-    <div class="v25-dock-header">
-      <div class="v25-dock-tabs" id="v25DockTabs">
-        <button type="button" class="v25-dock-tab is-active" data-dock-tab="info">INFORMACIÓN</button>
-        <button type="button" class="v25-dock-tab" data-dock-tab="history">HISTORIAL</button>
-        <button type="button" class="v25-dock-tab" data-dock-tab="images">FOTOS</button>
-      </div>
-      <button type="button" class="v25-dock-close-btn" data-v25-click="toggle-dock" title="Cerrar panel">✕</button>
-    </div>
-    <div class="v25-dock-content">
-      <div class="v25-dock-page is-active" id="v25DockPageInfo">
-        <div class="v25-dock-card">
-          <b id="v25DockInfoTitle" style="font-size:12px;color:#09192d;">Propiedades de Elemento</b>
-          <small id="v25DockInfoDesc" style="color:#64748b;">Selecciona un elemento en el diagrama para ver sus detalles</small>
-        </div>
-        <div class="v25-dock-card" id="v25DockInfoDetails" style="display:none; flex-direction:column; gap:6px;"></div>
-      </div>
-      <div class="v25-dock-page" id="v25DockPageHistory">
-        <div class="v25-dock-card">
-          <b style="font-size:12px;color:#09192d;">Historial de Modificaciones</b>
-          <small style="color:#64748b">Registro de cambios en este elemento.</small>
-          <div style="margin-top:8px;font-size:10.5px;color:#334155;">Elemento activo y sincronizado en el armario.</div>
-        </div>
-      </div>
-      <div class="v25-dock-page" id="v25DockPageImages">
-        <div class="v25-dock-card">
-          <b style="font-size:12px;color:#09192d;">Fotografías y Adjuntos</b>
-          <input type="file" id="v25DockFileInput" accept="image/*" multiple style="margin-top:8px;font-size:10.5px;">
-          <div id="v25DockImagesPreview" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;"></div>
-        </div>
-      </div>
-    </div>
-  </aside>
-
-
-</div>
-
-<div id="lineMenu" class="hidden"><div class="k">CONEXIÓN</div><div id="lineMenuTxt"></div><div id="lineMenuExtra"></div>
-  <div class="bts"><button class="btn red" id="lineMenuDel">✂ CORTAR / DESCONECTAR</button><button class="btn" data-v25-click="hide-line-menu">CERRAR</button></div></div>
-<div id="toast" class="hidden"></div>
-
-<div class="ov hidden" id="equipmentModal"><div class="modal">
-  <h2><span>Añadir equipo</span><span style="cursor:pointer" data-v25-click="close-modal">✕</span></h2>
-  <form id="equipmentForm" data-v25-submit="save-equipment">
-    <div class="bd">
-      <div><label>Gabinete</label><select id="eqCab"></select></div>
-      <div><label>Tipo de equipo</label><select id="eqTipo"><option value="OLT">OLT</option><option value="ODF">ODF</option><option value="SWITCH">Switch</option><option value="SPLITTER">Splitter</option></select></div>
-      <div id="eqCatalogoGroup" style="display:none;margin-top:2px;">
-        <label>Modelo / Plantilla (Tipos de Objetos)</label>
-        <select id="eqCatalogoTipo" data-v25-change="catalogo-change"></select>
-      </div>
-      <div id="eqSplit" style="display:none;gap:10px;flex-direction:column"><div><label>Clase de splitter</label><select id="eqClase"><option value="AF">AF · Primario (feeder): recibe de PON o calle</option><option value="AC">AC · Cliente: cuelga de un AF</option></select></div><div><label>Modelo (balanceado)</label><select id="eqRatio"></select></div></div>
-      <div><label>Nombre</label><input id="eqNombre" required placeholder="Ej. OLT 2"></div>
-      <div><label>Etiqueta (opcional)</label><input id="eqEtiqueta" placeholder="Ej. Nodo Norte"></div>
-      <div><label>Estado</label><select id="eqEstado"></select></div>
-      <div><label>Tamaño (U)</label><select id="eqTamano"><option value="1">1U</option><option value="2">2U</option></select></div>
-    </div>
-    <div class="ft"><button type="button" class="btn" data-v25-click="close-modal">CANCELAR</button><button type="submit" class="btn dark">GUARDAR</button></div>
-  </form>
-</div></div>
-`;
+function crearV25BodyDom() {
+  const frag = document.createDocumentFragment();
+  for (const nodo of V25_BODY_ARBOL) frag.appendChild(crearNodoV25(nodo, false));
+  return frag;
+}
 
 export function asegurarCssV25() {
   let link = document.querySelector('link[data-pop-v25-css]');
@@ -289,7 +199,7 @@ export function abrirArmarioNativo(armarioId, opciones = {}) {
     modalNativo = document.createElement('div');
     modalNativo.className = 'pop-modal-v25-native';
     modalNativo.id = 'popModalV25Native';
-    modalNativo.replaceChildren(crearFragmentoLegacy(V25_BODY_DOM));
+    modalNativo.replaceChildren(crearV25BodyDom());
     document.body.appendChild(modalNativo);
     configurarAccionesV25(modalNativo);
   }
