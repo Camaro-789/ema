@@ -2087,7 +2087,7 @@ const FTTHPopPapel = (() => {
         const empalmesNodo = (nodeData && nodeData.empalmes) || [];
         const isFiberEmpalmada = (fid) => empalmesNodo.some(e => Number(e.fibra_a_id) === Number(fid) || Number(e.fibra_b_id) === Number(fid));
 
-        let tabsHtml = '';
+        let tabsNode = null;
         if (sortedTubosOz.length > 1) {
           const tabsEl = popEl('div', { class: 'oz-v6-buf-tabs', style: `display:flex; gap:3px; flex-wrap:wrap; margin-bottom:4px; justify-content:${isLeft ? 'flex-start' : 'flex-end'};` },
             ...sortedTubosOz.map(bNum => {
@@ -2104,10 +2104,10 @@ const FTTHPopPapel = (() => {
               });
             })
           );
-          tabsHtml = popSlot(tabsEl);
+          tabsNode = tabsEl;
         }
 
-        const blocksHtml = sortedTubosOz.map(bNum => {
+        const blocksNodes = sortedTubosOz.map(bNum => {
           const bFibers = tubosMapOz.get(bNum) || [];
           const bufInfo = EIA598_BUFFERS[(bNum - 1) % 12] || { name: 'Azul', hex: '#009fe3' };
           const bKey = `${cKey}-${bNum}`;
@@ -2148,13 +2148,13 @@ const FTTHPopPapel = (() => {
           const unit = popEl('div', { class: `oz-v6-cable-unit ${isLeft ? 'is-left' : 'is-right'} ${isCollapsed ? 'is-collapsed' : ''}`, attrs: { 'data-cable-id': String(cable.id), 'data-buffer': String(bNum) } },
             ...(isLeft ? [sheath, bufferBar, strandsCol] : [strandsCol, bufferBar, sheath])
           );
-          return popSlot(unit);
-        }).join('');
+          return unit;
+        });
 
-        return `<article class="pop-paper-cable pop-paper-cable--${side} oz-v6-cable" data-drag-item="cable" data-item-id="${cKey}" data-cable-id="${cable.id}" data-cable-side="${side}" style="left:${x}px;top:${y}px;">
-          ${tabsHtml}
-          ${blocksHtml}
-        </article>`;
+        return popSlot(popEl('article', { class: `pop-paper-cable pop-paper-cable--${side} oz-v6-cable`, attrs: { 'data-drag-item': 'cable', 'data-item-id': cKey, 'data-cable-id': String(cable.id), 'data-cable-side': side }, style: `left:${x}px;top:${y}px;` },
+          ...(tabsNode ? [tabsNode] : []),
+          ...blocksNodes
+        ));
       }
       // EIA598_BUFFERS tomado del módulo
       function renderFilaFibra(fiber, label, port, color) {
