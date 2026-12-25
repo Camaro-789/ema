@@ -1283,9 +1283,9 @@ const FTTHPopPapel = (() => {
     }
   }
 
-  function renderEtiquetasPills(etiquetas, coloresMap, entity) {
+  function renderEtiquetasPillsNode(etiquetas, coloresMap, entity) {
     const list = Array.isArray(etiquetas) ? etiquetas : (etiquetas ? [etiquetas] : []);
-    if (!list.length) return '';
+    if (!list.length) return null;
     const getColor = (name) => {
       if (!name) return '#0284c7';
       const norm = String(name).trim().toLowerCase();
@@ -1314,7 +1314,11 @@ const FTTHPopPapel = (() => {
         popEl('span', { style: 'color:#0f172a; font-size:9px; font-weight:700;', text: t })
       ))
     );
-    return popSlot(wrap);
+    return wrap;
+  }
+  function renderEtiquetasPills(etiquetas, coloresMap, entity) {
+    const node = renderEtiquetasPillsNode(etiquetas, coloresMap, entity);
+    return node ? popSlot(node) : '';
   }
 
   async function obtenerCatalogos() {
@@ -1996,11 +2000,11 @@ const FTTHPopPapel = (() => {
             </div>
           </article>`;
         }
-        const portRows = Array.from({ length: rows }, (_, row) => `<div class="pop-paper-port-row">
-            <span class="pop-paper-input-cell"><span>${visualType === 'OLT' ? (row < 8 ? 'PON' : 'UP') : visualType}</span></span>
-            <span class="pop-paper-port-label">${visualType === 'OLT' ? (row < 8 ? `PON ${row + 1}` : `UP ${row - 7}`) : `P ${row + 1}`}</span>
-            ${renderPort(outputs[row] || { direccion: 'OUT', puerto_no: row + 1, estado: 'libre' }, 'right')}
-          </div>`).join('');
+        const portRows = Array.from({ length: rows }, (_, row) => popEl('div', { class: 'pop-paper-port-row' },
+          popEl('span', { class: 'pop-paper-input-cell' }, popEl('span', { text: visualType === 'OLT' ? (row < 8 ? 'PON' : 'UP') : visualType })),
+          popEl('span', { class: 'pop-paper-port-label', text: visualType === 'OLT' ? (row < 8 ? `PON ${row + 1}` : `UP ${row - 7}`) : `P ${row + 1}` }),
+          renderPort(outputs[row] || { direccion: 'OUT', puerto_no: row + 1, estado: 'libre' }, 'right')
+        ));
         const devPropsGen = device.propiedades || {};
         const devGenTags = Array.isArray(device.etiquetas) && device.etiquetas.length
           ? device.etiquetas
@@ -2008,20 +2012,24 @@ const FTTHPopPapel = (() => {
             ? devPropsGen.etiquetas
             : (device.etiqueta ? [device.etiqueta] : (devPropsGen.etiqueta ? [devPropsGen.etiqueta] : [])));
         const devGenCols = device.etiquetas_colores || devPropsGen.etiquetas_colores || {};
-        const devGenTagsHtml = renderEtiquetasPills(devGenTags, devGenCols, device);
-
-        return `<article class="pop-paper-device pop-paper-device--${visualType.toLowerCase()}" data-drag-item="device" data-item-id="${device.id}" style="left:${Number(position.x) || 0}px;top:${Number(position.y) || 0}px">
-            <div class="pop-paper-device-head">
-              <b>${esc(device.serie || `${visualType} 1x${rows}`)}</b>
-              <div class="pop-paper-device-actions">
-                <button type="button" class="pop-paper-device-edit" data-edit-device="${device.id}" title="Editar etiqueta o anotación">✎</button>
-                <button type="button" class="pop-paper-device-action is-danger" data-delete-device="${device.id}" title="Eliminar">×</button>
-              </div>
-              <small>${visualType} 1:${rows}<br>${device.atenuacion_db == null ? 'Sin pérdida' : `${device.atenuacion_db} dB`} · ${esc(division)}<br>Nodo #${esc(current.id)}<br>${device.estado === 'operativo' ? 'Implementado' : esc(device.estado || 'Implementado')}</small>
-              ${devGenTagsHtml}
-            </div>
-            <div class="pop-paper-device-body">${portRows}</div>
-          </article>`;
+        const devGenTagsNode = renderEtiquetasPillsNode(devGenTags, devGenCols, device);
+        const article = popEl('article', {
+          class: `pop-paper-device pop-paper-device--${visualType.toLowerCase()}`,
+          attrs: { 'data-drag-item': 'device', 'data-item-id': String(device.id) },
+          style: `left:${Number(position.x) || 0}px;top:${Number(position.y) || 0}px`,
+        },
+          popEl('div', { class: 'pop-paper-device-head' },
+            popEl('b', { text: device.serie || `${visualType} 1x${rows}` }),
+            popEl('div', { class: 'pop-paper-device-actions' },
+              popEl('button', { type: 'button', class: 'pop-paper-device-edit', attrs: { 'data-edit-device': String(device.id) }, title: 'Editar etiqueta o anotación', text: '✎' }),
+              popEl('button', { type: 'button', class: 'pop-paper-device-action is-danger', attrs: { 'data-delete-device': String(device.id) }, title: 'Eliminar', text: '×' })
+            ),
+            popEl('small', null, `${visualType} 1:${rows}`, popEl('br'), `${device.atenuacion_db == null ? 'Sin pérdida' : `${device.atenuacion_db} dB`} · ${division}`, popEl('br'), `Nodo #${current.id}`, popEl('br'), device.estado === 'operativo' ? 'Implementado' : (device.estado || 'Implementado')),
+            ...devGenTagsNode
+          ),
+          popEl('div', { class: 'pop-paper-device-body' }, ...portRows)
+        );
+        return popSlot(article);
       }).join('');
       let entradaCount = 0;
       let salidaCount = 0;
@@ -2267,7 +2275,7 @@ const FTTHPopPapel = (() => {
         style: portStyle,
         title: `${port.etiqueta || `${port.direccion}-${port.puerto_no}`}${extraTitle}`,
       }, popEl('i', null));
-      return popSlot(span);
+      return span;
     }
     return popSlot(renderRack(category));
   }
