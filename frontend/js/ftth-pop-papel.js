@@ -1915,24 +1915,20 @@ const FTTHPopPapel = (() => {
             const color = EIA598_BUFFERS[idx % 12] || { name: 'Gris', hex: '#64748b' };
             const pOutLit = outPort.potencia_dbm != null;
             const pOutPot = pOutLit ? `${Number(outPort.potencia_dbm) > 0 ? '+' : ''}${Number(outPort.potencia_dbm).toFixed(2)} dBm` : '';
-            const pOutExtra = pOutLit ? ` · Potencia: ${pOutPot} (${esc(outPort.origen || 'Splitter')})` : '';
-            const titleOut = `Puerto Salida ${esc(outPort.etiqueta || `OUT ${idx + 1}`)}${pOutExtra}`;
-            return `<div class="pop-paper-cable-row" style="display:grid; grid-template-columns:12px 1fr 14px; align-items:center; gap:5px; min-height:19px; padding:0 7px; border-bottom:1px solid #eef2f7; font-size:8px;">
-              <span class="pop-paper-cable-color" style="background:${color.hex}; width:9px; height:9px; border:1px solid #475569; border-radius:2px;" title="${color.name}"></span>
-              <span style="font-weight:600; color:#1e293b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(outPort.etiqueta || `OUT ${idx + 1}`)}</span>
-              <span class="pop-paper-cable-port right" data-port-type="device" data-port-id="${outPort.id || ''}" data-device-id="${device.id}" data-color="${color.hex}" title="${esc(titleOut)}" style="justify-self:end; cursor:crosshair;"></span>
-            </div>`;
-          }).join('');
+            const pOutExtra = pOutLit ? ` · Potencia: ${pOutPot} (${outPort.origen || 'Splitter'})` : '';
+            const titleOut = `Puerto Salida ${outPort.etiqueta || `OUT ${idx + 1}`}${pOutExtra}`;
+            return popEl('div', { class: 'pop-paper-cable-row', style: 'display:grid; grid-template-columns:12px 1fr 14px; align-items:center; gap:5px; min-height:19px; padding:0 7px; border-bottom:1px solid #eef2f7; font-size:8px;' },
+              popEl('span', { class: 'pop-paper-cable-color', title: color.name, style: `background:${color.hex}; width:9px; height:9px; border:1px solid #475569; border-radius:2px;` }),
+              popEl('span', { style: 'font-weight:600; color:#1e293b; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;', text: outPort.etiqueta || `OUT ${idx + 1}` }),
+              popEl('span', { class: 'pop-paper-cable-port right', attrs: { 'data-port-type': 'device', 'data-port-id': String(outPort.id || ''), 'data-device-id': String(device.id), 'data-color': color.hex }, title: titleOut, style: 'justify-self:end; cursor:crosshair;' })
+            );
+          });
           const divisionStr = device.division || (outList.length ? `1:${outList.length}` : '1:8');
           const titulo = device.serie || `SPLITTER ${claseSplitter} ${divisionStr}`;
           const devProps = device.propiedades || {};
-          const devTagsList = Array.isArray(device.etiquetas) && device.etiquetas.length
-            ? device.etiquetas
-            : (Array.isArray(devProps.etiquetas) && devProps.etiquetas.length
-              ? devProps.etiquetas
-              : (device.etiqueta ? [device.etiqueta] : (devProps.etiqueta ? [devProps.etiqueta] : [])));
+          const devTagsList = Array.isArray(device.etiquetas) && device.etiquetas.length ? device.etiquetas : (Array.isArray(devProps.etiquetas) && devProps.etiquetas.length ? devProps.etiquetas : (device.etiqueta ? [device.etiqueta] : (devProps.etiqueta ? [devProps.etiqueta] : [])));
           const devColores = device.etiquetas_colores || devProps.etiquetas_colores || {};
-          const ozTagsHtml = renderEtiquetasPills(devTagsList, devColores, device);
+          const ozTagsNode = renderEtiquetasPillsNode(devTagsList, devColores, device);
           const subtitulo = `SPLITTER ${claseSplitter} · ${divisionStr} · ${device.atenuacion_db != null ? device.atenuacion_db + ' dB' : '14.0 dB'} · IN: ${pInPot}`;
           if (esDisenoOzmap()) {
             const SPL_W = 38;
@@ -1941,64 +1937,55 @@ const FTTHPopPapel = (() => {
             const SPL_H = Math.max(78, Math.round((outCount - 1) * STEP_OUT + 14));
             const inY = Math.round(SPL_H / 2);
             const inPotStr = pInLit ? `${Number(pIn.potencia_dbm) > 0 ? '+' : ''}${Number(pIn.potencia_dbm).toFixed(2)} dBm` : '— dBm';
-            const inTipHtml = `${titulo} · IN · Potencia: ${inPotStr}`;
-            const outPortsHtml = outList.map((outPort, idx) => {
+            const inTip = `${titulo} · IN · Potencia: ${inPotStr}`;
+            const outPorts = outList.map((outPort, idx) => {
               const oy = Math.round(7 + idx * STEP_OUT);
               const pOutLit = outPort.potencia_dbm != null;
               const pOutPotStr = pOutLit ? `${Number(outPort.potencia_dbm) > 0 ? '+' : ''}${Number(outPort.potencia_dbm).toFixed(2)} dBm` : '— dBm';
-              const usedOut = (nodeData && nodeData.empalmes || []).some(e =>
-                Number(e.puerto_id) === Number(outPort.id) ||
-                Number(e.puerto_origen_id) === Number(outPort.id) ||
-                Number(e.fibra_a_id) === -Number(outPort.id) ||
-                Number(e.fibra_b_id) === -Number(outPort.id)
-              );
+              const usedOut = (nodeData && nodeData.empalmes || []).some(e => Number(e.puerto_id) === Number(outPort.id) || Number(e.puerto_origen_id) === Number(outPort.id) || Number(e.fibra_a_id) === -Number(outPort.id) || Number(e.fibra_b_id) === -Number(outPort.id));
               const tipOut = `${titulo} · OUT ${idx + 1} · ${usedOut ? 'Conectado' : 'Libre'} · Potencia: ${pOutPotStr}`;
-              return `<span class="pop-paper-cable-port right oz-v6-spl-out"
-                data-port-type="device" data-port-id="${outPort.id || ''}" data-device-id="${device.id}" data-color="#000000"
-                data-oz-tip="${esc(tipOut)}"
-                style="position:absolute; left:${SPL_W - 4}px; top:${oy - 4}px; width:8px; height:8px; border-radius:50%; background:#ffffff; border:1.5px solid #000000; z-index:16;"></span>`;
-            }).join('');
+              return popEl('span', { class: 'pop-paper-cable-port right oz-v6-spl-out', attrs: { 'data-port-type': 'device', 'data-port-id': String(outPort.id || ''), 'data-device-id': String(device.id), 'data-color': '#000000', 'data-oz-tip': tipOut }, style: `position:absolute; left:${SPL_W - 4}px; top:${oy - 4}px; width:8px; height:8px; border-radius:50%; background:#ffffff; border:1.5px solid #000000; z-index:16;` });
+            });
             const divNorm = String(divisionStr).replace(':', 'x');
             const splTip = `${titulo} (${divNorm} ${claseSplitter}) · Atenuación: -${device.atenuacion_db != null ? device.atenuacion_db : '10.5'} dB · Arrastra para mover · Clic der. = Opciones`;
-            return `<article class="pop-paper-cable pop-paper-cable--splitter oz-v6-splitter" data-drag-item="device" data-item-id="${device.id}" style="left:${Number(position.x) || 0}px;top:${Number(position.y) || 0}px; position:absolute;">
-              <div class="oz-v6-spl-stage" style="position:relative; width:${SPL_W}px; height:${SPL_H}px;" data-oz-tip="${esc(splTip)}">
-                <svg width="${SPL_W}" height="${SPL_H}" viewBox="0 0 ${SPL_W} ${SPL_H}" style="overflow:visible; display:block;">
-                  <polygon points="0,${inY} ${SPL_W},0 ${SPL_W},${SPL_H}" class="oz-v6-spl-poly" />
-                </svg>
-                <span class="pop-paper-cable-port left oz-v6-spl-in ${pInLit ? 'is-lit' : ''}"
-                  data-port-type="device" data-port-id="${pIn.id || ''}" data-device-id="${device.id}" data-color="#475569"
-                  data-oz-tip="${esc(inTipHtml)}"
-                  style="position:absolute; left:-4.5px; top:${inY - 4.5}px; width:9px; height:9px; border-radius:50%; background:#ffffff; border:1.6px solid #000000; z-index:16;"></span>
-                ${outPortsHtml}
-              </div>
-              <div class="oz-v6-spl-caption" data-edit-device="${device.id}" title="Clic para editar propiedades y etiquetas · Clic derecho para opciones">
-                <b>${esc(titulo)}</b>
-                <small>(${esc(divNorm)} ${esc(claseSplitter)})</small>
-                ${ozTagsHtml}
-              </div>
-            </article>`;
+            const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+            for (const [k, v] of Object.entries({ width: SPL_W, height: SPL_H, viewBox: `0 0 ${SPL_W} ${SPL_H}`, style: 'overflow:visible; display:block;' })) svg.setAttribute(k, String(v));
+            const poly = document.createElementNS('http://www.w3.org/2000/svg', 'polygon');
+            poly.setAttribute('points', `0,${inY} ${SPL_W},0 ${SPL_W},${SPL_H}`);
+            poly.setAttribute('class', 'oz-v6-spl-poly');
+            svg.appendChild(poly);
+            const stage = popEl('div', { class: 'oz-v6-spl-stage', attrs: { 'data-oz-tip': splTip }, style: `position:relative; width:${SPL_W}px; height:${SPL_H}px;` },
+              svg,
+              popEl('span', { class: `pop-paper-cable-port left oz-v6-spl-in ${pInLit ? 'is-lit' : ''}`, attrs: { 'data-port-type': 'device', 'data-port-id': String(pIn.id || ''), 'data-device-id': String(device.id), 'data-color': '#475569', 'data-oz-tip': inTip }, style: `position:absolute; left:-4.5px; top:${inY - 4.5}px; width:9px; height:9px; border-radius:50%; background:#ffffff; border:1.6px solid #000000; z-index:16;` }),
+              ...outPorts
+            );
+            const caption = popEl('div', { class: 'oz-v6-spl-caption', attrs: { 'data-edit-device': String(device.id) }, title: 'Clic para editar propiedades y etiquetas · Clic derecho para opciones' },
+              popEl('b', { text: titulo }),
+              popEl('small', { text: `(${divNorm} ${claseSplitter})` }),
+              ...(ozTagsNode ? [ozTagsNode] : [])
+            );
+            const article = popEl('article', { class: 'pop-paper-cable pop-paper-cable--splitter oz-v6-splitter', attrs: { 'data-drag-item': 'device', 'data-item-id': String(device.id) }, style: `left:${Number(position.x) || 0}px;top:${Number(position.y) || 0}px; position:absolute;` }, stage, caption);
+            return popSlot(article);
           }
-          return `<article class="pop-paper-cable pop-paper-cable--splitter" data-drag-item="device" data-item-id="${device.id}" style="left:${Number(position.x) || 0}px;top:${Number(position.y) || 0}px; width:220px; border-left:6px solid #e08600; position:absolute;">
-            <!-- Puerto IN centrado en el lateral izquierdo -->
-            <div style="position:absolute; left:-14px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; z-index:15;">
-              <span class="pop-paper-cable-port left" data-port-type="device" data-port-id="${pIn.id || ''}" data-device-id="${device.id}" data-color="#475569" title="${esc(titleIn)}" style="width:13px; height:13px; border:1.5px solid #000; background:#fff; cursor:crosshair; box-shadow:1px 1px 0 #000;"></span>
-              <span style="font-size:7px; font-weight:800; color:#000; background:#fde68a; border:1px solid #000; border-radius:2px; padding:0 2px; margin-top:2px;">IN</span>
-            </div>
-            <div class="pop-paper-cable-head">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-                <b style="font-size:10px; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">▰ ${esc(titulo)}</b>
-                <div class="pop-paper-device-actions" style="position:static; display:flex; gap:3px;">
-                  <button type="button" class="pop-paper-device-edit" data-edit-device="${device.id}" title="Editar etiqueta o calibrar potencia de campo" style="cursor:pointer; background:#1f2937; color:#fff; border:1px solid #64748b; padding:1px 5px; font-size:11px; border-radius:2px;">✎</button>
-                  <button type="button" class="pop-paper-device-action is-danger" data-delete-device="${device.id}" title="Eliminar splitter (solo si está vacío)" style="cursor:pointer; background:#1f2937; color:#f87171; border:1px solid #ef4444; padding:1px 5px; font-size:11px; border-radius:2px;">×</button>
-                </div>
-              </div>
-              <small style="color:#d7dee8; font-size:8px;">${esc(subtitulo)}</small>
-              ${ozTagsHtml}
-            </div>
-            <div class="pop-paper-cable-body" style="max-height:none; overflow:visible; padding:3px 0;">
-              ${outRows || '<div class="pop-paper-cable-empty">Sin salidas</div>'}
-            </div>
-          </article>`;
+          const classic = popEl('article', { class: 'pop-paper-cable pop-paper-cable--splitter', attrs: { 'data-drag-item': 'device', 'data-item-id': String(device.id) }, style: `left:${Number(position.x) || 0}px;top:${Number(position.y) || 0}px; width:220px; border-left:6px solid #e08600; position:absolute;` },
+            popEl('div', { style: 'position:absolute; left:-14px; top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:center; z-index:15;' },
+              popEl('span', { class: 'pop-paper-cable-port left', attrs: { 'data-port-type': 'device', 'data-port-id': String(pIn.id || ''), 'data-device-id': String(device.id), 'data-color': '#475569' }, title: titleIn, style: 'width:13px; height:13px; border:1.5px solid #000; background:#fff; cursor:crosshair; box-shadow:1px 1px 0 #000;' }),
+              popEl('span', { style: 'font-size:7px; font-weight:800; color:#000; background:#fde68a; border:1px solid #000; border-radius:2px; padding:0 2px; margin-top:2px;', text: 'IN' })
+            ),
+            popEl('div', { class: 'pop-paper-cable-head' },
+              popEl('div', { style: 'display:flex; justify-content:space-between; align-items:center; gap:4px;' },
+                popEl('b', { style: 'font-size:10px; color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;', text: `▰ ${titulo}` }),
+                popEl('div', { class: 'pop-paper-device-actions', style: 'position:static; display:flex; gap:3px;' },
+                  popEl('button', { type: 'button', class: 'pop-paper-device-edit', attrs: { 'data-edit-device': String(device.id) }, title: 'Editar etiqueta o calibrar potencia de campo', style: 'cursor:pointer; background:#1f2937; color:#fff; border:1px solid #64748b; padding:1px 5px; font-size:11px; border-radius:2px;', text: '✎' }),
+                  popEl('button', { type: 'button', class: 'pop-paper-device-action is-danger', attrs: { 'data-delete-device': String(device.id) }, title: 'Eliminar splitter (solo si está vacío)', style: 'cursor:pointer; background:#1f2937; color:#f87171; border:1px solid #ef4444; padding:1px 5px; font-size:11px; border-radius:2px;', text: '×' })
+                )
+              ),
+              popEl('small', { style: 'color:#d7dee8; font-size:8px;', text: subtitulo }),
+              ...(ozTagsNode ? [ozTagsNode] : [])
+            ),
+            popEl('div', { class: 'pop-paper-cable-body', style: 'max-height:none; overflow:visible; padding:3px 0;' }, ...(outRows.length ? outRows : [popEl('div', { class: 'pop-paper-cable-empty', text: 'Sin salidas' })]))
+          );
+          return popSlot(classic);
         }
         const portRows = Array.from({ length: rows }, (_, row) => popEl('div', { class: 'pop-paper-port-row' },
           popEl('span', { class: 'pop-paper-input-cell' }, popEl('span', { text: visualType === 'OLT' ? (row < 8 ? 'PON' : 'UP') : visualType })),
