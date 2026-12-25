@@ -9,7 +9,6 @@ import { authSession } from "@/lib/auth/session"
 import { appEvents } from "@/lib/events/appEvents"
 import { layersBridge } from "@/lib/layers/layersBridge"
 import { legacy } from "@/lib/legacy/contracts"
-import { legacyWindow } from "@/lib/legacy/windowFacade"
 import { getMap } from "@/lib/map/mapService"
 import { currentProject } from "@/lib/project/currentProject"
 import { railController } from "@/lib/rail/railController"
@@ -50,8 +49,8 @@ export const app = {
   },
   get pop() {
     return {
-      abrir: (id: number | string, opts?: any) => legacyWindow.POPNativo?.abrir?.(id, opts),
-      cerrar: () => legacyWindow.POPNativo?.cerrar?.(),
+      abrir: (id: number | string, opts?: any) => legacy.POPNativo?.abrir?.(id, opts),
+      cerrar: () => legacy.POPNativo?.cerrar?.(),
     }
   },
   ui: appController,

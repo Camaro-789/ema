@@ -5,7 +5,7 @@ import { AppShell } from "@/app/AppShell"
 import { app } from "@/app/appApi"
 import { initAppController } from "@/lib/app/appController"
 import { bootstrapAuth, installAuthFetch } from "@/lib/auth/session"
-import { installLegacyAdapters } from "@/lib/legacy/adapters"
+import { initLegacyServices, installLegacyAdapters } from "@/lib/legacy/adapters"
 import { installLegacyBundle } from "@/lib/legacy/installLegacy"
 import { installRailController } from "@/lib/rail/railController"
 
@@ -51,6 +51,7 @@ function bootstrap(): void {
   installAuthFetch()
   initAppController()
   installRailController()
+  initLegacyServices()
   installLegacyBundle()
   installLegacyAdapters()
   void bootstrapAuth()

@@ -34,7 +34,7 @@
 
   function crear(deps) {
     const d = deps || {};
-    const getMap = () => (d.getMap ? d.getMap() : global.map);
+    const getMap = () => (d.getMap ? d.getMap() : ctx.services.map.get());
     const getFlags = () => ((d.getFlags ? d.getFlags() : global.FTTH_FLAGS) || {});
     const activos = new WeakSet();
 
@@ -225,4 +225,4 @@
   }
 
   global.FTTHTilesMapa = Object.freeze({ crear });
-})(window);
+})(ctx.modules);

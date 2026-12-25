@@ -310,4 +310,4 @@
     campoTextoEtiquetaExpr,
     opacidadEstadoExpr,
   });
-})(window);
+})(ctx.modules);

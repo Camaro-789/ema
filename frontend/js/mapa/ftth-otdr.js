@@ -132,7 +132,7 @@
   function abrirHerramientaOTDRGlobal() {
     const cables = getFeatures().filter(f => f.properties && f.properties.categoria === 'cables');
     if (!cables.length) {
-      if (window.FTTHTipos) window.FTTHTipos.showToast('No hay cables de fibra óptica registrados en el proyecto activo', 'warning');
+      ctx.services.toast('No hay cables de fibra óptica registrados en el proyecto activo', 'warning');
       return;
     }
     const cableOpts = cables.map(c => {
@@ -287,7 +287,7 @@
   function localizarEventoOTDR(cableId, distanciaM, desdeNodoId = null, dirHint = null) {
     const res = calcularEventoOTDR(cableId, distanciaM, desdeNodoId, dirHint);
     if (!res) {
-      if (window.FTTHTipos) window.FTTHTipos.showToast('No se encontró el cable para el cálculo OTDR', 'error');
+      ctx.services.toast('No se encontró el cable para el cálculo OTDR', 'error');
       return null;
     }
 
@@ -418,7 +418,7 @@
     if (islands && typeof islands.openOtdrResult === 'function') {
       islands.openOtdrResult({
         proyectoId: Number(
-          window.currentProjectId
+          ctx.services.project.getId()
           || (window.localStorage && localStorage.getItem('fibermap-project-id'))
           || 1
         ),
@@ -437,9 +437,7 @@
       });
     }
 
-    if (window.FTTHTipos) {
-      window.FTTHTipos.showToast(`🎯 Evento OTDR localizado a ${res.distanciaM.toFixed(1)} m [${detalleUbicacion}]`, 'warning');
-    }
+    ctx.services.toast(`🎯 Evento OTDR localizado a ${res.distanciaM.toFixed(1)} m [${detalleUbicacion}]`, 'warning');
 
     return res;
   }
@@ -488,4 +486,4 @@
   }
 
   global.FTTHOtdrMapa = Object.freeze({ crear });
-})(window);
+})(ctx.modules);

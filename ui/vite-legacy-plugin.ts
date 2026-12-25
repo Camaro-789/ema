@@ -157,7 +157,7 @@ export function legacyBundlePlugin(repoRoot: string): Plugin {
       return `
 import { FTTHPlantillas as __plantillasCatalogo } from "/src/lib/catalogo/plantillas";
 
-export function installLegacy(window) {
+export function installLegacy(window, ctx) {
   const plantillasDiagrama = __plantillasCatalogo;
 ${body}
 

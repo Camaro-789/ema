@@ -26,8 +26,10 @@ import { currentProject } from "@/lib/project/currentProject"
 import { dialogs } from "@/lib/ui/dialogs"
 import { showToast } from "@/lib/ui/toast"
 import { legacy } from "./contracts"
+import { legacyContext } from "./registry"
 import { legacyWindow } from "./windowFacade"
 
+let servicesInstalled = false
 let installed = false
 
 function buildIslandsBridge() {
@@ -91,33 +93,12 @@ function buildIslandsBridge() {
   }
 }
 
-export function installLegacyAdapters(): void {
-  if (installed) return
-  installed = true
+export function initLegacyServices(): void {
+  if (servicesInstalled) return
+  servicesInstalled = true
 
-  const win = legacyWindow
   const islands = buildIslandsBridge()
-  win.ShadcnIslands = islands
-
-  // Alias históricos usados por scripts/HTML legados.
-  win.openDashboardModal = islands.openDashboard
-  win.closeDashboardModal = islands.closeDashboard
-  win.openClientesModal = islands.openClientes
-  win.closeClientesModal = islands.closeClientes
-  win.openReportesModal = islands.openReportes
-  win.closeReportesModal = islands.closeReportes
-  win.openImportarRedModal = islands.openImportarRed
-  win.closeImportarRedModal = islands.closeImportarRed
-  win.openOperacionesModal = islands.openOperaciones
-  win.closeOperacionesModal = islands.closeOperaciones
-  win.openOltModal = islands.openOlt
-  win.closeOltModal = islands.closeOlt
-  win.openInformeModal = islands.openInforme
-  win.openInformeDemoModal = islands.openInformeDemo
-  win.closeInformeModal = islands.closeInforme
-
-  // Personalización
-  win.FTTHPersonalizacion = {
+  const personalizacion = {
     init: () => {},
     open: (submodulo?: string) => {
       const valid = ["colores", "etiquetas", "plantillas", "perfiles"] as const
@@ -129,7 +110,6 @@ export function installLegacyAdapters(): void {
     close: () => appController.closePersonalizacion(),
   }
 
-  // Catálogo de tipos
   const getTipos = async (categoria: string) => {
     const pid = currentProject.getId()
     if (!pid || !CATS.some((c) => c.clave === categoria)) return []
@@ -140,7 +120,7 @@ export function installLegacyAdapters(): void {
     if (!res.ok) throw new Error(`Error ${res.status}`)
     return res.json()
   }
-  win.FTTHTipos = {
+  const tipos = {
     getCategorias,
     getTipos,
     showToast,
@@ -158,29 +138,82 @@ export function installLegacyAdapters(): void {
     CATS,
   }
 
-  // Inspector de fibra
-  win.FTTHFibraInspector = {
-    ...(legacy.FTTHFibraGeometria || {}),
+  const fibraInspector = {
     getColor: () => "#0284c7",
     abrir: (cableId: number | string) => appController.openFiberInspector(cableId),
     cerrarInspector: () => appController.closeFiberInspector(),
   }
 
-  // Inspector de splitter
-  win.FTTHSplitterInspector = {
-    abrir: (deviceId: number | string, opts?: any) =>
+  const splitterInspector = {
+    abrir: (deviceId: number | string, opts?: unknown) =>
       appController.openSplitterInspector(deviceId, opts),
     cerrar: () => appController.closeSplitterInspector(),
   }
 
-  // Propiedades de armario / POP
-  win.FTTHArmarioPropsModal = {
+  const armarioProps = {
     abrir: (armarioId: number | string) => {
       appController.openArmarioProps(armarioId)
       document.getElementById("popPropArmarioOverlay")?.remove()
     },
     cerrar: () => appController.closeArmarioProps(),
   }
+
+  legacyContext.services.ui = islands
+  legacyContext.services.personalizacion = personalizacion
+  legacyContext.services.tipos = tipos
+  legacyContext.services.fibraInspector = fibraInspector
+  legacyContext.services.splitterInspector = splitterInspector
+  legacyContext.services.armarioProps = armarioProps
+}
+
+export function installLegacyAdapters(): void {
+  if (installed) return
+  installed = true
+  initLegacyServices()
+
+  const geom = legacyContext.modules.FTTHFibraGeometria || legacy.FTTHFibraGeometria
+  if (geom && typeof geom === "object") {
+    legacyContext.services.fibraInspector = {
+      ...geom,
+      ...legacyContext.services.fibraInspector,
+    }
+  }
+
+  const win = legacyWindow
+  const islands = legacyContext.services.ui
+  win.ShadcnIslands = islands
+
+  // Alias históricos usados por scripts/HTML legados.
+  win.openDashboardModal = appController.openDashboard
+  win.closeDashboardModal = appController.closeDashboard
+  win.openClientesModal = appController.openClientes
+  win.closeClientesModal = appController.closeClientes
+  win.openReportesModal = appController.openReportes
+  win.closeReportesModal = appController.closeReportes
+  win.openImportarRedModal = appController.openImportarRed
+  win.closeImportarRedModal = appController.closeImportarRed
+  win.openOperacionesModal = appController.openOperaciones
+  win.closeOperacionesModal = appController.closeOperaciones
+  win.openOltModal = appController.openOlt
+  win.closeOltModal = appController.closeOlt
+  win.openInformeModal = appController.openInforme
+  win.openInformeDemoModal = appController.openInformeDemo
+  win.closeInformeModal = appController.closeInforme
+
+  // Personalización
+  win.FTTHPersonalizacion = legacyContext.services.personalizacion
+
+  // Catálogo de tipos
+  win.FTTHTipos = legacyContext.services.tipos
+
+  // Inspector de fibra
+  win.FTTHFibraInspector = legacyContext.services.fibraInspector
+
+  // Inspector de splitter
+  win.FTTHSplitterInspector = legacyContext.services.splitterInspector
+
+  // Propiedades de armario / POP
+  win.FTTHArmarioPropsModal = legacyContext.services.armarioProps
 
   // Capas / carpetas
   win.FTTHCarpetas = layersBridge
@@ -199,5 +232,4 @@ export function installLegacyAdapters(): void {
     isEnabled: authSession.isEnabled,
     logout: authSession.logout,
   }
-
 }

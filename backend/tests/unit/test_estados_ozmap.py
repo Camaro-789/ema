@@ -203,7 +203,7 @@ def test_halo_de_estado_no_dibuja_circulos_en_postes():
     cats = (base / "frontend" / "js" / "mapa" / "ftth-categorias.js").read_text(encoding="utf-8")
     assert "'poste', 'postes', 'post', 'pole', 'poles'" in cats
     assert "const CATS_POSTE = catsMapa.poste;" in src
-    assert "window.FTTHCapasMapa.asegurarCapasBase(map, srcId)" in src
+    assert "ctx.modules.FTTHCapasMapa.asegurarCapasBase(map, srcId)" in src
     bloque = capas_src.split("id: 'ftth-estado-halo-layer'", 1)[1]
     filtro = bloque.split("paint:", 1)[0]
     # El halo excluye la familia completa de postes (misma fuente de filtros).

@@ -219,4 +219,4 @@ const FTTHIconos = (() => {
 
 })();
 
-window.FTTHIconos = FTTHIconos;
+ctx.modules.FTTHIconos = FTTHIconos;

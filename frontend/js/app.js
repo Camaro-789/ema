@@ -7,7 +7,7 @@ let map = null;
 let vistaBaseActual = 'satellite';
 
 function initMap() {
-    window.map = map = new maplibregl.Map({
+    map = new maplibregl.Map({
         container: 'map',
         style: 'map-style.json',
         center: [-72.225, 7.766],
@@ -30,12 +30,14 @@ function initMap() {
         layersInitialized = true;
         map.resize();
         map.triggerRepaint();
-        if (window.FTTHMapa && window.FTTHMapa.init) {
-            window.FTTHMapa.init();
+        const mapa = ctx.modules.FTTHMapa;
+        if (mapa && mapa.init) {
+            mapa.init();
         }
         // El mapa abre en vista satelital simple de Google.
         setBasemap('satellite');
     };
+    ctx.services.map.set(map);
     map.on('load', initializeMapLayers);
     map.on('style.load', initializeMapLayers);
 }
@@ -57,10 +59,10 @@ function setBasemap(type) {
             map.setLayoutProperty(`${layer}-tiles`, 'visibility', vista === layer ? 'visible' : 'none');
         }
     });
-    window.dispatchEvent(new CustomEvent('ftth:basemap-cambiada', { detail: { vista } }));
+    ctx.services.events.emit('ftth:basemap-cambiada', { vista });
 }
 
-window.FTTHBasemap = Object.freeze({
+ctx.modules.FTTHBasemap = Object.freeze({
     aplicar: setBasemap,
     actual: () => vistaBaseActual,
 });

@@ -7,7 +7,14 @@
 import type { Map as MaplibreMap } from "maplibre-gl"
 import { legacyWindow } from "@/lib/legacy/windowFacade"
 
+let activeMap: MaplibreMap | null = null
+
+export function setMap(map: MaplibreMap | null): void {
+  activeMap = map
+}
+
 export function getMap(): MaplibreMap | null {
+  if (activeMap) return activeMap
   const map = (legacyWindow as unknown as { map?: MaplibreMap }).map
   return map || null
 }

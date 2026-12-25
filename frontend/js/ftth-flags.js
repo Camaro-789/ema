@@ -23,20 +23,21 @@
     clustering_enabled: false,
   };
 
-  window.FTTH_FLAGS = Object.assign({}, POR_DEFECTO, window.FTTH_FLAGS || {});
+  const flags = Object.assign({}, POR_DEFECTO, ctx.modules.FTTH_FLAGS || {});
+  ctx.modules.FTTH_FLAGS = flags;
 
   function marcarDocumento() {
-    document.documentElement.dataset.popV25 = window.FTTH_FLAGS.pop_v25_enabled === false ? 'off' : 'on';
+    document.documentElement.dataset.popV25 = flags.pop_v25_enabled === false ? 'off' : 'on';
   }
 
   function aplicar(datos) {
     if (!datos || typeof datos !== 'object') return;
     Object.keys(POR_DEFECTO).forEach(function (clave) {
-      if (datos[clave] !== undefined) window.FTTH_FLAGS[clave] = datos[clave];
+      if (datos[clave] !== undefined) flags[clave] = datos[clave];
     });
     marcarDocumento();
     try {
-      window.dispatchEvent(new CustomEvent('ftth:flags', { detail: window.FTTH_FLAGS }));
+      ctx.services.events.emit('ftth:flags', flags);
     } catch (_) {}
   }
 
@@ -50,8 +51,8 @@
     marcarDocumento();
   }
 
-  window.FTTHFlags = {
-    activo: function () { return window.FTTH_FLAGS.pop_v25_enabled !== false; },
+  ctx.modules.FTTHFlags = {
+    activo: function () { return flags.pop_v25_enabled !== false; },
     recargar: cargar,
   };
 

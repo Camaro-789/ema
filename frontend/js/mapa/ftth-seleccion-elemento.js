@@ -78,7 +78,7 @@
     }
 
     function diagramaHabilitado() {
-      return !(window.FTTH_FLAGS && window.FTTH_FLAGS.pop_v25_enabled === false);
+      return !(global.FTTH_FLAGS && global.FTTH_FLAGS.pop_v25_enabled === false);
     }
 
     const CATEGORIAS_CON_DIAGRAMA = ['cajanap', 'manga', 'odf', 'armario', 'olt', 'splitter', 'fusion'];
@@ -148,22 +148,21 @@
     function abrirDiagramaGlobal(id, categoria, tipoNombre) {
       if (!diagramaHabilitado()) return;
       const catLower = String(categoria || '').toLowerCase();
-      if (catLower === 'armario' && window.POPNativo && typeof window.POPNativo.abrir === 'function') {
-        window.POPNativo.abrir(id, { categoria, tipoNombre });
+      if (catLower === 'armario' && global.POPNativo && typeof global.POPNativo.abrir === 'function') {
+        global.POPNativo.abrir(id, { categoria, tipoNombre });
         return;
       }
       if (['cajanap', 'manga', 'armario'].includes(catLower)) {
-        if (window.FTTHPopPapel && window.FTTHPopPapel.abrir) {
-          window.FTTHPopPapel.abrir(id, { categoria, tipoNombre });
+        if (global.FTTHPopPapel && global.FTTHPopPapel.abrir) {
+          global.FTTHPopPapel.abrir(id, { categoria, tipoNombre });
         } else {
           const msg = 'El visor de diagramas no se cargó. Recarga con Ctrl+Shift+R y revisa la consola.';
-          if (window.FTTHTipos && window.FTTHTipos.showToast) window.FTTHTipos.showToast(msg, 'error');
-          else console.error('[diagrama]', msg);
+          ctx.services.toast(msg, 'error');
         }
         return;
       }
-      if (window.FTTHDiagrama && window.FTTHDiagrama.abrir) {
-        window.FTTHDiagrama.abrir(id, { categoria, tipoNombre });
+      if (global.FTTHDiagrama && global.FTTHDiagrama.abrir) {
+        global.FTTHDiagrama.abrir(id, { categoria, tipoNombre });
       }
     }
 
@@ -174,7 +173,7 @@
       let targetId = props.id;
       const pendientes = d.getPendientes ? (d.getPendientes() || []) : [];
       if (esProvisional || pendientes.length > 0) {
-        if (window.FTTHTipos) window.FTTHTipos.showToast('Guardando elementos para abrir el diagrama...', 'info');
+        ctx.services.toast('Guardando elementos para abrir el diagrama...', 'info');
         await d.guardarObjetos();
         const featActual = getFeatures().find(f => f && f.properties && (
           f.properties.id === targetId ||
@@ -187,23 +186,23 @@
       }
 
       const catLower = String(props.categoria || '').toLowerCase();
-      if (catLower === 'armario' && window.POPNativo && typeof window.POPNativo.abrir === 'function') {
-        window.POPNativo.abrir(targetId, {
+      if (catLower === 'armario' && global.POPNativo && typeof global.POPNativo.abrir === 'function') {
+        global.POPNativo.abrir(targetId, {
           categoria: props.categoria,
           tipoNombre: props.tipo_nombre,
         });
         return true;
       }
-      if (window.FTTHDiagrama && window.FTTHDiagrama.abrir) {
+      if (global.FTTHDiagrama && global.FTTHDiagrama.abrir) {
         if (['cajanap', 'manga', 'armario'].includes(catLower)
-            && window.FTTHPopPapel && window.FTTHPopPapel.abrir) {
-          window.FTTHPopPapel.abrir(targetId, {
+            && global.FTTHPopPapel && global.FTTHPopPapel.abrir) {
+          global.FTTHPopPapel.abrir(targetId, {
             categoria: props.categoria,
             tipoNombre: props.tipo_nombre,
           });
           return true;
         }
-        window.FTTHDiagrama.abrir(targetId, {
+        global.FTTHDiagrama.abrir(targetId, {
           categoria: props.categoria,
           tipoNombre: props.tipo_nombre,
         });
@@ -279,4 +278,4 @@
   }
 
   global.FTTHSeleccionMapa = Object.freeze({ crear });
-})(window);
+})(ctx.modules);

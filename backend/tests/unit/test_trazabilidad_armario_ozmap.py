@@ -568,7 +568,7 @@ def test_guardia_cartografia_postes_coincide_con_cables():
     assert "'icon-image': 'ftth-shape-square'" in capas_content
     assert "'icon-offset': [0, 0]" in capas_content
     assert "'icon-anchor': 'center'" in capas_content
-    assert "window.FTTHCapasMapa.asegurarCapasEtiquetas" in mapa_content
+    assert "ctx.modules.FTTHCapasMapa.asegurarCapasEtiquetas" in mapa_content
 
 
 def test_calculo_splitters_balanceados_y_desbalanceados_fbt():

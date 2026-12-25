@@ -7,7 +7,7 @@ const FTTHMapa = (() => {
 
   // ── Familias de categorías del mapa ───────────────────────────────────────
   // Fuente única en js/mapa/ftth-categorias.js (cargado antes de este script).
-  const catsMapa = window.FTTHCategoriasMapa;
+  const catsMapa = ctx.modules.FTTHCategoriasMapa;
   if (!catsMapa) throw new Error('Falta cargar js/mapa/ftth-categorias.js antes de ftth-mapa.js');
   const CATS_POSTE = catsMapa.poste;
   const CATS_CAJA_MANGA = catsMapa.cajaManga;
@@ -34,7 +34,7 @@ const FTTHMapa = (() => {
   };
 
   // ── Trazado (helpers externos en js/mapa/ftth-trazado.js) ────────────────
-  const _trazadoMapa = window.FTTHTrazadoMapa.crear({
+  const _trazadoMapa = ctx.modules.FTTHTrazadoMapa.crear({
     getMap: () => getMap(),
     getModoActivo: () => _estadoColocacion.modoActivo,
     getPendingLine: () => _estadoColocacion.pendingLine,
@@ -53,7 +53,7 @@ const FTTHMapa = (() => {
   // ── Pulsos azules (motor externo en js/mapa/ftth-pulsos.js) ───────────────
   // Aquí solo quedan los adaptadores de dominio: resolver coordenadas del
   // elemento y lanzar/detener el motor compartido (tope de 24 pulsos activos).
-  const _motorPulsosMapa = window.FTTHPulsosMapa.crear({ maxPulsos: 24 });
+  const _motorPulsosMapa = ctx.modules.FTTHPulsosMapa.crear({ maxPulsos: 24 });
   const _TRACE_PULSE_SOURCE = _motorPulsosMapa.sourceId;
   const _TRACE_PULSE_LAYER = _motorPulsosMapa.layerId;
 
@@ -113,14 +113,14 @@ const FTTHMapa = (() => {
   }
 
   // ── Selección/popup/contexto (módulo js/mapa/ftth-seleccion-elemento.js) ──
-  const _seleccionMapa = window.FTTHSeleccionMapa.crear({
+  const _seleccionMapa = ctx.modules.FTTHSeleccionMapa.crear({
     getMap: () => getMap(),
     getFeatures: () => _currentFeatures,
     apiUrl: (path) => apiUrl(path),
     lanzarPulso: (clave, coord, duracion) => _lanzarPulsoEnCoordenada(clave, coord, duracion),
     parseInstProps: (raw) => parseInstProps(raw),
     getColorEtiquetaModal: (nombre) => _getColorEtiquetaModal(nombre),
-    getIslands: () => window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands),
+    getIslands: () => ctx.services.ui,
     getPendientes: () => _pendientesGuardar,
     guardarObjetos: () => guardarObjetos(),
     showPropertiesModal: (props, geometry) => showPropertiesModal(props, geometry),
@@ -134,13 +134,13 @@ const FTTHMapa = (() => {
   });
 
   // ── Tiles/clusters opcionales (js/mapa/ftth-tiles.js y ftth-clusters.js) ──
-  const _tilesMapa = window.FTTHTilesMapa.crear({
+  const _tilesMapa = ctx.modules.FTTHTilesMapa.crear({
     getMap: () => getMap(),
-    getFlags: () => window.FTTH_FLAGS || {},
+    getFlags: () => ctx.modules.FTTH_FLAGS || {},
   });
-  const _clustersMapa = window.FTTHClustersMapa.crear({
+  const _clustersMapa = ctx.modules.FTTHClustersMapa.crear({
     getMap: () => getMap(),
-    getFlags: () => window.FTTH_FLAGS || {},
+    getFlags: () => ctx.modules.FTTH_FLAGS || {},
   });
 
   function _hidratarFeatureEvento(feature) {
@@ -181,7 +181,7 @@ const FTTHMapa = (() => {
   }
 
   // ── Colocación/trazado (módulo js/mapa/ftth-colocacion.js) ───────────────
-  const _colocacionMapa = window.FTTHColocacionMapa.crear({
+  const _colocacionMapa = ctx.modules.FTTHColocacionMapa.crear({
     estado: _estadoColocacion,
     getMap: () => getMap(),
     apiUrl: (path) => apiUrl(path),
@@ -302,7 +302,7 @@ const FTTHMapa = (() => {
   }
 
   function getMap() {
-    return window.map;
+    return ctx.services.map.get();
   }
 
   /**
@@ -314,10 +314,10 @@ const FTTHMapa = (() => {
   // ── Carga y renderizado de capas en MapLibre ──────────────────────────────
   async function cargarTodosElementos() {
     const map = getMap();
-    if (!map || !window.currentProjectId) return;
+    if (!map || !ctx.services.project.getId()) return;
 
     try {
-      const res = await fetch(apiUrl(`/api/elementos/todos?proyecto_id=${window.currentProjectId}&_t=${Date.now()}`), { cache: 'no-store' });
+      const res = await fetch(apiUrl(`/api/elementos/todos?proyecto_id=${ctx.services.project.getId()}&_t=${Date.now()}`), { cache: 'no-store' });
       if (!res.ok) return;
       const geojson = await res.json();
       _currentFeatures = (geojson && geojson.features) || [];
@@ -328,8 +328,8 @@ const FTTHMapa = (() => {
       // nunca y el mapa se quedaba con la geometría vieja (la línea no seguía al poste).
       _pintarColeccion(map, _currentFeatures);
       _updateStats();
-      if (window.FTTHCarpetas && typeof window.FTTHCarpetas.updateMapFilter === 'function') {
-        window.FTTHCarpetas.updateMapFilter();
+      if (ctx.services.layers && typeof ctx.services.layers.updateMapFilter === 'function') {
+        ctx.services.layers.updateMapFilter();
       }
       // La capa de clientes es independiente: si falla, el mapa sigue igual.
       cargarClientesMapa().catch(e => console.warn('[mapa] clientes:', e && e.message));
@@ -343,10 +343,10 @@ const FTTHMapa = (() => {
   // El popup permite abrir la ficha del cliente en la isla React.
   async function cargarClientesMapa() {
     const map = getMap();
-    if (!map || !window.currentProjectId) return;
+    if (!map || !ctx.services.project.getId()) return;
     try {
       const res = await fetch(
-        apiUrl(`/api/clientes?proyecto_id=${window.currentProjectId}&_t=${Date.now()}`),
+        apiUrl(`/api/clientes?proyecto_id=${ctx.services.project.getId()}&_t=${Date.now()}`),
         { cache: 'no-store' }
       );
       if (!res.ok) return;
@@ -431,7 +431,7 @@ const FTTHMapa = (() => {
           btnFicha.textContent = 'Abrir ficha';
           btnFicha.style.cssText = 'margin-top:6px;width:100%;height:26px;border:0;background:#0f172a;color:#fff;font-size:10px;font-weight:700;cursor:pointer;';
           btnFicha.addEventListener('click', () => {
-            window.dispatchEvent(new CustomEvent('ftth:abrir-cliente', { detail: { id: Number(p.id) } }));
+            ctx.services.events.emit('ftth:abrir-cliente', { id: Number(p.id) });
           });
           popupEl.appendChild(btnFicha);
           new maplibregl.Popup({ offset: 10, closeButton: true })
@@ -496,8 +496,8 @@ const FTTHMapa = (() => {
 
   function _aplicarFiltrosCarpetasMapa() {
     try {
-      if (window.FTTHCarpetas && typeof window.FTTHCarpetas.updateMapFilter === 'function') {
-        window.FTTHCarpetas.updateMapFilter();
+      if (ctx.services.layers && typeof ctx.services.layers.updateMapFilter === 'function') {
+        ctx.services.layers.updateMapFilter();
       }
     } catch (_) { /* filtros de carpetas aún no disponibles */ }
   }
@@ -512,7 +512,7 @@ const FTTHMapa = (() => {
       map.addSource(srcId, { type: 'geojson', data: geojson });
     }
 
-    window.FTTHCapasMapa.asegurarCapasBase(map, srcId);
+    ctx.modules.FTTHCapasMapa.asegurarCapasBase(map, srcId);
     try {
       _bindLayerInteractions(map, [
         'ftth-ductos-layer',
@@ -525,7 +525,7 @@ const FTTHMapa = (() => {
       console.warn('[mapa] interacciones base FTTH:', e && e.message);
     }
 
-    window.FTTHCapasMapa.asegurarCapasEtiquetas(map, srcId, () => {
+    ctx.modules.FTTHCapasMapa.asegurarCapasEtiquetas(map, srcId, () => {
       try {
         _bindLayerInteractions(map, [
           'ftth-postes-layer',
@@ -544,7 +544,7 @@ const FTTHMapa = (() => {
 
   // ── Prompt para finalizar cable ───────────────────────────────────────────
   function showReservaPrompt(onConfirm) {
-    const islands = window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands);
+    const islands = ctx.services.ui;
     if (islands && typeof islands.openReservaPrompt === 'function') {
       islands.openReservaPrompt({ onConfirm });
       return;
@@ -553,7 +553,7 @@ const FTTHMapa = (() => {
   }
 
   function abrirModalExtremosCable(props, instProps) {
-    const islands = window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands);
+    const islands = ctx.services.ui;
     if (!islands || typeof islands.openCableExtremos !== 'function') return;
     const cId = props.id;
     const cNom = (instProps && (instProps.name || instProps.nombre)) || props.tipo_nombre || ('Cable #' + cId);
@@ -563,11 +563,11 @@ const FTTHMapa = (() => {
   // ── Diagnóstico y Localización de Eventos / Fallas OTDR ───────────────────
   // Motor extraido a js/mapa/ftth-otdr.js; aqui solo queda el contrato de
   // dependencias y los wrappers que usa window.FTTHMapa.
-  const _otdrMapa = window.FTTHOtdrMapa.crear({
+  const _otdrMapa = ctx.modules.FTTHOtdrMapa.crear({
     getMap: () => getMap(),
     getFeatures: () => _currentFeatures,
     parseInstProps: (raw) => parseInstProps(raw),
-    getIslands: () => window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands),
+    getIslands: () => ctx.services.ui,
   });
 
   function calcularEventoOTDR(cableId, distanciaM, desdeNodoId = null, dirHint = null) {
@@ -634,9 +634,7 @@ const FTTHMapa = (() => {
         // Un objeto que TODAVÍA no se ha guardado no existe en el servidor (su id
         // es provisional): no se puede mover ni borrar. Se avisa y no se abre menú.
         if (_ctxFeature && _ctxFeature.properties && _ctxFeature.properties.pendiente === true) {
-          if (window.FTTHTipos) {
-            window.FTTHTipos.showToast('Ese objeto aún no está guardado: pulsa GUARDAR antes de moverlo o borrarlo', 'warning');
-          }
+            ctx.services.toast('Ese objeto aún no está guardado: pulsa GUARDAR antes de moverlo o borrarlo', 'warning');
           return;
         }
 
@@ -662,7 +660,7 @@ const FTTHMapa = (() => {
             const posteNombre = _ctxFeature.properties.tipo_nombre || (esArmario ? `Armario #${posteId}` : `Poste #${posteId}`);
             const ptLng = _ctxFeature.geometry.coordinates[0];
             const ptLat = _ctxFeature.geometry.coordinates[1];
-            const islands = window.ShadcnIslands || (window.parent && window.parent.ShadcnIslands);
+            const islands = ctx.services.ui;
             if (islands && typeof islands.openCablePosteMenu === 'function') {
               islands.openCablePosteMenu({
                 x: Math.min(e.point.x, window.innerWidth - 260),
@@ -679,7 +677,7 @@ const FTTHMapa = (() => {
                   _recordarPoste(posteId);
                   _pulsarElemento(posteId);
                   _trazadoMapa.updateDuctPreview();
-                  if (window.FTTHTipos) window.FTTHTipos.showToast(`Punto de paso en ${posteNombre} marcado`, 'info');
+                  ctx.services.toast(`Punto de paso en ${posteNombre} marcado`, 'info');
                 },
               });
             }
@@ -928,7 +926,7 @@ const FTTHMapa = (() => {
   // ── Borrador persistente de pendientes ────────────────────────────────────
   // Los objetos se guardan en localStorage para no perderlos al cerrar/recargar.
   function _clavePendientes() {
-    return `fibermap-pendientes-${window.currentProjectId || 'global'}`;
+    return `fibermap-pendientes-${ctx.services.project.getId() || 'global'}`;
   }
 
   function _persistirPendientes() {
@@ -948,9 +946,7 @@ const FTTHMapa = (() => {
 
   function _avisarPendientes() {
     _persistirPendientes();
-    window.dispatchEvent(new CustomEvent('ftth-pendientes', {
-      detail: { n: _pendientesGuardar.length },
-    }));
+    ctx.services.events.emit('ftth-pendientes', { n: _pendientesGuardar.length });
   }
 
   function pendientesCount() {
@@ -1152,26 +1148,23 @@ const FTTHMapa = (() => {
   }
 
   function _toast(msg, tipo) {
-    const t = window.FTTHTipos;
-    if (t && t.showToast) t.showToast(msg, tipo);
+    ctx.services.toast(msg, tipo);
   }
 
   // ── Selección Directa de Objeto desde la Barra Lateral ───────────────────
   async function seleccionarObjeto(categoria) {
-    if (!window.currentProjectId) {
+    if (!ctx.services.project.getId()) {
       _toast('Debes seleccionar o crear un proyecto arriba a la izquierda antes de agregar elementos.', 'warning');
       return;
     }
 
     // Las islas del rail izquierdo (ObjectDockIsland) resaltan la categoría
     // activa escuchando este evento; ya no se toca el DOM del panel técnico.
-    window.dispatchEvent(new CustomEvent('ftth:objeto-seleccionado', {
-      detail: { categoria },
-    }));
+    ctx.services.events.emit('ftth:objeto-seleccionado', { categoria });
 
     let tipos = [];
     try {
-      tipos = await window.FTTHTipos.getTipos(categoria);
+      tipos = await ctx.services.tipos.getTipos(categoria);
     } catch (e) {
       console.warn('Error buscando tipos:', e);
     }
@@ -1188,7 +1181,7 @@ const FTTHMapa = (() => {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            proyecto_id: Number(window.currentProjectId),
+            proyecto_id: Number(ctx.services.project.getId()),
             categoria: categoria,
             nombre_id: def.nombre,
             color_mapa: def.color,
@@ -1201,21 +1194,21 @@ const FTTHMapa = (() => {
           const nuevoTipo = await res.json();
           activarModoColocacion(categoria, nuevoTipo.id, nuevoTipo.nombre_id, nuevoTipo.color_mapa);
         } else {
-          if (window.FTTHTipos) window.FTTHTipos.openModal(categoria);
+          if (ctx.services.tipos) ctx.services.tipos.openModal(categoria);
         }
       } catch (err) {
         console.error('Error auto-creando tipo:', err);
-        if (window.FTTHTipos) window.FTTHTipos.openModal(categoria);
+        if (ctx.services.tipos) ctx.services.tipos.openModal(categoria);
       }
     }
   }
 
   // ── Selector de Tipos Existentes en BD (isla React; sin fallback HTML) ────
   function mostrarPickerDeTipos(categoria, tipos) {
-    if (typeof window === 'undefined' || !window.ShadcnIslands || typeof window.ShadcnIslands.openTypePicker !== 'function') {
+    if (!ctx.services.ui || typeof ctx.services.ui.openTypePicker !== 'function') {
       return;
     }
-    window.ShadcnIslands.openTypePicker({
+    ctx.services.ui.openTypePicker({
       categoria,
       tipos,
       onSelect: (sel) => {
@@ -1286,7 +1279,7 @@ const FTTHMapa = (() => {
   }
 
   async function eliminarElemento(id, nombre, numero) {
-    const ui = window.ShadcnIslands;
+    const ui = ctx.services.ui;
     if (!ui || typeof ui.confirm !== 'function' || !(await ui.confirm({
       title: 'Eliminar elemento',
       message: `¿Eliminar ${nombre} #${numero || id}?`,
@@ -1299,7 +1292,7 @@ const FTTHMapa = (() => {
       _currentFeatures = _currentFeatures.filter(f => f.properties.id !== id);
       const src = getMap().getSource('ftth-elementos');
       if (src) src.setData({ type: 'FeatureCollection', features: _currentFeatures });
-      if (window.FTTHCarpetas) window.FTTHCarpetas.loadCarpetas();
+      if (ctx.services.layers) ctx.services.layers.loadCarpetas();
       _toast('Elemento eliminado ✓', 'success');
       _updateStats();
     } catch (err) {
@@ -1332,16 +1325,16 @@ const FTTHMapa = (() => {
   function showPropertiesModal(props, geometry) {
     if (!props) return;
     const catLower = String(props.categoria || '').toLowerCase();
-    if (catLower === 'cables' && window.FTTHFibraInspector && typeof window.FTTHFibraInspector.abrir === 'function') {
-      window.FTTHFibraInspector.abrir(props.id, { properties: props, geometry });
+    if (catLower === 'cables' && ctx.services.fibraInspector && typeof ctx.services.fibraInspector.abrir === 'function') {
+      ctx.services.fibraInspector.abrir(props.id, { properties: props, geometry });
       return;
     }
-    if (['armario', 'pop'].includes(catLower) && window.FTTHArmarioPropsModal && typeof window.FTTHArmarioPropsModal.abrir === 'function') {
-      window.FTTHArmarioPropsModal.abrir(props.id, { properties: props, geometry });
+    if (['armario', 'pop'].includes(catLower) && ctx.services.armarioProps && typeof ctx.services.armarioProps.abrir === 'function') {
+      ctx.services.armarioProps.abrir(props.id, { properties: props, geometry });
       return;
     }
-    if (window.ShadcnIslands && typeof window.ShadcnIslands.openElementProperties === 'function') {
-      window.ShadcnIslands.openElementProperties(props, geometry);
+    if (ctx.services.ui && typeof ctx.services.ui.openElementProperties === 'function') {
+      ctx.services.ui.openElementProperties(props, geometry);
     }
   }
 
@@ -1352,16 +1345,14 @@ const FTTHMapa = (() => {
       const res = await fetch(apiUrl(`/api/elementos/${id}`));
       if (!res.ok) {
         const msg = `No se pudieron abrir las propiedades del elemento #${id} (la API respondió ${res.status}).`;
-        if (window.FTTHTipos && window.FTTHTipos.showToast) window.FTTHTipos.showToast(msg, 'warning');
+        ctx.services.toast(msg, 'warning');
         return;
       }
       const fetched = await res.json();
       showPropertiesModal(fetched.properties || fetched, fetched.geometry);
     } catch (e) {
       console.warn('Error loading element properties:', e);
-      if (window.FTTHTipos && window.FTTHTipos.showToast) {
-        window.FTTHTipos.showToast(`No se pudieron abrir las propiedades del elemento #${id}: ${e.message}`, 'warning');
-      }
+      ctx.services.toast(`No se pudieron abrir las propiedades del elemento #${id}: ${e.message}`, 'warning');
     }
   }
 
@@ -1374,7 +1365,7 @@ const FTTHMapa = (() => {
   function init() {
     const map = getMap();
     if (!map) {
-      console.error('FTTHMapa.init(): window.map no está disponible!');
+      console.error('FTTHMapa.init(): mapa no está disponible!');
       return;
     }
 
@@ -1426,10 +1417,10 @@ const FTTHMapa = (() => {
       _colocacionMapa.cancelarColocacionPorEscape();
     });
 
-    window.removeEventListener('project-changed', cargarTodosElementos);
-    window.addEventListener('project-changed', cargarTodosElementos);
-    window.removeEventListener('ftth:flags', _alCambiarFlagsEscala);
-    window.addEventListener('ftth:flags', _alCambiarFlagsEscala);
+    ctx.services.events.removeEventListener('project-changed', cargarTodosElementos);
+    ctx.services.events.addEventListener('project-changed', cargarTodosElementos);
+    ctx.services.events.removeEventListener('ftth:flags', _alCambiarFlagsEscala);
+    ctx.services.events.addEventListener('ftth:flags', _alCambiarFlagsEscala);
 
     // Restaurar el borrador local antes de cargar la red del servidor.
     _restaurarPendientes();
@@ -1465,7 +1456,7 @@ const FTTHMapa = (() => {
   async function guardarObjetos() {
     const enCola = _pendientesGuardar.slice();
     if (!enCola.length) {
-      if (window.FTTHTipos) window.FTTHTipos.showToast('No hay objetos pendientes de guardar', 'info');
+      ctx.services.toast('No hay objetos pendientes de guardar', 'info');
       return 0;
     }
     let guardados = 0;
@@ -1504,7 +1495,7 @@ const FTTHMapa = (() => {
     _avisarPendientes();
 
     try {
-      if (window.FTTHCarpetas && window.FTTHCarpetas.loadCarpetas) window.FTTHCarpetas.loadCarpetas();
+      if (ctx.services.layers && ctx.services.layers.loadCarpetas) ctx.services.layers.loadCarpetas();
       await cargarTodosElementos();
     } catch (e) {
       console.warn('[guardar] no se pudo refrescar del servidor:', e);
@@ -1513,13 +1504,11 @@ const FTTHMapa = (() => {
     desactivarModoColocacion();
     console.log(`[guardar] pendientes guardados=${guardados} fallos=${fallos.length}`);
 
-    if (window.FTTHTipos) {
       if (fallos.length) {
-        window.FTTHTipos.showToast(`Guardados ${guardados} · ${fallos.length} con error: ${fallos[0]}`, 'error');
+        ctx.services.toast(`Guardados ${guardados} · ${fallos.length} con error: ${fallos[0]}`, 'error');
       } else {
-        window.FTTHTipos.showToast(`✓ ${guardados} objeto(s) guardado(s)`, 'success');
+        ctx.services.toast(`✓ ${guardados} objeto(s) guardado(s)`, 'success');
       }
-    }
     return guardados;
   }
 
@@ -1562,7 +1551,7 @@ const FTTHMapa = (() => {
       const props = feat.properties || {};
       const catLabel = props.tipo_nombre || props.categoria || 'Elemento';
       // El toast habla del número VISIBLE (el correlativo del tipo)
-      if (window.FTTHTipos) window.FTTHTipos.showToast(`Enfocando ${catLabel} #${props.numero || id} en el mapa`, 'info');
+      ctx.services.toast(`Enfocando ${catLabel} #${props.numero || id} en el mapa`, 'info');
       setTimeout(() => {
         showPropertiesPopup(feat, { lng: center[0], lat: center[1] });
       }, 1250);
@@ -1591,7 +1580,7 @@ const FTTHMapa = (() => {
     });
     if (count > 0) {
       map.fitBounds(bounds, { padding: 80, maxZoom: 18, duration: 1000 });
-      if (window.FTTHTipos) window.FTTHTipos.showToast('Centrado en los elementos del mapa', 'info');
+      ctx.services.toast('Centrado en los elementos del mapa', 'info');
     }
   }
 
@@ -1745,8 +1734,8 @@ const FTTHMapa = (() => {
 
 })();
 
-window.FTTHMapa = FTTHMapa;
-window.showPropertiesModal = FTTHMapa.showPropertiesModal;
-window.showPropertiesModalById = FTTHMapa.showPropertiesModalById;
-window.irAElemento = FTTHMapa.irAElemento;
-window.fitToElements = FTTHMapa.fitToElements;
+ctx.modules.FTTHMapa = FTTHMapa;
+ctx.modules.showPropertiesModal = FTTHMapa.showPropertiesModal;
+ctx.modules.showPropertiesModalById = FTTHMapa.showPropertiesModalById;
+ctx.modules.irAElemento = FTTHMapa.irAElemento;
+ctx.modules.fitToElements = FTTHMapa.fitToElements;

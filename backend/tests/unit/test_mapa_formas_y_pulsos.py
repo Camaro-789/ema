@@ -28,8 +28,8 @@ def test_cajas_y_mangas_usan_circulo_nativo_sin_icono_svg():
     assert "'armario'" in cats
     assert "ftth-ico-" in bloque
     # El mapa delega la creación de capas al módulo compartido.
-    assert "window.FTTHCapasMapa.asegurarCapasBase" in mapa
-    assert "window.FTTHCapasMapa.asegurarCapasEtiquetas" in mapa
+    assert "ctx.modules.FTTHCapasMapa.asegurarCapasBase" in mapa
+    assert "ctx.modules.FTTHCapasMapa.asegurarCapasEtiquetas" in mapa
 
 
 def test_poste_cuadrado_redondeado_y_tamano_proporcional():
@@ -81,13 +81,13 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     assert "FTTHPropiedadesMapa" not in mapa
     assert "openElementProperties" in mapa
     assert "global.FTTHColocacionMapa = Object.freeze" in colocacion
-    assert "const catsMapa = window.FTTHCategoriasMapa;" in mapa
-    assert "window.FTTHPulsosMapa.crear({ maxPulsos: 24 })" in mapa
-    assert "window.FTTHOtdrMapa.crear({" in mapa
-    assert "window.FTTHTrazadoMapa.crear({" in mapa
-    assert "window.FTTHSeleccionMapa.crear({" in mapa
-    assert "window.FTTHColocacionMapa.crear({" in mapa
-    assert "window.FTTHCapasMapa.asegurarCapasBase(map, srcId)" in mapa
+    assert "const catsMapa = ctx.modules.FTTHCategoriasMapa;" in mapa
+    assert "ctx.modules.FTTHPulsosMapa.crear({ maxPulsos: 24 })" in mapa
+    assert "ctx.modules.FTTHOtdrMapa.crear({" in mapa
+    assert "ctx.modules.FTTHTrazadoMapa.crear({" in mapa
+    assert "ctx.modules.FTTHSeleccionMapa.crear({" in mapa
+    assert "ctx.modules.FTTHColocacionMapa.crear({" in mapa
+    assert "ctx.modules.FTTHCapasMapa.asegurarCapasBase(map, srcId)" in mapa
     plugin = _texto("ui/vite-legacy-plugin.ts")
     for mod in ("ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js", "ftth-otdr.js",
                 "ftth-trazado.js", "ftth-seleccion-elemento.js",

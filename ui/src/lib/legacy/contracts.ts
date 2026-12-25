@@ -5,6 +5,7 @@
  * globals del navegador. La implementación vive en el almacén interno del facade de
  * ventana; si un contrato no existe todavía devuelve `undefined`.
  */
+import { legacyContext } from "./registry"
 import { legacyWindow } from "./windowFacade"
 
 export interface LegacyMapaApi {
@@ -156,6 +157,38 @@ export interface LegacyWindowApi {
 
 export type LegacyFacade = LegacyWindowApi & Record<string, any>
 
-export const legacy: LegacyFacade = legacyWindow as unknown as LegacyFacade
+const SERVICE_ALIASES: Record<string, keyof typeof legacyContext.services> = {
+  ShadcnIslands: "ui",
+  FTTHTipos: "tipos",
+  FTTHCarpetas: "layers",
+  FTTHPersonalizacion: "personalizacion",
+  FTTHFibraInspector: "fibraInspector",
+  FTTHSplitterInspector: "splitterInspector",
+  FTTHArmarioPropsModal: "armarioProps",
+  FTTHAuth: "auth",
+}
+
+const legacyProxy = new Proxy(legacyWindow, {
+  get(target, prop) {
+    if (typeof prop === "string") {
+      if (Object.prototype.hasOwnProperty.call(legacyContext.modules, prop)) {
+        return legacyContext.modules[prop]
+      }
+      const alias = SERVICE_ALIASES[prop]
+      if (alias) return legacyContext.services[alias]
+      if (prop in legacyContext.pop) return legacyContext.pop[prop]
+    }
+    return Reflect.get(target, prop)
+  },
+  set(target, prop, value) {
+    if (typeof prop === "string" && prop in legacyContext.modules) {
+      legacyContext.modules[prop] = value
+      return true
+    }
+    return Reflect.set(target, prop, value)
+  },
+})
+
+export const legacy: LegacyFacade = legacyProxy as unknown as LegacyFacade
 
 export const legacyWindowFacade = legacyWindow

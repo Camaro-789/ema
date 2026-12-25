@@ -233,49 +233,40 @@ STD_WINDOW_PROPS = frozenset({
 })
 
 GLOBALS_WINDOW_LEGACY_PERMITIDOS = frozenset({
-    "EQUIP_COLOR", "FTTHArmarioPropsModal", "FTTHBasemap", "FTTHCapasMapa", "FTTHCarpetas",
-    "FTTHCategoriasMapa", "FTTHClustersMapa", "FTTHColocacionMapa", "FTTHDiagrama",
-    "FTTHFibraInspector", "FTTHFlags", "FTTHFusiones", "FTTHIconos", "FTTHLuzGlobal", "FTTHMapa",
-    "FTTHOtdrMapa", "FTTHPopPapel", "FTTHPulsosMapa", "FTTHSeleccionMapa", "FTTHSplitterInspector",
-    "FTTHTilesMapa", "FTTHTipos", "FTTHTrazadoMapa", "FTTH_FLAGS", "FTTH_OZMAP_ALL", "MapOltV25",
+    "EQUIP_COLOR", "FTTHArmarioPropsModal", "FTTHDiagrama", "FTTHFibraInspector",
+    "FTTHFusiones", "FTTHIconos", "FTTHLuzGlobal", "FTTHMapa", "FTTHPopPapel",
+    "FTTHSplitterInspector", "FTTHTipos", "FTTH_FLAGS", "FTTH_OZMAP_ALL", "MapOltV25",
     "POPNativo", "ShadcnIslands", "__cargandoEtiquetasEngine", "__despachandoLuzNativa",
-    "__luzDesdePadre", "__v25DespachadorNativo", "_catalogoEtiquetas", "_mapaColoresEtiquetas",
-    "_rawMapOltData", "_removeModalTag", "_setEdTab", "abrirArmarioNativo", "abrirPopNativo",
-    "abrirPropsArmario", "applyMapOltData", "applyZoom", "armarioDataCache", "cableById", "cables",
-    "cargarDatosNodo", "catalogTypes", "centrarDynArmario", "cerrarArmarioNativo", "closeModal",
-    "commOn", "currentArmarioId", "currentProjectId", "deleteCable", "deleteEquipment",
-    "dynAutoLayout", "dynClosedBuffers", "dynRedo", "dynUndo", "dynZoom", "equipmentData",
-    "fitToElements", "handleSaveEquipment", "handleSaveResult", "hideLineMenu", "hideOzDynNodeMenu",
-    "hiloInfo", "irAElemento", "map", "matrixCableCard", "matrixClosedBuffers",
-    "matrixExpandBuffers", "nodeCache", "onCatalogoTipoChange", "onload", "openAddSplitterQuick",
-    "openCableModal", "openCablePropsModal", "openModal", "pushUndoState", "rackClosedBuffers",
-    "redraw", "registrarColorEtiqueta", "removeConnection", "renderCables", "setTorch",
-    "showOzDynNodeMenu", "showPropertiesModal", "showPropertiesModalById",
-    "sincronizarLuzDesdePadre", "switchView", "syncAddModal", "toast", "toggleComm",
-    "toggleDynBufferUI", "toggleDynCutMode", "toggleMatrixBufferUI", "toggleRackBufferUI",
-    "torch", "torchClear", "torchLock", "torchSanitize", "torchSetLock", "triggerOtdrArmario",
-    "tryConnect", "updateUI", "updateUndoRedoBtns", "v25SelectElement", "v25ToggleRightDock",
+    "__luzDesdePadre", "__v25DespachadorNativo", "_catalogoEtiquetas",
+    "_mapaColoresEtiquetas", "_rawMapOltData", "_removeModalTag", "_setEdTab",
+    "abrirArmarioNativo", "abrirPopNativo", "abrirPropsArmario", "applyMapOltData",
+    "applyZoom", "armarioDataCache", "cableById", "cables", "cargarDatosNodo",
+    "catalogTypes", "centrarDynArmario", "cerrarArmarioNativo", "closeModal", "commOn",
+    "currentArmarioId", "currentProjectId", "deleteCable", "deleteEquipment",
+    "dynAutoLayout", "dynClosedBuffers", "dynRedo", "dynUndo", "dynZoom",
+    "equipmentData", "handleSaveEquipment", "handleSaveResult", "hideLineMenu",
+    "hideOzDynNodeMenu", "hiloInfo", "matrixCableCard", "matrixClosedBuffers",
+    "matrixExpandBuffers", "nodeCache", "onCatalogoTipoChange", "onload",
+    "openAddSplitterQuick", "openCableModal", "openCablePropsModal", "openModal",
+    "pushUndoState", "rackClosedBuffers", "redraw", "registrarColorEtiqueta",
+    "removeConnection", "renderCables", "setTorch", "showOzDynNodeMenu",
+    "showPropertiesModalById", "sincronizarLuzDesdePadre", "switchView", "syncAddModal",
+    "toast", "toggleComm", "toggleDynBufferUI", "toggleDynCutMode",
+    "toggleMatrixBufferUI", "toggleRackBufferUI", "torch", "torchClear", "torchLock",
+    "torchSanitize", "torchSetLock", "triggerOtdrArmario", "tryConnect", "updateUI",
+    "updateUndoRedoBtns", "v25SelectElement", "v25ToggleRightDock",
 })
 
 
 def test_globals_window_en_legacy_solo_puede_decrecer():
     """Trinquete: accesos a window.* no estándar en frontend/js/ solo pueden bajar y sin nombres nuevos."""
     maximos = {
-        "frontend/js/app.js": 5,
         "frontend/js/diagrama/ftth-diagrama.js": 36,
         "frontend/js/diagrama/ftth-fusiones.js": 30,
-        "frontend/js/ftth-flags.js": 7,
-        "frontend/js/ftth-iconos.js": 1,
         "frontend/js/ftth-pop-papel.js": 77,
-        "frontend/js/mapa/ftth-colocacion.js": 36,
-        "frontend/js/mapa/ftth-mapa.js": 80,
-        "frontend/js/mapa/ftth-otdr.js": 7,
-        "frontend/js/mapa/ftth-seleccion-elemento.js": 25,
-        "frontend/js/mapa/ftth-trazado.js": 2,
         "frontend/js/pop/entrada.js": 11,
         "frontend/js/pop/v25-nativo-engine.js": 216,
         "frontend/js/pop/v25-nativo.js": 111,
-        "frontend/js/trazabilidad/ftth-luz-global.js": 9,
     }
     patron = re.compile(r"\bwindow\.([A-Za-z_][A-Za-z0-9_]*)")
     actual: dict[str, int] = {}
@@ -340,7 +331,6 @@ def test_ui_any_y_casts_inseguros_solo_pueden_decrecer():
         "ui/src/lib/legacy/contracts.ts": 29,
         "ui/src/lib/legacy/windowFacade.ts": 3,
         "ui/src/lib/map/mapService.ts": 2,
-        "ui/src/vite-env.d.ts": 1,
     }
     patron = re.compile(r"(?::\s*any\b|\bas\s+any\b|<any>|as\s+unknown\s+as\b)")
     actual: dict[str, int] = {}

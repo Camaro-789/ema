@@ -80,8 +80,7 @@ const FTTHLuzGlobal = (() => {
   }
 
   function mostrarVentanaTorch(datos) {
-    const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
-      || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+    const islands = ctx.services.ui;
 
     if (islands && typeof islands.openTrace === 'function') {
       islands.openTrace(datos);
@@ -271,8 +270,7 @@ const FTTHLuzGlobal = (() => {
   }
 
   function ocultarVentanaTorch() {
-    const islands = (typeof window !== 'undefined' && window.ShadcnIslands)
-      || (typeof window !== 'undefined' && window.parent && window.parent.ShadcnIslands);
+    const islands = ctx.services.ui;
     if (islands && typeof islands.closeTrace === 'function') {
       islands.closeTrace();
     }
@@ -312,12 +310,13 @@ const FTTHLuzGlobal = (() => {
     mostrarVentanaTorch(estado);
 
     // 2. Iluminar en el mapa principal
-    if (window.FTTHMapa && typeof window.FTTHMapa.iluminarTraza === 'function') {
-      window.FTTHMapa.iluminarTraza(estado.cableIds, estado.color, estado.direccion);
+    const mapa = ctx.modules.FTTHMapa;
+    if (mapa && typeof mapa.iluminarTraza === 'function') {
+      mapa.iluminarTraza(estado.cableIds, estado.color, estado.direccion);
     }
 
     // 3. Notificar a diagramas abiertos
-    window.dispatchEvent(new CustomEvent('ftth:luz-actualizada', { detail: { ...estado } }));
+    ctx.services.events.emit('ftth:luz-actualizada', { ...estado });
   }
 
   function apagar() {
@@ -345,12 +344,13 @@ const FTTHLuzGlobal = (() => {
       ocultarVentanaTorch();
 
       // 2. Limpiar traza en mapa
-      if (window.FTTHMapa && typeof window.FTTHMapa.limpiarTraza === 'function') {
-        window.FTTHMapa.limpiarTraza();
+      const mapa = ctx.modules.FTTHMapa;
+      if (mapa && typeof mapa.limpiarTraza === 'function') {
+        mapa.limpiarTraza();
       }
 
       // 3. Notificar a diagramas para apagar linterna y desbloquear
-      window.dispatchEvent(new CustomEvent('ftth:luz-apagada'));
+      ctx.services.events.emit('ftth:luz-apagada');
     } finally {
       apagando = false;
     }
@@ -358,7 +358,7 @@ const FTTHLuzGlobal = (() => {
 
   function toggleComunicacion() {
     estado.commOn = !estado.commOn;
-    window.dispatchEvent(new CustomEvent('ftth:comunicacion-toggle', { detail: { commOn: estado.commOn } }));
+    ctx.services.events.emit('ftth:comunicacion-toggle', { commOn: estado.commOn });
     return estado.commOn;
   }
 
@@ -391,7 +391,7 @@ const FTTHLuzGlobal = (() => {
       apagar();
     } else if (msg.type === 'comm-toggle') {
       estado.commOn = Boolean(msg.payload && msg.payload.commOn);
-      window.dispatchEvent(new CustomEvent('ftth:comunicacion-toggle', { detail: { commOn: estado.commOn } }));
+      ctx.services.events.emit('ftth:comunicacion-toggle', { commOn: estado.commOn });
     }
   });
 
@@ -429,4 +429,4 @@ const FTTHLuzGlobal = (() => {
   };
 })();
 
-window.FTTHLuzGlobal = FTTHLuzGlobal;
+ctx.modules.FTTHLuzGlobal = FTTHLuzGlobal;

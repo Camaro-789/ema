@@ -70,16 +70,16 @@ def test_mapa_integra_tiles_clusters_y_hidrata_features():
     flags = _texto("frontend/js/ftth-flags.js")
     index = _texto("frontend/index.html")
     carpetas = _texto("ui/src/islands/LayersIsland.tsx")
-    assert "window.FTTHTilesMapa.crear({" in mapa
-    assert "window.FTTHClustersMapa.crear({" in mapa
+    assert "ctx.modules.FTTHTilesMapa.crear({" in mapa
+    assert "ctx.modules.FTTHClustersMapa.crear({" in mapa
     assert "function _hidratarFeatureEvento" in mapa
     assert "_actualizarEscalaMapa(" in mapa
-    assert "window.addEventListener('ftth:flags', _alCambiarFlagsEscala)" in mapa
+    assert "ctx.services.events.addEventListener('ftth:flags', _alCambiarFlagsEscala)" in mapa
     assert "_tilesMapa.capas" in mapa
     assert "_clustersMapa.actualizar(map" in mapa
     assert "tiles_url: ''" in flags and "tiles_enabled: false" in flags
     assert "clustering_enabled: false" in flags
-    assert "window.dispatchEvent(new CustomEvent('ftth:flags'" in flags
+    assert "ctx.services.events.emit('ftth:flags'" in flags
     assert "ftth-tiles-ductos-layer" in carpetas
     assert "ftth-tiles-points-layer" in carpetas
     plugin = _texto("ui/vite-legacy-plugin.ts")

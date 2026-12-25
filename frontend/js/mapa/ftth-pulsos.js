@@ -161,4 +161,4 @@
   }
 
   global.FTTHPulsosMapa = Object.freeze({ crear: crearMotorPulsos });
-})(window);
+})(ctx.modules);

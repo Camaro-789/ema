@@ -53,9 +53,9 @@
         document.getElementById('map-container').appendChild(hint);
       }
       hint.textContent = '';
-      if (iconCat && window.FTTHIconos) {
+      if (iconCat && global.FTTHIconos) {
         const img = document.createElement('img');
-        img.src = window.FTTHIconos.url(iconCat);
+        img.src = global.FTTHIconos.url(iconCat);
         img.alt = '';
         img.style.cssText = 'width:16px;height:16px;object-fit:contain;vertical-align:-3px;margin-right:6px;filter:brightness(0) invert(1);';
         hint.appendChild(img);
@@ -169,4 +169,4 @@
   }
 
   global.FTTHTrazadoMapa = Object.freeze({ crear });
-})(window);
+})(ctx.modules);

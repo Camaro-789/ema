@@ -50,4 +50,4 @@
     filtroEn: filtroEn,
     filtroFuera: filtroFuera,
   });
-})(window);
+})(ctx.modules);
