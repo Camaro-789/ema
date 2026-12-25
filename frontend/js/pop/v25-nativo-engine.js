@@ -2,6 +2,32 @@
 
 const $=id=>((document.getElementById("popModalV25Native")&&document.getElementById("popModalV25Native").querySelector("#"+id))||document.getElementById(id));
 let triggerAutoSave = () => {};
+function domEl(tag, props, ...hijos) {
+  const el = document.createElement(tag);
+  if (props) {
+    for (const k of Object.keys(props)) {
+      const v = props[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style') el.style.cssText = v;
+      else if (k === 'text') el.textContent = String(v);
+      else if (k === 'attrs') {
+        for (const [a, val] of Object.entries(v)) {
+          if (val != null && val !== false) el.setAttribute(a, String(val));
+        }
+      } else if (k in el && k !== 'list') {
+        try { el[k] = v; } catch (_) { el.setAttribute(k, String(v)); }
+      } else {
+        el.setAttribute(k, String(v));
+      }
+    }
+  }
+  for (const h of hijos.flat()) {
+    if (h == null || h === false) continue;
+    el.append(h instanceof Node ? h : document.createTextNode(String(h)));
+  }
+  return el;
+}
 
 
 const v25eNum=v=>{const s=String(v??'').trim();if(s!==''&&/^-?\d+$/.test(s)){const n=Number(s);if(Number.isSafeInteger(n))return n;}return v;};
@@ -251,7 +277,30 @@ function eqTagsHtml(e){
   }).join('');
 }
 
+function eqTagsNodes(e){
+  const tags = getEqTags(e);
+  if(!tags.length) return [];
+  return tags.map(t => {
+    const col = getTagColor(t, e);
+    return domEl('span', {
+      class: 'eqtag',
+      title: `Etiqueta: ${t}`,
+      style: 'display:inline-flex;align-items:center;gap:4.5px;background:#ffffff;border:1px solid #cbd5e1;padding:2px 7px;border-radius:6px;margin:1px;box-shadow:0 1px 2px rgba(0,0,0,0.05);',
+    },
+      domEl('span', { style: `width:7px;height:7px;border-radius:50%;background:${col};display:inline-block;flex-shrink:0;` }),
+      domEl('span', { style: 'color:#0f172a;font-size:9.5px;font-weight:700;', text: t }));
+  });
+}
+
 const eqBadges=e=>`${eqTagsHtml(e)}<span class="est e-${(e.estado||'Implementado').replace(/\s/g,'')}">${escapeMatrixText(e.estado||'Implementado')}</span>`;
+
+function eqBadgesNodes(e){
+  const estado = e.estado || 'Implementado';
+  return [
+    ...eqTagsNodes(e),
+    domEl('span', { class: `est e-${estado.replace(/\s/g,'')}`, text: estado }),
+  ];
+}
 
 const eqMeta=e=>`${e.estado||'Implementado'}${getEqTags(e).length?' · '+getEqTags(e).join(', '):''}`;
 
@@ -1346,6 +1395,15 @@ function renderCabBar(){
 
 function rport(ep){return `<span class="pt ${selCls(ep)}" data-ep="${ep.key}" data-ctx="rack" style="--pb:${PORT_BG[ep.type]};${lcStyle(ep)}" title="${ep.port}"></span>`;}
 
+function rportEl(ep){
+  return domEl('span', {
+    class: `pt ${selCls(ep)}`,
+    title: ep.port,
+    style: `--pb:${PORT_BG[ep.type]};${lcStyle(ep)}`,
+    attrs: { 'data-ep': ep.key, 'data-ctx': 'rack' },
+  });
+}
+
 function renderRackView(){
 
   const cab=cabById(currentCabId)||cabinets[0],esc=escapeMatrixText;
@@ -1380,11 +1438,27 @@ function renderRackView(){
 
 const SCR='<span class="scr tl"></span><span class="scr tr"></span><span class="scr bl"></span><span class="scr br"></span>';
 
+const scrEls=()=>['tl','tr','bl','br'].map(pos=>domEl('span',{class:`scr ${pos}`}));
+
 const rail=(lbl,n)=>`<div class="rail"><span class="u">${lbl}</span><div class="hs">${'<i></i>'.repeat(Math.max(1,n)*2)}</div></div>`;
 
-const pwBtn=item=>'';   // el lápiz de potencia vive en el Panel dinámico y la Matriz
+function railEl(lbl,n){
+  const holes=[];
+  const total=Math.max(1,n)*2;
+  for(let i=0;i<total;i++) holes.push(domEl('i'));
+  return domEl('div',{class:'rail'},
+    domEl('span',{class:'u',text:lbl}),
+    domEl('div',{class:'hs'},...holes));
+}
 
-const eqBtns=item=>`<span class="eqact">${pwBtn(item)}<button title="Mover a otro gabinete" data-v25e-click="move-equipment" data-v25e-arg="${escapeMatrixText(item.id)}">⇄</button><button title="Eliminar equipo" data-v25e-click="delete-equipment" data-v25e-arg="${escapeMatrixText(item.id)}">✕</button></span>`;
+const eqBtns=item=>`<span class="eqact"><button title="Mover a otro gabinete" data-v25e-click="move-equipment" data-v25e-arg="${escapeMatrixText(item.id)}">⇄</button><button title="Eliminar equipo" data-v25e-click="delete-equipment" data-v25e-arg="${escapeMatrixText(item.id)}">✕</button></span>`;
+
+function eqBtnsEl(item){
+  const id=String(item.id);
+  return domEl('span',{class:'eqact'},
+    domEl('button',{title:'Mover a otro gabinete',attrs:{'data-v25e-click':'move-equipment','data-v25e-arg':id},text:'⇄'}),
+    domEl('button',{title:'Eliminar equipo',attrs:{'data-v25e-click':'delete-equipment','data-v25e-arg':id},text:'✕'}));
+}
 
 function getOltSlots(item){
 
@@ -1949,7 +2023,16 @@ const COLX={dev:1260,odf:1520,spl:1710,cable:1920};
 
 function dport(ep,side){const c=connOf(ep);return `<div class="dport ${side} ${c?'linked':''}${tl(ep)} ${isOriginEp(ep)?'is-origin':''} ${(forcedOrigin&&forcedOrigin.key===ep.key)||(session&&session.origin.key===ep.key&&!connOf(ep))?'org':''}" data-ep="${ep.key}" data-ctx="dyn" data-side="${side}" style="--pc:${c?connColor(c):'#fff'}"></div>`;}
 
-function dnode(id,title,sub,color,body,w,cc,acts,tagsHtml=''){return `<div class="dnode" data-node="${id}" style="width:${w}px;border-left:6px solid ${cc||'#000'}"><div class="dhead"><div class="dt" style="background:${color}"></div><div style="flex:1;min-width:0"><div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap"><b>${title}</b>${tagsHtml}</div><small>${sub}</small></div>${acts?`<span class="dacts">${acts}</span>`:''}</div>${body}</div>`;}
+function dportEl(ep,side){
+  const c=connOf(ep);
+  const org=(forcedOrigin&&forcedOrigin.key===ep.key)||(session&&session.origin.key===ep.key&&!c);
+  const cls=`dport ${side} ${c?'linked':''}${tl(ep)} ${isOriginEp(ep)?'is-origin':''} ${org?'org':''}`.trim();
+  return domEl('div',{
+    class:cls,
+    style:`--pc:${c?connColor(c):'#fff'}`,
+    attrs:{'data-ep':ep.key,'data-ctx':'dyn','data-side':side},
+  });
+}
 
 function selectDynCab(id){dynCab=id;renderDyn();}
 
