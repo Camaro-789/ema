@@ -689,63 +689,49 @@ const FTTHDiagrama = (() => {
     const tarjeta = (x) => {
       const et = x.extremo ? String(x.extremo).toUpperCase() : '';
       const id = `diag-cable-cand-${x.cable_id}`;
-      const cab = `<span style="font-size:12.5px;font-weight:600;color:#1d1d1f;">🔌 `
-        + `${escapeHtml(x.nombre || ('Cable #' + x.cable_id))}</span>`;
+      const cab = crearEl('span', { style: 'font-size:12.5px;font-weight:600;color:#1d1d1f;' }, '🔌 ', x.nombre || ('Cable #' + x.cable_id));
       if (x.accion !== 'dividir') {
-        return `<button type="button" class="btn-cable-cand" id="${id}" data-cable-id="${x.cable_id}"`
-          + ` data-accion="asignar" data-extremo="${et}" style="${ESTILO_CAND}cursor:pointer;">`
-          + cab
-          + `<span style="font-size:11px;color:#86868b;">termina aquí${et ? ' · extremo ' + et : ''}`
-          + ` · entra como ${ladoTxt.toLowerCase()}</span></button>`;
+        return crearEl('button', { type: 'button', class: 'btn-cable-cand', id, 'data-cable-id': x.cable_id, 'data-accion': 'asignar', 'data-extremo': et, style: `${ESTILO_CAND}cursor:pointer;` },
+          cab,
+          crearEl('span', { style: 'font-size:11px;color:#86868b;', text: `termina aquí${et ? ' · extremo ' + et : ''} · entra como ${ladoTxt.toLowerCase()}` })
+        );
       }
-      // Cable que PASA: CORTE (todas siguen) o SANGRADO (elegir las fibras picadas)
-      const fibras = (x.fibras || []).map((f) => `<label style="display:flex;align-items:center;`
-        + `gap:6px;font-size:11px;color:#1d1d1f;margin-bottom:3px;">`
-        + `<input type="checkbox" id="chk-${f.id}" data-cable-id="${x.cable_id}" `
-        + `data-fibra-id="${f.id}" value="${f.id}">`
-        + `<span style="width:10px;height:10px;border-radius:2px;background:${escapeHtml(f.color_hex || '#888')};`
-        + `border:1px solid #d1d1d6;"></span>${escapeHtml(f.nombre)}</label>`).join('');
-      return `<div class="diag-cable-corte" id="${id}" data-cable-id="${x.cable_id}" `
-        + `data-accion="dividir" style="${ESTILO_CAND}cursor:default;">`
-        + cab
-        + `<span style="font-size:11px;color:#86868b;">pasa por aquí · corte o sangrado</span>`
-        + `<div style="display:flex;gap:12px;margin-top:6px;font-size:12px;color:#1d1d1f;">`
-        + `<label><input type="radio" name="modo-${x.cable_id}" value="corte" checked> Corte</label>`
-        + `<label><input type="radio" name="modo-${x.cable_id}" value="sangrado"> Sangrado</label>`
-        + `</div>`
-        + `<div id="fibras-${x.cable_id}" style="display:none;margin-top:6px;max-height:130px;`
-        + `overflow:auto;border-top:1px dashed #d1d1d6;padding-top:6px;">`
-        + `<div style="font-size:10.5px;color:#86868b;margin-bottom:4px;">`
-        + `Fibras que se PICAN (las demás siguen de paso)</div>`
-        + (fibras || '<div style="font-size:11px;color:#86868b;">(el cable no declara hilos)</div>')
-        + `</div>`
-        + `<div style="display:flex;gap:6px;margin-top:8px;">`
-        + `<button type="button" class="btn-cable-sangrar-continuo" id="sangrar-${x.cable_id}" `
-        + `data-cable-id="${x.cable_id}" style="padding:6px 10px;background:#10b981;`
-        + `color:white;border:none;border-radius:6px;cursor:pointer;font-size:11.5px;flex:1;">`
-        + `Sangrar cable</button>`
-        + `<button type="button" class="btn-cable-aplicar" id="aplicar-${x.cable_id}" `
-        + `data-cable-id="${x.cable_id}" style="padding:6px 10px;background:#1d68bd;`
-        + `color:white;border:none;border-radius:6px;cursor:pointer;font-size:11.5px;flex:1;">`
-        + `Dividir cable</button>`
-        + `</div></div>`;
+      const fibras = (x.fibras || []).map((f) => crearEl('label', { style: 'display:flex;align-items:center;gap:6px;font-size:11px;color:#1d1d1f;margin-bottom:3px;' },
+        crearEl('input', { type: 'checkbox', id: `chk-${f.id}`, 'data-cable-id': x.cable_id, 'data-fibra-id': f.id, value: f.id }),
+        crearEl('span', { style: `width:10px;height:10px;border-radius:2px;background:${f.color_hex || '#888'};border:1px solid #d1d1d6;` }),
+        f.nombre
+      ));
+      const radio = (valor, texto, marcado) => crearEl('label', null, crearEl('input', { type: 'radio', name: `modo-${x.cable_id}`, value: valor, checked: marcado }), ` ${texto}`);
+      return crearEl('div', { class: 'diag-cable-corte', id, 'data-cable-id': x.cable_id, 'data-accion': 'dividir', style: `${ESTILO_CAND}cursor:default;` },
+        cab,
+        crearEl('span', { style: 'font-size:11px;color:#86868b;', text: 'pasa por aquí · corte o sangrado' }),
+        crearEl('div', { style: 'display:flex;gap:12px;margin-top:6px;font-size:12px;color:#1d1d1f;' }, radio('corte', 'Corte', true), radio('sangrado', 'Sangrado', false)),
+        crearEl('div', { id: `fibras-${x.cable_id}`, style: 'display:none;margin-top:6px;max-height:130px;overflow:auto;border-top:1px dashed #d1d1d6;padding-top:6px;' },
+          crearEl('div', { style: 'font-size:10.5px;color:#86868b;margin-bottom:4px;', text: 'Fibras que se PICAN (las demás siguen de paso)' }),
+          ...(fibras.length ? fibras : [crearEl('div', { style: 'font-size:11px;color:#86868b;', text: '(el cable no declara hilos)' })])
+        ),
+        crearEl('div', { style: 'display:flex;gap:6px;margin-top:8px;' },
+          crearEl('button', { type: 'button', class: 'btn-cable-sangrar-continuo', id: `sangrar-${x.cable_id}`, 'data-cable-id': x.cable_id, style: 'padding:6px 10px;background:#10b981;color:white;border:none;border-radius:6px;cursor:pointer;font-size:11.5px;flex:1;', text: 'Sangrar cable' }),
+          crearEl('button', { type: 'button', class: 'btn-cable-aplicar', id: `aplicar-${x.cable_id}`, 'data-cable-id': x.cable_id, style: 'padding:6px 10px;background:#1d68bd;color:white;border:none;border-radius:6px;cursor:pointer;font-size:11.5px;flex:1;', text: 'Dividir cable' })
+        )
+      );
     };
 
     const totalCablesProyecto = Number((_datos && _datos.cables_proyecto_total) || 0);
     const mensajeVacio = totalCablesProyecto === 0
-      ? '<div style="font-size:12.5px;color:#86868b;">El proyecto no tiene ningún cable todavía. '
-        + 'Créalo primero en el mapa con la herramienta de cable y luego vuelve a este diagrama.</div>'
-      : '<div style="font-size:12.5px;color:#86868b;">Hay cables en el proyecto, pero ninguno pasa por el poste '
-        + 'de esta caja. Colócala sobre un poste por el que pase o termine un cable.</div>';
-    const lista = cand.length
-      ? cand.map(tarjeta).join('')
-      : mensajeVacio;
+      ? 'El proyecto no tiene ningún cable todavía. Créalo primero en el mapa con la herramienta de cable y luego vuelve a este diagrama.'
+      : 'Hay cables en el proyecto, pero ninguno pasa por el poste de esta caja. Colócala sobre un poste por el que pase o termine un cable.';
+    const listaNodos = cand.length
+      ? cand.map(tarjeta)
+      : [crearEl('div', { style: 'font-size:12.5px;color:#86868b;', text: mensajeVacio })];
 
-    picker.replaceChildren(crearFragmentoLegacy(`<h4 style="margin:0 0 12px;color:#1e293b;font-size:14px;">`
-      + `Agregar cable de ${ladoTxt}</h4>${lista}`
-      + '<div style="display:flex;justify-content:flex-end;margin-top:6px;">'
-      + '<button type="button" id="diag-cable-cancel" style="padding:6px 12px;border:1px solid #ccc;'
-      + 'background:white;border-radius:6px;cursor:pointer;">Cerrar</button></div>'));
+    picker.replaceChildren(
+      crearEl('h4', { style: 'margin:0 0 12px;color:#1e293b;font-size:14px;', text: `Agregar cable de ${ladoTxt}` }),
+      ...listaNodos,
+      crearEl('div', { style: 'display:flex;justify-content:flex-end;margin-top:6px;' },
+        crearEl('button', { type: 'button', id: 'diag-cable-cancel', style: 'padding:6px 12px;border:1px solid #ccc;background:white;border-radius:6px;cursor:pointer;', text: 'Cerrar' })
+      )
+    );
     picker.style.display = 'block';
 
     cand.forEach((x) => {
@@ -1809,19 +1795,13 @@ const FTTHDiagrama = (() => {
       }
       
       // Selector de categoría (splitter, fusión, switch…) + selector de plantilla
-      const opcionesCat = CATEGORIAS_APARATO
-        .map(c => `<option value="${c}"${c === cat ? ' selected' : ''}>${escapeHtml(etiquetaAparato(c))}</option>`)
-        .join('');
-      let selectHtml = `<select id="diag-select-categoria" title="Tipo de aparato" style="width:100%; padding: 8px; margin-bottom: 8px; border-radius: 4px; border: 1px solid #ccc;">${opcionesCat}</select>`;
-      selectHtml += `<select id="diag-select-splitter" style="width:100%; padding: 8px; margin-bottom: 10px; border-radius: 4px; border: 1px solid #ccc;">`;
-      tipos.forEach(t => {
-        // La opción muestra la división: así se elige a sabiendas y se ve si a la
-        // plantilla le falta (con eso el backend no podría materializarla).
-        const sufijo = sufijoTipo(cat, t);
-        selectHtml += `<option value="${t.id}">${escapeHtml(t.nombre_id + sufijo)}</option>`;
-      });
-      selectHtml += `</select>`;
-      
+      const selCategoria = crearEl('select', { id: 'diag-select-categoria', title: 'Tipo de aparato', style: 'width:100%; padding: 8px; margin-bottom: 8px; border-radius: 4px; border: 1px solid #ccc;' },
+        ...CATEGORIAS_APARATO.map((c) => crearEl('option', { value: c, selected: c === cat, text: etiquetaAparato(c) }))
+      );
+      const selPlantilla = crearEl('select', { id: 'diag-select-splitter', style: 'width:100%; padding: 8px; margin-bottom: 10px; border-radius: 4px; border: 1px solid #ccc;' },
+        ...tipos.map((t) => crearEl('option', { value: t.id, text: t.nombre_id + sufijoTipo(cat, t) }))
+      );
+
       let picker = document.getElementById('diag-splitter-picker');
       if (!picker) {
         picker = document.createElement('div');
@@ -1834,15 +1814,16 @@ const FTTHDiagrama = (() => {
         picker.addEventListener('mousedown', (e) => e.stopPropagation());
         document.body.appendChild(picker);
       }
-      
-      picker.replaceChildren(crearFragmentoLegacy(`
-        <h4 style="margin-top:0; margin-bottom:15px; color:#1e293b;">Añadir ${escapeHtml(etiqueta)} al Nodo</h4>
-        ${selectHtml}
-        <div style="display:flex; gap:10px; justify-content:flex-end; margin-top:15px;">
-          <button type="button" class="btn-secondary" data-diag-picker-close="1" style="padding: 6px 12px; border: 1px solid #ccc; background: white; border-radius: 4px; cursor: pointer;">Cancelar</button>
-          <button type="button" class="btn-primary" id="btn-diag-confirm-splitter" style="padding: 6px 12px; background: #1d68bd; color: white; border: none; border-radius: 4px; cursor: pointer;">Añadir</button>
-        </div>
-      `));
+
+      picker.replaceChildren(
+        crearEl('h4', { style: 'margin-top:0; margin-bottom:15px; color:#1e293b;', text: `Añadir ${etiqueta} al Nodo` }),
+        selCategoria,
+        selPlantilla,
+        crearEl('div', { style: 'display:flex; gap:10px; justify-content:flex-end; margin-top:15px;' },
+          crearEl('button', { type: 'button', class: 'btn-secondary', 'data-diag-picker-close': '1', style: 'padding: 6px 12px; border: 1px solid #ccc; background: white; border-radius: 4px; cursor: pointer;', text: 'Cancelar' }),
+          crearEl('button', { type: 'button', class: 'btn-primary', id: 'btn-diag-confirm-splitter', style: 'padding: 6px 12px; background: #1d68bd; color: white; border: none; border-radius: 4px; cursor: pointer;', text: 'Añadir' })
+        )
+      );
       picker.style.display = 'block';
 
       // Cambiar de categoría (splitter → fusión → switch…) reabre el selector
@@ -1950,54 +1931,52 @@ const FTTHDiagrama = (() => {
     const dlg = document.createElement('div');
     dlg.id = 'oz-diag-otdr-dialog';
     dlg.style.cssText = 'position:fixed; inset:0; z-index:100050; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,0.65); backdrop-filter:blur(2px);';
-    dlg.replaceChildren(crearFragmentoLegacy(`
-      <div style="background:#ffffff; border:1px solid #cbd5e1; box-shadow:0 20px 25px -5px rgba(0,0,0,0.3); width:90%; max-width:540px; border-radius:0; overflow:hidden; font-family:Inter,system-ui,sans-serif;">
-        <div style="background:#09192d; color:#ffffff; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #0085c8;">
-          <div style="font-weight:800; font-size:12px; display:flex; align-items:center; gap:8px; text-transform:uppercase; letter-spacing:0.5px;">
-            <svg viewBox="0 0 28 24" width="18" height="15" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="1.5" y="2" width="25" height="20" stroke-width="1.8"/>
-              <polyline points="5,5 5,18 23,18" stroke-width="1.1" opacity="0.5"/>
-              <path d="${isLeft ? 'M13 6H7M7 6L9.5 4M7 6L9.5 8' : 'M7 6h6M13 6l-2.5-2M13 6l-2.5 2'}" stroke-width="1.6"/>
-            </svg>
-            <span>OTDR — ${isLeft ? 'Sentido Izquierda (Hacia Origen/OLT)' : 'Sentido Derecha (Hacia Clientes/Red)'}</span>
-          </div>
-          <button type="button" id="oz-diag-otdr-close" style="background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer; line-height:1; font-weight:700;">✕</button>
-        </div>
-        <div style="padding:14px;">
-          <div style="background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; margin-bottom:12px; border-radius:0;">
-            <div style="font-size:11.5px; color:#991b1b; font-weight:700; margin-bottom:3px;">
-              Localizador Geográfico de Fallas en Red Óptica (OTDR)
-            </div>
-            <div style="font-size:11px; color:#7f1d1d;">
-              Ingresa los metros de distancia medidos desde el nodo para proyectar con precisión el punto sobre el cable en el mapa exterior.
-            </div>
-          </div>
-
-          <div style="margin-bottom:12px;">
-            <label style="display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;">1. Selecciona el Cable:</label>
-            <select id="oz-diag-otdr-sel" style="width:100%; padding:7px 10px; font-size:12px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:600; color:#0f172a;">
-              ${cablesOpts}
-            </select>
-          </div>
-
-          <div style="margin-bottom:12px;">
-            <label style="display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;">2. Distancia OTDR (metros):</label>
-            <input type="number" id="oz-diag-otdr-dist" placeholder="Ej: 350" min="0" step="1" style="width:100%; padding:7px 10px; font-size:13px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:800; color:#0f172a; box-sizing:border-box;">
-          </div>
-
-          <div id="oz-diag-otdr-prev" style="background:#f0f9ff; border:1px solid #bae6fd; padding:8px 10px; font-size:11px; color:#0369a1; border-radius:0; margin-bottom:14px;">
-            💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.
-          </div>
-
-          <div style="display:flex; justify-content:flex-end; gap:8px;">
-            <button type="button" id="oz-diag-otdr-cancel" style="padding:6px 14px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:11px; font-weight:700; cursor:pointer; border-radius:0; text-transform:uppercase;">Cancelar</button>
-            <button type="button" id="oz-diag-otdr-submit" style="padding:6px 16px; background:#dc2626; color:#ffffff; border:none; font-size:11px; font-weight:800; cursor:pointer; border-radius:0; text-transform:uppercase; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(0,0,0,0.2);">
-              🎯 Localizar en Mapa
-            </button>
-          </div>
-        </div>
-      </div>
-    `));
+    const svgIco = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svgIco.setAttribute('viewBox', '0 0 28 24');
+    svgIco.setAttribute('width', '18'); svgIco.setAttribute('height', '15');
+    svgIco.setAttribute('fill', 'none'); svgIco.setAttribute('stroke', '#38bdf8');
+    svgIco.setAttribute('stroke-width', '1.8'); svgIco.setAttribute('stroke-linecap', 'round'); svgIco.setAttribute('stroke-linejoin', 'round');
+    const svgAttr = (tag, attrs) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v)); return el; };
+    svgIco.append(
+      svgAttr('rect', { x: '1.5', y: '2', width: '25', height: '20', 'stroke-width': '1.8' }),
+      svgAttr('polyline', { points: '5,5 5,18 23,18', 'stroke-width': '1.1', opacity: '0.5' }),
+      svgAttr('path', { d: isLeft ? 'M13 6H7M7 6L9.5 4M7 6L9.5 8' : 'M7 6h6M13 6l-2.5-2M13 6l-2.5 2', 'stroke-width': '1.6' })
+    );
+    const selOtdr = crearEl('select', { id: 'oz-diag-otdr-sel', style: 'width:100%; padding:7px 10px; font-size:12px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:600; color:#0f172a;' },
+      ...listaCables.map((c) => {
+        const op = crearEl('option', { value: c.id, text: `${c.nombre} [Lado ${c.lado || 'entrada'}]` });
+        if (preId && c.id === preId) op.selected = true;
+        return op;
+      })
+    );
+    dlg.replaceChildren(crearEl('div', { style: 'background:#ffffff; border:1px solid #cbd5e1; box-shadow:0 20px 25px -5px rgba(0,0,0,0.3); width:90%; max-width:540px; border-radius:0; overflow:hidden; font-family:Inter,system-ui,sans-serif;' },
+      crearEl('div', { style: 'background:#09192d; color:#ffffff; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #0085c8;' },
+        crearEl('div', { style: 'font-weight:800; font-size:12px; display:flex; align-items:center; gap:8px; text-transform:uppercase; letter-spacing:0.5px;' },
+          svgIco,
+          crearEl('span', { text: `OTDR — ${isLeft ? 'Sentido Izquierda (Hacia Origen/OLT)' : 'Sentido Derecha (Hacia Clientes/Red)'}` })
+        ),
+        crearEl('button', { type: 'button', id: 'oz-diag-otdr-close', style: 'background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer; line-height:1; font-weight:700;', text: '✕' })
+      ),
+      crearEl('div', { style: 'padding:14px;' },
+        crearEl('div', { style: 'background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; margin-bottom:12px; border-radius:0;' },
+          crearEl('div', { style: 'font-size:11.5px; color:#991b1b; font-weight:700; margin-bottom:3px;', text: 'Localizador Geográfico de Fallas en Red Óptica (OTDR)' }),
+          crearEl('div', { style: 'font-size:11px; color:#7f1d1d;', text: 'Ingresa los metros de distancia medidos desde el nodo para proyectar con precisión el punto sobre el cable en el mapa exterior.' })
+        ),
+        crearEl('div', { style: 'margin-bottom:12px;' },
+          crearEl('label', { style: 'display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;', text: '1. Selecciona el Cable:' }),
+          selOtdr
+        ),
+        crearEl('div', { style: 'margin-bottom:12px;' },
+          crearEl('label', { style: 'display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;', text: '2. Distancia OTDR (metros):' }),
+          crearEl('input', { type: 'number', id: 'oz-diag-otdr-dist', placeholder: 'Ej: 350', min: '0', step: '1', style: 'width:100%; padding:7px 10px; font-size:13px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:800; color:#0f172a; box-sizing:border-box;' })
+        ),
+        crearEl('div', { id: 'oz-diag-otdr-prev', style: 'background:#f0f9ff; border:1px solid #bae6fd; padding:8px 10px; font-size:11px; color:#0369a1; border-radius:0; margin-bottom:14px;', text: '💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.' }),
+        crearEl('div', { style: 'display:flex; justify-content:flex-end; gap:8px;' },
+          crearEl('button', { type: 'button', id: 'oz-diag-otdr-cancel', style: 'padding:6px 14px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:11px; font-weight:700; cursor:pointer; border-radius:0; text-transform:uppercase;', text: 'Cancelar' }),
+          crearEl('button', { type: 'button', id: 'oz-diag-otdr-submit', style: 'padding:6px 16px; background:#dc2626; color:#ffffff; border:none; font-size:11px; font-weight:800; cursor:pointer; border-radius:0; text-transform:uppercase; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(0,0,0,0.2);', text: '🎯 Localizar en Mapa' })
+        )
+      )
+    ));
 
     document.body.appendChild(dlg);
 
