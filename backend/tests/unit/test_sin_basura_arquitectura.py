@@ -36,7 +36,7 @@ def test_ui_y_legacy_sin_innerhtml_ni_html_peligroso():
                 continue
             rel = path.relative_to(RAIZ).as_posix()
             texto = path.read_text(encoding="utf-8")
-            for prohibido in ("innerHTML", "outerHTML", "insertAdjacentHTML", "dangerouslySetInnerHTML", "createContextualFragment"):
+            for prohibido in ("innerHTML", "outerHTML", "insertAdjacentHTML", "dangerouslySetInnerHTML", "createContextualFragment", "DOMParser"):
                 assert prohibido not in texto, f"{rel} no puede construir DOM con {prohibido}"
 
 
@@ -107,3 +107,30 @@ def test_crear_fragmento_legacy_solo_puede_decrecer():
         assert n <= maximos[rel], f"{rel} aumento usos de crearFragmentoLegacy ({maximos[rel]} -> {n})"
     for rel, maximo in maximos.items():
         assert usos.get(rel, 0) <= maximo, f"{rel} supera el maximo permitido"
+
+
+def test_frontend_js_sin_plantillas_html():
+    """Prohíbe literales/plantillas HTML manuales en frontend/js y ui/src/lib."""
+    patron = re.compile(
+        r"<(?:div|span|button|table|tr|td|th|thead|tbody|select|option|input|textarea|label|form|section|aside|main|strong|small|em|br|a |img|svg|path|rect|circle|polygon)\b",
+        re.IGNORECASE,
+    )
+    objetivos = [
+        (FRONTEND_JS, (".js",)),
+        (UI / "lib", (".ts",)),
+    ]
+    infractores = []
+    for root, suffixes in objetivos:
+        if not root.exists():
+            continue
+        for path in root.rglob("*"):
+            if path.suffix not in suffixes:
+                continue
+            rel = path.relative_to(RAIZ).as_posix()
+            for i, linea in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                s = linea.strip()
+                if s.startswith(("//", "*")):
+                    continue
+                if patron.search(linea):
+                    infractores.append(f"{rel}:{i}: {s[:100]}")
+    assert not infractores, "Plantillas HTML manuales prohibidas:\n" + "\n".join(infractores)

@@ -87,12 +87,6 @@ const FTTHFusiones = (() => {
     }
   }
 
-  function escapeHtml(v) {
-    return String(v == null ? '' : v)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-
   function pushHistory() {
     _history.push(JSON.parse(JSON.stringify(_fusions)));
     if (_history.length > 50) _history.shift();

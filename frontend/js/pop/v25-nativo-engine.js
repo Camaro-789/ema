@@ -1308,7 +1308,7 @@ const goCab=id=>{currentCabId=id;updateUI();};
 
 function renderCables(){
 
-  const cab=cabById(currentCabId),list=$('cablesList'),prev=list.scrollTop,esc=escapeMatrixText;
+  const cab=cabById(currentCabId),list=$('cablesList'),prev=list.scrollTop;
 
   const mine=cables.filter(c=>c.cabId===currentCabId);
 
@@ -1371,8 +1371,6 @@ function selectCab(id){currentCabId=id;updateUI();}
 
 function renderCabBar(){
 
-  const esc=escapeMatrixText;
-
   const cabBar=$('cabBar');if(!cabBar)return;
   const cabTabs=document.createElement('div');cabTabs.className='cabtabs';
   cabinets.forEach((c,i)=>{
@@ -1404,7 +1402,7 @@ function rportEl(ep){
 
 function renderRackView(){
 
-  const cab=cabById(currentCabId)||cabinets[0],esc=escapeMatrixText;
+  const cab=cabById(currentCabId)||cabinets[0];
 
   let used=0;
   const nodes=[];
@@ -3927,8 +3925,6 @@ let matrixOpenPanels=new Set(),matrixOpenCabs=new Set();
 let matrixCablesAutoOpened=false;
 
 let matrixSearch='', matrixStatusFilter='all';
-
-function escapeMatrixText(v){return String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 
 function matrixExpandAll(){
 

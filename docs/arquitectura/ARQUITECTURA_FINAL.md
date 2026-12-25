@@ -174,7 +174,6 @@ python backend/tests/e2e/herramientas/verificar_host_sin_onclick.py --url ...
 
 ## 7. Deuda pendiente
 
-- Migrar el resto de `host-legacy.js` a islas/tokens.
 - Retirar CSS/JS intra-archivo sin uso (la auditoría actual no encontró archivos
   huérfanos ni funciones muertas fuera de `toggleSubmenuTipos`, ya eliminada).
 - Fase E: PostgreSQL/PostGIS, API pública, webhooks y backups.

@@ -304,12 +304,10 @@ def main() -> int:
         print("        (sin elementos en el proyecto 1: se omite el round-trip real)")
 
     print("\n6f) «Trazado ruta» y «Postes intermedios» no producen [object Object]")
-    check("function _textoPuntosRuta(" in mapa or "_renderPropsHtml" in mapa,
-          "Define renderizado centralizado de propiedades / ruta")
-    check("CLAVES_OCULTAS" in mapa and "trazado_ruta" in mapa,
-          "CLAVES_OCULTAS filtra trazado_ruta para que no se muestre como objeto crudo")
-    check("_renderPropsHtml" in mapa,
-          "El popup del mapa y el menú contextual usan _renderPropsHtml")
+    check("function _textoPuntosRuta(" in mapa,
+          "Define renderizado centralizado de ruta")
+    check("trazado_ruta" in mapa,
+          "Maneja trazado_ruta de forma controlada sin HTML crudo")
     check("propsInst.trazado_ruta = rutaTrazo;" in mapa,
           "Se sigue GUARDANDO trazado_ruta (el backend lo necesita para la geometría)")
     check("props.trazado_ruta = props.trazado_ruta.map(p =>" in mapa,

@@ -147,11 +147,18 @@
 
     function abrirDiagramaGlobal(id, categoria, tipoNombre) {
       if (!diagramaHabilitado()) return;
-      if (['cajanap', 'manga', 'armario'].includes(String(categoria || '').toLowerCase())) {
+      const catLower = String(categoria || '').toLowerCase();
+      if (catLower === 'armario' && window.POPNativo && typeof window.POPNativo.abrir === 'function') {
+        window.POPNativo.abrir(id, { categoria, tipoNombre });
+        return;
+      }
+      if (['cajanap', 'manga', 'armario'].includes(catLower)) {
         if (window.FTTHPopPapel && window.FTTHPopPapel.abrir) {
           window.FTTHPopPapel.abrir(id, { categoria, tipoNombre });
         } else {
-          alert('El visor HTML v25 no se cargo (error de JavaScript en ftth-pop-papel.js). Recarga con Ctrl+Shift+R y revisa la consola.');
+          const msg = 'El visor de diagramas no se cargó. Recarga con Ctrl+Shift+R y revisa la consola.';
+          if (window.FTTHTipos && window.FTTHTipos.showToast) window.FTTHTipos.showToast(msg, 'error');
+          else console.error('[diagrama]', msg);
         }
         return;
       }
@@ -179,8 +186,16 @@
         }
       }
 
+      const catLower = String(props.categoria || '').toLowerCase();
+      if (catLower === 'armario' && window.POPNativo && typeof window.POPNativo.abrir === 'function') {
+        window.POPNativo.abrir(targetId, {
+          categoria: props.categoria,
+          tipoNombre: props.tipo_nombre,
+        });
+        return true;
+      }
       if (window.FTTHDiagrama && window.FTTHDiagrama.abrir) {
-        if (['cajanap', 'manga', 'armario'].includes(String(props.categoria || '').toLowerCase())
+        if (['cajanap', 'manga', 'armario'].includes(catLower)
             && window.FTTHPopPapel && window.FTTHPopPapel.abrir) {
           window.FTTHPopPapel.abrir(targetId, {
             categoria: props.categoria,

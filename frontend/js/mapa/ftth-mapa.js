@@ -742,88 +742,6 @@ const FTTHMapa = (() => {
 
   // ── Formateo central de propiedades ────────────────────────────────────────
   //
-  // CLAVES_OCULTAS: campos que NUNCA aparecen en ninguna vista genérica de
-  // propiedades (popup, menú contextual, o cualquier panel futuro).
-  // Para añadir un campo a la lista negra en el futuro: EDITAR SOLO ESTA LÍNEA.
-  //
-  // Regla de arquitectura (ver .clinerules):
-  //   Las propiedades de un elemento se muestran SIEMPRE a través de
-  //   _renderPropsHtml — ninguna superficie nueva debe iterar props.entries()
-  //   ni renderizar campos genéricos por su cuenta.
-  //
-  const CLAVES_OCULTAS = new Set([
-    // Campos que tienen fila propia dedicada en el popup/modal (no duplicar)
-    'name', 'nombre', 'estado', 'color', 'etiquetas', 'etiqueta', 'tipo_poste',
-    'codigo', 'desc', 'descripcion', 'numero', 'prefijo',
-    // Colores internos de plantilla
-    'colorimp', 'colornoimp', 'colorproj', 'color_mapa',
-    // Datos internos de lienzo o trazabilidad
-    'diagrama_lienzo', 'diagrama', 'waypoints', 'layout', 'scale', 'bandejas',
-    // Geometría / rutas — se muestran solo a través del inspector de fibra
-    // o de la fila «Postes intermedios» controlada explícitamente.
-    // «trazado_ruta» es la RECETA interna del backend (array de objetos):
-    // volcarlo crudo produce «[object Object]» — nunca se muestra aquí.
-    'trazado_ruta', 'postes_intermedios',
-    // Coordenadas crudas — tienen su propia sección de coordenadas
-    'lat', 'lon', 'lng', 'coordinates', 'coords_json',
-  ]);
-
-  /**
-   * Genera filas HTML de propiedades de un elemento, filtrando siempre los
-   * campos de CLAVES_OCULTAS. Es la ÚNICA función autorizada para iterar y
-   * formatear props genéricas — popup y menú contextual la invocan en vez de
-   * duplicar la lógica.
-   *
-   * @param {Object} instProps   Propiedades de instancia (parseInstProps ya aplicado)
-   * @param {Object} tipoProps   Propiedades del tipo (parseInstProps ya aplicado)
-   * @param {Object} [opts]
-   * @param {'popup'|'ctx'} [opts.modo='popup']  Controla el HTML de cada fila:
-   *   - 'popup': div flex estilizado (clic izquierdo)
-   *   - 'ctx':   div compacto (menú contextual)
-   * @param {string[]} [opts.extraIgnore=[]]  Claves adicionales a omitir en este contexto
-   * @returns {string} HTML listo para inyectar
-   */
-  function _renderPropsHtml(instProps, tipoProps, opts) {
-    const { modo = 'popup', extraIgnore = [] } = opts || {};
-    const allProps = { ...tipoProps, ...instProps };
-    const extraIgnoreSet = new Set(extraIgnore.map(k => k.toLowerCase()));
-
-    let html = '';
-
-    // reserva_m tiene formato especial ("Xm") — se trata antes del loop general
-    if (instProps.reserva_m) {
-      if (modo === 'popup') {
-        html += `<div style="display:flex; justify-content:space-between; margin-bottom:2px;"><span style="color:#86868b;">Reserva:</span><span style="font-weight:500;">${instProps.reserva_m}m</span></div>`;
-      } else {
-        html += `<div><strong>Reserva:</strong> ${instProps.reserva_m}m</div>`;
-      }
-    }
-
-    Object.entries(allProps).forEach(([k, v]) => {
-      const keyLower = k.toLowerCase();
-      // Filtro 1: lista negra central (CLAVES_OCULTAS)
-      if (CLAVES_OCULTAS.has(keyLower)) return;
-      // Filtro 2: reserva_m ya fue tratada arriba
-      if (keyLower === 'reserva_m') return;
-      // Filtro 3: ignorados específicos del contexto (e.g. 'codigo' en popup ya tiene fila propia)
-      if (extraIgnoreSet.has(keyLower)) return;
-      // Filtro 4: valores vacíos / no serializables
-      if (v === null || v === undefined || v === '') return;
-      if (typeof v === 'object') return;   // objetos crudos → nunca como texto
-
-      const valor = String(v);
-      const label = k.charAt(0).toUpperCase() + k.slice(1).replace(/_/g, ' ');
-
-      if (modo === 'popup') {
-        html += `<div style="display:flex; justify-content:space-between; margin-bottom:2px;"><span style="color:#86868b;">${label}:</span><span style="font-weight:500; text-align:right; max-width:60%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${valor}">${valor}</span></div>`;
-      } else {
-        html += `<div><strong>${label}:</strong> ${valor}</div>`;
-      }
-    });
-
-    return html;
-  }
-
   function _textoPuntosRuta(postesIntermedios) {
     return _seleccionMapa.textoPuntosRuta(postesIntermedios);
   }
@@ -1438,15 +1356,6 @@ const FTTHMapa = (() => {
 
   function switchPropTab() {}
   async function guardarPropiedadesElemento() {}
-
-// Usado por el popup de clientes (mismo escape que el resto del mapa).
-  function escapeHtml(str) {
-    return String(str)
-      .replace(/&/g, '&amp;')
-      .replace(/"/g, '&quot;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-  }
 
   // ── Inicialización ────────────────────────────────────────────────────────
   let _initialized = false;

@@ -86,12 +86,6 @@ const FTTHDiagrama = (() => {
     return 'http://127.0.0.1:8000' + (path.startsWith('/') ? path : '/' + path);
   }
 
-  function escapeHtml(v) {
-    return String(v == null ? '' : v)
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  }
-
   function aviso(msg, tipo) {
     if (window.FTTHTipos && window.FTTHTipos.showToast) window.FTTHTipos.showToast(msg, tipo || 'info');
     else console.log('[diagrama]', msg);
@@ -381,7 +375,7 @@ const FTTHDiagrama = (() => {
       nodo.appendChild(crearEl('div', { class: 'diag-nodo-agarre', 'data-mover': id, title: 'Arrastra para mover este aparato dentro del diagrama' },
         crearEl('i', { class: 'fa-solid fa-grip-lines' }),
         crearEl('span', { class: 'diag-nodo-agarre-nombre', text: nombre }),
-        crearEl('span', { class: 'diag-nodo-agarre-info', text: `${mios.length} puerto(s) ? ${libres} libre(s)` })
+        crearEl('span', { class: 'diag-nodo-agarre-info', text: `${mios.length} puerto(s) · ${libres} libre(s)` })
       ));
       if (plantillasDiagrama && typeof plantillasDiagrama.paraDispositivo === 'function') {
         const puertoSel = (_sel && _sel.tipo === 'puerto') ? _sel.id : null;
@@ -396,7 +390,7 @@ const FTTHDiagrama = (() => {
       tarjeta.appendChild(crearEl('div', { class: 'diag-dispositivo-cab' },
         `${dev.tipo === 'splitter' ? '??' : '??'} `,
         crearEl('strong', { text: nombre }),
-        crearEl('span', { class: 'diag-dispositivo-info', text: `${mios.length} puerto(s) ? ${libres} libre(s)${extra}` })
+        crearEl('span', { class: 'diag-dispositivo-info', text: `${mios.length} puerto(s) · ${libres} libre(s)${extra}` })
       ));
       const contPorts = crearEl('div', { class: 'diag-dispositivo-puertos' });
       mios.forEach((p) => {
@@ -1922,11 +1916,6 @@ const FTTHDiagrama = (() => {
 
     const prevModal = document.getElementById('oz-diag-otdr-dialog');
     if (prevModal) prevModal.remove();
-
-    const cablesOpts = listaCables.map(c => {
-      const isSel = preId && c.id === preId;
-      return '<option value="' + c.id + '" ' + (isSel ? 'selected' : '') + '>' + escapeHtml(c.nombre) + ' [Lado ' + (c.lado || 'entrada') + ']</option>';
-    }).join('');
 
     const dlg = document.createElement('div');
     dlg.id = 'oz-diag-otdr-dialog';
