@@ -3069,9 +3069,23 @@ const torch={dir:null};                 // dir = linterna armada (solo cambia el
 
 let torchLock=null;                      // {label,origin,roots:Set,items,ids,eps,eqIds,cableIds,cabIds}
 
-const torchSvg=d=>`<svg xmlns='http://www.w3.org/2000/svg' width='34' height='28' viewBox='0 0 26 24' fill='none' stroke='#000' stroke-width='1.7'${d==='L'?" transform='scale(-1,1)'":''}><rect x='2' y='9' width='9' height='6' fill='#f59e0b'/><path d='M11 8 L15 6 V18 L11 16Z' fill='#f59e0b'/><path d='M18 8 L23 5 M19 12 H25 M18 16 L23 19'/></svg>`;
+function torchSvgEl(d,width=34,height=28){
+  return svgEl('svg',{
+    xmlns:NS,
+    width:String(width),
+    height:String(height),
+    viewBox:'0 0 26 24',
+    fill:'none',
+    stroke:'#000',
+    'stroke-width':'1.7',
+    transform:d==='L'?'scale(-1,1)':false,
+  },
+    svgEl('rect',{x:'2',y:'9',width:'9',height:'6',fill:'#f59e0b'}),
+    svgEl('path',{d:'M11 8 L15 6 V18 L11 16Z',fill:'#f59e0b'}),
+    svgEl('path',{d:'M18 8 L23 5 M19 12 H25 M18 16 L23 19'}));
+}
 
-const torchCursor=d=>`url("data:image/svg+xml;utf8,${encodeURIComponent(torchSvg(d))}") ${d==='L'?6:28} 14, crosshair`;
+const torchCursor=d=>`url("data:image/svg+xml;utf8,${encodeURIComponent(new XMLSerializer().serializeToString(torchSvgEl(d,34,28)))}") ${d==='L'?6:28} 14, crosshair`;
 
 function applyTorchState(){
 
@@ -3413,14 +3427,13 @@ const torchTrace=t=>!!(torchLock&&t.connIds.some(id=>torchLock.ids.has(id)));
 
 const tl=ep=>torchLock&&torchLock.eps.has(ep.key)?' tlit':'';
 
-const pasosHtml=L=>{
-
+const pasosNodes=L=>{
   const list=(L.pasos||[]);
-
-  if(!list.length)return '<div class="tw-step"><em>Sin empalmes: la luz no pasa de este punto.</em></div>';
-
-  return list.map((p,i)=>`<div class="tw-step"><i>${i+1}</i><span class="${p.tipo==='FUSIÓN'?'fus':(p.tipo==='CONECTOR'?'con':'')}">${escapeMatrixText(p.tipo)}</span><em>${escapeMatrixText(p.txt)}</em></div>`).join('');
-
+  if(!list.length)return [domEl('div',{class:'tw-step'},domEl('em',{text:'Sin empalmes: la luz no pasa de este punto.'}))];
+  return list.map((p,i)=>domEl('div',{class:'tw-step'},
+    domEl('i',{text:String(i+1)}),
+    domEl('span',{class:p.tipo==='FUSIÓN'?'fus':(p.tipo==='CONECTOR'?'con':''),text:p.tipo}),
+    domEl('em',{text:p.txt})));
 };
 
 function renderTorchWin(){
@@ -3501,7 +3514,20 @@ function renderTorchWin(){
 
   if (w) {
     w.classList.remove('hidden');
-    w.replaceChildren(crearFragmentoLegacy(`<div class="tw-h"><span class="tw-ic">${torchSvg(L.dir||'R').replace(/width='34' height='28'/,"width='24' height='20'")}</span><b>PASANDO LUZ · TRAMO EXACTO</b><button data-v25e-click="torch-clear" title="Apagar la luz">DETENER</button></div><div class="tw-b"><small>Punto pulsado</small><b>${escapeMatrixText(L.label)}</b><small>Recorrido de la luz (solo esta fibra)</small><div class="tw-steps">${pasosHtml(L)}</div>${(()=>{const r=L.roots&&L.roots.size?[...L.roots][0]:null;const d=r!=null?chainDirection(r):null;return d?`<div class="dirbadge ${d.kind==='PON'?'pon':'dat'}">${d.txt}</div>`:'';})()}<em>${L.ids.size} tramo(s) · ${(L.fusionIds||new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)</em></div>`));
+    const r = L.roots && L.roots.size ? [...L.roots][0] : null;
+    const dir = r != null ? chainDirection(r) : null;
+    w.replaceChildren(
+      domEl('div', { class: 'tw-h' },
+        domEl('span', { class: 'tw-ic' }, torchSvgEl(L.dir || 'R', 24, 20)),
+        domEl('b', { text: 'PASANDO LUZ · TRAMO EXACTO' }),
+        domEl('button', { title: 'Apagar la luz', attrs: { 'data-v25e-click': 'torch-clear' }, text: 'DETENER' })),
+      domEl('div', { class: 'tw-b' },
+        domEl('small', { text: 'Punto pulsado' }),
+        domEl('b', { text: L.label }),
+        domEl('small', { text: 'Recorrido de la luz (solo esta fibra)' }),
+        domEl('div', { class: 'tw-steps' }, ...pasosNodes(L)),
+        dir ? domEl('div', { class: `dirbadge ${dir.kind === 'PON' ? 'pon' : 'dat'}`, text: dir.txt }) : null,
+        domEl('em', { text: `${L.ids.size} tramo(s) · ${(L.fusionIds || new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)` })));
   }
   lightEnsure();
 }
@@ -3554,7 +3580,11 @@ function showHoverTrace(cid,x,y){
 
   const d=hoverEl();
 
-  d.replaceChildren(crearFragmentoLegacy(`<div class="ht-h"><b>TRAZABILIDAD ${t.id!=='—'?'#'+t.id:''} · ${live?'EN CURSO':'CERRADA'}</b>${dom?`<span>${escapeMatrixText(dom)}</span>`:''}</div>${metroRows(t,false)}`));
+  d.replaceChildren(
+    domEl('div',{class:'ht-h'},
+      domEl('b',{text:`TRAZABILIDAD ${t.id!=='—'?'#'+t.id:''} · ${live?'EN CURSO':'CERRADA'}`}),
+      dom?domEl('span',{text:dom}):null),
+    ...metroRowsNodes(t,false));
 
   d.classList.remove('hidden');placeHover(x,y);
 
@@ -4579,6 +4609,44 @@ function chainDirection(rootCid){
 
   return{kind,dir,txt:`${kind} ${dir==='derecha'?'▶':dir==='izquierda'?'◀':'▼'} ${dir}`,origin:epLabel(o),end:epLabel(f)};
 
+}
+
+function traceCrumbsNodes(t){
+  const nodes=traceNodes(t),out=[];let calle=false;
+  const short=n=>{const m=/^gabinete\s*(\d+)$/i.exec(n);return m?'Gab'+m[1]:n;};
+  nodes.forEach(n=>{
+    if(n.kind==='calle'){if(!calle){out.push({t:'Calle',cls:'calle'});calle=true;}return;}
+    const ep=EP.get(n.key);if(!ep)return;
+    let name,cab=null;
+    if(ep.type==='CABLE'){const k=cableById(ep.eqId);name=k?k.nombre:'Cable';cab=k?k.cabId:null;}
+    else{const e=eqOf(ep);name=e?e.nombre.replace(/\s*\(.*\)$/,''):ep.type;cab=e?e.cabId:null;}
+    const id=ep.type+'|'+ep.eqId;if(out.length&&out[out.length-1].id===id)return;
+    out.push({id,t:name+(cab&&cabinets.length>1?' '+short(cabNameOf(cab)):''),cab,cls:ep.type==='CABLE'?'cable':''});
+  });
+  const oc=t.origin&&connections.find(c=>c.origin&&c.from.key===t.origin.key),dr=oc&&energy.has(oc.id)?chainDirection(oc.id):null;
+  const crumbKids=[];
+  out.forEach((x,i)=>{
+    if(i>0)crumbKids.push(domEl('i',{text:'➔'}));
+    crumbKids.push(domEl('span',{class:`cr ${x.cls}`.trim(),style:x.cab?`--cc:${cabColorOf(x.cab)}`:'',text:x.t}));
+  });
+  return [
+    ...(dr?[domEl('div',{class:`dirbadge ${dr.kind==='PON'?'pon':'dat'}`,text:dr.txt})]:[]),
+    domEl('div',{class:'crumbs'},...crumbKids),
+  ];
+}
+
+function metroRowsNodes(t,live){
+  const nodes=traceNodes(t);
+  return [
+    ...traceCrumbsNodes(t),
+    domEl('div',{class:'metro'},...nodes.map((n,i)=>{
+      const sub=n.kind==='calle'?`CALLE · ${n.km?n.km+' km · ':''}pérdida ${n.loss.toFixed(1)} dB`:n.kind==='origen'?'ORIGEN · gabinete':(n.hex?'sale del gabinete':'GABINETE');
+      return domEl('div',{class:`mrow ${n.kind} st-${n.state}${live&&i===nodes.length-1?' new':''}`},
+        domEl('span',{class:'c',style:n.hex?`background:${n.hex}`:''}),
+        domEl('div',{class:'lb'},n.label,domEl('small',{text:sub})),
+        domEl('span',{class:'mp',text:n.power==null?'—':n.copper?'ETH':fmt(n.power)+' dBm'}));
+    })),
+  ];
 }
 
 function traceCrumbs(t){

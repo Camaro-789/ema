@@ -49,6 +49,7 @@ SUITE = [
     ("verificar_presets_olt_odf.py", []),
     ("check_caja_panel.py", []),
     ("check_modales_papel.py", []),
+    ("smoke_armario_linterna.py", ["--armario", "3"]),
 ]
 
 
