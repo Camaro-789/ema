@@ -91,14 +91,9 @@ def test_diagrama_y_pop_se_empaquetan_sin_scripts_clasicos():
     assert not (RAIZ / "frontend/js/diagrama/ftth-diagrama.js").exists()
     assert "ftth-diagrama.js" not in plugin
     assert "legacyContext.modules.FTTHDiagrama = FTTHDiagrama" in adapters
-    for rel in (
-        "frontend/js/pop/v25-nativo.js",
-        "frontend/js/pop/v25-nativo-engine.js",
-        "frontend/js/pop/entrada.js",
-    ):
-        assert rel in plugin
-    assert 's.src = \'js/pop/v25-nativo-engine.js' not in _texto(
-        "frontend/js/pop/v25-nativo.js"
-    )
-    assert "document.createElement('script')" not in _texto("frontend/js/pop/v25-nativo.js")
+    assert not (RAIZ / "frontend/js/pop/v25-nativo.js").exists()
+    assert not (RAIZ / "frontend/js/pop/entrada.js").exists()
+    assert "frontend/js/pop/v25-nativo-engine.js" in plugin
+    assert "instalarPopNativo()" in adapters
+    assert "document.createElement('script')" not in _texto("ui/src/lib/pop/v25Nativo.ts")
     assert "window.FTTHDiagrama" not in _texto("ui/src/islands-entry.tsx")

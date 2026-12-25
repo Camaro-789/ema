@@ -24,6 +24,7 @@ import {
 import { FTTHDiagrama } from "@/lib/diagrama/diagrama"
 import { FTTHFibraGeometria } from "@/lib/diagrama/fibraGeometria"
 import { FTTHFusiones } from "@/lib/diagrama/fusiones"
+import { instalarPopNativo } from "@/lib/pop/entrada"
 import { FTTHPopPapel } from "@/lib/popPapel/popPapel"
 import { FTTHLuzGlobal } from "@/lib/trazabilidad/luzGlobal"
 import { layersBridge } from "@/lib/layers/layersBridge"
@@ -195,6 +196,7 @@ export function initLegacyServices(): void {
   legacyContext.modules.FTTHDiagrama = FTTHDiagrama
   legacyContext.modules.FTTHPopPapel = FTTHPopPapel
   legacyContext.modules.FTTHLuzGlobal = FTTHLuzGlobal
+  instalarPopNativo()
   legacyContext.modules.showPropertiesModal = FTTHMapa.showPropertiesModal
   legacyContext.modules.showPropertiesModalById = FTTHMapa.showPropertiesModalById
   legacyContext.modules.irAElemento = FTTHMapa.irAElemento

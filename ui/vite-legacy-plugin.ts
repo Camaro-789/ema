@@ -18,22 +18,12 @@ const MAIN_FILES = [
   "frontend/js/app.js",
   "frontend/js/ftth-iconos.js",
   "frontend/js/ftth-flags.js",
-  "frontend/js/pop/v25-nativo.js",
-  "frontend/js/pop/entrada.js",
 ]
 
 const ENGINE_FILE = "frontend/js/pop/v25-nativo-engine.js"
 
 function preprocess(rel: string, source: string): string {
   let text = source.replace(/\r\n/g, "\n")
-  if (rel === "frontend/js/pop/v25-nativo.js") {
-    text = text.replace(/^export\s+/gm, "")
-  }
-  if (rel === "frontend/js/pop/entrada.js") {
-    text = text
-      .replace(/^import\s+\{[^}]*\}\s+from\s+["'][^"']*["'];?\s*\n/m, "")
-      .replace(/^export\s+/gm, "")
-  }
   if (rel === ENGINE_FILE) {
     // El motor congelado declara `const` y luego reasigna en la restauración de
     // estado. En script clásico es válido hasta ejecutar esa rama; el bundler
@@ -146,6 +136,8 @@ ${body}
 ${engineSource}
 ${exposureCode(engineBindings, "ctx.pop")}
   }
+
+  ctx.pop.initV25Engine = __mapoltInitV25Engine;
 
 ${exposureCode(mainBindings)}
 }
