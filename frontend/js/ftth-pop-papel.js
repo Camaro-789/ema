@@ -122,7 +122,7 @@ const FTTHPopPapel = (() => {
 
   async function cargarDatosPanelDerechoV7(forceFetch = false) {
     if (!current || !current.id || !modal) return;
-    const pid = window.currentProjectId || (nodeData && nodeData.nodo && nodeData.nodo.proyecto_id) || 1;
+    const pid = ctx.services.project.getId() || (nodeData && nodeData.nodo && nodeData.nodo.proyecto_id) || 1;
     if (!boxPropsData || boxPropsData._elemId !== current.id || forceFetch) {
       let elemProps = (nodeData && nodeData.nodo && nodeData.nodo.propiedades_instancia) || {};
       let tipoNom = (current && current.tipoNombre) || tituloCategoria(current.categoria);
@@ -377,8 +377,8 @@ const FTTHPopPapel = (() => {
   }
 
   function mostrarSelectorSwitch() {
-    const getSwitches = (window.FTTHTipos && window.FTTHTipos.getTipos)
-      ? window.FTTHTipos.getTipos('switches')
+    const getSwitches = (ctx.services.tipos && ctx.services.tipos.getTipos)
+      ? ctx.services.tipos.getTipos('switches')
       : Promise.resolve((catalogTypes && catalogTypes.switches) || []);
     getSwitches.then(tipos => {
       const disponibles = Array.isArray(tipos) ? tipos : [];
@@ -466,8 +466,8 @@ const FTTHPopPapel = (() => {
 
     // Obtener todos los cables del diagrama y del inventario conectados a este nodo
     const cablesDiagrama = agruparCables();
-    const cablesMapa = (window.FTTHMapa && typeof window.FTTHMapa.obtenerCablesDeNodo === 'function')
-      ? window.FTTHMapa.obtenerCablesDeNodo(current.id)
+    const cablesMapa = (ctx.modules.FTTHMapa && typeof ctx.modules.FTTHMapa.obtenerCablesDeNodo === 'function')
+      ? ctx.modules.FTTHMapa.obtenerCablesDeNodo(current.id)
       : [];
 
     const cablesMap = new Map();
@@ -563,8 +563,8 @@ const FTTHPopPapel = (() => {
           prevBox.textContent = '💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.';
           return;
         }
-        if (window.FTTHMapa && typeof window.FTTHMapa.calcularEventoOTDR === 'function') {
-          const calc = window.FTTHMapa.calcularEventoOTDR(cId, d, current.id, dir);
+        if (ctx.modules.FTTHMapa && typeof ctx.modules.FTTHMapa.calcularEventoOTDR === 'function') {
+          const calc = ctx.modules.FTTHMapa.calcularEventoOTDR(cId, d, current.id, dir);
           if (calc) {
             let vano = calc.postePrev ? `Cerca de Poste #${calc.postePrev.numero}` : 'Sobre el cable';
             prevBox.replaceChildren('📍 ', popEl('b', { text: `Punto a ${d.toFixed(1)} m` }), ` (Total cable: ${calc.totalM.toFixed(1)} m) · ${vano} · Pérdida est.: -${calc.atenuacionEstimadaDb} dB`);
@@ -587,8 +587,8 @@ const FTTHPopPapel = (() => {
           }
           dlg.remove();
           cerrar();
-          if (window.FTTHMapa && typeof window.FTTHMapa.localizarEventoOTDR === 'function') {
-            window.FTTHMapa.localizarEventoOTDR(cId, dist, current.id, dir);
+          if (ctx.modules.FTTHMapa && typeof ctx.modules.FTTHMapa.localizarEventoOTDR === 'function') {
+            ctx.modules.FTTHMapa.localizarEventoOTDR(cId, dist, current.id, dir);
           }
         };
       }
@@ -924,8 +924,8 @@ const FTTHPopPapel = (() => {
       btn.addEventListener('click', e => {
         e.preventDefault();
         e.stopPropagation();
-        if (current && current.id && window.showPropertiesModalById) {
-          window.showPropertiesModalById(current.id);
+        if (current && current.id && ctx.modules.showPropertiesModalById) {
+          ctx.modules.showPropertiesModalById(current.id);
         }
       });
     });
@@ -990,7 +990,7 @@ const FTTHPopPapel = (() => {
       const nom = (inpNewTagName && inpNewTagName.value || '').trim();
       if (!nom) return;
       const col = (inpNewTagColor && inpNewTagColor.value) || '#0284c7';
-      const pid = window.currentProjectId || (nodeData && nodeData.nodo && nodeData.nodo.proyecto_id) || 1;
+      const pid = ctx.services.project.getId() || (nodeData && nodeData.nodo && nodeData.nodo.proyecto_id) || 1;
       try {
         const res = await fetch(apiUrl('/api/etiquetas'), {
           method: 'POST',
@@ -1272,12 +1272,12 @@ const FTTHPopPapel = (() => {
         if (entity.propiedades && entity.propiedades.etiquetas_colores && entity.propiedades.etiquetas_colores[name]) return entity.propiedades.etiquetas_colores[name];
         if (entity.propiedades && entity.propiedades.etiquetas_colores && entity.propiedades.etiquetas_colores[norm]) return entity.propiedades.etiquetas_colores[norm];
       }
-      const cat = window._catalogoEtiquetas || (window.parent && window.parent._catalogoEtiquetas);
+      const cat = ctx.pop._catalogoEtiquetas;
       if (Array.isArray(cat)) {
         const f = cat.find(x => (x.nombre || '').trim().toLowerCase() === norm);
         if (f && f.color) return f.color;
       }
-      const mapGlobal = window._mapaColoresEtiquetas || (window.parent && window.parent._mapaColoresEtiquetas);
+      const mapGlobal = ctx.pop._mapaColoresEtiquetas;
       if (mapGlobal && mapGlobal.has && mapGlobal.has(norm)) return mapGlobal.get(norm);
       return '#0284c7';
     };
@@ -1293,7 +1293,7 @@ const FTTHPopPapel = (() => {
   async function obtenerCatalogos() {
     if (cachedCatalogPromise) return cachedCatalogPromise;
     cachedCatalogPromise = (async () => {
-      const getT = cat => (window.FTTHTipos && window.FTTHTipos.getTipos ? window.FTTHTipos.getTipos(cat) : Promise.resolve([]));
+      const getT = cat => (ctx.services.tipos && ctx.services.tipos.getTipos ? ctx.services.tipos.getTipos(cat) : Promise.resolve([]));
       const [splitter, olt, odf, switches] = await Promise.all([
         getT('splitter'), getT('olt'), getT('odf'), getT('switches')
       ]);
@@ -1309,7 +1309,6 @@ const FTTHPopPapel = (() => {
   }
 
   function esDisenoOzmap() {
-    if (window.FTTH_OZMAP_ALL === false) return false;
     return true;
   }
 
@@ -1700,8 +1699,8 @@ const FTTHPopPapel = (() => {
     if (soloPanelDinamico) activeTab = 'dyn';
     if (esArmario) {
       cerrar();
-      if (window.abrirPopNativo) {
-        return window.abrirPopNativo(current.id, { categoria: 'armario', nodo: current });
+      if (ctx.modules.abrirPopNativo) {
+        return ctx.modules.abrirPopNativo(current.id, { categoria: 'armario', nodo: current });
       }
       return;
     }
@@ -2215,8 +2214,8 @@ const FTTHPopPapel = (() => {
       event.stopPropagation();
       event.preventDefault();
       const cid = Number(button.dataset.editCable);
-      if (cid && window.FTTHFibraInspector && window.FTTHFibraInspector.abrir) {
-        window.FTTHFibraInspector.abrir(cid);
+      if (cid && ctx.services.fibraInspector && ctx.services.fibraInspector.abrir) {
+        ctx.services.fibraInspector.abrir(cid);
       }
     }));
     modal.querySelectorAll('[data-delete-cable]').forEach(button => button.addEventListener('click', event => {
@@ -2230,7 +2229,7 @@ const FTTHPopPapel = (() => {
         if (trace) {
           activeTorchTrace = trace;
           activeTorchKeys = trace.connKeys;
-          if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(trace);
+          if (ctx.modules.FTTHLuzGlobal) ctx.modules.FTTHLuzGlobal.activar(trace);
           dibujarConexiones();
           consultarContinuidadExterna(trace);
           return;
@@ -2244,7 +2243,7 @@ const FTTHPopPapel = (() => {
         lampOn = false;
         activeTorchKeys = new Set();
         activeTorchTrace = null;
-        if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.apagar();
+        if (ctx.modules.FTTHLuzGlobal) ctx.modules.FTTHLuzGlobal.apagar();
       } else {
         torchDirection = 'right';
         lampOn = true;
@@ -2260,9 +2259,7 @@ const FTTHPopPapel = (() => {
     modal.querySelectorAll('[data-action="zoom-in"]').forEach(button => button.addEventListener('click', () => setZoom(zoom + 0.1)));
     modal.querySelectorAll('[data-action="zoom-out"]').forEach(button => button.addEventListener('click', () => setZoom(zoom - 0.1)));
     modal.querySelectorAll('[data-action="empty-action"]').forEach(button => button.addEventListener('click', () => {
-      if (window.FTTHTipos && window.FTTHTipos.showToast) {
-        window.FTTHTipos.showToast('La acción visual queda preparada para la fase de conexiones reales.', 'info');
-      }
+      ctx.services.toast('La acción visual queda preparada para la fase de conexiones reales.', 'info');
     }));
     modal.querySelectorAll('[data-action="auto-layout"]').forEach(button => button.addEventListener('click', () => {
       autoLayoutDiagram();
@@ -2319,7 +2316,7 @@ const FTTHPopPapel = (() => {
         if (!torchDirection) {
           activeTorchKeys = new Set();
           activeTorchTrace = null;
-          if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.apagar();
+          if (ctx.modules.FTTHLuzGlobal) ctx.modules.FTTHLuzGlobal.apagar();
         }
         dibujarConexiones();
         mostrarAviso(torchDirection ? `Linterna ${torchDirection === 'left' ? 'izquierda (hacia origen)' : 'derecha (hacia clientes)'} activa. Haz clic en un hilo o puerto para fijar trazabilidad.` : 'Linterna apagada.', 'info');
@@ -2358,7 +2355,7 @@ const FTTHPopPapel = (() => {
             if (trace) {
               activeTorchTrace = trace;
               activeTorchKeys = trace.connKeys;
-              if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(trace);
+              if (ctx.modules.FTTHLuzGlobal) ctx.modules.FTTHLuzGlobal.activar(trace);
               dibujarConexiones();
               consultarContinuidadExterna(trace);
             }
@@ -2543,7 +2540,7 @@ const FTTHPopPapel = (() => {
             const pInEl = splEl.querySelector('.oz-v6-spl-in');
             if (pInEl) {
               const tr = trazarRutaOptica(pInEl, 'left');
-              if (tr) { activeTorchTrace = tr; activeTorchKeys = tr.connKeys; if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(tr); dibujarConexiones(); consultarContinuidadExterna(tr); }
+              if (tr) { activeTorchTrace = tr; activeTorchKeys = tr.connKeys; if (ctx.modules.FTTHLuzGlobal) ctx.modules.FTTHLuzGlobal.activar(tr); dibujarConexiones(); consultarContinuidadExterna(tr); }
             }
           };
           menu.querySelector('[data-ctx="light-r"]').onclick = () => {
@@ -2551,7 +2548,7 @@ const FTTHPopPapel = (() => {
             const pInEl = splEl.querySelector('.oz-v6-spl-in');
             if (pInEl) {
               const tr = trazarRutaOptica(pInEl, 'right');
-              if (tr) { activeTorchTrace = tr; activeTorchKeys = tr.connKeys; if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(tr); dibujarConexiones(); consultarContinuidadExterna(tr); }
+              if (tr) { activeTorchTrace = tr; activeTorchKeys = tr.connKeys; if (ctx.modules.FTTHLuzGlobal) ctx.modules.FTTHLuzGlobal.activar(tr); dibujarConexiones(); consultarContinuidadExterna(tr); }
             }
           };
           menu.querySelector('[data-ctx="del"]').onclick = () => { closeOzCtx(); borrarDispositivo(devId); };
@@ -2582,8 +2579,8 @@ const FTTHPopPapel = (() => {
           menu.classList.add('visible');
           menu.querySelector('[data-ctx="props"]').onclick = () => {
             closeOzCtx();
-            if (window.FTTHFibraInspector && window.FTTHFibraInspector.abrir) window.FTTHFibraInspector.abrir(cId);
-            else if (window.showPropertiesModalById) window.showPropertiesModalById(cId);
+            if (ctx.services.fibraInspector && ctx.services.fibraInspector.abrir) ctx.services.fibraInspector.abrir(cId);
+            else if (ctx.modules.showPropertiesModalById) ctx.modules.showPropertiesModalById(cId);
           };
           const flipBtn = menu.querySelector('[data-ctx="flip"]');
           if (flipBtn && extremo) {
@@ -2999,7 +2996,7 @@ const FTTHPopPapel = (() => {
   async function editarDispositivo(deviceId) {
     const device = (nodeData && nodeData.dispositivos || []).find(item => String(item.id) === String(deviceId));
     if (!device) return;
-    const inspector = window.FTTHSplitterInspector || (window.parent && window.parent.FTTHSplitterInspector);
+    const inspector = ctx.services.splitterInspector;
     if (!inspector || typeof inspector.abrir !== 'function') {
       mostrarAviso('El inspector de splitter no est? disponible.', 'error');
       return;
@@ -3019,11 +3016,11 @@ const FTTHPopPapel = (() => {
   }
 
   function mostrarSelectorSplitter() {
-    if (!window.FTTHTipos || !window.FTTHTipos.getTipos) {
+    if (!ctx.services.tipos || !ctx.services.tipos.getTipos) {
       mostrarAviso('No está disponible el catálogo de tipos de splitter.', 'error');
       return;
     }
-    window.FTTHTipos.getTipos('splitter').then(tipos => {
+    ctx.services.tipos.getTipos('splitter').then(tipos => {
       const disponibles = Array.isArray(tipos) ? tipos : [];
       const salidasSplitter = t => {
         const p = (t && t.propiedades) || {};
@@ -3276,13 +3273,10 @@ const FTTHPopPapel = (() => {
     return props.relacion_division || props.division || (props.entradas && props.salidas ? `${props.entradas}x${props.salidas}` : '');
   }
   function mostrarAviso(message, type) {
-    const t = window.FTTHTipos;
-    if (t && t.showToast) t.showToast(message, type || 'info');
+    ctx.services.toast(message, type || 'info');
   }
   async function confirmarAccion(message, opts) {
-    const ui = window.ShadcnIslands;
-    if (!ui || typeof ui.confirm !== 'function') return false;
-    return ui.confirm(Object.assign({ title: 'Confirmar acción', message }, opts));
+    return ctx.services.dialogs.confirm(Object.assign({ title: 'Confirmar acción', message }, opts));
   }
   async function cargarNodo() {
     const catalogosPromise = obtenerCatalogos();
@@ -3303,7 +3297,7 @@ const FTTHPopPapel = (() => {
   }
   function sincronizarLuzGlobal() {
     if (!nodeData) return;
-    const luz = window.FTTHLuzGlobal && window.FTTHLuzGlobal.getEstado();
+    const luz = ctx.modules.FTTHLuzGlobal && ctx.modules.FTTHLuzGlobal.getEstado();
     if (!luz || !luz.activa) {
       lampOn = false;
       torchDirection = null;
@@ -3847,7 +3841,7 @@ const FTTHPopPapel = (() => {
       .then(res => res.ok ? res.json() : null)
       .then(data => {
         if (!data || seq !== currentTorchSeq) return;
-        const stActual = window.FTTHLuzGlobal ? window.FTTHLuzGlobal.getEstado() : null;
+        const stActual = ctx.modules.FTTHLuzGlobal ? ctx.modules.FTTHLuzGlobal.getEstado() : null;
         if (!stActual || !stActual.activa) return;
 
         trace.litFibers = data.fibras_ids || [];
@@ -3867,7 +3861,7 @@ const FTTHPopPapel = (() => {
         }
         if (data.inciertos && data.inciertos.length) mostrarAviso('Sentido incierto en ' + data.inciertos.length + ' conexión(es): marca el cable como entrada/salida para fijar la dirección de la luz.', 'info');
         activeTorchKeys = trace.connKeys;
-        if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(trace);
+        if (ctx.modules.FTTHLuzGlobal) ctx.modules.FTTHLuzGlobal.activar(trace);
         dibujarConexiones();
       })
       .catch(() => {});
@@ -4326,7 +4320,7 @@ const FTTHPopPapel = (() => {
             if (trace) {
               activeTorchTrace = trace;
               activeTorchKeys = trace.connKeys;
-              if (window.FTTHLuzGlobal) window.FTTHLuzGlobal.activar(trace);
+              if (ctx.modules.FTTHLuzGlobal) ctx.modules.FTTHLuzGlobal.activar(trace);
               dibujarConexiones();
               consultarContinuidadExterna(trace);
             }
@@ -4414,7 +4408,7 @@ const FTTHPopPapel = (() => {
     }
     // -------------------------------------------
     // Contraste y destacados idénticos al Armario (v25) con persistencia global
-    const luzGlobal = window.FTTHLuzGlobal && window.FTTHLuzGlobal.getEstado();
+    const luzGlobal = ctx.modules.FTTHLuzGlobal && ctx.modules.FTTHLuzGlobal.getEstado();
     const luzGlobalActiva = !!(luzGlobal && luzGlobal.activa);
     const globalCableIds = new Set((luzGlobalActiva ? (luzGlobal.cableIds || []) : []).map(Number));
     const torchActiva = lampOn || (activeTorchKeys && activeTorchKeys.size > 0) || (luzGlobalActiva && (globalCableIds.size > 0 || (luzGlobal.litFibers && luzGlobal.litFibers.length > 0)));
@@ -4648,7 +4642,7 @@ const FTTHPopPapel = (() => {
   }
   function abrir(id, opciones = {}) {
     // Fase 1.4: con el interruptor apagado no se abre ningún diagrama.
-    if (window.FTTH_FLAGS && window.FTTH_FLAGS.pop_v25_enabled === false) return;
+    if (ctx.modules.FTTH_FLAGS && ctx.modules.FTTH_FLAGS.pop_v25_enabled === false) return;
     const esArmario = String(opciones.categoria || '').toLowerCase() === 'armario';
     current = { id, ...opciones };
     const saved = cargarEstadoCaja(id);
@@ -4665,7 +4659,7 @@ const FTTHPopPapel = (() => {
     zoom = (saved && saved.zoom) ? saved.zoom : 1;
 
     // Respetar estado global de linterna si el usuario la tiene activa
-    const luzGlobal = window.FTTHLuzGlobal && window.FTTHLuzGlobal.getEstado();
+    const luzGlobal = ctx.modules.FTTHLuzGlobal && ctx.modules.FTTHLuzGlobal.getEstado();
     if (luzGlobal && luzGlobal.activa) {
       torchDirection = luzGlobal.direccion || 'right';
       lampOn = true;
@@ -4702,13 +4696,13 @@ const FTTHPopPapel = (() => {
     if (modal) modal.classList.add('hidden');
     dragging = null;
   }
-  window.addEventListener('ftth:luz-actualizada', () => {
+  ctx.services.events.addEventListener('ftth:luz-actualizada', () => {
     if (modal && !modal.classList.contains('hidden')) {
       sincronizarLuzGlobal();
     }
   });
 
-  window.addEventListener('ftth:luz-apagada', () => {
+  ctx.services.events.addEventListener('ftth:luz-apagada', () => {
     currentTorchSeq++;
     lampOn = false;
     torchDirection = null;
@@ -4755,13 +4749,13 @@ const FTTHPopPapel = (() => {
   // Vincular botones de barra legacy si existen en index.html
   document.querySelectorAll('[data-tooltip="Deshacer"]').forEach(b => {
     b.addEventListener('click', () => {
-      if (window.FTTHPopPapel && window.FTTHPopPapel.ejecutarUndo) window.FTTHPopPapel.ejecutarUndo();
-      else if (window.FTTHFusiones && window.FTTHFusiones.undo) window.FTTHFusiones.undo();
+      if (ctx.modules.FTTHPopPapel && ctx.modules.FTTHPopPapel.ejecutarUndo) ctx.modules.FTTHPopPapel.ejecutarUndo();
+      else if (ctx.modules.FTTHFusiones && ctx.modules.FTTHFusiones.undo) ctx.modules.FTTHFusiones.undo();
     });
   });
   document.querySelectorAll('[data-tooltip="Rehacer"]').forEach(b => {
     b.addEventListener('click', () => {
-      if (window.FTTHPopPapel && window.FTTHPopPapel.ejecutarRedo) window.FTTHPopPapel.ejecutarRedo();
+      if (ctx.modules.FTTHPopPapel && ctx.modules.FTTHPopPapel.ejecutarRedo) ctx.modules.FTTHPopPapel.ejecutarRedo();
     });
   });
 
@@ -4773,4 +4767,4 @@ const FTTHPopPapel = (() => {
 
   return { abrir, cerrar, toggleBufferUI, recargarNodoActual, limpiarCache: () => nodeCache.clear(), ejecutarUndo, ejecutarRedo, undo: ejecutarUndo, redo: ejecutarRedo };
 })();
-window.FTTHPopPapel = FTTHPopPapel;
+ctx.modules.FTTHPopPapel = FTTHPopPapel;

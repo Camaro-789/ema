@@ -396,4 +396,4 @@
 
   global.FTTHFibraGeometria = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
-})(typeof window !== 'undefined' ? window : globalThis);
+})(typeof ctx !== 'undefined' ? ctx.modules : globalThis);

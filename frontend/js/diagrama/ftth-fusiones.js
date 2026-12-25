@@ -105,8 +105,8 @@ const FTTHFusiones = (() => {
   function bodyEl() { return document.getElementById('diag-body'); }
 
   function getZoom() {
-    if (window.FTTHDiagrama && typeof window.FTTHDiagrama.vista === 'function') {
-      return window.FTTHDiagrama.vista().k || 1;
+    if (ctx.modules.FTTHDiagrama && typeof ctx.modules.FTTHDiagrama.vista === 'function') {
+      return ctx.modules.FTTHDiagrama.vista().k || 1;
     }
     return 1;
   }
@@ -389,7 +389,7 @@ const FTTHFusiones = (() => {
         const segIdx = i;
         const insertHandler = (e) => {
           // Si estamos en modo cortar/eliminar, o si se hace clic con botón derecho: cortar fusión
-          if (window.FTTHFusiones && window.FTTHFusiones.isModoCortar && window.FTTHFusiones.isModoCortar()) {
+          if (ctx.modules.FTTHFusiones && ctx.modules.FTTHFusiones.isModoCortar && ctx.modules.FTTHFusiones.isModoCortar()) {
             cortarFusionBackend(fusion);
             e.stopPropagation();
             e.preventDefault();
@@ -420,8 +420,7 @@ const FTTHFusiones = (() => {
         hit.addEventListener('contextmenu', async (e) => {
           e.preventDefault();
           e.stopPropagation();
-          const ui = window.ShadcnIslands;
-          if (ui && typeof ui.confirm === 'function' && await ui.confirm({
+          if (await ctx.services.dialogs.confirm({
             title: 'Cortar fusión',
             message: '¿Cortar / eliminar esta fusión?',
             confirmLabel: 'Cortar',
@@ -544,14 +543,7 @@ const FTTHFusiones = (() => {
   }
 
   function mostrarAviso(msg, tipo) {
-    const t = window.FTTHTipos;
-    if (t && typeof t.showToast === 'function') {
-      t.showToast(msg, tipo || 'info');
-    } else if (window.FTTHDiagrama && typeof window.FTTHDiagrama.aviso === 'function') {
-      window.FTTHDiagrama.aviso(msg, tipo);
-    } else {
-      console.log(`[fusión ${tipo || 'info'}]`, msg);
-    }
+    ctx.services.toast(msg, tipo || 'info');
   }
 
   // ── Arrastre Inicial de Creación de Fusión ─────────────────────────────────
@@ -732,8 +724,8 @@ const FTTHFusiones = (() => {
       }
     });
 
-    const nodoId = (window.FTTHDiagrama && typeof window.FTTHDiagrama.boxId === 'function')
-      ? window.FTTHDiagrama.boxId()
+    const nodoId = (ctx.modules.FTTHDiagrama && typeof ctx.modules.FTTHDiagrama.boxId === 'function')
+      ? ctx.modules.FTTHDiagrama.boxId()
       : null;
 
     if (!nodoId) {
@@ -818,8 +810,8 @@ const FTTHFusiones = (() => {
       propagarPotencias();
       mostrarAviso('Fusión guardada', 'success');
 
-      if (window.FTTHDiagrama && typeof window.FTTHDiagrama.marcarCambio === 'function') {
-        window.FTTHDiagrama.marcarCambio('Fusión creada');
+      if (ctx.modules.FTTHDiagrama && typeof ctx.modules.FTTHDiagrama.marcarCambio === 'function') {
+        ctx.modules.FTTHDiagrama.marcarCambio('Fusión creada');
       }
     } catch (err) {
       console.error('Error persistiendo fusión:', err);
@@ -890,8 +882,8 @@ const FTTHFusiones = (() => {
         pushHistory();
         const { fi } = _draggedWaypoint;
         const fusion = _fusions[fi];
-        const nodoId = (window.FTTHDiagrama && typeof window.FTTHDiagrama.boxId === 'function')
-          ? window.FTTHDiagrama.boxId()
+        const nodoId = (ctx.modules.FTTHDiagrama && typeof ctx.modules.FTTHDiagrama.boxId === 'function')
+          ? ctx.modules.FTTHDiagrama.boxId()
           : null;
         if (fusion && fusion.id && nodoId) {
           fetch(apiUrl(`/api/elementos/${nodoId}/empalmes/${fusion.id}`), {
@@ -1014,8 +1006,8 @@ const FTTHFusiones = (() => {
     bindEvents();
     renderFusions();
     propagarPotencias();
-    if (window.FTTHLuzGlobal && typeof window.FTTHLuzGlobal.getEstado === 'function') {
-      const st = window.FTTHLuzGlobal.getEstado();
+    if (ctx.modules.FTTHLuzGlobal && typeof ctx.modules.FTTHLuzGlobal.getEstado === 'function') {
+      const st = ctx.modules.FTTHLuzGlobal.getEstado();
       if (st && st.activa) setTimeout(() => sincronizarConLuzGlobal(st), 50);
     }
   }
@@ -1130,10 +1122,10 @@ const FTTHFusiones = (() => {
     }
   }
 
-  window.addEventListener('ftth:luz-actualizada', (e) => {
+  ctx.services.events.addEventListener('ftth:luz-actualizada', (e) => {
     sincronizarConLuzGlobal(e.detail);
   });
-  window.addEventListener('ftth:luz-apagada', () => {
+  ctx.services.events.addEventListener('ftth:luz-apagada', () => {
     limpiarIluminacion();
     renderFusions();
   });
@@ -1149,8 +1141,8 @@ const FTTHFusiones = (() => {
 
   async function cortarFusionBackend(fusion) {
     if (!fusion) return;
-    const nodoId = (window.FTTHDiagrama && typeof window.FTTHDiagrama.boxId === 'function')
-      ? window.FTTHDiagrama.boxId()
+    const nodoId = (ctx.modules.FTTHDiagrama && typeof ctx.modules.FTTHDiagrama.boxId === 'function')
+      ? ctx.modules.FTTHDiagrama.boxId()
       : null;
 
     if (fusion.id && nodoId) {
@@ -1174,8 +1166,8 @@ const FTTHFusiones = (() => {
     propagarPotencias();
     mostrarAviso('Fusión cortada', 'info');
 
-    if (window.FTTHDiagrama && typeof window.FTTHDiagrama.marcarCambio === 'function') {
-      window.FTTHDiagrama.marcarCambio('Fusión cortada');
+    if (ctx.modules.FTTHDiagrama && typeof ctx.modules.FTTHDiagrama.marcarCambio === 'function') {
+      ctx.modules.FTTHDiagrama.marcarCambio('Fusión cortada');
     }
   }
 
@@ -1226,4 +1218,4 @@ const FTTHFusiones = (() => {
 
 })();
 
-window.FTTHFusiones = FTTHFusiones;
+ctx.modules.FTTHFusiones = FTTHFusiones;

@@ -87,15 +87,11 @@ const FTTHDiagrama = (() => {
   }
 
   function aviso(msg, tipo) {
-    const t = window.FTTHTipos;
-    if (t && t.showToast) t.showToast(msg, tipo || 'info');
-    else console.log('[diagrama]', msg);
+    ctx.services.toast(msg, tipo || 'info');
   }
 
   async function confirmar(message, opts) {
-    const ui = window.ShadcnIslands;
-    if (!ui || typeof ui.confirm !== 'function') return false;
-    return ui.confirm(Object.assign({ title: 'Confirmar acción', message }, opts));
+    return ctx.services.dialogs.confirm(Object.assign({ title: 'Confirmar acción', message }, opts));
   }
 
   function esNodo(categoria) {
@@ -183,7 +179,7 @@ const FTTHDiagrama = (() => {
       }
       _datos = await res.json();
       pintar();
-      if (window.FTTHFusiones && typeof window.FTTHFusiones.cargarFusiones === 'function') {
+      if (ctx.modules.FTTHFusiones && typeof ctx.modules.FTTHFusiones.cargarFusiones === 'function') {
         const fusionesDto = [];
         (_datos.empalmes || []).forEach((e) => {
           fusionesDto.push({
@@ -196,7 +192,7 @@ const FTTHDiagrama = (() => {
             waypoints: e.waypoints || [],
           });
         });
-        window.FTTHFusiones.cargarFusiones(fusionesDto);
+        ctx.modules.FTTHFusiones.cargarFusiones(fusionesDto);
       }
     } catch (e) {
       console.error('[diagrama] error de red:', e);
@@ -222,9 +218,9 @@ const FTTHDiagrama = (() => {
     const cont = marca();
     if (!cont) return;
     cont.replaceChildren();
-    if (!categoria || !window.FTTHIconos) return;
+    if (!categoria || !ctx.modules.FTTHIconos) return;
     const img = document.createElement('img');
-    img.src = window.FTTHIconos.url(categoria);
+    img.src = ctx.modules.FTTHIconos.url(categoria);
     img.alt = String(categoria);
     img.className = 'ftth-icono';
     img.width = tam;
@@ -283,8 +279,8 @@ const FTTHDiagrama = (() => {
     pintarPie();
     bindClicks();
     acomodar();   // mide las tarjetas y dimensiona el área de aparatos
-    if (window.FTTHFusiones && typeof window.FTTHFusiones.attachDiagramElements === 'function') {
-      window.FTTHFusiones.attachDiagramElements();
+    if (ctx.modules.FTTHFusiones && typeof ctx.modules.FTTHFusiones.attachDiagramElements === 'function') {
+      ctx.modules.FTTHFusiones.attachDiagramElements();
     }
 
     // Si el usuario no ha navegado a mano, se enfoca solo: al abrir el nodo se
@@ -1169,8 +1165,8 @@ const FTTHDiagrama = (() => {
       area.style.width = `${Math.round(maxX + AREA_MARGEN)}px`;
       area.style.height = `${Math.round(maxY + AREA_MARGEN)}px`;
     }
-    if (window.FTTHFusiones && typeof window.FTTHFusiones.renderFusions === 'function') {
-      window.FTTHFusiones.renderFusions();
+    if (ctx.modules.FTTHFusiones && typeof ctx.modules.FTTHFusiones.renderFusions === 'function') {
+      ctx.modules.FTTHFusiones.renderFusions();
     }
   }
 
@@ -1301,8 +1297,8 @@ const FTTHDiagrama = (() => {
         aviso(err.detail || 'No se pudo guardar el diagrama', 'error');
         return false;
       }
-      if (window.FTTHFusiones && typeof window.FTTHFusiones.obtenerFusiones === 'function') {
-        const fus = window.FTTHFusiones.obtenerFusiones();
+      if (ctx.modules.FTTHFusiones && typeof ctx.modules.FTTHFusiones.obtenerFusiones === 'function') {
+        const fus = ctx.modules.FTTHFusiones.obtenerFusiones();
         await fetch(apiUrl(`/api/elementos/${_boxId}/empalmes/fusiones`), {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
@@ -1546,8 +1542,8 @@ const FTTHDiagrama = (() => {
     if (cable) {
       e.preventDefault();
       const cableId = Number(cable.getAttribute('data-diag-cable-id'));
-      if (Number.isFinite(cableId) && typeof window.showPropertiesModalById === 'function') {
-        window.showPropertiesModalById(cableId);
+      if (Number.isFinite(cableId) && typeof ctx.modules.showPropertiesModalById === 'function') {
+        ctx.modules.showPropertiesModalById(cableId);
       }
       return;
     }
@@ -1709,8 +1705,8 @@ const FTTHDiagrama = (() => {
     const btnCut = document.querySelector('.bottom-toolbar button[data-tooltip="Cortar elemento/spliter/fusion"]');
     if (btnCut) {
       btnCut.addEventListener('click', () => {
-        if (window.FTTHFusiones && typeof window.FTTHFusiones.toggleModoCortar === 'function') {
-          const activo = window.FTTHFusiones.toggleModoCortar();
+        if (ctx.modules.FTTHFusiones && typeof ctx.modules.FTTHFusiones.toggleModoCortar === 'function') {
+          const activo = ctx.modules.FTTHFusiones.toggleModoCortar();
           btnCut.classList.toggle('active', activo);
           if (activo) {
             aviso('Modo cortar activo: haz clic sobre cualquier línea de fusión para cortarla', 'warning');
@@ -1787,7 +1783,7 @@ const FTTHDiagrama = (() => {
 
   async function tiposDeAparato(categoria) {
     try {
-      const tipos = await window.FTTHTipos.getTipos(categoria);
+      const tipos = await ctx.services.tipos.getTipos(categoria);
       return Array.isArray(tipos) ? tipos : [];
     } catch (e) {
       console.warn('No se pudieron leer los tipos de', categoria, e);
@@ -1796,14 +1792,14 @@ const FTTHDiagrama = (() => {
   }
 
   async function mostrarModalAgregarSplitter(categoria = 'splitter') {
-    if (!window.FTTHTipos) return;
+    if (!ctx.services.tipos) return;
     try {
       const cat = CATEGORIAS_APARATO.includes(categoria) ? categoria : 'splitter';
       const etiqueta = etiquetaAparato(cat);
       const tipos = await tiposDeAparato(cat);
       if (!tipos || !tipos.length) {
         aviso(`No hay plantillas de ${etiqueta}. Crea una en el panel primero.`, 'error');
-        if (window.FTTHTipos && window.FTTHTipos.openModal) window.FTTHTipos.openModal(cat);
+        if (ctx.services.tipos && ctx.services.tipos.openModal) ctx.services.tipos.openModal(cat);
         return;
       }
       
@@ -1908,8 +1904,8 @@ const FTTHDiagrama = (() => {
       });
       listaCables = Array.from(mapC.values());
     }
-    if (window.FTTHMapa && typeof window.FTTHMapa.obtenerCablesDeNodo === 'function') {
-      const mc = window.FTTHMapa.obtenerCablesDeNodo(nodoId);
+    if (ctx.modules.FTTHMapa && typeof ctx.modules.FTTHMapa.obtenerCablesDeNodo === 'function') {
+      const mc = ctx.modules.FTTHMapa.obtenerCablesDeNodo(nodoId);
       mc.forEach(c => {
         if (!listaCables.some(x => x.id === c.id)) {
           listaCables.push({
@@ -2007,8 +2003,8 @@ const FTTHDiagrama = (() => {
         prev.textContent = '💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.';
         return;
       }
-      if (window.FTTHMapa && typeof window.FTTHMapa.calcularEventoOTDR === 'function') {
-        const calc = window.FTTHMapa.calcularEventoOTDR(cId, d, nodoId, dirNorm);
+      if (ctx.modules.FTTHMapa && typeof ctx.modules.FTTHMapa.calcularEventoOTDR === 'function') {
+        const calc = ctx.modules.FTTHMapa.calcularEventoOTDR(cId, d, nodoId, dirNorm);
         if (calc) {
           const vano = calc.postePrev ? ('Cerca de Poste #' + calc.postePrev.numero) : 'Sobre el tendido del cable';
           const negrita = document.createElement('b');
@@ -2030,8 +2026,8 @@ const FTTHDiagrama = (() => {
       }
       closeDlg();
       cerrar();
-      if (window.FTTHMapa && typeof window.FTTHMapa.localizarEventoOTDR === 'function') {
-        window.FTTHMapa.localizarEventoOTDR(cId, dist, nodoId, dirNorm);
+      if (ctx.modules.FTTHMapa && typeof ctx.modules.FTTHMapa.localizarEventoOTDR === 'function') {
+        ctx.modules.FTTHMapa.localizarEventoOTDR(cId, dist, nodoId, dirNorm);
       }
     };
 
@@ -2058,7 +2054,7 @@ const FTTHDiagrama = (() => {
   };
 })();
 
-window.FTTHDiagrama = FTTHDiagrama;
+ctx.modules.FTTHDiagrama = FTTHDiagrama;
 
 
 

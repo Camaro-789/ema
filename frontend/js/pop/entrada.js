@@ -17,8 +17,8 @@ export async function abrir(contenedor, opciones = {}) {
     abrirArmarioNativo(contenedorId, opciones);
     return { contenedorId, revision: 1 };
   }
-  if (window.FTTHPopPapel && typeof window.FTTHPopPapel.abrir === 'function') {
-    return window.FTTHPopPapel.abrir(contenedorId, opciones);
+  if (ctx.modules.FTTHPopPapel && typeof ctx.modules.FTTHPopPapel.abrir === 'function') {
+    return ctx.modules.FTTHPopPapel.abrir(contenedorId, opciones);
   }
   return { contenedorId, revision: 1 };
 }
@@ -27,26 +27,21 @@ export function cerrar() {
   cerrarArmarioNativo();
 }
 
-window.POPNativo = { abrir, cerrar, aviso };
-window.abrirPopNativo = abrir;
+ctx.modules.POPNativo = { abrir, cerrar, aviso };
+ctx.modules.abrirPopNativo = abrir;
 
 function hookPopPapel() {
-  if (window.FTTHPopPapel && typeof window.FTTHPopPapel.abrir === 'function' && !window.FTTHPopPapel.__nativoHooked) {
-    const origAbrir = window.FTTHPopPapel.abrir;
-    window.FTTHPopPapel.abrir = function (id, opciones) {
+  if (ctx.modules.FTTHPopPapel && typeof ctx.modules.FTTHPopPapel.abrir === 'function' && !ctx.modules.FTTHPopPapel.__nativoHooked) {
+    const origAbrir = ctx.modules.FTTHPopPapel.abrir;
+    ctx.modules.FTTHPopPapel.abrir = function (id, opciones) {
       const cat = String((opciones && opciones.categoria) || '').toLowerCase();
       if (cat === 'armario') {
         return abrir(id, opciones);
       }
       return origAbrir.apply(this, arguments);
     };
-    window.FTTHPopPapel.__nativoHooked = true;
+    ctx.modules.FTTHPopPapel.__nativoHooked = true;
   }
 }
 
 hookPopPapel();
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', hookPopPapel);
-} else {
-  setTimeout(hookPopPapel, 100);
-}

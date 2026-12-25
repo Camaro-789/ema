@@ -35,21 +35,24 @@ export interface LegacyContext {
 }
 
 const moduleStore: Record<PropertyKey, unknown> = Object.create(null)
+const popStore: Record<PropertyKey, unknown> = Object.create(null)
 
-// Fallback temporal de lectura hacia `legacyWindow` hasta completar Partes 2B–2C.
-const modulesProxy = new Proxy(moduleStore, {
-  get(target, prop) {
-    if (prop in target) return target[prop]
-    return Reflect.get(legacyWindow, prop)
-  },
-  set(target, prop, value) {
-    target[prop] = value
-    return true
-  },
-  has(target, prop) {
-    return prop in target || prop in legacyWindow
-  },
-})
+// Fallback temporal de lectura hacia `legacyWindow` hasta completar Parte 2C.
+function createFallbackProxy(store: Record<PropertyKey, unknown>): Record<string, unknown> {
+  return new Proxy(store, {
+    get(target, prop) {
+      if (prop in target) return target[prop]
+      return Reflect.get(legacyWindow, prop)
+    },
+    set(target, prop, value) {
+      target[prop] = value
+      return true
+    },
+    has(target, prop) {
+      return prop in target || prop in legacyWindow
+    },
+  })
+}
 
 export const legacyContext: LegacyContext = {
   services: {
@@ -67,6 +70,6 @@ export const legacyContext: LegacyContext = {
     splitterInspector: {},
     armarioProps: {},
   },
-  modules: modulesProxy,
-  pop: Object.create(null),
+  modules: createFallbackProxy(moduleStore),
+  pop: createFallbackProxy(popStore),
 }
