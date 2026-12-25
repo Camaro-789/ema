@@ -1316,7 +1316,6 @@ const FTTHPopPapel = (() => {
     );
     return popSlot(wrap);
   }
-  window.renderEtiquetasPills = renderEtiquetasPills;
 
   async function obtenerCatalogos() {
     if (cachedCatalogPromise) return cachedCatalogPromise;
@@ -2169,26 +2168,22 @@ const FTTHPopPapel = (() => {
           ? fiber.trazabilidad.ruta.join(' ➔ ')
           : (fiber && fiber.origen ? `${fiber.origen} ➔ Este nodo` : '');
         const tooltipFila = lit
-          ? `title="Hilo ${fiber.nombre || fiber.hilo_global_no} (${esc(fiber.color || '')})&#10;Potencia: +${potVal} dBm (${fiber.senal || 'PON'})&#10;Origen: ${esc(fiber.origen || '')}&#10;Ruta: ${esc(trazaRuta)}"`
-          : `title="Hilo ${fiber ? (fiber.nombre || fiber.hilo_global_no) : ''} (${esc(fiber ? (fiber.color || '') : '')})"`;
+          ? `Hilo ${fiber.nombre || fiber.hilo_global_no} (${fiber.color || ''})\nPotencia: +${potVal} dBm (${fiber.senal || 'PON'})\nOrigen: ${fiber.origen || ''}\nRuta: ${trazaRuta}`
+          : `Hilo ${fiber ? (fiber.nombre || fiber.hilo_global_no) : ''} (${fiber ? (fiber.color || '') : ''})`;
         const portTitle = lit
-          ? `Punto de conexión ${esc(port)} · Potencia: +${potVal} dBm (${esc(fiber.origen || 'PON')})`
-          : `Punto de conexión ${esc(port)}`;
-        const portEl = `<span class="pop-paper-cable-port ${side === 'salida' ? 'left' : 'right'}" data-port-type="cable" data-cable-id="${cable.id}" data-fibra-id="${fiber.fibra_id}" data-lado="${side}" data-color="${esc(color)}" title="${esc(portTitle)}"></span>`;
-        const colorEl = `<span class="pop-paper-cable-color" style="background:${esc(color)}"></span>`;
-        const labelEl = `<span>${label}</span>`;
-        if (side === 'salida') {
-          return `<div class="pop-paper-cable-row pop-paper-cable-row--salida" ${tooltipFila}>
-            ${portEl}
-            ${labelEl}
-            ${colorEl}
-          </div>`;
-        }
-        return `<div class="pop-paper-cable-row" ${tooltipFila}>
-          ${colorEl}
-          ${labelEl}
-          ${portEl}
-        </div>`;
+          ? `Punto de conexión ${port} · Potencia: +${potVal} dBm (${fiber.origen || 'PON'})`
+          : `Punto de conexión ${port}`;
+        const portEl = popEl('span', {
+          class: `pop-paper-cable-port ${side === 'salida' ? 'left' : 'right'}`,
+          attrs: { 'data-port-type': 'cable', 'data-cable-id': String(cable.id), 'data-fibra-id': String(fiber.fibra_id), 'data-lado': side, 'data-color': String(color ?? '') },
+          title: portTitle,
+        });
+        const colorEl = popEl('span', { class: 'pop-paper-cable-color', style: `background:${color}` });
+        const labelEl = popEl('span', { text: label });
+        const fila = side === 'salida'
+          ? popEl('div', { class: 'pop-paper-cable-row pop-paper-cable-row--salida', title: tooltipFila }, portEl, labelEl, colorEl)
+          : popEl('div', { class: 'pop-paper-cable-row', title: tooltipFila }, colorEl, labelEl, portEl);
+        return popSlot(fila);
       }
       let bodyContent = '';
       const esDrop = cable.cable_tipo && cable.cable_tipo.estructura === "drop";
@@ -2240,7 +2235,7 @@ const FTTHPopPapel = (() => {
         const rows = fibers.map((fiber, row) => {
           const color = fiber.color_hex || '#94a3b8';
           const port = `${side === 'entrada' ? 'OUT' : 'IN'}-${fiber.hilo_global_no || fiber.global || row + 1}`;
-          const label = esc((fiber.nombre || "").replace(/^T(\d+)-H(\d+)/, "B$1-H$2") || `Hilo ${fiber.hilo_global_no || fiber.global || row + 1}`);
+          const label = (fiber.nombre || "").replace(/^T(\d+)-H(\d+)/, "B$1-H$2") || `Hilo ${fiber.hilo_global_no || fiber.global || row + 1}`;
           return renderFilaFibra(fiber, label, port, color);
         }).join('');
         bodyContent = rows || '<span class="pop-paper-cable-empty">Sin hilos declarados</span>';
