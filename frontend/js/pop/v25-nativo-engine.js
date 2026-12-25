@@ -1112,9 +1112,15 @@ document.addEventListener('click',e=>{
             if (typeof toggleDynCutMode === 'function') toggleDynCutMode();
           };
           if(hasSignal && c){
-            askConfirm('Cortar conexión activa',
-              `Esta línea entre <b>${escapeMatrixText(epLabel(c.from))}</b> y <b>${escapeMatrixText(epLabel(c.to))}</b> transporta señal activa hacia elementos dependientes.<br>¿Confirmas desconectarla?`,
-              'CORTAR', doCut);
+            askConfirm('Cortar conexión activa',[
+              'Esta línea entre ',
+              domEl('b',{text:epLabel(c.from)}),
+              ' y ',
+              domEl('b',{text:epLabel(c.to)}),
+              ' transporta señal activa hacia elementos dependientes.',
+              domEl('br'),
+              '¿Confirmas desconectarla?',
+            ],'CORTAR', doCut);
           } else {
             doCut();
           }
@@ -2560,12 +2566,16 @@ function openCablePropsModal(cableId){
     return;
   }
   const curTags=getEqTags(k);
-  openDynModal(`<div class="modal" style="width:410px"><h2><span>Propiedades · ${escapeMatrixText(k.nombre)}</span><span style="cursor:pointer" data-v25e-click="close-dyn-modal">✕</span></h2>
-    <div class="bd">
-      <div><label>Nombre del Cable</label><input id="edCabNombre" value="${escapeMatrixText(k.nombre)}"></div>
-      <div><label>Etiquetas (separadas por coma)</label><input id="edCabTags" value="${escapeMatrixText(curTags.join(', '))}" placeholder="Ej. TRONCAL, NORTE"></div>
-    </div>
-    <div class="ft"><button class="btn" data-v25e-click="close-dyn-modal">CANCELAR</button><button class="btn dark" id="edCabOk">GUARDAR</button></div></div>`);
+  openDynModal(domEl('div',{class:'modal',style:'width:410px'},
+    domEl('h2',null,
+      domEl('span',{text:`Propiedades · ${k.nombre}`}),
+      domEl('span',{style:'cursor:pointer',attrs:{'data-v25e-click':'close-dyn-modal'},text:'✕'})),
+    domEl('div',{class:'bd'},
+      domEl('div',null,domEl('label',{text:'Nombre del Cable'}),domEl('input',{id:'edCabNombre',value:k.nombre})),
+      domEl('div',null,domEl('label',{text:'Etiquetas (separadas por coma)'}),domEl('input',{id:'edCabTags',value:curTags.join(', '),placeholder:'Ej. TRONCAL, NORTE'}))),
+    domEl('div',{class:'ft'},
+      domEl('button',{class:'btn',attrs:{'data-v25e-click':'close-dyn-modal'},text:'CANCELAR'}),
+      domEl('button',{class:'btn dark',id:'edCabOk',text:'GUARDAR'}))));
   $('edCabOk').onclick=async ()=>{
     const nv=($('edCabNombre').value||'').trim();
     if(!nv){toast('El nombre no puede estar vacío.','err');return;}
@@ -5086,62 +5096,53 @@ function handleSaveEquipment(e){
 
 const closeDynModal=()=>{const m=$('dynModal');if(m)m.remove();};
 
-function openDynModal(html){
-
+function openDynModal(content){
   closeDynModal();
-
   const m=document.createElement('div');
-
   m.id='dynModal';
-
   m.className='ov';
-
   m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:510000 !important;display:flex;align-items:center;justify-content:center;';
-
-  m.replaceChildren(crearFragmentoLegacy(html));
-
-  const parent = document.getElementById('popModalV25Native') || document.body;
-
+  const nodos=Array.isArray(content)?content:[content];
+  m.replaceChildren(...nodos.filter(n=>n!=null&&n!==false).map(n=>n instanceof Node?n:document.createTextNode(String(n))));
+  const parent=document.getElementById('popModalV25Native')||document.body;
   parent.appendChild(m);
-
-  if(typeof makeModalsDraggable === 'function') makeModalsDraggable();
-
-  let mDown = false;
-
-  const openTime = Date.now();
-
-  m.addEventListener('mousedown', e => { mDown = (e.target === m); });
-
-  m.addEventListener('click', e => {
-
-    if (Date.now() - openTime < 350) return;
-
-    if (e.target === m && mDown) closeDynModal();
-
-    mDown = false;
-
+  if(typeof makeModalsDraggable==='function')makeModalsDraggable();
+  let mDown=false;
+  const openTime=Date.now();
+  m.addEventListener('mousedown',e=>{mDown=(e.target===m);});
+  m.addEventListener('click',e=>{
+    if(Date.now()-openTime<350)return;
+    if(e.target===m&&mDown)closeDynModal();
+    mDown=false;
   });
-
   return m;
-
 }
 
-function askConfirm(title,text,okLabel,cb){
-
-  openDynModal(`<div class="modal" style="width:430px"><div class="sh">${escapeMatrixText(title)}</div><div style="padding:14px;font-size:11.5px;line-height:1.6">${text}</div><div class="ft"><button class="btn" id="dmNo">CANCELAR</button><button class="btn red" id="dmOk">${okLabel}</button></div></div>`);
-
+function askConfirm(title,content,okLabel,cb){
+  const bodyNodes=Array.isArray(content)?content:[content];
+  openDynModal(domEl('div',{class:'modal',style:'width:430px'},
+    domEl('div',{class:'sh',text:title}),
+    domEl('div',{style:'padding:14px;font-size:11.5px;line-height:1.6'},...bodyNodes),
+    domEl('div',{class:'ft'},
+      domEl('button',{class:'btn',id:'dmNo',text:'CANCELAR'}),
+      domEl('button',{class:'btn red',id:'dmOk',text:okLabel}))));
   $('dmNo').onclick=closeDynModal;$('dmOk').onclick=()=>{closeDynModal();cb();};
-
 }
 
 function askSelect(title,label,opts,noteFn,okLabel,cb){
-
-  openDynModal(`<div class="modal" style="width:450px"><div class="sh">${escapeMatrixText(title)}</div><div style="padding:14px;font-size:11.5px;display:flex;flex-direction:column;gap:8px"><label><b>${label}</b></label><select id="dmSel" style="border:1px solid #000;padding:7px">${opts.map(o=>`<option value="${o.v}">${escapeMatrixText(o.t)}</option>`).join('')}</select><div id="dmNote" style="min-height:30px;font-size:10.5px;line-height:1.5"></div></div><div class="ft"><button class="btn" id="dmNo">CANCELAR</button><button class="btn dark" id="dmOk">${okLabel}</button></div></div>`);
-
+  const sel=domEl('select',{id:'dmSel',style:'border:1px solid #000;padding:7px'},
+    ...opts.map(o=>v25eOpcion(o.v,o.t,false)));
+  openDynModal(domEl('div',{class:'modal',style:'width:450px'},
+    domEl('div',{class:'sh',text:title}),
+    domEl('div',{style:'padding:14px;font-size:11.5px;display:flex;flex-direction:column;gap:8px'},
+      domEl('label',null,domEl('b',{text:label})),
+      sel,
+      domEl('div',{id:'dmNote',style:'min-height:30px;font-size:10.5px;line-height:1.5'})),
+    domEl('div',{class:'ft'},
+      domEl('button',{class:'btn',id:'dmNo',text:'CANCELAR'}),
+      domEl('button',{class:'btn dark',id:'dmOk',text:okLabel}))));
   const upd=()=>{const n=$('dmNote');if(n)n.textContent=noteFn?String(noteFn($('dmSel').value)??''):'';};$('dmSel').onchange=upd;upd();
-
   $('dmNo').onclick=closeDynModal;$('dmOk').onclick=()=>{const v=$('dmSel').value;closeDynModal();cb(v);};
-
 }
 
 /* ---- potencia de salida por puerto (PON / SFP) ---- */
@@ -5180,133 +5181,84 @@ function openEditModal(id){
     }
   }
 
-  const esc=escapeMatrixText;
-
   const ports=powerPorts(eq);
-
   const sp=eq.tipo==='SPLITTER';
-
   const isOlt=eq.tipo==='OLT';
 
-  const splitHtml=sp?`<div class="ed-sec"><b>Splitter</b>
+  const splitNode=sp?domEl('div',{class:'ed-sec'},
+    domEl('b',{text:'Splitter'}),
+    domEl('div',null,
+      domEl('label',{text:'Clase'}),
+      domEl('select',{id:'edClase'},...Object.entries(SPLIT_CLASS).map(([k,v])=>v25eOpcion(k,v,eq.clase===k)))),
+    domEl('div',null,
+      domEl('label',{text:'Modelo (balanceado)'}),
+      domEl('select',{id:'edRatio'},...SPLIT_MODELS.map(n=>v25eOpcion(n,`1:${n} · ${SPLIT_LOSS[n].toFixed(1)} dB predefinidos`,eq.ratio===n)))),
+    domEl('div',null,
+      domEl('label',null,'Atenuación / pérdida (dB) ',domEl('small',{id:'edLossHint'})),
+      domEl('div',{style:'display:flex;gap:6px'},
+        domEl('input',{id:'edLoss',type:'number',attrs:{step:'0.1',min:'0',max:'40'},value:String(splitLoss(eq.id)),style:'flex:1'}),
+        domEl('button',{type:'button',class:'btn sm',id:'edLossReset',text:'RESTAURAR'}))),
+    domEl('div',null,
+      domEl('label',{text:'Nota / observaciones'}),
+      domEl('textarea',{id:'edNota',rows:2,style:'border:1px solid #000;padding:6px;font:inherit',value:eq.nota||''}))):null;
 
-    <div><label>Clase</label><select id="edClase">${Object.entries(SPLIT_CLASS).map(([k,v])=>`<option value="${k}" ${eq.clase===k?'selected':''}>${v}</option>`).join('')}</select></div>
+  const oltNode=isOlt?domEl('div',{class:'ed-sec'},
+    domEl('b',{text:'Plantilla / Tipo de OLT'}),
+    domEl('div',null,
+      domEl('label',{text:'Tipo de OLT (Tipos de Objetos)'}),
+      domEl('select',{id:'edOltTipo',style:'width:100%;border:1px solid #000;padding:6px;font-size:11px;'},
+        v25eOpcion('','(Cargando tipos de OLT...)',false)))):null;
 
-    <div><label>Modelo (balanceado)</label><select id="edRatio">${SPLIT_MODELS.map(n=>`<option value="${n}" ${eq.ratio===n?'selected':''}>1:${n} · ${SPLIT_LOSS[n].toFixed(1)} dB predefinidos</option>`).join('')}</select></div>
+  const hasPortsTab=ports.length>0;
+  const tabsNavNode=hasPortsTab?domEl('div',{class:'ed-tabs',style:'display:flex;background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:0 12px;gap:6px;'},
+    domEl('button',{type:'button',id:'edTabGenBtn',attrs:{'data-v25e-click':'set-ed-tab','data-v25e-arg':'gen'},style:'padding:9px 14px;border:none;background:transparent;border-bottom:3px solid #0284c7;color:#0284c7;font-weight:700;font-size:12px;cursor:pointer;',text:'⚙️ Propiedades Generales'}),
+    domEl('button',{type:'button',id:'edTabPortsBtn',attrs:{'data-v25e-click':'set-ed-tab','data-v25e-arg':'ports'},style:'padding:9px 14px;border:none;background:transparent;border-bottom:3px solid transparent;color:#64748b;font-weight:600;font-size:12px;cursor:pointer;',text:`🔌 Puertos y Potencias (${ports.length})`})):null;
 
-    <div><label>Atenuación / pérdida (dB) <small id="edLossHint"></small></label><div style="display:flex;gap:6px"><input id="edLoss" type="number" step="0.1" min="0" max="40" value="${splitLoss(eq.id)}" style="flex:1"><button type="button" class="btn sm" id="edLossReset">RESTAURAR</button></div></div>
+  const pwNode=ports.length?domEl('div',{class:'ed-sec',style:'border-top:none;padding-top:0'},
+    domEl('b',{style:'font-size:12px;',text:'Potencia de salida (dBm)'}),
+    domEl('small',{style:'color:#64748b;font-size:10.5px;',text:'TX con la que cada puerto inicia una trazabilidad (−40 a +10 dBm).'}),
+    domEl('div',{style:'display:flex;flex-direction:column;gap:6px;margin-top:6px;'},
+      ...ports.map(ep=>domEl('label',{class:'pwr-row',style:'display:flex;align-items:center;justify-content:space-between;padding:4px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;'},
+        domEl('b',{text:ep.port}),
+        domEl('span',{style:'font-size:11px;color:#64748b;',text:portInfo(ep).kind==='PON'?'PON · acceso':'SFP · enlace'}),
+        domEl('div',{style:'display:flex;align-items:center;gap:4px;'},
+          domEl('input',{type:'number',attrs:{step:'0.1',min:'-40',max:'10','data-k':ep.key},value:String(getTx(ep)),style:'width:65px;padding:3px 5px;font-size:11px;text-align:right;border:1px solid #cbd5e1;border-radius:3px;'}),
+          domEl('i',{style:'font-size:10px;color:#64748b;',text:'dBm'})))))):null;
 
-    <div><label>Nota / observaciones</label><textarea id="edNota" rows="2" style="border:1px solid #000;padding:6px;font:inherit">${esc(eq.nota||'')}</textarea></div></div>`:'';
-
-  const oltHtml=isOlt?`<div class="ed-sec"><b>Plantilla / Tipo de OLT</b>
-
-    <div><label>Tipo de OLT (Tipos de Objetos)</label>
-
-      <select id="edOltTipo" style="width:100%;border:1px solid #000;padding:6px;font-size:11px;">
-
-        <option value="">(Cargando tipos de OLT...)</option>
-
-      </select>
-
-    </div>
-
-  </div>`:'';
-
-  const hasPortsTab = ports.length > 0;
-
-  const tabsNavHtml = hasPortsTab ? `
-
-    <div class="ed-tabs" style="display:flex;background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:0 12px;gap:6px;">
-
-      <button type="button" id="edTabGenBtn" data-v25e-click="set-ed-tab" data-v25e-arg="gen" style="padding:9px 14px;border:none;background:transparent;border-bottom:3px solid #0284c7;color:#0284c7;font-weight:700;font-size:12px;cursor:pointer;">⚙️ Propiedades Generales</button>
-
-      <button type="button" id="edTabPortsBtn" data-v25e-click="set-ed-tab" data-v25e-arg="ports" style="padding:9px 14px;border:none;background:transparent;border-bottom:3px solid transparent;color:#64748b;font-weight:600;font-size:12px;cursor:pointer;">🔌 Puertos y Potencias (${ports.length})</button>
-
-    </div>` : '';
-
-
-
-  const pwHtml=ports.length?`<div class="ed-sec" style="border-top:none;padding-top:0"><b style="font-size:12px;">Potencia de salida (dBm)</b><small style="color:#64748b;font-size:10.5px;">TX con la que cada puerto inicia una trazabilidad (−40 a +10 dBm).</small><div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${ports.map(ep=>`<label class="pwr-row" style="display:flex;align-items:center;justify-content:space-between;padding:4px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;"><b>${esc(ep.port)}</b><span style="font-size:11px;color:#64748b;">${portInfo(ep).kind==='PON'?'PON · acceso':'SFP · enlace'}</span><div style="display:flex;align-items:center;gap:4px;"><input type="number" step="0.1" min="-40" max="10" data-k="${ep.key}" value="${getTx(ep)}" style="width:65px;padding:3px 5px;font-size:11px;text-align:right;border:1px solid #cbd5e1;border-radius:3px;"><i style="font-size:10px;color:#64748b;">dBm</i></div></label>`).join('')}</div></div>`:'';
-
-
-
-  openDynModal(`<div class="modal" style="width:480px;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 12px 28px rgba(0,0,0,0.25);border-radius:8px;overflow:hidden;background:#fff;">
-
-    <h2 style="margin:0;padding:12px 16px;background:#1e293b;color:#fff;display:flex;justify-content:space-between;align-items:center;font-size:13.5px;">
-
-      <span>✎ Editar · ${esc(eq.nombre)}</span>
-
-      <span style="cursor:pointer;font-size:16px;line-height:1;opacity:0.8;" title="Cerrar" data-v25e-click="close-dyn-modal">✕</span>
-
-    </h2>
-
-    ${tabsNavHtml}
-
-    <div class="bd" style="flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;max-height:55vh;">
-
-      <div id="edPaneGen" style="display:flex;flex-direction:column;gap:10px;">
-
-        <div><label style="display:block;font-weight:600;font-size:11.5px;margin-bottom:3px;">Nombre</label><input id="edNombre" value="${esc(eq.nombre)}" style="width:100%;box-sizing:border-box;padding:6px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;"></div>
-
-        <div>
-
-          <label style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;font-weight:600;font-size:11.5px;">
-
-            <span>Etiquetas / Tags</span>
-
-            <button type="button" class="btn sm" id="edTagToggleNew" style="padding:2px 8px;font-size:10px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:4px;cursor:pointer;">+ Nueva</button>
-
-          </label>
-
-          <div id="edTagBadges" style="display:flex;flex-wrap:wrap;gap:4px;min-height:22px;margin-bottom:6px;align-items:center;"></div>
-
-          <div style="display:flex;gap:6px;align-items:center;">
-
-            <select id="edTagSelect" style="flex:1;padding:5px 8px;font-size:11px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;">
-
-              <option value="">-- Seleccionar etiqueta existente --</option>
-
-            </select>
-
-            <button type="button" class="btn sm" id="edTagAddBtn" style="padding:5px 10px;font-size:11px;background:#0284c7;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:600;">Añadir</button>
-
-          </div>
-
-          <div id="edTagNewBox" style="display:none;margin-top:6px;padding:8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;">
-
-            <div style="display:flex;gap:6px;align-items:center;">
-
-              <input id="edTagNewName" placeholder="Nombre de etiqueta" style="flex:1;padding:5px 8px;font-size:11px;border:1px solid #cbd5e1;border-radius:4px;">
-
-              <input id="edTagNewColor" type="color" value="#0ea5e9" style="width:32px;height:26px;border:none;cursor:pointer;background:none;">
-
-              <button type="button" class="btn sm dark" id="edTagCreateBtn" style="padding:5px 10px;font-size:11px;background:#1e293b;color:#fff;border:none;border-radius:4px;cursor:pointer;">Crear</button>
-
-            </div>
-
-          </div>
-
-        </div>
-
-        <div><label style="display:block;font-weight:600;font-size:11.5px;margin-bottom:3px;">Estado</label><select id="edEstado" style="width:100%;box-sizing:border-box;padding:6px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;">${ESTADOS.map(x=>`<option ${eq.estado===x?'selected':''}>${x}</option>`).join('')}</select></div>
-
-        ${oltHtml}${splitHtml}
-
-      </div>
-
-      ${hasPortsTab ? `<div id="edPanePorts" style="display:none;flex-direction:column;gap:10px;">${pwHtml}</div>` : ''}
-
-    </div>
-
-    <div class="ft" style="margin:0;padding:10px 16px;background:#f8fafc;border-top:1px solid #cbd5e1;display:flex;justify-content:flex-end;gap:8px;align-items:center;">
-
-      <button class="btn" id="edNo" style="padding:6px 14px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;cursor:pointer;">CANCELAR</button>
-
-      <button class="btn dark" id="edOk" style="padding:6px 16px;background:#0284c7;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:700;">GUARDAR</button>
-
-    </div>
-
-  </div>`);
+  openDynModal(domEl('div',{class:'modal',style:'width:480px;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 12px 28px rgba(0,0,0,0.25);border-radius:8px;overflow:hidden;background:#fff;'},
+    domEl('h2',{style:'margin:0;padding:12px 16px;background:#1e293b;color:#fff;display:flex;justify-content:space-between;align-items:center;font-size:13.5px;'},
+      domEl('span',{text:`✎ Editar · ${eq.nombre}`}),
+      domEl('span',{style:'cursor:pointer;font-size:16px;line-height:1;opacity:0.8;',title:'Cerrar',attrs:{'data-v25e-click':'close-dyn-modal'},text:'✕'})),
+    tabsNavNode,
+    domEl('div',{class:'bd',style:'flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;max-height:55vh;'},
+      domEl('div',{id:'edPaneGen',style:'display:flex;flex-direction:column;gap:10px;'},
+        domEl('div',null,
+          domEl('label',{style:'display:block;font-weight:600;font-size:11.5px;margin-bottom:3px;',text:'Nombre'}),
+          domEl('input',{id:'edNombre',value:eq.nombre,style:'width:100%;box-sizing:border-box;padding:6px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;'})),
+        domEl('div',null,
+          domEl('label',{style:'display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;font-weight:600;font-size:11.5px;'},
+            domEl('span',{text:'Etiquetas / Tags'}),
+            domEl('button',{type:'button',class:'btn sm',id:'edTagToggleNew',style:'padding:2px 8px;font-size:10px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:4px;cursor:pointer;',text:'+ Nueva'})),
+          domEl('div',{id:'edTagBadges',style:'display:flex;flex-wrap:wrap;gap:4px;min-height:22px;margin-bottom:6px;align-items:center;'}),
+          domEl('div',{style:'display:flex;gap:6px;align-items:center;'},
+            domEl('select',{id:'edTagSelect',style:'flex:1;padding:5px 8px;font-size:11px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;'},
+              v25eOpcion('','-- Seleccionar etiqueta existente --',false)),
+            domEl('button',{type:'button',class:'btn sm',id:'edTagAddBtn',style:'padding:5px 10px;font-size:11px;background:#0284c7;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:600;',text:'Añadir'})),
+          domEl('div',{id:'edTagNewBox',style:'display:none;margin-top:6px;padding:8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;'},
+            domEl('div',{style:'display:flex;gap:6px;align-items:center;'},
+              domEl('input',{id:'edTagNewName',placeholder:'Nombre de etiqueta',style:'flex:1;padding:5px 8px;font-size:11px;border:1px solid #cbd5e1;border-radius:4px;'}),
+              domEl('input',{id:'edTagNewColor',type:'color',value:'#0ea5e9',style:'width:32px;height:26px;border:none;cursor:pointer;background:none;'}),
+              domEl('button',{type:'button',class:'btn sm dark',id:'edTagCreateBtn',style:'padding:5px 10px;font-size:11px;background:#1e293b;color:#fff;border:none;border-radius:4px;cursor:pointer;',text:'Crear'})))),
+        domEl('div',null,
+          domEl('label',{style:'display:block;font-weight:600;font-size:11.5px;margin-bottom:3px;',text:'Estado'}),
+          domEl('select',{id:'edEstado',style:'width:100%;box-sizing:border-box;padding:6px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;'},
+            ...ESTADOS.map(x=>v25eOpcion(x,x,eq.estado===x)))),
+        oltNode,
+        splitNode),
+      hasPortsTab?domEl('div',{id:'edPanePorts',style:'display:none;flex-direction:column;gap:10px;'},pwNode):null),
+    domEl('div',{class:'ft',style:'margin:0;padding:10px 16px;background:#f8fafc;border-top:1px solid #cbd5e1;display:flex;justify-content:flex-end;gap:8px;align-items:center;'},
+      domEl('button',{class:'btn',id:'edNo',style:'padding:6px 14px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;cursor:pointer;',text:'CANCELAR'}),
+      domEl('button',{class:'btn dark',id:'edOk',style:'padding:6px 16px;background:#0284c7;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:700;',text:'GUARDAR'}))));
 
 
 
@@ -5597,18 +5549,28 @@ const openPowerModal=openEditModal;
 /* ---- gabinetes ---- */
 
 function openCabModal(id){
-
-  const ed=id?cabById(id):null,esc=escapeMatrixText;
-
-  const m=openDynModal(`<div class="modal" style="width:450px"><h2><span>${ed?'Editar gabinete':'Nuevo gabinete'}</span><span style="cursor:pointer" data-v25e-click="close-dyn-modal">✕</span></h2><div class="bd">
-
-    <div><label>Nombre</label><input id="cbNombre" value="${esc(ed?ed.nombre:'Gabinete '+(cabinets.length+1))}"></div>
-
-    <div><label>Tipo de gabinete</label><select id="cbTipo">${CAB_CATALOG.map(t=>`<option value="${esc(t.tipo)}">${esc(t.tipo)}</option>`).join('')}<option value="__c">Personalizado…</option></select><input id="cbTipoC" placeholder="Nombre del tipo" style="display:none;margin-top:6px"></div>
-
-    <div><label>Tamaño (U)</label><select id="cbU"></select><input id="cbUC" type="number" min="1" max="60" placeholder="Número de U" style="display:none;margin-top:6px"></div></div>
-
-    <div class="ft"><button class="btn" id="cbNo">CANCELAR</button><button class="btn dark" id="cbOk">GUARDAR</button></div></div>`);
+  const ed=id?cabById(id):null;
+  const m=openDynModal(domEl('div',{class:'modal',style:'width:450px'},
+    domEl('h2',null,
+      domEl('span',{text:ed?'Editar gabinete':'Nuevo gabinete'}),
+      domEl('span',{style:'cursor:pointer',attrs:{'data-v25e-click':'close-dyn-modal'},text:'✕'})),
+    domEl('div',{class:'bd'},
+      domEl('div',null,
+        domEl('label',{text:'Nombre'}),
+        domEl('input',{id:'cbNombre',value:ed?ed.nombre:'Gabinete '+(cabinets.length+1)})),
+      domEl('div',null,
+        domEl('label',{text:'Tipo de gabinete'}),
+        domEl('select',{id:'cbTipo'},
+          ...CAB_CATALOG.map(t=>v25eOpcion(t.tipo,t.tipo,false)),
+          v25eOpcion('__c','Personalizado…',false)),
+        domEl('input',{id:'cbTipoC',placeholder:'Nombre del tipo',style:'display:none;margin-top:6px'})),
+      domEl('div',null,
+        domEl('label',{text:'Tamaño (U)'}),
+        domEl('select',{id:'cbU'}),
+        domEl('input',{id:'cbUC',type:'number',attrs:{min:'1',max:'60'},placeholder:'Número de U',style:'display:none;margin-top:6px'}))),
+    domEl('div',{class:'ft'},
+      domEl('button',{class:'btn',id:'cbNo',text:'CANCELAR'}),
+      domEl('button',{class:'btn dark',id:'cbOk',text:'GUARDAR'}))));
 
   const fill=()=>{const t=CAB_CATALOG.find(x=>x.tipo===$('cbTipo').value),sizes=t?t.sizes:[12];
 
@@ -5656,7 +5618,7 @@ function deleteCabinet(id){
 
   if(ne||nc){toast(`No se puede eliminar ${cab.nombre}: tiene ${ne} equipo(s) y ${nc} cable(s). Muévelos primero (⇄).`,'err');return;}
 
-  askConfirm('Eliminar gabinete',`¿Eliminar <b>${escapeMatrixText(cab.nombre)}</b>? Está vacío.`,'ELIMINAR',()=>{
+  askConfirm('Eliminar gabinete',['¿Eliminar ',domEl('b',{text:cab.nombre}),'? Está vacío.'],'ELIMINAR',()=>{
 
     cabinets=cabinets.filter(c=>c.id!==id);if(currentCabId===id)currentCabId=cabinets[0].id;if(matrixCab===id)matrixCab='all';if(dynCab===id)dynCab='all';updateUI();toast('Gabinete eliminado.');});
 
@@ -5665,18 +5627,24 @@ function deleteCabinet(id){
 /* ---- cables ---- */
 
 function openCableModal(){
-
-  const esc=escapeMatrixText;
-
-  openDynModal(`<div class="modal" style="width:450px"><h2><span>Nuevo cable de entrada</span><span style="cursor:pointer" data-v25e-click="close-dyn-modal">✕</span></h2><div class="bd">
-
-    <div><label>Nombre</label><input id="kNombre" value="Cable ${cables.length+1}"></div>
-
-    <div><label>Número de hilos</label><select id="kHilos">${CABLE_SIZES.map(n=>`<option value="${n}" ${n===12?'selected':''}>${n} hilos</option>`).join('')}</select></div>
-
-    <div><label>Gabinete al que llega</label><select id="kCab">${cabinets.map(c=>`<option value="${c.id}" ${c.id===(currentView==='tree'&&matrixCab!=='all'?matrixCab:currentCabId)?'selected':''}>${esc(c.nombre)}</option>`).join('')}</select></div></div>
-
-    <div class="ft"><button class="btn" id="kNo">CANCELAR</button><button class="btn dark" id="kOk">CREAR CABLE</button></div></div>`);
+  const selCab=currentView==='tree'&&matrixCab!=='all'?matrixCab:currentCabId;
+  openDynModal(domEl('div',{class:'modal',style:'width:450px'},
+    domEl('h2',null,
+      domEl('span',{text:'Nuevo cable de entrada'}),
+      domEl('span',{style:'cursor:pointer',attrs:{'data-v25e-click':'close-dyn-modal'},text:'✕'})),
+    domEl('div',{class:'bd'},
+      domEl('div',null,
+        domEl('label',{text:'Nombre'}),
+        domEl('input',{id:'kNombre',value:`Cable ${cables.length+1}`})),
+      domEl('div',null,
+        domEl('label',{text:'Número de hilos'}),
+        domEl('select',{id:'kHilos'},...CABLE_SIZES.map(n=>v25eOpcion(n,`${n} hilos`,n===12)))),
+      domEl('div',null,
+        domEl('label',{text:'Gabinete al que llega'}),
+        domEl('select',{id:'kCab'},...cabinets.map(c=>v25eOpcion(c.id,c.nombre,c.id===selCab))))),
+    domEl('div',{class:'ft'},
+      domEl('button',{class:'btn',id:'kNo',text:'CANCELAR'}),
+      domEl('button',{class:'btn dark',id:'kOk',text:'CREAR CABLE'}))));
 
   $('kNo').onclick=closeDynModal;
 
@@ -5706,8 +5674,8 @@ function deleteCable(id){
   const k=cableById(id);if(!k)return;
   const n=cableUsedCount(k);
   const confirmMsg = n > 0
-    ? `¿Eliminar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos)?<br><span style="color:#d97706;font-size:11px;">Se desconectará(n) automáticamente su(s) ${n} hilo(s) conectado(s).</span>`
-    : `¿Eliminar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos)?`;
+    ? ['¿Eliminar ',domEl('b',{text:k.nombre}),` (${k.hilos} hilos)?`,domEl('br'),domEl('span',{style:'color:#d97706;font-size:11px;',text:`Se desconectará(n) automáticamente su(s) ${n} hilo(s) conectado(s).`})]
+    : ['¿Eliminar ',domEl('b',{text:k.nombre}),` (${k.hilos} hilos)?`];
 
   askConfirm('Eliminar cable', confirmMsg, 'ELIMINAR', () => {
     const toRemove = connections.filter(c => (c.from.type === 'CABLE' && String(c.from.eqId) === String(k.id)) || (c.to.type === 'CABLE' && String(c.to.eqId) === String(k.id)));
@@ -5752,81 +5720,32 @@ function moveEquipment(id){
 
   const cs=attachedCables(eq);
 
-  const esc=escapeMatrixText;
+  const cabEqs=equipmentData.filter(e=>e.cabId===eq.cabId);
+  const idxEnCab=cabEqs.indexOf(eq);
+  const reorderNode=domEl('div',{style:'border-top:1px solid #ddd;padding-top:10px;margin-top:10px;'},
+    domEl('label',null,domEl('b',{text:`Posición en el Rack 19" (${cabNameOf(eq.cabId)})`})),
+    domEl('div',{style:'display:flex;gap:8px;margin-top:6px;'},
+      domEl('button',{type:'button',class:'btn sm',id:'btnSubirRack',disabled:idxEnCab<=0,style:idxEnCab<=0?'opacity:0.5':'',text:'▲ Subir Posición'}),
+      domEl('button',{type:'button',class:'btn sm',id:'btnBajarRack',disabled:idxEnCab>=cabEqs.length-1,style:idxEnCab>=cabEqs.length-1?'opacity:0.5':'',text:'▼ Bajar Posición'})));
 
+  const destOptionsNode=dests.length
+    ? domEl('div',null,
+        domEl('label',null,domEl('b',{text:'Gabinete destino'})),
+        domEl('select',{id:'dmSel',style:'border:1px solid #000;padding:7px;width:100%;margin-top:4px;'},
+          ...dests.map(c=>v25eOpcion(c.id,`${c.nombre} · ${cabUsed(c.id)}/${c.u}U`,false))),
+        domEl('div',{id:'dmNote',style:'min-height:24px;font-size:10.5px;line-height:1.4;margin-top:4px;color:#555;'}))
+    : domEl('div',null,
+        domEl('p',{style:'font-size:11px;color:#666;line-height:1.5;',text:'Actualmente hay un solo gabinete en este armario. Puedes reordenar este equipo en el rack o crear un nuevo gabinete.'}),
+        domEl('button',{type:'button',class:'btn sm dark',id:'btnCrearGabMover',style:'margin-top:6px;',text:'+ Crear Gabinete y Mover'}));
 
-
-  const cabEqs = equipmentData.filter(e => e.cabId === eq.cabId);
-
-  const idxEnCab = cabEqs.indexOf(eq);
-
-
-
-  let reorderHtml = `
-
-    <div style="border-top:1px solid #ddd;padding-top:10px;margin-top:10px;">
-
-      <label><b>Posición en el Rack 19" (${esc(cabNameOf(eq.cabId))})</b></label>
-
-      <div style="display:flex;gap:8px;margin-top:6px;">
-
-        <button type="button" class="btn sm" id="btnSubirRack" ${idxEnCab <= 0 ? 'disabled style="opacity:0.5"' : ''}>▲ Subir Posición</button>
-
-        <button type="button" class="btn sm" id="btnBajarRack" ${idxEnCab >= cabEqs.length - 1 ? 'disabled style="opacity:0.5"' : ''}>▼ Bajar Posición</button>
-
-      </div>
-
-    </div>`;
-
-
-
-  let destOptionsHtml = dests.length ? `
-
-    <div>
-
-      <label><b>Gabinete destino</b></label>
-
-      <select id="dmSel" style="border:1px solid #000;padding:7px;width:100%;margin-top:4px;">
-
-        ${dests.map(c=>`<option value="${c.id}">${esc(c.nombre)} · ${cabUsed(c.id)}/${c.u}U</option>`).join('')}
-
-      </select>
-
-      <div id="dmNote" style="min-height:24px;font-size:10.5px;line-height:1.4;margin-top:4px;color:#555;"></div>
-
-    </div>` : `
-
-    <div>
-
-      <p style="font-size:11px;color:#666;line-height:1.5;">Actualmente hay un solo gabinete en este armario. Puedes reordenar este equipo en el rack o crear un nuevo gabinete.</p>
-
-      <button type="button" class="btn sm dark" id="btnCrearGabMover" style="margin-top:6px;">+ Crear Gabinete y Mover</button>
-
-    </div>`;
-
-
-
-  openDynModal(`<div class="modal" style="width:460px">
-
-    <div class="sh">Mover ${esc(eq.nombre)}</div>
-
-    <div style="padding:14px;font-size:11.5px;display:flex;flex-direction:column;gap:10px;">
-
-      ${destOptionsHtml}
-
-      ${reorderHtml}
-
-    </div>
-
-    <div class="ft">
-
-      <button class="btn" id="dmNo">CERRAR</button>
-
-      ${dests.length ? `<button class="btn dark" id="dmOk">MOVER DE GABINETE</button>` : ''}
-
-    </div>
-
-  </div>`);
+  openDynModal(domEl('div',{class:'modal',style:'width:460px'},
+    domEl('div',{class:'sh',text:`Mover ${eq.nombre}`}),
+    domEl('div',{style:'padding:14px;font-size:11.5px;display:flex;flex-direction:column;gap:10px;'},
+      destOptionsNode,
+      reorderNode),
+    domEl('div',{class:'ft'},
+      domEl('button',{class:'btn',id:'dmNo',text:'CERRAR'}),
+      dests.length?domEl('button',{class:'btn dark',id:'dmOk',text:'MOVER DE GABINETE'}):null)));
 
 
 
@@ -6003,8 +5922,8 @@ function deleteEquipment(id){
   const eq=equipmentData.find(e=>String(e.id)===String(id));if(!eq)return;
   const n=connections.filter(c=>String(c.from.eqId)===String(eq.id)||String(c.to.eqId)===String(eq.id)).length;
   const confirmMsg = n > 0
-    ? `¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b>?<br><span style="color:#d97706;font-size:11px;">Se desconectará(n) automáticamente su(s) ${n} conexión(es) activa(s).</span>`
-    : `¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b> de ${escapeMatrixText(cabNameOf(eq.cabId))}?`;
+    ? ['¿Eliminar ',domEl('b',{text:eq.nombre}),'?',domEl('br'),domEl('span',{style:'color:#d97706;font-size:11px;',text:`Se desconectará(n) automáticamente su(s) ${n} conexión(es) activa(s).`})]
+    : ['¿Eliminar ',domEl('b',{text:eq.nombre}),` de ${cabNameOf(eq.cabId)}?`];
 
   askConfirm('Eliminar equipo', confirmMsg, 'ELIMINAR', () => {
     const toRemove = connections.filter(c => String(c.from.eqId) === String(eq.id) || String(c.to.eqId) === String(eq.id));
@@ -7673,10 +7592,8 @@ window.onload=()=>{switchView('dyn');updateUI();};
       || String(c.to.eqId) === String(eq.id)).length;
 
     const confirmMsg = n > 0
-
-      ? `¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b>?<br><small style="color:#d97706;font-size:11px;">Se desconectará(n) automáticamente su(s) ${n} conexión(es) activa(s).</small>`
-
-      : `¿Eliminar <b>${escapeMatrixText(eq.nombre)}</b> de ${escapeMatrixText(cabNameOf(eq.cabId))}?`;
+      ? ['¿Eliminar ',domEl('b',{text:eq.nombre}),'?',domEl('br'),domEl('small',{style:'color:#d97706;font-size:11px;',text:`Se desconectará(n) automáticamente su(s) ${n} conexión(es) activa(s).`})]
+      : ['¿Eliminar ',domEl('b',{text:eq.nombre}),` de ${cabNameOf(eq.cabId)}?`];
 
     askConfirm('Eliminar equipo', confirmMsg, 'ELIMINAR', () => {
 
@@ -7715,10 +7632,8 @@ window.onload=()=>{switchView('dyn');updateUI();};
     const n = cableUsedCount(k);
 
     const confirmMsg = n > 0
-
-      ? `¿Quitar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos) de este armario?<br><small style="color:#d97706;font-size:11px;">Se desconectará(n) automáticamente su(s) ${n} hilo(s) conectado(s).</small>`
-
-      : `¿Quitar <b>${escapeMatrixText(k.nombre)}</b> (${k.hilos} hilos) de este armario? El cable sigue existiendo en el mapa; solo se suelta de este nodo.`;
+      ? ['¿Quitar ',domEl('b',{text:k.nombre}),` (${k.hilos} hilos) de este armario?`,domEl('br'),domEl('small',{style:'color:#d97706;font-size:11px;',text:`Se desconectará(n) automáticamente su(s) ${n} hilo(s) conectado(s).`})]
+      : ['¿Quitar ',domEl('b',{text:k.nombre}),` (${k.hilos} hilos) de este armario? El cable sigue existiendo en el mapa; solo se suelta de este nodo.`];
 
     askConfirm('Quitar cable del armario', confirmMsg, 'QUITAR', () => {
 
@@ -7794,19 +7709,23 @@ window.onload=()=>{switchView('dyn');updateUI();};
       console.warn('[openCableModal] Error consultando cables del contenedor:', e);
     }
 
-    const unadded = Array.from(porId.values()).filter(c => !idsEnDiagrama.has(Number(c.id)));
-    let options = '';
-    if (!unadded.length) {
-      options = '<option disabled selected>(Todos los cables ya están en el diagrama)</option>';
-    } else {
-      options = unadded.map(c => `<option value="${c.id}">${escapeMatrixText(c.nombre)} · ${c.hilos} hilos</option>`).join('');
-    }
+    const unadded=Array.from(porId.values()).filter(c=>!idsEnDiagrama.has(Number(c.id)));
+    const optNodes=unadded.length
+      ? unadded.map(c=>v25eOpcion(c.id,`${c.nombre} · ${c.hilos} hilos`,false))
+      : [domEl('option',{disabled:true,selected:true,text:'(Todos los cables ya están en el diagrama)'})];
 
-    openDynModal(`<div class="modal" style="width:450px"><h2><span>Cable real de Map OLT</span><span style="cursor:pointer" data-v25e-click="close-dyn-modal">✕</span></h2>
-      <div class="bd"><div><label>Seleccione un cable ya existente</label>
-      <select id="mapoltCableSelect">${options}</select></div>
-      <div style="font-size:10px;color:#555">${unadded.length ? 'Selecciona un cable para incorporarlo al diagrama.' : 'No hay cables pendientes: todos los cables existentes ya forman parte del diagrama.'}</div></div>
-      <div class="ft"><button class="btn" id="kNo">CANCELAR</button><button class="btn dark" id="kOk" ${unadded.length ? '' : 'disabled style="opacity:0.5;cursor:not-allowed;"'}>USAR CABLE</button></div></div>`);
+    openDynModal(domEl('div',{class:'modal',style:'width:450px'},
+      domEl('h2',null,
+        domEl('span',{text:'Cable real de Map OLT'}),
+        domEl('span',{style:'cursor:pointer',attrs:{'data-v25e-click':'close-dyn-modal'},text:'✕'})),
+      domEl('div',{class:'bd'},
+        domEl('div',null,
+          domEl('label',{text:'Seleccione un cable ya existente'}),
+          domEl('select',{id:'mapoltCableSelect'},...optNodes)),
+        domEl('div',{style:'font-size:10px;color:#555',text:unadded.length?'Selecciona un cable para incorporarlo al diagrama.':'No hay cables pendientes: todos los cables existentes ya forman parte del diagrama.'})),
+      domEl('div',{class:'ft'},
+        domEl('button',{class:'btn',id:'kNo',text:'CANCELAR'}),
+        domEl('button',{class:'btn dark',id:'kOk',disabled:!unadded.length,style:unadded.length?'':'opacity:0.5;cursor:not-allowed;',text:'USAR CABLE'}))));
 
     $('kNo').onclick = closeDynModal;
     $('kOk').onclick = async () => {

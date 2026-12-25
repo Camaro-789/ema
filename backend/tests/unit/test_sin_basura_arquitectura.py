@@ -97,7 +97,7 @@ def test_crear_fragmento_legacy_solo_puede_decrecer():
     maximos = {
         "frontend/js/app.js": 1,
         "frontend/js/ftth-pop-papel.js": 0,
-        "frontend/js/pop/v25-nativo-engine.js": 1,
+        "frontend/js/pop/v25-nativo-engine.js": 0,
     }
     usos = {}
     for path in FRONTEND_JS.rglob("*.js"):
