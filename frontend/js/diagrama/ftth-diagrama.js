@@ -347,8 +347,9 @@ const FTTHDiagrama = (() => {
         datosVisuales.orientacion = esEntrada ? 'in' : 'out';
         const cardHtml = plantillasDiagrama.render(clave, datosVisuales);
         if (cardHtml) {
+          const cardContenido = (typeof Node !== 'undefined' && cardHtml instanceof Node) ? crearSlotNodo(cardHtml) : cardHtml;
           h += '<div class="diag-grupo diag-grupo--fibra-pura" style="margin-bottom:12px; background:transparent; border:none; box-shadow:none;">';
-          h += cardHtml;
+          h += cardContenido;
           h += '</div>';
           return;
         }
