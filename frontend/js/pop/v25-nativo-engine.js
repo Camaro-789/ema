@@ -46,6 +46,12 @@ const {
   powerState,
   roundedPath,
   midPoint,
+  getOltSlots,
+  repartoOdf,
+  hiloInfo,
+  OZ_BUF_HEX,
+  ozStroke,
+  ozFg,
 } = ctx.pop.enginePure;
 const {
   ORT_EPS,
@@ -70,6 +76,19 @@ const getTagColor = (name, entity) => _getTagColorTs(name, entity, _onTagsUpdate
 const eqTagsNodes = (e) => _eqTagsNodesTs(e, _onTagsUpdated);
 const eqBadgesNodes = (e) => _eqBadgesNodesTs(e, _onTagsUpdated);
 ctx.pop.registrarColorEtiqueta = registrarColorEtiqueta;
+const {
+  closeDynModal,
+  openDynModal,
+  askConfirm,
+  askSelect,
+} = ctx.pop.createDynModalController($);
+const {
+  tipOf,
+  setOzTip,
+  showOzDynTip,
+  hideOzDynTip,
+} = ctx.pop.createOzDynTipController(() => Boolean(typeof dyn !== 'undefined' && (dyn.nodeDrag || dyn.waypointDrag || dyn.link)));
+const frameLight = ctx.pop.frameLight;
 function v25eEjecutar(accion,el,ev,arg,arg2,arg3){
   switch(accion){
     case 'go-cab': goCab(arg); break;
@@ -182,21 +201,6 @@ const cabColorOf=id=>CAB_COLORS[Math.max(0,cabinets.findIndex(c=>c.id===id))%CAB
 const eqsOf=cabId=>equipmentData.filter(e=>e.cabId===cabId);
 
 const cabUsed=id=>eqsOf(id).reduce((n,e)=>n+e.tamano,0);
-
-function hiloInfo(cable,i){
-  if(cable && Array.isArray(cable.fibras) && cable.fibras[i]){
-    const f=cable.fibras[i];
-    if(f && f.color_hex){
-      const tuboStr=f.tubo_no!=null?` · Tubo ${f.tubo_no}`:'';
-      return {nombre:(f.color||f.nombre||`Hilo ${i+1}`)+tuboStr, hex:f.color_hex, t:1};
-    }
-  }
-  if(cable && cable.hilos===16)return FIBER_COLORS[i%16]||FIBER_COLORS[i%12];
-  const perBuf=Number(cable && cable.cable_tipo && cable.cable_tipo.propiedades && (cable.cable_tipo.propiedades.fibrasLoose||cable.cable_tipo.propiedades.fibras_por_tubo))||12;
-  const c=FIBER_COLORS[i%perBuf]||FIBER_COLORS[i%12];
-  const tubo=Math.floor(i/perBuf)+1;
-  return{nombre:c.nombre+(cable && cable.hilos>perBuf?` · Tubo ${tubo}`:''),hex:c.hex,t:c.t};
-}
 
 function hiloEp(cable,i){const h=hiloInfo(cable,i);return mkEp(cable.id,'CABLE',`Hilo ${i+1}`,null,{name:cable.nombre,hex:h.hex});}
 
@@ -1235,74 +1239,6 @@ function eqBtnsEl(item){
     domEl('button',{title:'Eliminar equipo',attrs:{'data-v25e-click':'delete-equipment','data-v25e-arg':id},text:'✕'}));
 }
 
-function getOltSlots(item){
-
-  if(item && item.slots_detalle && item.slots_detalle.length){
-
-    return item.slots_detalle;
-
-  }
-
-  const totalPon = Math.max(1, Number(item && item.pon) || 8);
-
-  const marca = String((item && item.marca) || (item && item.propiedades && item.propiedades.marca) || '').toLowerCase();
-
-  const modelo = String((item && item.modelo) || (item && item.propiedades && item.propiedades.modelo) || '').toLowerCase();
-
-  const esHuawei = marca.includes('huawei') || modelo.includes('ma5800') || modelo.includes('ma5608');
-
-  const esZte = marca.includes('zte') || modelo.includes('c300') || modelo.includes('c320') || modelo.includes('c600');
-
-  const esVsol = marca.includes('vsol') || marca.includes('v-sol') || modelo.includes('1600');
-
-
-
-  const nSlots = Math.max(1, Number(item && item.slots) || (totalPon > 16 ? Math.ceil(totalPon / 16) : (totalPon > 8 ? 2 : 1)));
-
-  const puertosPorSlot = Math.ceil(totalPon / nSlots);
-
-  const slots = [];
-
-  let restantes = totalPon;
-
-
-
-  for(let s = 1; s <= nSlots; s++){
-
-    const pEnEste = Math.min(puertosPorSlot, restantes);
-
-    restantes -= pEnEste;
-
-    let cardName = '';
-
-    if(esHuawei){
-
-      cardName = pEnEste >= 16 ? 'H901GPHF 16P' : (pEnEste === 8 ? 'GPBD 8P' : `Huawei GPON ${pEnEste}P`);
-
-    }else if(esZte){
-
-      cardName = pEnEste >= 16 ? 'GTGH 16P' : (pEnEste === 8 ? 'GTGO 8P' : `ZTE GPON ${pEnEste}P`);
-
-    }else if(esVsol){
-
-      cardName = `VSOL EPON ${pEnEste}P`;
-
-    }else{
-
-      cardName = `Tarjeta GPON ${pEnEste}P`;
-
-    }
-
-    slots.push({ slot: s, tarjeta: cardName, puertos: pEnEste, indice: 1 });
-
-  }
-
-  return slots;
-
-}
-
-
-
 function oltChassis(item,lbl,tag,over){
   const H=`min-height:${item.tamano*44}px`;
   const handle=()=>domEl('div',{class:'handle'});
@@ -1437,17 +1373,6 @@ function chassis(item,lbl,over){
 /* Reparto de un ODF: bandejas × puertos por bandeja = total. Si el tipo no trae
 
    el reparto (tipos viejos) se deduce para no dejar puertos sin bandeja. */
-
-function repartoOdf(item){
-  const props=(item&&item.propiedades)||{};
-  let total=Math.max(1,Number(item.puertos)||Number(props.puertos)||12);
-  let n=Math.max(0,Number(item.bandejas)||Number(props.bandejas)||0);
-  let por=Math.max(0,Number(item.puertosBandeja)||Number(item.puertos_bandeja)||Number(props.puertos_bandeja)||0);
-  if(n&&por){ total=n*por; }
-  else if(n){ por=Math.max(1,Math.ceil(total/n)); total=n*por; }
-  else { por=Math.min(12,total); n=Math.max(1,Math.ceil(total/por)); total=n*por; }
-  return{total,por,n};
-}
 
 function odfChassis(item,lbl,tag,over){
   const rep=repartoOdf(item),nU=Math.max(1,Number(item.tamano)||1);
@@ -1747,31 +1672,6 @@ function ozHiddenPortEl(ep,side,extraCls,left,top){
 }
 
 function selectDynCab(id){dynCab=id;renderDyn();}
-
-const OZ_BUF_HEX=['#009fe3','#f39200','#009640','#8b4513','#878787','#ffffff','#e30613','#1d1d1b','#ffed00','#951b81','#e6007e','#00b1eb'];
-function ozStroke(hex){const h=String(hex||'').toLowerCase();if(h==='#ffffff'||h==='#f8fafc')return '#94a3b8';if(h==='#ffed00'||h==='#eab308')return '#ca8a04';return hex||'#475569';}
-function ozFg(hex){const h=String(hex||'').toLowerCase();return ['#ffffff','#f8fafc','#eab308','#ffed00','#ffc107'].includes(h)?'#111111':'#ffffff';}
-let _ozDynTip=null;
-const tipOf=new WeakMap();
-function setOzTip(el,builder){
-  if(el&&builder){el.setAttribute('data-oz-tip','1');tipOf.set(el,builder);}
-  return el;
-}
-function showOzDynTip(e,content){
-  if(!content||(typeof dyn!=='undefined'&&(dyn.nodeDrag||dyn.waypointDrag||dyn.link)))return;
-  const resolved=typeof content==='function'?content():content;
-  if(!resolved)return;
-  if(!_ozDynTip||!document.body.contains(_ozDynTip)){_ozDynTip=document.createElement('div');_ozDynTip.className='oz-dyn-tooltip';document.body.appendChild(_ozDynTip);}
-  const nodos=Array.isArray(resolved)?resolved:[resolved];
-  _ozDynTip.replaceChildren(...nodos.filter(n=>n!=null&&n!==false).map(n=>n instanceof Node?n:document.createTextNode(String(n))));
-  _ozDynTip.classList.add('visible');
-  const r=_ozDynTip.getBoundingClientRect();
-  let x=e.clientX+12,y=e.clientY+12;
-  if(x+r.width>window.innerWidth-8)x=e.clientX-r.width-10;
-  if(y+r.height>window.innerHeight-8)y=e.clientY-r.height-10;
-  _ozDynTip.style.left=Math.max(6,x)+'px';_ozDynTip.style.top=Math.max(6,y)+'px';
-}
-function hideOzDynTip(){if(_ozDynTip)_ozDynTip.classList.remove('visible');}
 
 function isCableOnLeft(k){
   const posLayout=dyn&&dyn.layout&&dyn.layout[k.id];
@@ -4671,57 +4571,6 @@ function handleSaveEquipment(e){
 
 /* ---- modales dinámicos ---- */
 
-const closeDynModal=()=>{const m=$('dynModal');if(m)m.remove();};
-
-function openDynModal(content){
-  closeDynModal();
-  const m=document.createElement('div');
-  m.id='dynModal';
-  m.className='ov';
-  m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:510000 !important;display:flex;align-items:center;justify-content:center;';
-  const nodos=Array.isArray(content)?content:[content];
-  m.replaceChildren(...nodos.filter(n=>n!=null&&n!==false).map(n=>n instanceof Node?n:document.createTextNode(String(n))));
-  const parent=document.getElementById('popModalV25Native')||document.body;
-  parent.appendChild(m);
-  if(typeof makeModalsDraggable==='function')makeModalsDraggable();
-  let mDown=false;
-  const openTime=Date.now();
-  m.addEventListener('mousedown',e=>{mDown=(e.target===m);});
-  m.addEventListener('click',e=>{
-    if(Date.now()-openTime<350)return;
-    if(e.target===m&&mDown)closeDynModal();
-    mDown=false;
-  });
-  return m;
-}
-
-function askConfirm(title,content,okLabel,cb){
-  const bodyNodes=Array.isArray(content)?content:[content];
-  openDynModal(domEl('div',{class:'modal',style:'width:430px'},
-    domEl('div',{class:'sh',text:title}),
-    domEl('div',{style:'padding:14px;font-size:11.5px;line-height:1.6'},...bodyNodes),
-    domEl('div',{class:'ft'},
-      domEl('button',{class:'btn',id:'dmNo',text:'CANCELAR'}),
-      domEl('button',{class:'btn red',id:'dmOk',text:okLabel}))));
-  $('dmNo').onclick=closeDynModal;$('dmOk').onclick=()=>{closeDynModal();cb();};
-}
-
-function askSelect(title,label,opts,noteFn,okLabel,cb){
-  const sel=domEl('select',{id:'dmSel',style:'border:1px solid #000;padding:7px'},
-    ...opts.map(o=>v25eOpcion(o.v,o.t,false)));
-  openDynModal(domEl('div',{class:'modal',style:'width:450px'},
-    domEl('div',{class:'sh',text:title}),
-    domEl('div',{style:'padding:14px;font-size:11.5px;display:flex;flex-direction:column;gap:8px'},
-      domEl('label',null,domEl('b',{text:label})),
-      sel,
-      domEl('div',{id:'dmNote',style:'min-height:30px;font-size:10.5px;line-height:1.5'})),
-    domEl('div',{class:'ft'},
-      domEl('button',{class:'btn',id:'dmNo',text:'CANCELAR'}),
-      domEl('button',{class:'btn dark',id:'dmOk',text:okLabel}))));
-  const upd=()=>{const n=$('dmNote');if(n)n.textContent=noteFn?String(noteFn($('dmSel').value)??''):'';};$('dmSel').onchange=upd;upd();
-  $('dmNo').onclick=closeDynModal;$('dmOk').onclick=()=>{const v=$('dmSel').value;closeDynModal();cb(v);};
-}
-
 /* ---- potencia de salida por puerto (PON / SFP) ---- */
 
 function powerPorts(eq){
@@ -5541,34 +5390,6 @@ function pulseItems(){
   items.forEach(it=>{let r=it,g=0;while(r.parent!=null&&by.has(r.parent)&&g++<200)r=by.get(r.parent);it.root=r.cid;});
 
   pulseItems.e=energy;pulseItems.c=items;return items;
-
-}
-
-const lenOfEl=el=>{if(!el._len)el._len=el.getTotalLength();return el._len;};
-
-function frameLight(t,items,sel){
-
-  const els=new Map();document.querySelectorAll(sel).forEach(el=>{if(!el.closest('.hidden'))els.set(+el.dataset.cid,el);});
-
-  if(!els.size)return;
-
-  const by=new Map(items.map(i=>[i.cid,i]));
-
-  items.forEach(i=>{const el=els.get(i.cid);i.len=el?lenOfEl(el):0;});
-
-  const offOf=(i,g=0)=>{const pr=i.parent!=null&&by.get(i.parent);return pr&&g<200?offOf(pr,g+1)+pr.len:0;};
-
-  let total=0;items.forEach(i=>{i.off=offOf(i);total=Math.max(total,i.off+i.len);});
-
-  const v=PULSE_SPEED/1000,dur=total/v,tc=t%(dur+PULSE_GAP);
-
-  items.forEach(i=>{const el=els.get(i.cid);if(!el)return;
-
-    const s=v*tc-i.off,rev=el.dataset.rev==='1';let vis=false;
-
-    if(tc<dur&&s>=0&&s<=i.len+PULSE_LEN){vis=true;el.style.strokeDashoffset=rev?(s-i.len):(PULSE_LEN-s);}
-
-    el.style.visibility=vis?'visible':'hidden';});
 
 }
 

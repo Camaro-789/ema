@@ -256,3 +256,169 @@ export function midPoint(pts: readonly Point2D[]): Point2D {
   }
   return { x: (pts[bi - 1].x + pts[bi].x) / 2, y: (pts[bi - 1].y + pts[bi].y) / 2 }
 }
+
+export interface OltSlotDef {
+  slot: number
+  tarjeta: string
+  puertos: number
+  indice: number
+}
+
+export interface OltItemLike {
+  pon?: number | string
+  slots?: number | string
+  marca?: string
+  modelo?: string
+  propiedades?: { marca?: string; modelo?: string } | null
+  slots_detalle?: OltSlotDef[] | null
+}
+
+export function getOltSlots(item: OltItemLike | null | undefined): OltSlotDef[] {
+  if (item && item.slots_detalle && item.slots_detalle.length) {
+    return item.slots_detalle
+  }
+
+  const totalPon = Math.max(1, Number(item && item.pon) || 8)
+  const marca = String((item && item.marca) || (item && item.propiedades && item.propiedades.marca) || '').toLowerCase()
+  const modelo = String((item && item.modelo) || (item && item.propiedades && item.propiedades.modelo) || '').toLowerCase()
+  const esHuawei = marca.includes('huawei') || modelo.includes('ma5800') || modelo.includes('ma5608')
+  const esZte = marca.includes('zte') || modelo.includes('c300') || modelo.includes('c320') || modelo.includes('c600')
+  const esVsol = marca.includes('vsol') || marca.includes('v-sol') || modelo.includes('1600')
+
+  const nSlots = Math.max(
+    1,
+    Number(item && item.slots) || (totalPon > 16 ? Math.ceil(totalPon / 16) : totalPon > 8 ? 2 : 1)
+  )
+  const puertosPorSlot = Math.ceil(totalPon / nSlots)
+  const slots: OltSlotDef[] = []
+  let restantes = totalPon
+
+  for (let s = 1; s <= nSlots; s++) {
+    const pEnEste = Math.min(puertosPorSlot, restantes)
+    restantes -= pEnEste
+    let cardName = ''
+    if (esHuawei) {
+      cardName = pEnEste >= 16 ? 'H901GPHF 16P' : pEnEste === 8 ? 'GPBD 8P' : `Huawei GPON ${pEnEste}P`
+    } else if (esZte) {
+      cardName = pEnEste >= 16 ? 'GTGH 16P' : pEnEste === 8 ? 'GTGO 8P' : `ZTE GPON ${pEnEste}P`
+    } else if (esVsol) {
+      cardName = `VSOL EPON ${pEnEste}P`
+    } else {
+      cardName = `Tarjeta GPON ${pEnEste}P`
+    }
+    slots.push({ slot: s, tarjeta: cardName, puertos: pEnEste, indice: 1 })
+  }
+
+  return slots
+}
+
+export interface OdfItemLike {
+  puertos?: number | string
+  bandejas?: number | string
+  puertosBandeja?: number | string
+  puertos_bandeja?: number | string
+  propiedades?: {
+    puertos?: number | string
+    bandejas?: number | string
+    puertos_bandeja?: number | string
+  } | null
+}
+
+export function repartoOdf(item: OdfItemLike | null | undefined): {
+  total: number
+  por: number
+  n: number
+} {
+  const props = (item && item.propiedades) || {}
+  let total = Math.max(1, Number(item && item.puertos) || Number(props.puertos) || 12)
+  let n = Math.max(0, Number(item && item.bandejas) || Number(props.bandejas) || 0)
+  let por = Math.max(
+    0,
+    Number(item && item.puertosBandeja) ||
+      Number(item && item.puertos_bandeja) ||
+      Number(props.puertos_bandeja) ||
+      0
+  )
+  if (n && por) {
+    total = n * por
+  } else if (n) {
+    por = Math.max(1, Math.ceil(total / n))
+    total = n * por
+  } else {
+    por = Math.min(12, total)
+    n = Math.max(1, Math.ceil(total / por))
+    total = n * por
+  }
+  return { total, por, n }
+}
+
+export interface CableHiloLike {
+  hilos?: number
+  fibras?: Array<{
+    color_hex?: string
+    color?: string
+    nombre?: string
+    tubo_no?: number | string | null
+  } | null>
+  cable_tipo?: {
+    propiedades?: {
+      fibrasLoose?: number | string
+      fibras_por_tubo?: number | string
+    } | null
+  } | null
+}
+
+export function hiloInfo(
+  cable: CableHiloLike | null | undefined,
+  i: number
+): { nombre: string; hex: string; t: string | number } {
+  if (cable && Array.isArray(cable.fibras) && cable.fibras[i]) {
+    const f = cable.fibras[i]
+    if (f && f.color_hex) {
+      const tuboStr = f.tubo_no != null ? ` · Tubo ${f.tubo_no}` : ''
+      return { nombre: (f.color || f.nombre || `Hilo ${i + 1}`) + tuboStr, hex: f.color_hex, t: 1 }
+    }
+  }
+  if (cable && cable.hilos === 16) return FIBER_COLORS[i % 16] || FIBER_COLORS[i % 12]
+  const perBuf =
+    Number(
+      cable &&
+        cable.cable_tipo &&
+        cable.cable_tipo.propiedades &&
+        (cable.cable_tipo.propiedades.fibrasLoose || cable.cable_tipo.propiedades.fibras_por_tubo)
+    ) || 12
+  const c = FIBER_COLORS[i % perBuf] || FIBER_COLORS[i % 12]
+  const tubo = Math.floor(i / perBuf) + 1
+  return {
+    nombre: c.nombre + (cable && cable.hilos && cable.hilos > perBuf ? ` · Tubo ${tubo}` : ''),
+    hex: c.hex,
+    t: c.t,
+  }
+}
+
+export const OZ_BUF_HEX: readonly string[] = [
+  '#009fe3',
+  '#f39200',
+  '#009640',
+  '#8b4513',
+  '#878787',
+  '#ffffff',
+  '#e30613',
+  '#1d1d1b',
+  '#ffed00',
+  '#951b81',
+  '#e6007e',
+  '#00b1eb',
+]
+
+export function ozStroke(hex: string | null | undefined): string {
+  const h = String(hex || '').toLowerCase()
+  if (h === '#ffffff' || h === '#f8fafc') return '#94a3b8'
+  if (h === '#ffed00' || h === '#eab308') return '#ca8a04'
+  return hex || '#475569'
+}
+
+export function ozFg(hex: string | null | undefined): string {
+  const h = String(hex || '').toLowerCase()
+  return ['#ffffff', '#f8fafc', '#eab308', '#ffed00', '#ffc107'].includes(h) ? '#111111' : '#ffffff'
+}

@@ -5,7 +5,9 @@
  */
 import { legacyContext } from '@/lib/legacy/registry'
 import * as engineDom from './engineDom'
+import { createDynModalController, createOzDynTipController } from './engineModals'
 import { triggerOtdrArmario, type OtdrArmarioContext } from './engineOtdr'
+import { frameLight } from './enginePulse'
 import * as enginePure from './enginePure'
 import * as engineRouting from './engineRouting'
 import * as engineTags from './engineTags'
@@ -86,6 +88,9 @@ interface PopEngineApi {
   engineRouting?: typeof engineRouting
   engineTags?: typeof engineTags
   createDynUndoController?: typeof createDynUndoController
+  createDynModalController?: typeof createDynModalController
+  createOzDynTipController?: typeof createOzDynTipController
+  frameLight?: typeof frameLight
   registrarColorEtiqueta?: typeof engineTags.registrarColorEtiqueta
   triggerOtdrArmarioImpl?: (
     dir: string | null | undefined,
@@ -690,6 +695,9 @@ export function registrarV25NativoEnContexto(): void {
   pop.engineRouting = engineRouting
   pop.engineTags = engineTags
   pop.createDynUndoController = createDynUndoController
+  pop.createDynModalController = createDynModalController
+  pop.createOzDynTipController = createOzDynTipController
+  pop.frameLight = frameLight
   pop.registrarColorEtiqueta = engineTags.registrarColorEtiqueta
   pop.triggerOtdrArmarioImpl = triggerOtdrArmario
 
