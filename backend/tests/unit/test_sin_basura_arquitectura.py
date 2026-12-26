@@ -177,7 +177,7 @@ def test_dialogos_nativos_en_legacy_solo_puede_decrecer():
 def test_eventos_document_en_legacy_solo_puede_decrecer():
     """Trinquete: listeners/dispatch en document dentro de frontend/js/ solo pueden bajar."""
     maximos = {
-        "frontend/js/pop/v25-nativo-engine.js": 11,
+        "frontend/js/pop/v25-nativo-engine.js": 7,
     }
     patron = re.compile(r"document\.(?:addEventListener|removeEventListener|dispatchEvent)\s*\(")
     actual: dict[str, int] = {}

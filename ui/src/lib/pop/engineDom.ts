@@ -169,3 +169,77 @@ export function makeModalsDraggable(): void {
     })
   })
 }
+
+export type V25eEjecutarFn = (
+  accion: string | null,
+  el: Element,
+  ev: Event,
+  arg: string | null,
+  arg2: string | null,
+  arg3: string | null
+) => void
+
+export function instalarDespachadorV25e(ejecutar: V25eEjecutarFn): void {
+  const despachar = (ev: Event) => {
+    const objetivo = ev.target instanceof Element ? ev.target : null
+    if (!objetivo || !objetivo.closest) return
+    const attr = `data-v25e-${ev.type}`
+    const stopEl = objetivo.closest('[data-v25e-stop]')
+    let accionEl = objetivo.closest(`[${attr}]`)
+    if (accionEl && stopEl && !stopEl.contains(accionEl)) accionEl = null
+    if (!accionEl && !stopEl) return
+    if (accionEl) {
+      ejecutar(
+        accionEl.getAttribute(attr),
+        accionEl,
+        ev,
+        accionEl.getAttribute('data-v25e-arg'),
+        accionEl.getAttribute('data-v25e-arg2'),
+        accionEl.getAttribute('data-v25e-arg3')
+      )
+    }
+    if (stopEl) {
+      ev.stopPropagation()
+      ev.stopImmediatePropagation()
+    }
+  }
+  ;(['click', 'keydown', 'input'] as const).forEach((tipo) => {
+    document.addEventListener(tipo, despachar, true)
+  })
+}
+
+export function instalarPanScroll(
+  getScrollEl: () => HTMLElement | null,
+  onPanEnd: () => void
+): void {
+  const scrollEl = getScrollEl()
+  if (!scrollEl) return
+  let pan: { x: number; y: number; l: number; t: number } | null = null
+
+  scrollEl.addEventListener('mousedown', (e: MouseEvent) => {
+    const target = e.target as Element | null
+    const bg = !target?.closest('.dnode,.conn,.dport,.xtag,.dhead,button')
+    if (!((e.button === 0 && bg) || e.button === 1)) return
+    if (e.button === 1) e.preventDefault()
+    const sc = getScrollEl()
+    if (!sc) return
+    pan = { x: e.clientX, y: e.clientY, l: sc.scrollLeft, t: sc.scrollTop }
+    document.body.classList.add('panning')
+  })
+
+  document.addEventListener('mousemove', (e: MouseEvent) => {
+    if (!pan) return
+    const sc = getScrollEl()
+    if (!sc) return
+    sc.scrollLeft = pan.l - (e.clientX - pan.x)
+    sc.scrollTop = pan.t - (e.clientY - pan.y)
+  })
+
+  document.addEventListener('mouseup', () => {
+    if (pan) {
+      pan = null
+      document.body.classList.remove('panning')
+      onPanEnd()
+    }
+  })
+}

@@ -10,6 +10,8 @@ const {
   mkBtn,
   clearSvg,
   makeModalsDraggable,
+  instalarDespachadorV25e,
+  instalarPanScroll,
   SVG_NS: NS,
 } = ctx.pop.engineDom;
 const v25eEl = domEl;
@@ -45,6 +47,29 @@ const {
   roundedPath,
   midPoint,
 } = ctx.pop.enginePure;
+const {
+  ORT_EPS,
+  tramoOrtogonal,
+  orientacionDeSalida,
+  limpiarTrazado,
+  calcularRutaOrtogonal,
+  depurarListaWaypoints,
+} = ctx.pop.engineRouting;
+const {
+  getEqTags,
+  registrarColorEtiqueta,
+  cargarCatalogoEtiquetasEngine: _cargarCatalogoEtiquetasEngineTs,
+  getTagColor: _getTagColorTs,
+  eqTagsNodes: _eqTagsNodesTs,
+  eqBadgesNodes: _eqBadgesNodesTs,
+  eqMeta,
+} = ctx.pop.engineTags;
+const _onTagsUpdated = () => { if (typeof updateUI === 'function') updateUI(); };
+const cargarCatalogoEtiquetasEngine = () => _cargarCatalogoEtiquetasEngineTs(_onTagsUpdated);
+const getTagColor = (name, entity) => _getTagColorTs(name, entity, _onTagsUpdated);
+const eqTagsNodes = (e) => _eqTagsNodesTs(e, _onTagsUpdated);
+const eqBadgesNodes = (e) => _eqBadgesNodesTs(e, _onTagsUpdated);
+ctx.pop.registrarColorEtiqueta = registrarColorEtiqueta;
 function v25eEjecutar(accion,el,ev,arg,arg2,arg3){
   switch(accion){
     case 'go-cab': goCab(arg); break;
@@ -93,20 +118,7 @@ function v25eEjecutar(accion,el,ev,arg,arg2,arg3){
     default: break;
   }
 }
-function v25eDespachar(ev){
-  const objetivo=ev.target instanceof Element?ev.target:null;
-  if(!objetivo||!objetivo.closest)return;
-  const attr='data-v25e-'+ev.type;
-  const stopEl=objetivo.closest('[data-v25e-stop]');
-  let accionEl=objetivo.closest('['+attr+']');
-  if(accionEl&&stopEl&&!stopEl.contains(accionEl))accionEl=null;
-  if(!accionEl&&!stopEl)return;
-  if(accionEl){
-    v25eEjecutar(accionEl.getAttribute(attr),accionEl,ev,accionEl.getAttribute('data-v25e-arg'),accionEl.getAttribute('data-v25e-arg2'),accionEl.getAttribute('data-v25e-arg3'));
-  }
-  if(stopEl){ev.stopPropagation();ev.stopImmediatePropagation();}
-}
-['click','keydown','input'].forEach(tipo=>document.addEventListener(tipo,v25eDespachar,true));
+instalarDespachadorV25e(v25eEjecutar);
 /* ---- gabinetes y cables (POP → Gabinete → Equipo) ---- */
 
 let cabinets=[{id:'g1',nombre:'Gabinete 1',tipo:'Rack de piso 19"',u:12}];
@@ -130,111 +142,8 @@ const splitN=id=>{const e=eqById(id);return e&&e.ratio?e.ratio:8;};
 const splitLoss=id=>{const e=eqById(id);return e?(e.loss!=null?e.loss:(SPLIT_LOSS[e.ratio]??LOSS.splitter)):LOSS.splitter;};
 
 
-function getEqTags(e){
-
-  if(!e) return [];
-
-  const set = new Set();
-
-  if(Array.isArray(e.etiquetas)) e.etiquetas.forEach(t => { if(t && typeof t==='string' && t.trim()) set.add(t.trim()); });
-
-  if(e.etiqueta && typeof e.etiqueta==='string' && e.etiqueta.trim()) set.add(e.etiqueta.trim());
-
-  if(e.propiedades){
-
-    if(Array.isArray(e.propiedades.etiquetas)) e.propiedades.etiquetas.forEach(t => { if(t && typeof t==='string' && t.trim()) set.add(t.trim()); });
-
-    if(e.propiedades.etiqueta && typeof e.propiedades.etiqueta==='string' && e.propiedades.etiqueta.trim()) set.add(e.propiedades.etiqueta.trim());
-
-  }
-
-  return [...set];
-
-}
-
-
 ctx.pop._mapaColoresEtiquetas = ctx.pop._mapaColoresEtiquetas || new Map();
 var _mapaColoresEtiquetas = ctx.pop._mapaColoresEtiquetas;
-
-function registrarColorEtiqueta(nombre, color) {
-  if (!nombre || !color) return;
-  const mapa = ctx.pop._mapaColoresEtiquetas || (ctx.pop._mapaColoresEtiquetas = new Map());
-  mapa.set(String(nombre).trim().toLowerCase(), color);
-}
-ctx.pop.registrarColorEtiqueta = registrarColorEtiqueta;
-
-async function cargarCatalogoEtiquetasEngine() {
-  try {
-    const pid = ctx.services.project.getId() || 1;
-    const res = await fetch(`/api/etiquetas?proyecto_id=${pid}`);
-    if (res.ok) {
-      const list = await res.json();
-      ctx.pop._catalogoEtiquetas = list;
-      ctx.pop._catalogoEtiquetas = list;
-      const mapa = ctx.pop._mapaColoresEtiquetas || (ctx.pop._mapaColoresEtiquetas = new Map());
-      list.forEach(e => {
-        if (e.nombre && e.color) {
-          mapa.set(String(e.nombre).trim().toLowerCase(), e.color);
-        }
-      });
-      if (typeof updateUI === 'function') updateUI();
-    }
-  } catch (_) {}
-}
-
-function getTagColor(name, entity) {
-  if (!name) return '#0284c7';
-  const norm = String(name).trim().toLowerCase();
-  if (entity) {
-    if (entity.etiquetas_colores && entity.etiquetas_colores[name]) return entity.etiquetas_colores[name];
-    if (entity.etiquetas_colores && entity.etiquetas_colores[norm]) return entity.etiquetas_colores[norm];
-    if (entity.cable_tipo && entity.cable_tipo.etiquetas_colores && entity.cable_tipo.etiquetas_colores[name]) return entity.cable_tipo.etiquetas_colores[name];
-    if (entity.cable_tipo && entity.cable_tipo.etiquetas_colores && entity.cable_tipo.etiquetas_colores[norm]) return entity.cable_tipo.etiquetas_colores[norm];
-    if (entity.propiedades && entity.propiedades.etiquetas_colores && entity.propiedades.etiquetas_colores[name]) return entity.propiedades.etiquetas_colores[name];
-  }
-  const mapa = ctx.pop._mapaColoresEtiquetas;
-  if (mapa && mapa.has && mapa.has(norm)) {
-    return mapa.get(norm);
-  }
-  const list = ctx.pop._catalogoEtiquetas;
-  if (Array.isArray(list)) {
-    const f = list.find(x => (x.nombre || '').trim().toLowerCase() === norm);
-    if (f && f.color) {
-      if (mapa && mapa.set) mapa.set(norm, f.color);
-      return f.color;
-    }
-  }
-  if ((!mapa || mapa.size === 0) && !ctx.pop.__cargandoEtiquetasEngine) {
-    ctx.pop.__cargandoEtiquetasEngine = true;
-    cargarCatalogoEtiquetasEngine().finally(() => { ctx.pop.__cargandoEtiquetasEngine = false; });
-  }
-  return '#0284c7';
-}
-
-function eqTagsNodes(e){
-  const tags = getEqTags(e);
-  if(!tags.length) return [];
-  return tags.map(t => {
-    const col = getTagColor(t, e);
-    return domEl('span', {
-      class: 'eqtag',
-      title: `Etiqueta: ${t}`,
-      style: 'display:inline-flex;align-items:center;gap:4.5px;background:#ffffff;border:1px solid #cbd5e1;padding:2px 7px;border-radius:6px;margin:1px;box-shadow:0 1px 2px rgba(0,0,0,0.05);',
-    },
-      domEl('span', { style: `width:7px;height:7px;border-radius:50%;background:${col};display:inline-block;flex-shrink:0;` }),
-      domEl('span', { style: 'color:#0f172a;font-size:9.5px;font-weight:700;', text: t }));
-  });
-}
-
-function eqBadgesNodes(e){
-  const estado = e.estado || 'Implementado';
-  return [
-    ...eqTagsNodes(e),
-    domEl('span', { class: `est e-${estado.replace(/\s/g,'')}`, text: estado }),
-  ];
-}
-
-const eqMeta=e=>`${e.estado||'Implementado'}${getEqTags(e).length?' · '+getEqTags(e).join(', '):''}`;
 
 let EQUIP_COLOR='#dae2e1';   // un solo color para todo lo que va del origen / cara A hacia equipos (editable arriba)
 
@@ -2491,23 +2400,7 @@ $('dynScroll').addEventListener('scroll',()=>{if(currentView==='dyn'){const sc=$
 
 /* ---- paneo: arrastrar el fondo (o botón central) ---- */
 
-let pan=null;
-
-$('dynScroll').addEventListener('mousedown',e=>{
-
-  const bg=!e.target.closest('.dnode,.conn,.dport,.xtag,.dhead,button');
-
-  if(!((e.button===0&&bg)||e.button===1))return;
-
-  if(e.button===1)e.preventDefault();
-
-  const sc=$('dynScroll');pan={x:e.clientX,y:e.clientY,l:sc.scrollLeft,t:sc.scrollTop};document.body.classList.add('panning');
-
-});
-
-document.addEventListener('mousemove',e=>{if(!pan)return;const sc=$('dynScroll');sc.scrollLeft=pan.l-(e.clientX-pan.x);sc.scrollTop=pan.t-(e.clientY-pan.y);});
-
-document.addEventListener('mouseup',()=>{if(pan){pan=null;document.body.classList.remove('panning');saveDynView();}});
+instalarPanScroll(() => $('dynScroll'), saveDynView);
 
 window.addEventListener('beforeunload',saveDynView);
 
@@ -2536,92 +2429,6 @@ $('dynScroll').addEventListener('wheel',e=>{
 function portCenter(el){const r=el.getBoundingClientRect(),w=$('dynWorld').getBoundingClientRect();return{x:(r.left+r.width/2-w.left)/dyn.scale,y:(r.top+r.height/2-w.top)/dyn.scale};}
 
 /* ---------- Geometría ortogonal compartida ---------- */
-
-const ORT_EPS = 0.5;
-
-/* Une a→b con tramos a 90°. `oa`/`ob` son las orientaciones con las que hay que
-
-   SALIR de a y ENTRAR en b ('h' horizontal · 'v' vertical). Devuelve los puntos
-
-   intermedios y el destino. */
-
-function tramoOrtogonal(a, oa, b, ob) {
-
-  const sale = oa || 'h', entra = ob || 'h';
-
-  if (Math.abs(a.x - b.x) < ORT_EPS || Math.abs(a.y - b.y) < ORT_EPS) {
-
-    return [{ x: b.x, y: b.y }];
-
-  }
-
-  if (sale === 'h' && entra === 'v') return [{ x: b.x, y: a.y }, { x: b.x, y: b.y }];
-
-  if (sale === 'v' && entra === 'h') return [{ x: a.x, y: b.y }, { x: b.x, y: b.y }];
-
-  if (sale === 'h') {
-
-    const mx = (a.x + b.x) / 2;
-
-    return [{ x: mx, y: a.y }, { x: mx, y: b.y }, { x: b.x, y: b.y }];
-
-  }
-
-  const my = (a.y + b.y) / 2;
-
-  return [{ x: a.x, y: my }, { x: b.x, y: my }, { x: b.x, y: b.y }];
-
-}
-
-/* Orientación del tramo que SALE del punto i de una polilínea. */
-
-function orientacionDeSalida(pts, i) {
-
-  const a = pts[i], b = pts[i + 1];
-
-  if (!a || !b) return 'h';
-
-  return Math.abs(a.y - b.y) < ORT_EPS ? 'h' : 'v';
-
-}
-
-/* Deja el trazo limpio: quita puntos repetidos, colineales y los «picos» de ida y
-
-   vuelta que dejan las anclas cuando la geometría cambia. No altera la forma. */
-
-function limpiarTrazado(pts, iv) {
-
-  const salida = [{ x: pts[0].x, y: pts[0].y }];
-
-  const ivSalida = iv ? [] : null;
-
-  for (let k = 1; k < pts.length; k++) {
-
-    salida.push({ x: pts[k].x, y: pts[k].y });
-
-    if (ivSalida) ivSalida.push(iv[k - 1]);
-
-    while (salida.length >= 3) {
-
-      const c = salida[salida.length - 1], b = salida[salida.length - 2], a = salida[salida.length - 3];
-
-      const mismaRecta = (Math.abs(a.x - b.x) < ORT_EPS && Math.abs(b.x - c.x) < ORT_EPS)
-
-                      || (Math.abs(a.y - b.y) < ORT_EPS && Math.abs(b.y - c.y) < ORT_EPS);
-
-      if (!mismaRecta) break;
-
-      salida.splice(salida.length - 2, 1);
-
-      if (ivSalida) ivSalida.splice(ivSalida.length - 2, 1);
-
-    }
-
-  }
-
-  return iv ? { pts: salida, iv: ivSalida } : salida;
-
-}
 
 /* Suelta las anclas invisibles de una conexión: solo quedan los puntos del usuario.
 
@@ -2688,83 +2495,10 @@ function materializarCodos(key) {
    La linea se conecta ortogonalmente siempre a 90 grados entre los puertos y esos puntos. */
 
 function routeDyn(p1, s1, p2, s2, i, key) {
-
   const wps = (key && dyn.waypoints[key]) || [];
-
-  const d = 26, dir = s => s === 'right' ? 1 : -1;
-
-  const e1 = { x: p1.x + dir(s1) * d, y: p1.y };
-
-  const e2 = { x: p2.x + dir(s2) * d, y: p2.y };
-
-
-
-  let pts;
-
-  if (!wps.length) {
-
-    if (s1 !== s2 && ((s1 === 'right' && e1.x <= e2.x) || (s1 === 'left' && e2.x <= e1.x))) {
-
-      const mx = (e1.x + e2.x) / 2 + ((i % 5) - 2) * 5;
-
-      pts = [p1, { x: mx, y: p1.y }, { x: mx, y: p2.y }, p2];
-
-    } else if (s1 === s2) {
-
-      const X = s1 === 'right' ? Math.max(e1.x, e2.x) : Math.min(e1.x, e2.x);
-
-      pts = [p1, { x: X, y: p1.y }, { x: X, y: p2.y }, p2];
-
-    } else {
-
-      const ym = (p1.y + p2.y) / 2;
-
-      pts = [p1, { x: e1.x, y: p1.y }, { x: e1.x, y: ym }, { x: e2.x, y: ym }, { x: e2.x, y: p2.y }, p2];
-
-    }
-
-  } else {
-
-    /* Cadena obligatoria: puerto → puntos de control → puerto.
-
-       Cada punto trae `o` = orientación del tramo al que pertenece ('h' | 'v').
-
-       Con ella el trazo pasa EXACTAMENTE por donde estaba la línea y al arrastrar
-
-       el punto los codos siguen a 90° (nunca «cae» en vertical sobre la caja). */
-
-    const cadena = [{ x: p1.x, y: p1.y, o: 'h' },
-
-                    ...wps.map(w => ({ x: w.x, y: w.y, o: w.o || 'h' })),
-
-                    { x: p2.x, y: p2.y, o: 'h' }];
-
-    pts = [{ x: p1.x, y: p1.y }];
-
-    for (let k = 0; k < cadena.length - 1; k++) {
-
-      const a = pts[pts.length - 1];
-
-      const b = cadena[k + 1];
-
-      pts.push(...tramoOrtogonal(a, cadena[k].o, b, b.o));
-
-    }
-
-  }
-
-
-
-  // Limpiar colineales consecutivos (y picos de ida y vuelta)
-
-  const clean = limpiarTrazado(pts);
-
-
-
+  const clean = calcularRutaOrtogonal(p1, s1, p2, s2, i, wps);
   if (key) dyn.routes[key] = { pts: clean, p1, p2, s1, s2 };
-
   return clean;
-
 }
 
 function drawDyn(){
@@ -2910,29 +2644,12 @@ function addWaypointAt(key, wx, wy) {
    (los que dejaba la versión anterior al pulsar sobre un codo). */
 
 function depurarWaypoints() {
-
   Object.keys(dyn.waypoints || {}).forEach(k => {
-
     const lista = dyn.waypoints[k];
-
     if (!Array.isArray(lista)) { delete dyn.waypoints[k]; return; }
-
-    const limpia = [];
-
-    lista.forEach(w => {
-
-      const dup = limpia.findIndex(o => Math.abs(o.x - w.x) < 1 && Math.abs(o.y - w.y) < 1);
-
-      if (dup < 0) { limpia.push(w); return; }
-
-      if (limpia[dup].auto && !w.auto) limpia[dup] = w;   // manda el punto del usuario
-
-    });
-
+    const limpia = depurarListaWaypoints(lista);
     if (limpia.length) dyn.waypoints[k] = limpia; else delete dyn.waypoints[k];
-
   });
-
 }
 
 /* ---------- LINTERNA (izq/der) y TRAZABILIDAD AL PASAR EL CURSOR · Panel dinámico ---------- */
@@ -9482,130 +9199,54 @@ ctx.pop.onEngineLoad = () => { switchView('dyn'); updateUI(); };
 setTimeout(makeModalsDraggable, 500);
 
 
-/* ---------- SISTEMA DE DESHACER Y REHACER (UNDO / REDO) ---------- */
-const dynUndoStack = [];
-const dynRedoStack = [];
-
-function captureDynSnapshot() {
-  return {
-    connections: JSON.parse(JSON.stringify(connections)),
-    traces: JSON.parse(JSON.stringify(traces)),
+const _dynUndoCtrl = ctx.pop.createDynUndoController({
+  getState: () => ({
+    connections,
+    traces,
     connSeq,
     traceSeq,
-    originTx: JSON.parse(JSON.stringify(typeof originTx !== 'undefined' ? originTx : {})),
-    waypoints: JSON.parse(JSON.stringify(dyn && dyn.waypoints ? dyn.waypoints : {}))
-  };
-}
-
-function pushUndoState() {
-  dynUndoStack.push(captureDynSnapshot());
-  if (dynUndoStack.length > 50) dynUndoStack.shift();
-  dynRedoStack.length = 0;
-  updateUndoRedoBtns();
-}
-ctx.pop.pushUndoState = pushUndoState;
-
-function dynUndo() {
-  if (!dynUndoStack.length) {
-    toast('No hay acciones para deshacer.', 'err');
-    return;
-  }
-  const current = captureDynSnapshot();
-  dynRedoStack.push(current);
-  const prev = dynUndoStack.pop();
-  applyDynSnapshot(prev);
-  toast('↶ Acción deshecha.');
-}
-ctx.pop.dynUndo = dynUndo;
-
-function dynRedo() {
-  if (!dynRedoStack.length) {
-    toast('No hay acciones para rehacer.', 'err');
-    return;
-  }
-  const current = captureDynSnapshot();
-  dynUndoStack.push(current);
-  const next = dynRedoStack.pop();
-  applyDynSnapshot(next);
-  toast('↷ Acción rehecha.');
-}
-ctx.pop.dynRedo = dynRedo;
-
-function applyDynSnapshot(snap) {
-  connections = JSON.parse(JSON.stringify(snap.connections));
-  traces = JSON.parse(JSON.stringify(snap.traces));
-  if (snap.connSeq) connSeq = snap.connSeq;
-  if (snap.traceSeq) traceSeq = snap.traceSeq;
-  if (snap.originTx && typeof originTx !== 'undefined') originTx = JSON.parse(JSON.stringify(snap.originTx));
-  if (snap.waypoints && dyn) dyn.waypoints = JSON.parse(JSON.stringify(snap.waypoints));
-  updateUI();
-  updateUndoRedoBtns();
-  if (typeof triggerAutoSave === 'function') triggerAutoSave();
-}
-
-function updateUndoRedoBtns() {
-  const btnU = $('btnDynUndo');
-  const btnR = $('btnDynRedo');
-  if (btnU) {
-    btnU.disabled = dynUndoStack.length === 0;
-    btnU.style.opacity = dynUndoStack.length === 0 ? '0.45' : '1';
-    btnU.style.cursor = dynUndoStack.length === 0 ? 'not-allowed' : 'pointer';
-  }
-  if (btnR) {
-    btnR.disabled = dynRedoStack.length === 0;
-    btnR.style.opacity = dynRedoStack.length === 0 ? '0.45' : '1';
-    btnR.style.cursor = dynRedoStack.length === 0 ? 'not-allowed' : 'pointer';
-  }
-}
-ctx.pop.updateUndoRedoBtns = updateUndoRedoBtns;
-
-// Listener de atajos de teclado globales: Ctrl+Z, Ctrl+Y, Escape
-document.addEventListener('keydown', (e) => {
-  // ESC: Cerrar cualquier modal abierto, salir de modo cortar o cancelar sesión de trazabilidad
-  if (e.key === 'Escape') {
-    let handled = false;
-    if ($('dynModal') && !$('dynModal').classList.contains('hidden')) { closeDynModal(); handled = true; }
-    if ($('equipmentModal') && !$('equipmentModal').classList.contains('hidden')) { closeModal(); handled = true; }
-    if ($('popPropArmarioOverlay') && !$('popPropArmarioOverlay').classList.contains('hidden')) {
-      if (ctx.services.armarioProps && typeof ctx.services.armarioProps.cerrar === 'function') ctx.services.armarioProps.cerrar();
-      else $('popPropArmarioOverlay').classList.add('hidden');
-      handled = true;
+    originTx: typeof originTx !== 'undefined' ? originTx : {},
+    waypoints: dyn && dyn.waypoints ? dyn.waypoints : {},
+  }),
+  applyState: (snap) => {
+    connections = snap.connections;
+    traces = snap.traces;
+    if (snap.connSeq) connSeq = snap.connSeq;
+    if (snap.traceSeq) traceSeq = snap.traceSeq;
+    if (snap.originTx && typeof originTx !== 'undefined') originTx = snap.originTx;
+    if (snap.waypoints && dyn) dyn.waypoints = snap.waypoints;
+  },
+  getById: $,
+  toast,
+  updateUI,
+  triggerAutoSave: () => { if (typeof triggerAutoSave === 'function') triggerAutoSave(); },
+  closeDynModal,
+  closeModal,
+  hideOzDynNodeMenu,
+  hideLineMenu,
+  hideCableConnMenu,
+  isCutMode: () => Boolean(typeof dyn !== 'undefined' && dyn && dyn.cutMode),
+  toggleDynCutMode,
+  hasSession: () => Boolean(typeof session !== 'undefined' && session),
+  cancelSession,
+  closeArmarioProps: () => {
+    if (ctx.services.armarioProps && typeof ctx.services.armarioProps.cerrar === 'function') {
+      ctx.services.armarioProps.cerrar();
+    } else if ($('popPropArmarioOverlay')) {
+      $('popPropArmarioOverlay').classList.add('hidden');
     }
-    if ($('fsi-history-modal-root')) { document.getElementById('fsi-history-modal-root')?.remove(); handled = true; }
-    if ($('pop-port-edit-modal-wrap')) { document.getElementById('pop-port-edit-modal-wrap')?.remove(); handled = true; }
-    if (document.getElementById('ozDynNodeMenu')) { hideOzDynNodeMenu(); handled = true; }
-    if (document.getElementById('lineMenu') && !document.getElementById('lineMenu').classList.contains('hidden')) { hideLineMenu(); handled = true; }
-    if (document.getElementById('cableConnMenu')) { hideCableConnMenu(); handled = true; }
-    if (typeof dyn !== 'undefined' && dyn && dyn.cutMode) {
-      toggleDynCutMode();
-      handled = true;
-    }
-    if (typeof session !== 'undefined' && session) {
-      cancelSession();
-      handled = true;
-    }
-    if (handled) {
-      e.preventDefault();
-      e.stopPropagation();
-      return;
-    }
-  }
-
-  // Atajos de deshacer / rehacer
-  if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-
-  if (e.ctrlKey || e.metaKey) {
-    if (e.key === 'z' || e.key === 'Z') {
-      e.preventDefault();
-      if (e.shiftKey) dynRedo();
-      else dynUndo();
-    } else if (e.key === 'y' || e.key === 'Y') {
-      e.preventDefault();
-      dynRedo();
-    }
-  }
+  },
 });
-
+const captureDynSnapshot = _dynUndoCtrl.captureDynSnapshot;
+const pushUndoState = _dynUndoCtrl.pushUndoState;
+const dynUndo = _dynUndoCtrl.dynUndo;
+const dynRedo = _dynUndoCtrl.dynRedo;
+const applyDynSnapshot = _dynUndoCtrl.applyDynSnapshot;
+const updateUndoRedoBtns = _dynUndoCtrl.updateUndoRedoBtns;
+ctx.pop.pushUndoState = pushUndoState;
+ctx.pop.dynUndo = dynUndo;
+ctx.pop.dynRedo = dynRedo;
+ctx.pop.updateUndoRedoBtns = updateUndoRedoBtns;
 
 /* ---- LOCALIZADOR OTDR EN ARMARIO / POP (PAPEL DINAMICO) ---- */
 function triggerOtdrArmario(dir, connId, cableId) {

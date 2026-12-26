@@ -7,6 +7,9 @@ import { legacyContext } from '@/lib/legacy/registry'
 import * as engineDom from './engineDom'
 import { triggerOtdrArmario, type OtdrArmarioContext } from './engineOtdr'
 import * as enginePure from './enginePure'
+import * as engineRouting from './engineRouting'
+import * as engineTags from './engineTags'
+import { createDynUndoController } from './engineUndo'
 import { asegurarCssV25, crearV25BodyDom } from './v25BodyTree'
 import {
   construirBodyEquipo,
@@ -80,6 +83,10 @@ interface PopEngineApi {
   openEditModal?: (id: number | string | undefined) => void
   enginePure?: typeof enginePure
   engineDom?: typeof engineDom
+  engineRouting?: typeof engineRouting
+  engineTags?: typeof engineTags
+  createDynUndoController?: typeof createDynUndoController
+  registrarColorEtiqueta?: typeof engineTags.registrarColorEtiqueta
   triggerOtdrArmarioImpl?: (
     dir: string | null | undefined,
     connId?: number | string | null,
@@ -680,6 +687,10 @@ export function registrarV25NativoEnContexto(): void {
   pop.cerrarArmarioNativo = cerrarArmarioNativo
   pop.enginePure = enginePure
   pop.engineDom = engineDom
+  pop.engineRouting = engineRouting
+  pop.engineTags = engineTags
+  pop.createDynUndoController = createDynUndoController
+  pop.registrarColorEtiqueta = engineTags.registrarColorEtiqueta
   pop.triggerOtdrArmarioImpl = triggerOtdrArmario
 
   pop.v25ToggleRightDock = (force?: boolean) => {
