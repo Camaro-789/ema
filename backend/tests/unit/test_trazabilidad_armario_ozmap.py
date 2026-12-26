@@ -397,9 +397,11 @@ def test_contrato_migracion_isla_pop_dialogs():
     assert "openLineMenu" in controller_content
 
     nativo_engine_file = raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js"
+    trace_session_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "traceSession.ts"
     nativo_content = nativo_engine_file.read_text(encoding="utf-8")
+    trace_session_content = trace_session_file.read_text(encoding="utf-8")
     assert "islands.openSlotConfig" in nativo_content
-    assert "islands.openSignalConfig" in nativo_content
+    assert "islands.openSignalConfig" in trace_session_content
     assert "islands.openLineMenu" in nativo_content
 
 

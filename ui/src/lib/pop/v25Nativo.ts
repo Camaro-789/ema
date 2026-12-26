@@ -10,6 +10,7 @@ import { createArmarioStateController } from './engine/armarioState'
 import { createMatrixViewController } from './engine/matrixView'
 import * as engineOpticalModel from './engine/opticalModel'
 import { createRackViewController } from './engine/rackView'
+import { createTraceSessionController } from './engine/traceSession'
 import * as engineUiCleanup from './engine/uiCleanup'
 import { createDynModalController, createOzDynTipController } from './engineModals'
 import { triggerOtdrArmario, type OtdrArmarioContext } from './engineOtdr'
@@ -96,6 +97,7 @@ interface PopEngineApi {
   createArmarioStateController?: typeof createArmarioStateController
   createMatrixViewController?: typeof createMatrixViewController
   createRackViewController?: typeof createRackViewController
+  createTraceSessionController?: typeof createTraceSessionController
   engineUiCleanup?: typeof engineUiCleanup
   engineAdapterPure?: typeof engineAdapterPure
   engineStorage?: typeof engineStorage
@@ -710,6 +712,7 @@ export function registrarV25NativoEnContexto(): void {
   pop.createArmarioStateController = createArmarioStateController
   pop.createMatrixViewController = createMatrixViewController
   pop.createRackViewController = createRackViewController
+  pop.createTraceSessionController = createTraceSessionController
   pop.engineUiCleanup = engineUiCleanup
   pop.engineAdapterPure = engineAdapterPure
   pop.engineStorage = engineStorage

@@ -2695,429 +2695,76 @@ const {
 
 /* =================== TRAZABILIDAD VIVA + SESIÓN DE EDICIÓN =================== */
 
-/* La trazabilidad es un OBJETO que crece con cada clic (se ve en el panel derecho mientras se construye)
-
-   y solo se cierra con FINALIZAR TRAZABILIDAD. El hilo nunca es final: sigue "hacia la calle".
-
-   Estados:  REPOSO ─origen→ EN CURSO ─FINALIZAR→ CERRADA        EN CURSO ─CANCELAR→ descartada        */
-
 const traces=[];let traceSeq=0;
-
-let session=null;   // {trace, origin, cursor, steps:[connId], signal, newOrigin, exit:ep|null, final:bool, extSnap}
-
-const oppFace=e=>mkEp(e.eqId,'ODF',e.port,e.face==='A'?'B':'A',e.extra);
-
-const isSplitOut=e=>e.type==='SPLITTER'&&/^OUT/.test(String(e.port));
-
-const startsAsOrigin=ep=>{const pi=portInfo(ep);if(!pi.origin)return false;return pi.active||!!(session&&session.newOrigin&&!session.steps.length&&session.origin.key===ep.key);};
-
-function openEnds(){
-
-  if(!session)return[];
-
-  const out=[],set=chainOf(session.origin);
-
-  set.forEach(k=>{const e=EP.get(k);if(!e||connOf(e))return;
-
-    if(e.key===session.origin.key){out.push(e);return;}
-
-    const pi=portInfo(e);if(pi.kind==='ODF'||pi.kind==='SPLITTER')out.push(e);});
-
-  return out;
-
-}
-
-function sessionDomain(){
-
-  if(!session)return null;
-
-  return chainDomain(session.origin)||portInfo(session.origin).domain||session.signal||session.trace.domain||null;
-
-}
-
-function powerAtOpenEnd(e){
-
-  if(session&&e.key===session.origin.key&&!connOf(e))return getTx(e);
-
-  let partner=null,loss=0;
-
-  if(e.type==='ODF'){partner=oppFace(e);loss=LOSS.splice;}
-
-  else if(isSplitOut(e)){partner=mkEp(e.eqId,'SPLITTER','IN');loss=splitLoss(e.eqId);}
-
-  if(!partner)return null;
-
-  const c=connOf(partner),en=c&&energy.get(c.id);return en?en.power-loss:null;
-
-}
-
-/* lista ordenada de puntos de una trazabilidad con la potencia en cada uno (incluye el camino por la calle) */
-
-function traceNodes(t){
-
-  const nodes=[],dom=t.domain,cu=!!t.copper;
-
-  const mk=(ep,power,kind)=>({key:ep.key,label:epLabel(ep),power,kind,copper:cu,hex:ep.type==='CABLE'&&ep.extra&&ep.extra.hex||null,state:power==null?'ok':powerState({power,domain:dom,copper:cu})});
-
-  const cs=t.connIds.map(id=>connections.find(c=>c.id===id)).filter(Boolean);
-
-  if(!cs.length){if(t.origin)nodes.push(mk(t.origin,getTx(t.origin),'origen'));return nodes;}
-
-  cs.forEach((c,i)=>{
-
-    const en=energy.get(c.id),a=en?en.start:c.from,b=en?en.end:c.to;
-
-    if(!nodes.length||nodes[nodes.length-1].key!==a.key)nodes.push(mk(a,en?en.power+LOSS.conn:null,c.origin?'origen':'punto'));
-
-    nodes.push(mk(b,en?en.power:null,'punto'));
-
-    if(b.type==='CABLE'&&t.ext[b.key]){
-
-      let p=en?en.power:null;
-
-      t.ext[b.key].forEach(x=>{const l=x.loss+(x.km||0)*ATT_KM;if(p!=null)p-=l;
-
-        nodes.push({key:'ext|'+b.key+'|'+nodes.length,label:`${EXT_TYPES[x.type].label} · ${x.name}`,power:p,kind:'calle',km:x.km,loss:l,copper:false,hex:null,state:p==null?'ok':powerState({power:p,domain:dom,copper:false})});});
-
-    }
-
-  });
-
-  return nodes;
-
-}
-
-/* posición X estimada de un puerto en el Panel dinámico (con o sin DOM) */
-
-function portXEst(ep){
-  const id=String(ep.eqId),eq=eqById(id),isCable=ep.type==='CABLE',col=isCable?'cable':eq&&eq.tipo==='ODF'?'odf':eq&&eq.tipo==='SPLITTER'?'spl':'dev';
-  const w=isCable?118:col==='odf'?56:col==='spl'?38:104,x0=dyn.layout[id]?dyn.layout[id].x:COLX[col];
-  const right=(!isCable&&ep.type!=='ODF'&&ep.type!=='SPLITTER')||(ep.type==='ODF'&&ep.face==='B')||(ep.type==='SPLITTER'&&/^OUT/.test(String(ep.port)));
-  return right?x0+w:x0;
-}
-
-/* sentido de la comunicación de una cadena: origen → final, izquierda o derecha en el Panel dinámico */
-
-function chainDirection(rootCid){
-
-  const items=pulseItems().filter(i=>i.root===rootCid);if(!items.length)return null;
-
-  const by=new Map(items.map(i=>[i.cid,i])),depth=i=>{let d=0,g=0;while(i.parent!=null&&by.has(i.parent)&&g++<200){i=by.get(i.parent);d++;}return d;};
-
-  const first=by.get(rootCid),last=items.reduce((m,i)=>depth(i)>=depth(m)?i:m,first);
-
-  const o=EP.get(first.src),f=EP.get(last.dst);if(!o||!f)return null;
-
-  const dx=portXEst(f)-portXEst(o),dir=Math.abs(dx)<8?'vertical':dx>0?'derecha':'izquierda';
-
-  const en=energy.get(rootCid),kind=en&&en.domain==='ACCESO'?'PON':'Datos';
-
-  return{kind,dir,txt:`${kind} ${dir==='derecha'?'▶':dir==='izquierda'?'◀':'▼'} ${dir}`,origin:epLabel(o),end:epLabel(f)};
-
-}
-
-function traceCrumbsNodes(t){
-  const nodes=traceNodes(t),out=[];let calle=false;
-  const short=n=>{const m=/^gabinete\s*(\d+)$/i.exec(n);return m?'Gab'+m[1]:n;};
-  nodes.forEach(n=>{
-    if(n.kind==='calle'){if(!calle){out.push({t:'Calle',cls:'calle'});calle=true;}return;}
-    const ep=EP.get(n.key);if(!ep)return;
-    let name,cab=null;
-    if(ep.type==='CABLE'){const k=cableById(ep.eqId);name=k?k.nombre:'Cable';cab=k?k.cabId:null;}
-    else{const e=eqOf(ep);name=e?e.nombre.replace(/\s*\(.*\)$/,''):ep.type;cab=e?e.cabId:null;}
-    const id=ep.type+'|'+ep.eqId;if(out.length&&out[out.length-1].id===id)return;
-    out.push({id,t:name+(cab&&cabinets.length>1?' '+short(cabNameOf(cab)):''),cab,cls:ep.type==='CABLE'?'cable':''});
-  });
-  const oc=t.origin&&connections.find(c=>c.origin&&c.from.key===t.origin.key),dr=oc&&energy.has(oc.id)?chainDirection(oc.id):null;
-  const crumbKids=[];
-  out.forEach((x,i)=>{
-    if(i>0)crumbKids.push(domEl('i',{text:'➔'}));
-    crumbKids.push(domEl('span',{class:`cr ${x.cls}`.trim(),style:x.cab?`--cc:${cabColorOf(x.cab)}`:'',text:x.t}));
-  });
-  return [
-    ...(dr?[domEl('div',{class:`dirbadge ${dr.kind==='PON'?'pon':'dat'}`,text:dr.txt})]:[]),
-    domEl('div',{class:'crumbs'},...crumbKids),
-  ];
-}
-
-function metroRowsNodes(t,live){
-  const nodes=traceNodes(t);
-  return [
-    ...traceCrumbsNodes(t),
-    domEl('div',{class:'metro'},...nodes.map((n,i)=>{
-      const sub=n.kind==='calle'?`CALLE · ${n.km?n.km+' km · ':''}pérdida ${n.loss.toFixed(1)} dB`:n.kind==='origen'?'ORIGEN · gabinete':(n.hex?'sale del gabinete':'GABINETE');
-      return domEl('div',{class:`mrow ${n.kind} st-${n.state}${live&&i===nodes.length-1?' new':''}`},
-        domEl('span',{class:'c',style:n.hex?`background:${n.hex}`:''}),
-        domEl('div',{class:'lb'},n.label,domEl('small',{text:sub})),
-        domEl('span',{class:'mp',text:n.power==null?'—':n.copper?'ETH':fmt(n.power)+' dBm'}));
-    })),
-  ];
-}
-
-let dockOpen=true;
-
-function toggleDock(){dockOpen=!dockOpen;renderDock();renderEditBar();}
-
-function renderDock(){
-  const d=$('traceDock');
-  if(d){d.classList.add('hidden');d.style.display='none';}
-}
-
-function beginSession(ep,signal){
-  hideLineMenu();
-  const t={id:++traceSeq,origin:ep,domain:portInfo(ep).domain||signal||'ACCESO',copper:portInfo(ep).media==='cobre',connIds:[],ext:{},status:'open',created:new Date(),updated:new Date()};
-  traces.push(t);
-  session={trace:t,origin:ep,cursor:ep,steps:[],signal:signal||'ACCESO',newOrigin:!originsIn(ep).length,exit:null,final:false,extSnap:'{}'};
-  toast(`Conectando ${epLabel(ep)} → Selecciona el puerto destino (verde) o pulsa ESC para cancelar.`);
-  updateUI();
-}
-
-function startContinue(originEp,cursor){
-  hideLineMenu();
-  const set=chainOf(originEp),ids=connections.filter(c=>set.has(c.from.key)||set.has(c.to.key)).map(c=>c.id).sort((x,y)=>x-y);
-  let t=traces.find(x=>x.connIds.some(id=>ids.includes(id)));
-  if(!t){const oc=originConnOf(originEp),o=oc?oc.from:originEp;
-    t={id:++traceSeq,origin:o,domain:chainDomain(originEp),copper:portInfo(o).media==='cobre',connIds:ids,ext:{},status:'closed',created:new Date(),updated:new Date()};traces.push(t);}
-  t.status='open';
-  session={trace:t,origin:originEp,cursor:cursor||null,steps:[],signal:null,newOrigin:false,exit:null,final:false,extSnap:JSON.stringify(t.ext)};
-  const ends=openEnds();if(!session.cursor&&ends.length===1)session.cursor=ends[0];
-  updateUI();
-}
-
-function rightClickEndpoint(ep){
-  const pi=portInfo(ep),c=connOf(ep);
-  if(session){
-    if(session.cursor&&ep.key===session.cursor.key){
-      cancelSession(true);
-      toast('Selección cancelada.');
-      updateUI();
-      return;
-    }
-    if(openEnds().some(e=>e.key===ep.key)){session.cursor=ep;session.exit=null;session.final=false;updateUI();return;}
-    toast('Ya hay una conexión en curso. Selecciona un puerto libre o pulsa ESC para cancelar.','err');return;}
-  if(c){
-    toast('Ese puerto ya está conectado. Usa el modo cortar (✂) o selecciónalo para ver sus opciones.','err');return;}
-  beginSession(ep, pi.needsSignal ? 'ACCESO' : null);
-}
-
-function sessionClick(ep,ev){
-  if(session.cursor&&ep.key===session.cursor.key){
-    cancelSession(true);
-    toast('Selección cancelada.');
-    updateUI();
-    return;
-  }
-  const c=connOf(ep);if(c)return showLineMenu(c.id,ev.clientX,ev.clientY);
-  sessionStep(ep);
-}
-
-function sessionStep(target){
-  const s=session;
-  if(!s||!s.cursor){
-    if(typeof cancelSession==='function')cancelSession(true);
-    return;
-  }
-  let first = s.newOrigin && !s.steps.length;
-  const piCursor = portInfo(s.cursor);
-  const piTarget = portInfo(target);
-  if (!piCursor.origin && !piTarget.origin) {
-    first = false;
-    s.newOrigin = false;
-  } else if (first && originsIn(target).length > 0 && originsIn(s.cursor).length === 0 && !piCursor.active) {
-    first = false;
-    s.newOrigin = false;
-    const realOrig = originsIn(target)[0];
-    if(realOrig) s.trace.origin = realOrig;
-  }
-  let fromEp = s.cursor, toEp = target, isOrig = first;
-  if (piTarget.active && !piCursor.active) {
-    fromEp = target;
-    toEp = s.cursor;
-    isOrig = true;
-  } else if (!piCursor.origin && piTarget.origin && originsIn(s.cursor, target).length === 0) {
-    fromEp = target;
-    toEp = s.cursor;
-    isOrig = true;
-  }
-  const r = tryConnect(fromEp, toEp, isOrig, {keepDir: true, silent: true, signal: s.signal});
-  if(!r.ok){toast(r.msg,'err');return;}
-  s.steps.push(r.conn.id);s.trace.connIds.push(r.conn.id);s.trace.updated=new Date();
-  finishSession(true);
-  updateUI();
-  if(typeof triggerAutoSave === 'function') triggerAutoSave();
-  toast(`✓ Conectado: ${epLabel(r.conn.from)} → ${epLabel(r.conn.to)} (Guardado automático)`);
-}
-
-function addExt(){
-
-  if(!session||!session.exit){toast('Los puntos de la calle se agregan después de un hilo (salida del gabinete).','err');return;}
-
-  const type=$('extType').value,name=($('extName').value||'').trim(),km=Math.max(0,parseFloat($('extKm').value)||0),d=EXT_TYPES[type];
-
-  const k=session.exit.key,arr=session.trace.ext[k]=session.trace.ext[k]||[];
-
-  arr.push({type,name:name||`${d.label} ${arr.length+1}`,km,loss:d.loss});
-
-  session.trace.updated=new Date();updateUI();
-
-}
-
-function undoStep(){
-
-  if(!session)return;
-
-  if(session.exit){const arr=session.trace.ext[session.exit.key];if(arr&&arr.length){arr.pop();session.trace.updated=new Date();toast('Último punto de la calle deshecho');updateUI();return;}}
-
-  if(!session.steps.length){toast('No hay tramos que deshacer.','err');return;}
-
-  const id=session.steps.pop(),c=connections.find(x=>x.id===id);
-
-  session.trace.connIds=session.trace.connIds.filter(x=>x!==id);
-
-  connections=connections.filter(x=>x.id!==id);
-
-  if(c)[c.from,c.to].forEach(e=>{if(e.type==='CABLE')delete session.trace.ext[e.key];});
-
-  session.exit=null;session.final=false;
-
-  const ends=openEnds();
-
-  session.cursor=(c&&ends.find(e=>e.key===c.from.key))||(ends.length===1?ends[0]:null);
-
-  session.trace.updated=new Date();toast('Último tramo deshecho');updateUI();
-
-}
-
-function finishSession(silent=false){
-  if(!session)return;const t=session.trace;
-  if(!t.connIds.length){traces.splice(traces.indexOf(t),1);session=null;if(!silent)toast('Trazabilidad vacía descartada.');return updateUI();}
-  t.status='closed';t.updated=new Date();session=null;
-  if(!silent)toast(`Trazabilidad #${t.id} finalizada.`);updateUI();
-}
-
-function cancelSession(silent=false){
-  if(!session)return;const s=session,t=s.trace,ids=new Set(s.steps),n=s.steps.length;
-  connections=connections.filter(c=>!ids.has(c.id));t.connIds=t.connIds.filter(id=>!ids.has(id));
-  if(s.newOrigin){const i=traces.indexOf(t);if(i>=0)traces.splice(i,1);}else{t.ext=JSON.parse(s.extSnap);t.status='closed';}
-  session=null;if(!silent)toast(n?`Conexión cancelada: ${n} tramo(s) descartado(s).`:'Conexión cancelada.');updateUI();
-}
-
-function clearHistory(){traceLog.length=0;for(let i=traces.length-1;i>=0;i--)if(traces[i].status==='closed'&&!(session&&session.trace===traces[i]))traces.splice(i,1);renderTreeView();}
-
-function sessionSanitize(){
-
-  if(!session)return;
-
-  session.steps=session.steps.filter(id=>connections.some(c=>c.id===id));
-
-  if(session.exit&&!connOf(session.exit))session.exit=null;
-
-  const ends=openEnds();
-
-  if(session.cursor&&!ends.some(e=>e.key===session.cursor.key))session.cursor=(session.exit||session.final)?null:(ends.length===1?ends[0]:null);
-
-}
-
-/* ---- diálogo: tipo de señal de un hilo marcado como origen ---- */
-
-const closeSignal=()=>{
-  const islands = ctx.services.ui;
-  if (islands && typeof islands.closeSignalConfig === 'function') {
-    islands.closeSignalConfig();
-  }
-  const m=$('sigModal');if(m)m.remove();
-};
-
-function askSignal(ep,cb){
-
-  closeSignal();
-
-  const islands = ctx.services.ui;
-
-  if (islands && typeof islands.openSignalConfig === 'function') {
-    islands.openSignalConfig({
-      epLabel: epLabel(ep),
-      initialType: 'ENLACE',
-      initialTx: -2,
-      onConfirm: (sg, tx) => {
-        cb(sg, tx);
-      }
-    });
-    return;
-  }
-
-  const m=document.createElement('div');m.id='sigModal';m.className='ov';m.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:510000 !important;display:flex;align-items:center;justify-content:center;';
-
-  const sgTitle=epLabel(ep);
-  const opcionSenal=(value,checked,titulo,desc)=>{
-    const r=v25eEl('input',{type:'radio',name:'sg',value,checked});
-    return v25eEl('label',{class:'sg'},r,v25eEl('span',null,v25eEl('b',{text:titulo}),v25eEl('br'),v25eEl('small',{text:desc})));
-  };
-  m.appendChild(v25eEl('div',{class:'modal',style:'width:470px'},
-    v25eEl('div',{class:'sh',text:`Origen en ${sgTitle}`}),
-    v25eEl('div',{style:'padding:14px;display:flex;flex-direction:column;gap:10px;font-size:11px'},
-      v25eEl('b',{style:'font-size:12px',text:'¿Qué señal entra por este hilo?'}),
-      opcionSenal('ENLACE',true,'ENLACE de datos','Viene de un SFP (OLT, switch o core). Podrá conectarse a puertos de switch, core u OLT.'),
-      opcionSenal('ACCESO',false,'ACCESO (PON)','Señal de la red de acceso. Podrá terminar en una PON (vista de subida), pero nunca en un puerto de enlace (switch/core).'),
-      v25eEl('label',null,v25eEl('b',{text:'POTENCIA QUE LLEGA AL HILO (dBm, + o −)'}),v25eEl('input',{id:'sgTx',type:'number',step:'0.1',value:'-2',style:'width:100%;border:1px solid #000;padding:7px;margin-top:5px'})),
-      v25eEl('div',{style:'display:flex;gap:8px;justify-content:flex-end'},
-        v25eEl('button',{class:'btn',id:'sgNo',text:'CANCELAR'}),
-        v25eEl('button',{class:'btn dark',id:'sgOk',text:'EMPEZAR'})
-      )
-    )
-  ));
-
-  document.body.appendChild(m);
-
-  let touched=false;const tx=$('sgTx');tx.oninput=()=>{touched=true;};
-
-  m.querySelectorAll('input[name=sg]').forEach(r=>r.onchange=()=>{if(!touched)tx.value=r.value==='ACCESO'?0:-2;});
-
-  $('sgNo').onclick=closeSignal;
-
-  $('sgOk').onclick=()=>{const v=parseFloat(tx.value),sg=m.querySelector('input[name=sg]:checked').value;closeSignal();cb(sg,isNaN(v)?0:v);};
-
-  $('sgOk').focus();
-
-}
-
-/* ---- barra de edición ---- */
-
-function renderEditBar(){
-  const b=$('editBar');
-  if(b){
-    b.classList.add('hidden');
-    b.style.display='none';
-  }
-}
-
-function applySessionMarks(){
-
-  document.body.classList.toggle('editing',!!session);
-
-  document.querySelectorAll('.tgt-ok,.tgt-no,.tgt-tail,.tgt-cur,.tgt-hover-target').forEach(el=>{
-    el.classList.remove('tgt-ok','tgt-no','tgt-tail','tgt-cur','tgt-hover-target');
-    if(el.dataset.t0!==undefined){el.title=el.dataset.t0;}
-  });
-
-  if(!session)return;
-
-  const ends=new Set(openEnds().map(e=>e.key));
-
-  document.querySelectorAll('[data-ep]').forEach(el=>{
-
-    const ep=EP.get(el.dataset.ep);if(!ep)return;
-
-    // Solo el puerto de origen seleccionado resalta activamente (anillo azul)
-    if(session.cursor&&ep.key===session.cursor.key){el.classList.add('tgt-cur');return;}
-
-    // Extremos libres de la traza actual
-    if(ends.has(ep.key)){el.classList.add('tgt-tail');return;}
-
-    if(el.dataset.t0===undefined)el.dataset.t0=el.title||'';
-  });
-
-}
+let session=null;
+
+const {
+  oppFace,
+  isSplitOut,
+  startsAsOrigin,
+  openEnds,
+  sessionDomain,
+  powerAtOpenEnd,
+  traceNodes,
+  portXEst,
+  chainDirection,
+  traceCrumbsNodes,
+  metroRowsNodes,
+  toggleDock,
+  renderDock,
+  beginSession,
+  startContinue,
+  rightClickEndpoint,
+  sessionClick,
+  sessionStep,
+  addExt,
+  undoStep,
+  finishSession,
+  cancelSession,
+  clearHistory,
+  sessionSanitize,
+  closeSignal,
+  askSignal,
+  renderEditBar,
+  applySessionMarks,
+} = ctx.pop.createTraceSessionController({
+  getById: $,
+  getUiBridge: () => ctx.services.ui,
+  getEpByKey: (k) => EP.get(k),
+  getConnections: () => connections,
+  setConnections: (next) => { connections = next; },
+  getEnergy: () => energy,
+  getTraces: () => traces,
+  nextTraceId: () => ++traceSeq,
+  getTraceLog: () => traceLog,
+  getSession: () => session,
+  setSession: (s) => { session = s; },
+  getCabinetsCount: () => cabinets.length,
+  getDynLayout: () => dyn.layout,
+  getColX: () => COLX,
+  mkEp,
+  eqById,
+  eqOf,
+  cableById,
+  cabNameOf,
+  cabColorOf,
+  epLabel,
+  connOf,
+  chainOf,
+  originsIn,
+  originConnOf,
+  chainDomain,
+  getTx,
+  splitLoss,
+  tryConnect,
+  pulseItems: () => pulseItems(),
+  hideLineMenu,
+  showLineMenu,
+  toast,
+  updateUI: () => updateUI(),
+  renderTreeView,
+  triggerAutoSave: () => { if (typeof triggerAutoSave === 'function') triggerAutoSave(); },
+});
 
 
 
