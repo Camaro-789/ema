@@ -7427,201 +7427,30 @@ ctx.pop.onEngineLoad = () => { switchView('dyn'); updateUI(); };
 
   let currentArmarioId = (typeof getStorageArmarioId === 'function') ? getStorageArmarioId() : null;
 
-  const STORAGE_KEY_ARMARIO = 'mapolt_pop_armario_state_';
-
-
-
-  function guardarEstadoArmario() {
-
-    const aid = currentArmarioId || (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null);
-
-    if (!aid) return;
-
-    currentArmarioId = String(aid);
-
-    try {
-
-      if (typeof saveDynLayout === 'function') saveDynLayout();
-
-      if (typeof saveWaypoints === 'function') saveWaypoints();
-
-      if (typeof saveDynView === 'function') saveDynView();
-
-      const state = {
-
-        currentView: typeof currentView !== 'undefined' && currentView !== 'rack' ? currentView : 'dyn',
-
-        matrixClosedBuffers: Array.from(ctx.pop.matrixClosedBuffers || []),
-
-        dynClosedBuffers: Array.from(ctx.pop.dynClosedBuffers || []),
-
-        rackClosedBuffers: Array.from(ctx.pop.rackClosedBuffers || []),
-
-        matrixOpenPanels: (typeof matrixOpenPanels !== 'undefined' && matrixOpenPanels) ? Array.from(matrixOpenPanels) : [],
-
-        matrixOpenCabs: (typeof matrixOpenCabs !== 'undefined' && matrixOpenCabs) ? Array.from(matrixOpenCabs) : [],
-
-        dynLayout: (typeof dyn !== 'undefined' && dyn.layout) ? dyn.layout : {},
-
-        dynWaypoints: (typeof dyn !== 'undefined' && dyn.waypoints) ? dyn.waypoints : {},
-
-        dynScale: (typeof dyn !== 'undefined' && dyn.scale) ? dyn.scale : 1,
-
-        scroll: (typeof dynView !== 'undefined') ? { l: dynView.l, t: dynView.t } : { l: 0, t: 0 }
-
-      };
-
-      localStorage.setItem(STORAGE_KEY_ARMARIO + currentArmarioId, JSON.stringify(state));
-
-    } catch (e) {
-
-      console.warn('Error guardando estado UI del armario:', e);
-
-    }
-
-  }
-
-
-
-  function restaurarEstadoArmario() {
-
-    const aid = currentArmarioId || (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null);
-
-    if (!aid) return;
-
-    currentArmarioId = String(aid);
-
-    try {
-
-      const raw = localStorage.getItem(STORAGE_KEY_ARMARIO + currentArmarioId);
-
-      if (!raw) return;
-
-      const state = JSON.parse(raw);
-
-      if (!state) return;
-
-
-
-      if (Array.isArray(state.matrixClosedBuffers)) {
-
-        ctx.pop.matrixClosedBuffers = new Set(state.matrixClosedBuffers);
-
-      }
-
-      if (Array.isArray(state.dynClosedBuffers)) {
-
-        ctx.pop.dynClosedBuffers = new Set(state.dynClosedBuffers);
-
-      }
-
-      if (Array.isArray(state.rackClosedBuffers)) {
-
-        ctx.pop.rackClosedBuffers = new Set(state.rackClosedBuffers);
-
-      }
-
-      if (Array.isArray(state.matrixOpenPanels) && typeof matrixOpenPanels !== 'undefined') {
-
-        matrixOpenPanels.clear();
-
-        state.matrixOpenPanels.forEach(id => matrixOpenPanels.add(id));
-
-      }
-
-      if (Array.isArray(state.matrixOpenCabs) && typeof matrixOpenCabs !== 'undefined') {
-
-        matrixOpenCabs.clear();
-
-        state.matrixOpenCabs.forEach(id => matrixOpenCabs.add(id));
-
-      }
-
-      if (state.dynLayout && typeof dyn !== 'undefined' && Object.keys(state.dynLayout).length > 0) {
-
-        dyn.layout = Object.assign(dyn.layout || {}, state.dynLayout);
-
-        dyn.hasSavedLayout = true;
-
-      }
-
-      if (state.dynWaypoints && typeof dyn !== 'undefined' && Object.keys(state.dynWaypoints).length > 0 && Object.keys(dyn.waypoints || {}).length === 0) {
-
-        dyn.waypoints = Object.assign({}, state.dynWaypoints);
-
-      }
-
-      if (state.dynScale && typeof dyn !== 'undefined') {
-
-        dyn.scale = state.dynScale;
-
-      }
-
-      if (state.scroll && typeof dynView !== 'undefined' && (state.scroll.l > 150 || state.scroll.t > 150)) {
-        dynView.l = state.scroll.l;
-        dynView.t = state.scroll.t;
-        dynView.loaded = true;
-      }
-      const targetView = (!state.currentView || state.currentView === 'rack') ? 'dyn' : state.currentView;
-      if (typeof switchView === 'function' && targetView !== currentView) {
-        setTimeout(() => switchView(targetView), 40);
-      }
-
-    } catch (e) {
-
-      console.warn('Error restaurando estado UI del armario:', e);
-
-    }
-
-  }
-
-
-
-  window.addEventListener('mouseup', () => {
-
-    // Guardar si hubo paneo, arrastre de nodo en dynWorld o clics en paneles
-
-    setTimeout(guardarEstadoArmario, 120);
-
-    setTimeout(() => publicarLienzoSiCambio(), 200);
-
+  const {
+    guardarEstadoArmario,
+    restaurarEstadoArmario,
+  } = ctx.pop.createArmarioStateController({
+    getArmarioId: () => currentArmarioId,
+    setArmarioId: (id) => { currentArmarioId = id; },
+    getStorageArmarioId: () => (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null),
+    getCurrentView: () => (typeof currentView !== 'undefined' ? currentView : 'dyn'),
+    switchView: (v) => { if (typeof switchView === 'function') switchView(v); },
+    saveDynLayout: () => { if (typeof saveDynLayout === 'function') saveDynLayout(); },
+    saveWaypoints: () => { if (typeof saveWaypoints === 'function') saveWaypoints(); },
+    saveDynView: () => { if (typeof saveDynView === 'function') saveDynView(); },
+    getMatrixClosedBuffers: () => ctx.pop.matrixClosedBuffers,
+    setMatrixClosedBuffers: (s) => { ctx.pop.matrixClosedBuffers = s; },
+    getDynClosedBuffers: () => ctx.pop.dynClosedBuffers,
+    setDynClosedBuffers: (s) => { ctx.pop.dynClosedBuffers = s; },
+    getRackClosedBuffers: () => ctx.pop.rackClosedBuffers,
+    setRackClosedBuffers: (s) => { ctx.pop.rackClosedBuffers = s; },
+    getMatrixOpenPanels: () => (typeof matrixOpenPanels !== 'undefined' ? matrixOpenPanels : undefined),
+    getMatrixOpenCabs: () => (typeof matrixOpenCabs !== 'undefined' ? matrixOpenCabs : undefined),
+    getDyn: () => (typeof dyn !== 'undefined' ? dyn : undefined),
+    getDynView: () => (typeof dynView !== 'undefined' ? dynView : undefined),
+    publicarLienzoSiCambio: () => publicarLienzoSiCambio(),
   });
-
-  window.addEventListener('beforeunload', guardarEstadoArmario);
-
-
-
-  /* Cada vez que el v25 persiste su lienzo en el navegador, se publica también
-
-     en el servidor (con retardo) para que no se pierda al cambiar de equipo. */
-
-  (function vigilarLienzo() {
-
-    const envolver = (nombre) => {
-
-      const original = window[nombre];
-
-      if (typeof original !== 'function') return;
-
-      window[nombre] = function (...args) {
-
-        const resultado = original.apply(this, args);
-
-        publicarLienzoSiCambio();
-
-        return resultado;
-
-      };
-
-    };
-
-    envolver('saveDynLayout');
-
-    envolver('saveWaypoints');
-
-    envolver('saveBandejas');
-
-  })();
 
 
 
@@ -7787,348 +7616,40 @@ ctx.pop.onEngineLoad = () => { switchView('dyn'); updateUI(); };
     }
   }
 
-  function aplicarLimpiezaUI() {
-
-    const topBar = document.querySelector('.top');
-
-    if (!topBar) return;
-
-
-
-    // 1. Remove "COLOR EQUIPOS" label from top bar
-
-    const eqcLabel = topBar.querySelector('.eqc');
-
-    if (eqcLabel) eqcLabel.style.display = 'none';
-
-
-
-    // 2. Move "+ GABINETE" button from cabBar to top bar (next to tabs)
-
-    //    We'll do this after renderCabBar runs, so we observe #cabBar
-
-    moverBotonGabinete();
-
-
-
-    // 3. Hide "Armario OLT HUB" from cabBar (it's redundant - already shown in rack header)
-
-    //    The cabBar shows cabinet tabs like "Gabinete 1" - we hide the entire cabBar
-
-    //    because with MapOLT there's only one gabinete and it's already shown in rackHead
-
-    ocultarCabBarRedundante();
-
-
-
-    // 4. Fix overlapping save button - ensure only one exists and is properly positioned
-
-    arreglarBotonGuardar();
-
-
-
-    // 5. Hide help text in Rack left panel
-
-    ocultarTextoAyuda();
-
-
-
-    // 6. Hide dynCabs (HUB OLT / Todos) in Papel Dinámico
-
-    ocultarDynCabs();
-
-  }
-
-
-
-  function moverBotonGabinete() {
-
-    const topBar = document.querySelector('.top');
-
-    if (!topBar) return;
-
-    // Remove any previously moved button
-
-    const prev = document.getElementById('btnGabineteTop');
-
-    if (prev) prev.remove();
-
-    // Find the "+ GABINETE" button in cabBar
-
-    const cabBar = document.getElementById('cabBar');
-
-    if (!cabBar) return;
-
-    const cabActDiv = cabBar.querySelector('.cabact');
-
-    if (!cabActDiv) return;
-
-    const gabBtn = cabActDiv.querySelector('.btn.sm.dark');
-
-    if (!gabBtn || !gabBtn.textContent.includes('GABINETE')) return;
-
-    // Clone it to top bar
-
-    const clone = gabBtn.cloneNode(true);
-
-    clone.id = 'btnGabineteTop';
-
-    clone.className = 'btn sm';
-
-    clone.style.cssText = 'margin:7px 4px;';
-
-    // Insert before the spacer
-
-    const spacer = topBar.querySelector('.spacer');
-
-    if (spacer) {
-
-      topBar.insertBefore(clone, spacer);
-
-    }
-
-    // Hide original cabact buttons (they're redundant with single cabinet)
-
-    cabActDiv.style.display = 'none';
-
-  }
-
-
-
-  function ocultarCabBarRedundante() {
-
-    // With MapOLT, there's typically only one gabinete - hide cabtabs (redundant)
-
-    const cabBar = document.getElementById('cabBar');
-
-    if (!cabBar) return;
-
-    // Only hide if there's a single cabinet
-
-    if (cabinets && cabinets.length <= 1) {
-
-      const cabtabs = cabBar.querySelector('.cabtabs');
-
-      if (cabtabs) cabtabs.style.display = 'none';
-
-    }
-
-  }
-
-
-
-  function arreglarBotonGuardar() {
-
-    const topBar = document.querySelector('.top');
-
-    if (!topBar) return;
-
-    // Find all green save buttons
-
-    const allBtns = topBar.querySelectorAll('#btnGuardarMapOlt');
-
-    if (allBtns.length > 1) {
-
-      // Keep only the first, remove the rest
-
-      for (let i = 1; i < allBtns.length; i++) allBtns[i].remove();
-
-    }
-
-    // Also ensure the "+ EQUIPO" button doesn't overlap with save button
-
-    const saveBtn = document.getElementById('btnGuardarMapOlt');
-
-    const addEqBtn = topBar.querySelector('.btn.dark:not(#btnGuardarMapOlt):not(#btnGabineteTop)');
-
-    if (saveBtn && addEqBtn) {
-
-      saveBtn.style.marginRight = '4px';
-
-      addEqBtn.style.marginLeft = '4px';
-
-    }
-
-  }
-
-
-
-  function ocultarTextoAyuda() {
-
-    const leftPanel = document.getElementById('leftPanel');
-
-    if (!leftPanel) return;
-
-    const helpDiv = leftPanel.querySelector('.help');
-
-    if (helpDiv) helpDiv.style.display = 'none';
-
-  }
-
-
-
-  function ocultarDynCabs() {
-
-    // Hide the dynCabs selector (HUB OLT / Todos buttons) in Papel Dinámico
-
-    const dynCabs = document.getElementById('dynCabs');
-
-    if (dynCabs) dynCabs.style.display = 'none';
-
-    // Also hide the long instruction text in dbar
-
-    const dbar = document.querySelector('.dbar');
-
-    if (dbar) {
-
-      const instrSpan = dbar.querySelector('span:first-child');
-
-      if (instrSpan && instrSpan.textContent.includes('Arrastra de un puerto')) {
-
-        instrSpan.style.display = 'none';
-
-      }
-
-    }
-
-  }
-
-
+  const aplicarLimpiezaUI = () => {
+    ctx.pop.engineUiCleanup.aplicarLimpiezaUI(Array.isArray(cabinets) ? cabinets.length : 0);
+  };
 
   /* ── RACK LEFT PANEL: Buffer grouping (same visual as Papel Dinámico) ────── */
 
   ctx.pop.rackClosedBuffers = ctx.pop.rackClosedBuffers || new Set();
 
-
-
   ctx.pop.toggleRackBufferUI = function (cableId, bufferNum) {
-
     const key = cableId + '-' + bufferNum;
-
     if (ctx.pop.rackClosedBuffers.has(key)) {
-
       ctx.pop.rackClosedBuffers.delete(key);
-
     } else {
-
       ctx.pop.rackClosedBuffers.add(key);
-
     }
-
     guardarEstadoArmario();
-
-    // Re-render cables in left panel
-
     if (typeof renderCables === 'function') renderCables();
-
   };
-
-
-
-  // Override renderCables to add buffer grouping to the Rack left panel
 
   const originalRenderCables = ctx.pop.renderCables;
 
   ctx.pop.renderCables = function () {
-
     if (typeof originalRenderCables === 'function') originalRenderCables();
-
-
-
-    // After original render, transform the hilos section to group by buffers
-
-    const cablesList = document.getElementById('cablesList');
-
-    if (!cablesList) return;
-
-
-
-    const cur = (typeof currentCableId !== 'undefined') ? cableById(currentCableId) : null;
-
-    if (!cur || cur.hilos < 12) return;
-
-
-
-    // Find the .hilos container inside cablesList
-
-    const hilosDiv = cablesList.querySelector('.hilos');
-
-    if (!hilosDiv) return;
-
-
-
-    const bufferSize = 12;
-
-    const numBuffers = Math.ceil(cur.hilos / bufferSize);
-
-    const buffersFrag=document.createDocumentFragment();
-
-    for (let b = 1; b <= numBuffers; b++) {
-
-      const buf = EIA598_BUFFERS[(b - 1) % 12];
-
-      const key = cur.id + '-' + b;
-
-      const isOpen = !ctx.pop.rackClosedBuffers.has(key);
-
-      const start = (b - 1) * bufferSize + 1;
-
-      const end = Math.min(b * bufferSize, cur.hilos);
-
-      const borderBot = isOpen ? '1px solid #e2e8f0' : 'none';
-
-      const wrapper=document.createElement('div');
-      wrapper.style.cssText=`border-left:6px solid ${buf.hex}; border-bottom:1px solid #222; background:#fff;`;
-      const header=document.createElement('div');
-      header.setAttribute('data-v25e-click','toggle-rack-buffer-ui');
-      header.setAttribute('data-v25e-arg',String(cur.id));
-      header.setAttribute('data-v25e-arg2',String(b));
-      header.style.cssText=`display:flex; align-items:center; justify-content:space-between; padding:5px 8px; background:#1a1a2e; cursor:pointer; user-select:none; border-bottom:${borderBot};`;
-      const left=document.createElement('span');
-      left.style.cssText='font-size:10px; font-weight:800; display:flex; align-items:center; gap:5px; color:#fff;';
-      const arrow=document.createElement('span');arrow.style.fontSize='9px';arrow.textContent=isOpen?'▼':'▶';
-      left.append(arrow,document.createTextNode(` BUFFER ${b} · ${buf.name.toUpperCase()}`));
-      const right=document.createElement('span');
-      right.style.cssText='font-size:8.5px; background:#000; color:#fff; padding:1px 5px; border-radius:2px; border:1px solid #555;';
-      right.textContent=`H${start}–H${end}`;
-      header.append(left,right);
-      wrapper.appendChild(header);
-      if (isOpen) {
-        const body=document.createElement('div');
-        for (let i = start - 1; i < end; i++) {
-          const h = ctx.pop.hiloInfo(cur, i);
-          const ep = hiloEp(cur, i);
-          const padB = String(b).padStart(2, '0');
-          const padH = String((i % 12) + 1).padStart(2, '0');
-          const selClass = (typeof selCls === 'function') ? selCls(ep) : '';
-          const lc = (typeof lcStyle === 'function') ? lcStyle(ep) : '';
-          const row=document.createElement('div');
-          row.className=`hl ${selClass}`;
-          row.setAttribute('data-ep',ep.key);row.setAttribute('data-ctx','rack');row.style.cssText=lc;
-          const sw=document.createElement('span');sw.className='sw';sw.style.background=h.hex;
-          const hlt=document.createElement('span');hlt.className='hlt';
-          const hltTxt=document.createElement('span');hltTxt.textContent=`H${i+1} (B${padB}-H${padH}) · ${h.nombre.split(' ')[0]}`;hlt.appendChild(hltTxt);
-          const chip=(typeof hiloChip === 'function') ? hiloChip(ep) : null;if(chip)hlt.appendChild(chip);
-          const pp=document.createElement('span');pp.className='pp';
-          row.append(sw,hlt,pp);body.appendChild(row);
-        }
-        wrapper.appendChild(body);
-      }
-      buffersFrag.appendChild(wrapper);
-    }
-
-    hilosDiv.replaceChildren(buffersFrag);
-
-    hilosDiv.style.border = '1px solid #000';
-
-
-
-    // Re-apply session marks and redraw cables after modifying DOM
-
-    if (typeof applySessionMarks === 'function') applySessionMarks();
-
-    if (typeof redraw === 'function') setTimeout(redraw, 30);
-
+    ctx.pop.engineUiCleanup.aplicarBuffersRackCables({
+      getCurrentCable: () => (typeof currentCableId !== 'undefined' ? cableById(currentCableId) : null),
+      getRackClosedBuffers: () => ctx.pop.rackClosedBuffers,
+      hiloInfo: (k, i) => ctx.pop.hiloInfo(k, i),
+      hiloEp,
+      selCls: typeof selCls === 'function' ? selCls : undefined,
+      lcStyle: typeof lcStyle === 'function' ? lcStyle : undefined,
+      hiloChip: typeof hiloChip === 'function' ? hiloChip : undefined,
+      applySessionMarks: typeof applySessionMarks === 'function' ? applySessionMarks : undefined,
+      redraw: typeof redraw === 'function' ? redraw : undefined,
+    });
   };
 
 
