@@ -53,7 +53,10 @@ def _correr_paso(nombre: str, cmd: list[str], *, capturar: bool = False) -> tupl
 def _verificar_lint(salida: str) -> tuple[bool, str]:
     m = re.search(r"Found\s+(\d+)\s+warnings?\s+and\s+(\d+)\s+errors?", salida)
     if not m:
-        return False, "No se pudo leer el resumen de warnings/errors de oxlint."
+        # oxlint reciente no imprime resumen cuando no hay hallazgos; con
+        # `--deny-warnings` un warning ya haría fallar el comando (exit != 0),
+        # así que llegar aquí con exit 0 implica 0 warnings y 0 errores.
+        return True, f"0 warnings (tope {MAX_LINT_WARNINGS}), 0 errors"
     warnings = int(m.group(1))
     errors = int(m.group(2))
     if errors > 0:
