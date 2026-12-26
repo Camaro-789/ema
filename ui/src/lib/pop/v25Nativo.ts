@@ -10,6 +10,7 @@ import { createArmarioStateController } from './engine/armarioState'
 import { createCabCableModalsController } from './engine/cabCableModals'
 import { createDynViewController } from './engine/dynView'
 import { createEquipModalsController } from './engine/equipModals'
+import { createMapOltLightSyncController } from './engine/mapOltLightSync'
 import { createMatrixViewController } from './engine/matrixView'
 import * as engineOpticalModel from './engine/opticalModel'
 import { createPulseCommController } from './engine/pulseComm'
@@ -103,6 +104,7 @@ interface PopEngineApi {
   createCabCableModalsController?: typeof createCabCableModalsController
   createDynViewController?: typeof createDynViewController
   createEquipModalsController?: typeof createEquipModalsController
+  createMapOltLightSyncController?: typeof createMapOltLightSyncController
   createMatrixViewController?: typeof createMatrixViewController
   createPulseCommController?: typeof createPulseCommController
   createRackViewController?: typeof createRackViewController
@@ -723,6 +725,7 @@ export function registrarV25NativoEnContexto(): void {
   pop.createCabCableModalsController = createCabCableModalsController
   pop.createDynViewController = createDynViewController
   pop.createEquipModalsController = createEquipModalsController
+  pop.createMapOltLightSyncController = createMapOltLightSyncController
   pop.createMatrixViewController = createMatrixViewController
   pop.createPulseCommController = createPulseCommController
   pop.createRackViewController = createRackViewController
