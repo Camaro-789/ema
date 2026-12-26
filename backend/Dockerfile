@@ -5,7 +5,6 @@ WORKDIR /workspace/ui
 COPY ui/package.json ui/package-lock.json ./
 RUN npm ci
 COPY ui/ ./
-COPY frontend/js/ /workspace/frontend/js/
 RUN npm run build
 
 

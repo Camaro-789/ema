@@ -5,6 +5,8 @@
  * zoom/scroll persistente, modo cortar, menú contextual de nodo y ruteo ortogonal SVG.
  */
 import { clearSvg, domEl, eqActionsNodes, instalarPanScroll, v25eSvgEl } from '../engineDom'
+import type { OzTipBuilder } from '../engineModals'
+import type { TaggedEntityLike } from '../engineTags'
 import {
   CAB_COLORS,
   OZ_BUF_HEX,
@@ -36,6 +38,7 @@ import type { EditSessionRecord } from './traceSession'
 export interface DynCableLike extends RackCableLike {
   cable_tipo?: {
     fibrasLoose?: number
+    etiquetas_colores?: Record<string, string> | null
     propiedades?: {
       fibrasLoose?: number
       fibras_por_tubo?: number
@@ -94,9 +97,9 @@ export interface DynViewDeps {
   getTorchDir: () => 'L' | 'R' | null
   setTorch: (d: 'L' | 'R' | null) => void
   getFibraInspector: () => { abrir?: (id: number) => void } | null
-  tipOf: WeakMap<Element, () => Node | string | Array<Node | string>>
-  setOzTip: <T extends Element>(el: T, builder: () => Node | string | Array<Node | string>) => T
-  showOzDynTip: (ev: MouseEvent, tip: () => Node | string | Array<Node | string>) => void
+  tipOf: WeakMap<Element, OzTipBuilder>
+  setOzTip: <T extends Element>(el: T, builder: OzTipBuilder) => T
+  showOzDynTip: (ev: MouseEvent, tip: OzTipBuilder) => void
   hideOzDynTip: () => void
   openDynModal: (node: Node) => HTMLElement
   closeDynModal: () => void
@@ -125,7 +128,7 @@ export interface DynViewDeps {
   splitN: (id: string | number) => number
   splitLoss: (id: string | number) => number
   tl: (ep: OpticalEndpoint) => string
-  getEqTags: (item: unknown) => string[]
+  getEqTags: (item: TaggedEntityLike | null | undefined) => string[]
   eqTagsNodes: (item: unknown) => Node[]
   lineR: (c: OpticalConnection) => number
   addConnGroup: (

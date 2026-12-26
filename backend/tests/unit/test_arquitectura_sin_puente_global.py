@@ -28,15 +28,16 @@ def test_index_solo_carga_el_bundle_de_islas():
 
 
 def test_todos_los_js_legacy_estan_empaquetados_por_el_plugin():
-    plugin = _texto("ui/vite-legacy-plugin.ts")
-    incluidos = set(re.findall(r'"(frontend/js/[^"]+\.js)"', plugin))
-    reales = {
-        p.relative_to(RAIZ).as_posix()
-        for p in (RAIZ / "frontend" / "js").rglob("*.js")
-    }
-    assert reales, "No se encontraron motores legacy"
-    assert reales <= incluidos, f"JS legacy fuera del bundle: {sorted(reales - incluidos)}"
-    assert "v25-nativo-engine.js" in plugin
+    reales = (
+        {
+            p.relative_to(RAIZ).as_posix()
+            for p in (RAIZ / "frontend" / "js").rglob("*.js")
+        }
+        if (RAIZ / "frontend" / "js").exists()
+        else set()
+    )
+    assert not reales, f"No deben quedar motores JS legacy en frontend/js/: {sorted(reales)}"
+    assert not (RAIZ / "ui" / "vite-legacy-plugin.ts").exists()
 
 
 def test_islas_y_servicios_no_usan_el_puente_global():
@@ -86,14 +87,14 @@ def test_adaptador_publica_en_el_facade_interno_no_en_window_real():
 
 
 def test_diagrama_y_pop_se_empaquetan_sin_scripts_clasicos():
-    plugin = _texto("ui/vite-legacy-plugin.ts")
     adapters = _texto("ui/src/lib/legacy/adapters.ts")
+    v25_nativo = _texto("ui/src/lib/pop/v25Nativo.ts")
     assert not (RAIZ / "frontend/js/diagrama/ftth-diagrama.js").exists()
-    assert "ftth-diagrama.js" not in plugin
     assert "legacyContext.modules.FTTHDiagrama = FTTHDiagrama" in adapters
     assert not (RAIZ / "frontend/js/pop/v25-nativo.js").exists()
     assert not (RAIZ / "frontend/js/pop/entrada.js").exists()
-    assert "frontend/js/pop/v25-nativo-engine.js" in plugin
+    assert not (RAIZ / "frontend/js/pop/v25-nativo-engine.js").exists()
+    assert "pop.initV25Engine = initV25Engine" in v25_nativo
     assert "instalarPopNativo()" in adapters
-    assert "document.createElement('script')" not in _texto("ui/src/lib/pop/v25Nativo.ts")
+    assert "document.createElement('script')" not in v25_nativo
     assert "window.FTTHDiagrama" not in _texto("ui/src/islands-entry.tsx")

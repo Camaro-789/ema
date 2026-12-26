@@ -38,7 +38,7 @@ export interface MatrixTraceLogEntry {
 
 export interface MatrixSessionLike {
   trace?: MatrixTraceLike
-  exit?: boolean
+  exit?: unknown
   final?: boolean
   cursor?: OpticalEndpoint | null
 }

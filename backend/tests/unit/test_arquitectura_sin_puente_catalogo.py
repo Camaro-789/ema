@@ -15,9 +15,9 @@ def test_modulos_ts_de_catalogo_existen_y_no_hay_archivos_legacy():
         "ui/src/lib/catalogo/plantillas.ts",
         "ui/src/lib/catalogo/plantillas/fibra.ts",
         "ui/src/lib/catalogo/plantillas/splitter.ts",
-        "ui/vite-legacy-plugin.ts",
     ):
         assert (RAIZ / rel).exists(), f"Falta módulo TS {rel}"
+    assert not (RAIZ / "ui/vite-legacy-plugin.ts").exists()
     for rel in (
         "frontend/js/ftth-colores.js",
         "frontend/js/ftth-cable-reglas.js",
@@ -62,9 +62,7 @@ def test_no_existen_globals_de_catalogo_y_el_diagrama_usa_el_bundle():
     diagrama_ts = _texto("ui/src/lib/diagrama/diagrama.ts")
     assert "from '@/lib/catalogo/plantillas'" in diagrama_ts
     assert "FTTHPlantillas" in diagrama_ts
-    plugin = _texto("ui/vite-legacy-plugin.ts")
-    assert "ftth-diagrama.js" not in plugin
-    assert "plantillasDiagrama" not in plugin
+    assert not (RAIZ / "ui/vite-legacy-plugin.ts").exists()
 
 
 def test_reglas_y_paleta_tienen_fuente_unica_en_ts():

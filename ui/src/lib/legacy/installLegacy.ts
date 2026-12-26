@@ -1,16 +1,8 @@
-import { legacyContext } from "./registry"
-import { legacyWindow } from "./windowFacade"
-import { installLegacy as runLegacyBundle } from "virtual:mapolt-legacy"
-
-let installed = false
-
 /**
- * Ejecuta una sola vez el bundle interno de motores legacy.
- * Los motores reciben el facade `legacyWindow` y el registro `legacyContext`;
- * nunca el window real.
+ * Punto de entrada histórico del bundle legacy.
+ * Todos los motores (mapa, caja/manga, diagramas, trazabilidad y armario POP v25)
+ * ya viven en TypeScript estricto bajo `ui/src/lib/**` (0 archivos en `frontend/js/`).
  */
 export function installLegacyBundle(): void {
-  if (installed) return
-  installed = true
-  runLegacyBundle(legacyWindow, legacyContext)
+  // Sin scripts legacy pendientes.
 }

@@ -86,14 +86,11 @@ def test_mapa_integra_tiles_clusters_y_hidrata_features():
     assert "appEvents.emit('ftth:flags'" in flags
     assert "ftth-tiles-ductos-layer" in carpetas
     assert "ftth-tiles-points-layer" in carpetas
-    plugin = _texto("ui/vite-legacy-plugin.ts")
+    assert not (RAIZ / "ui/vite-legacy-plugin.ts").exists()
     adapters = _texto("ui/src/lib/legacy/adapters.ts")
     assert "legacyContext.modules.FTTHTilesMapa = FTTHTilesMapa" in adapters
     assert "legacyContext.modules.FTTHClustersMapa = FTTHClustersMapa" in adapters
     assert "legacyContext.modules.FTTHMapa = FTTHMapa" in adapters
-    assert "frontend/js/mapa/ftth-tiles.js" not in plugin
-    assert "frontend/js/mapa/ftth-clusters.js" not in plugin
-    assert "frontend/js/mapa/ftth-mapa.js" not in plugin
     assert index.count("<script") == 2  # MapLibre + bundle único de islas
 
 

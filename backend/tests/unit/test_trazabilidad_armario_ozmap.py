@@ -398,15 +398,16 @@ def test_contrato_migracion_isla_pop_dialogs():
     assert "openSignalConfig" in controller_content
     assert "openLineMenu" in controller_content
 
-    nativo_engine_file = raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js"
+    assert not (raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js").exists()
+    init_engine_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "initEngine.ts"
     trace_session_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "traceSession.ts"
     pulse_comm_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "pulseComm.ts"
-    nativo_content = nativo_engine_file.read_text(encoding="utf-8")
+    init_engine_content = init_engine_file.read_text(encoding="utf-8")
     trace_session_content = trace_session_file.read_text(encoding="utf-8")
     pulse_comm_content = pulse_comm_file.read_text(encoding="utf-8")
     assert "islands.openSlotConfig" in pulse_comm_content
     assert "islands.openSignalConfig" in trace_session_content
-    assert "islands.openLineMenu" in nativo_content
+    assert "islands.openLineMenu" in init_engine_content
 
 
 def test_contrato_migracion_isla_fiber_inspector():
@@ -680,9 +681,10 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
     assert '"id":"popOtdrL"' in v25_body_ts
     assert '"id":"popOtdrR"' in v25_body_ts
 
-    v25_engine_js = (raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js").read_text(encoding="utf-8")
+    assert not (raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js").exists()
+    init_engine_ts = (raiz / "ui" / "src" / "lib" / "pop" / "engine" / "initEngine.ts").read_text(encoding="utf-8")
     engine_otdr_ts = (raiz / "ui" / "src" / "lib" / "pop" / "engineOtdr.ts").read_text(encoding="utf-8")
-    assert "triggerOtdrArmario" in v25_engine_js
+    assert "triggerOtdrArmario" in init_engine_ts
     assert "export function triggerOtdrArmario" in engine_otdr_ts
 
     # El diálogo OTDR del armario (v25 lo crea en body con z-index inline 100050)

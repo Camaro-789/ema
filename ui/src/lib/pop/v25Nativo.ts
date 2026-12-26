@@ -4,28 +4,7 @@
  * Migrado desde `frontend/js/pop/v25-nativo.js` a TypeScript estricto.
  */
 import { legacyContext } from '@/lib/legacy/registry'
-import * as engineAdapterPure from './engineAdapterPure'
-import * as engineDom from './engineDom'
-import { createArmarioStateController } from './engine/armarioState'
-import { createCabCableModalsController } from './engine/cabCableModals'
-import { createDynViewController } from './engine/dynView'
-import { createEquipModalsController } from './engine/equipModals'
-import { createMapOltLightSyncController } from './engine/mapOltLightSync'
-import { createMatrixViewController } from './engine/matrixView'
-import * as engineOpticalModel from './engine/opticalModel'
-import { createPulseCommController } from './engine/pulseComm'
-import { createRackViewController } from './engine/rackView'
-import { createTorchTraceController } from './engine/torchTrace'
-import { createTraceSessionController } from './engine/traceSession'
-import * as engineUiCleanup from './engine/uiCleanup'
-import { createDynModalController, createOzDynTipController } from './engineModals'
-import { triggerOtdrArmario, type OtdrArmarioContext } from './engineOtdr'
-import { frameLight } from './enginePulse'
-import * as enginePure from './enginePure'
-import * as engineRouting from './engineRouting'
-import * as engineStorage from './engineStorage'
-import * as engineTags from './engineTags'
-import { createDynUndoController } from './engineUndo'
+import { initV25Engine } from './engine/initEngine'
 import { asegurarCssV25, crearV25BodyDom } from './v25BodyTree'
 import {
   construirBodyEquipo,
@@ -97,35 +76,6 @@ interface PopEngineApi {
   cableUsedCount?: (item: PopSelectedItem) => number | string
   openCablePropsModal?: (id: number | string | undefined) => void
   openEditModal?: (id: number | string | undefined) => void
-  enginePure?: typeof enginePure
-  engineDom?: typeof engineDom
-  engineOpticalModel?: typeof engineOpticalModel
-  createArmarioStateController?: typeof createArmarioStateController
-  createCabCableModalsController?: typeof createCabCableModalsController
-  createDynViewController?: typeof createDynViewController
-  createEquipModalsController?: typeof createEquipModalsController
-  createMapOltLightSyncController?: typeof createMapOltLightSyncController
-  createMatrixViewController?: typeof createMatrixViewController
-  createPulseCommController?: typeof createPulseCommController
-  createRackViewController?: typeof createRackViewController
-  createTorchTraceController?: typeof createTorchTraceController
-  createTraceSessionController?: typeof createTraceSessionController
-  engineUiCleanup?: typeof engineUiCleanup
-  engineAdapterPure?: typeof engineAdapterPure
-  engineStorage?: typeof engineStorage
-  engineRouting?: typeof engineRouting
-  engineTags?: typeof engineTags
-  createDynUndoController?: typeof createDynUndoController
-  createDynModalController?: typeof createDynModalController
-  createOzDynTipController?: typeof createOzDynTipController
-  frameLight?: typeof frameLight
-  registrarColorEtiqueta?: typeof engineTags.registrarColorEtiqueta
-  triggerOtdrArmarioImpl?: (
-    dir: string | null | undefined,
-    connId?: number | string | null,
-    cableId?: number | string | null,
-    ctxOtdr?: OtdrArmarioContext
-  ) => void
 }
 
 interface TiposServiceApi {
@@ -718,30 +668,7 @@ export function registrarV25NativoEnContexto(): void {
   }
   pop.abrirArmarioNativo = abrirArmarioNativo
   pop.cerrarArmarioNativo = cerrarArmarioNativo
-  pop.enginePure = enginePure
-  pop.engineDom = engineDom
-  pop.engineOpticalModel = engineOpticalModel
-  pop.createArmarioStateController = createArmarioStateController
-  pop.createCabCableModalsController = createCabCableModalsController
-  pop.createDynViewController = createDynViewController
-  pop.createEquipModalsController = createEquipModalsController
-  pop.createMapOltLightSyncController = createMapOltLightSyncController
-  pop.createMatrixViewController = createMatrixViewController
-  pop.createPulseCommController = createPulseCommController
-  pop.createRackViewController = createRackViewController
-  pop.createTorchTraceController = createTorchTraceController
-  pop.createTraceSessionController = createTraceSessionController
-  pop.engineUiCleanup = engineUiCleanup
-  pop.engineAdapterPure = engineAdapterPure
-  pop.engineStorage = engineStorage
-  pop.engineRouting = engineRouting
-  pop.engineTags = engineTags
-  pop.createDynUndoController = createDynUndoController
-  pop.createDynModalController = createDynModalController
-  pop.createOzDynTipController = createOzDynTipController
-  pop.frameLight = frameLight
-  pop.registrarColorEtiqueta = engineTags.registrarColorEtiqueta
-  pop.triggerOtdrArmarioImpl = triggerOtdrArmario
+  pop.initV25Engine = initV25Engine
 
   pop.v25ToggleRightDock = (force?: boolean) => {
     const dock = document.getElementById('v25RightDock')

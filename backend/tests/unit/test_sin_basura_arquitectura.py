@@ -142,9 +142,7 @@ def test_frontend_js_sin_plantillas_html():
     assert not infractores, "Plantillas HTML manuales prohibidas:\n" + "\n".join(infractores)
 
 
-ARCHIVOS_LEGACY_PERMITIDOS = frozenset({
-    "frontend/js/pop/v25-nativo-engine.js",
-})
+ARCHIVOS_LEGACY_PERMITIDOS: frozenset[str] = frozenset()
 
 
 def test_lista_cerrada_archivos_legacy_en_frontend_js():
@@ -175,10 +173,8 @@ def test_dialogos_nativos_en_legacy_solo_puede_decrecer():
 
 
 def test_eventos_document_en_legacy_solo_puede_decrecer():
-    """Trinquete: listeners/dispatch en document dentro de frontend/js/ solo pueden bajar."""
-    maximos = {
-        "frontend/js/pop/v25-nativo-engine.js": 7,
-    }
+    """Trinquete en 0: listeners/dispatch en document dentro de frontend/js/ prohibidos."""
+    maximos: dict[str, int] = {}
     patron = re.compile(r"document\.(?:addEventListener|removeEventListener|dispatchEvent)\s*\(")
     actual: dict[str, int] = {}
     for path in FRONTEND_JS.rglob("*.js"):

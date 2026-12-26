@@ -90,16 +90,15 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     assert "FTTHSeleccionMapa.crear({" in mapa
     assert "FTTHColocacionMapa.crear({" in mapa
     assert "FTTHCapasMapa.asegurarCapasBase(map, srcId)" in mapa
-    plugin = _texto("ui/vite-legacy-plugin.ts")
+    assert not (RAIZ / "ui/vite-legacy-plugin.ts").exists()
     for migrado in (
         "ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js",
         "ftth-otdr.js", "ftth-trazado.js", "ftth-seleccion-elemento.js",
         "ftth-colocacion.js", "ftth-mapa.js",
     ):
         assert not (RAIZ / "frontend" / "js" / "mapa" / migrado).exists()
-        assert f"js/mapa/{migrado}" not in plugin
     assert not (RAIZ / "frontend" / "js" / "mapa").exists()
-    assert "ftth-propiedades.js" not in plugin and "js/mapa/ftth-propiedades.js" not in index
+    assert "js/mapa/ftth-propiedades.js" not in index
 
 
 def test_pulso_azul_doble_en_trazado_de_cables():

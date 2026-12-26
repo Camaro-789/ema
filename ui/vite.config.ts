@@ -2,7 +2,6 @@ import path from 'path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
-import { legacyBundlePlugin } from './vite-legacy-plugin.ts'
 
 /**
  * Modo Islas (Strangler Fig):
@@ -14,7 +13,6 @@ export default defineConfig({
   plugins: [
     react(),
     tailwindcss(),
-    legacyBundlePlugin(path.resolve(import.meta.dirname, '..')),
   ],
   resolve: {
     alias: {
