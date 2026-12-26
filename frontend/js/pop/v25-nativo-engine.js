@@ -245,374 +245,53 @@ function epLabel(ep){
 
 }
 
-const connOf=ep=>connections.find(c=>c.from.key===ep.key||c.to.key===ep.key)||null;
-
-const otherEnd=ep=>{const c=connOf(ep);return c?(c.from.key===ep.key?c.to:c.from):null};
-
 const typeColor=ep=>ep.type==='CABLE'&&ep.extra.hex?ep.extra.hex:TYPE_COLOR[ep.type]||'#666';
 
-function baseColor(a,b){
-
-  for(const t of ['SWITCH','OLT','SPLITTER']) if(a.type===t||b.type===t) return LINE_COLOR[t];
-
-  if(a.type==='CABLE'&&a.extra.hex) return a.extra.hex;
-
-  if(b.type==='CABLE'&&b.extra.hex) return b.extra.hex;
-
-  return '#666';
-
-}
-
-function connColor(c){const ce=cableEnd(c);return ce?ce.extra.hex:EQUIP_COLOR;}   // hilo→cara B: color del hilo · resto: color de equipos
-
-
-const getTx=ep=>originTx[ep.key]!==undefined?originTx[ep.key]:(TX_KIND[portInfo(ep).kind]??0);
-
-const fmt=v=>`${v>0?'+':''}${v.toFixed(1)}`;
-
-const isOriginEp=ep=>connections.some(c=>c.origin&&c.from.key===ep.key);
-
-/* Recorre la red desde cada puerto marcado ORIGEN y calcula la potencia que llega a cada tramo */
-
-function computeEnergy(){
-
-  const res=new Map();
-
-  const walk=(cur,p,seen,dom,cu)=>{
-
-    const c=connOf(cur);if(!c||seen.has(c.id))return;seen.add(c.id);
-
-    const end=c.from.key===cur.key?c.to:c.from,pw=p-LOSS.conn;
-
-    if(!res.has(c.id))res.set(c.id,{start:cur,end,power:pw,domain:dom,copper:cu});
-
-    if(end.type==='ODF')walk(mkEp(end.eqId,'ODF',end.port,end.face==='A'?'B':'A',end.extra),pw-LOSS.splice,seen,dom,cu);
-
-    else if(end.type==='SPLITTER'&&end.port==='IN')for(let i=1;i<=splitN(end.eqId);i++)walk(mkEp(end.eqId,'SPLITTER',`OUT ${i}`),pw-splitLoss(end.eqId),seen,dom,cu);
-
-  };
-
-  connections.filter(c=>c.origin).forEach(oc=>walk(oc.from,getTx(oc.from),new Set(),domainOfOrigin(oc),portInfo(oc.from).media==='cobre'));
-
-  return res;
-
-}
-
-/* cadena = todo lo alcanzable: conexiones + paso interno ODF (A↔B) + splitter (IN↔OUT) */
-
-function chainOf(ep){
-
-  const seen=new Set([ep.key]),q=[ep],add=e=>{if(!seen.has(e.key)){seen.add(e.key);q.push(e);}};
-
-  while(q.length){const e=q.pop(),o=otherEnd(e);if(o)add(o);
-
-    if(e.type==='ODF')add(mkEp(e.eqId,'ODF',e.port,e.face==='A'?'B':'A',e.extra));
-
-    if(e.type==='SPLITTER'){if(e.port==='IN'){for(let i=1;i<=splitN(e.eqId);i++)add(mkEp(e.eqId,'SPLITTER',`OUT ${i}`));}else add(mkEp(e.eqId,'SPLITTER','IN'));}}
-
-  return seen;
-
-}
-
-const originsIn=(...eps)=>{const out=new Map();eps.forEach(ep=>{const s=chainOf(ep);connections.filter(c=>c.origin&&s.has(c.from.key)).forEach(c=>out.set(c.from.key,c.from));});return[...out.values()];};
-
-/* =====================================================================
-
-   NÚCLEO DE CONEXIONES  (sin DOM · portable a Map OLT)
-
-   1) PORT_TABLE: rol y dominio de cada puerto  → agregar un equipo/marca = agregar filas aquí
-
-   2) validateStep(a,b,opt): ÚNICO validador (hover, clic, arrastre, edición, carga de proyecto)
-
-   3) dominios: ACCESO (PON) y ENLACE (datos). Una cadena hereda el dominio de su origen.
-
-   ===================================================================== */
-
-/* umbrales de potencia por dominio (dBm): fuera de rango = chip rojo */
-
-const bad=msg=>({ok:false,msg});
-
-function originConnOf(ep){const s=chainOf(ep);return connections.find(c=>c.origin&&s.has(c.from.key))||null;}
-
-const domainOfOrigin=oc=>portInfo(oc.from).domain||oc.signal||null;
-
-const chainDomain=ep=>{const oc=originConnOf(ep);return oc?domainOfOrigin(oc):null;};
-
-function activeDomains(ep){const out=new Set();chainOf(ep).forEach(k=>{const e=EP.get(k);if(e){const pi=portInfo(e);if(pi.active&&pi.domain)out.add(pi.domain);}});return out;}
-
-function canBeOrigin(ep,signal){
-
-  const pi=portInfo(ep);
-
-  if(!pi.origin)return bad('El origen debe ser una PON/SFP/RJ45 de OLT o switch, o un hilo de cable. El ODF y el splitter solo transmiten la señal.');
-
-  if(isOriginEp(ep))return{ok:true};
-
-  const o=originsIn(ep).filter(x=>portInfo(x).active||!pi.active);
-  if(o.length)return bad(`Ya existe un origen en esta cadena (${epLabel(o[0])}). Solo un origen inicia la potencia.`);
-
-  if(pi.needsSignal&&!signal)return bad('Indica qué tipo de señal entra por este hilo (acceso o enlace).');
-
-  const d=pi.domain||signal,act=activeDomains(ep);
-
-  if(d&&[...act].some(x=>x!==d))return bad(DOMAIN_MSG);
-
-  return{ok:true};
-
-}
-
-const cableEnd=c=>c.from.type==='CABLE'?c.from:c.to.type==='CABLE'?c.to:null;
-
-const odfPortColor=(id,n)=>{const c=connOf(mkEp(id,'ODF',n,'B'))||connOf(mkEp(id,'ODF',n,'A'));return c?connColor(c):null};
-
-const role = ep => ep.type === 'CABLE' ? 'cable' : ep.type === 'ODF' ? 'odf' : ep.type === 'SPLITTER' ? 'splitter' : (ep.type === 'SWITCH' ? 'switch' : 'olt');
-
-const rank = ep => ({ olt: 10, switch: 9, splitter: 8, odf: 6, cable: 1 })[role(ep)] || 2;
-
-function validateStep(a, b, opt = {}) {
-  let asOrigin = !!opt.asOrigin;
-
-  if (a.key === b.key) return bad('Origen y destino son el mismo puerto.');
-
-  const pa = portInfo(a), pb = portInfo(b);
-
-  // 1. Verificación de medio físico: Cobre (RJ45) vs Fibra
-  const ka = pa.kind, kb = pb.kind;
-  const isCopperA = ka === 'RJ45' || pa.media === 'cobre';
-  const isCopperB = kb === 'RJ45' || pb.media === 'cobre';
-
-  if (isCopperA !== isCopperB) {
-    return bad('Incompatibilidad de medio físico: un puerto RJ45 (cobre) no puede unirse a un puerto óptico (PON, SFP, ODF, Splitter o Hilo).');
-  }
-
-  // 2. Si ambos son cobre (RJ45)
-  if (isCopperA && isCopperB) {
-    if (a.type === 'ODF' || b.type === 'ODF' || a.type === 'SPLITTER' || b.type === 'SPLITTER' || a.type === 'CABLE' || b.type === 'CABLE') {
-      return bad('Un puerto RJ45 de cobre no puede conectarse a ODF, splitters ni cables de fibra.');
-    }
-  }
-
-  // 3. No colisión de emisores activos PON
-  if (pa.kind === 'PON' && pb.kind === 'PON') {
-    return bad('Colisión óptica: no se pueden conectar dos puertos PON transmisores entre sí.');
-  }
-
-  // 4. Puertos ya ocupados (físico 1:1)
-  for (const ep of [a, b]) {
-    const o = otherEnd(ep);
-    if (o) return bad(`${epLabel(ep)} ya está conectado con ${epLabel(o)}. Desconéctalo primero (clic sobre la línea).`);
-  }
-
-  // 5. Mismo equipo en puertos que son el mismo punto interno
-  if (a.type === b.type && String(a.eqId) === String(b.eqId)) {
-    if (a.type === 'ODF' && a.port === b.port) {
-      return bad('Las caras A y B del mismo puerto del ODF ya están unidas internamente por su acoplador.');
-    }
-  }
-
-  // Helper para verificar si un camino óptico termina entrando en un splitter
-  function forwardWalkToSplitter(startEp) {
-    const seen = new Set();
-    function check(cur) {
-      const c = connOf(cur);
-      if (!c || seen.has(c.id)) return null;
-      seen.add(c.id);
-      const end = c.from.key === cur.key ? c.to : c.from;
-      if (end.type === 'SPLITTER') return end;
-      if (end.type === 'ODF') {
-        const oppFace = end.face === 'A' ? 'B' : 'A';
-        return check(mkEp(end.eqId, 'ODF', end.port, oppFace, end.extra));
-      }
-      return null;
-    }
-    if (startEp.type === 'ODF') {
-      const oppFace = startEp.face === 'A' ? 'B' : 'A';
-      return check(mkEp(startEp.eqId, 'ODF', startEp.port, oppFace, startEp.extra));
-    }
-    return check(startEp);
-  }
-
-  // 6. Reglas universales de Splitter
-  const spl = [a, b].filter(e => e.type === 'SPLITTER');
-  if (spl.length) {
-    const okOther = ep => ep.type === 'SPLITTER' || ep.type === 'ODF' || ep.type === 'CABLE' || (ep.type === 'OLT' && portInfo(ep).kind === 'PON');
-    if (!okOther(a) || !okOther(b)) {
-      return bad('Un splitter óptico solo se conecta a puertos PON, a otros splitters, a ODF o a cables de fibra.');
-    }
-
-    const isIn = ep => ep.type === 'SPLITTER' && ep.port === 'IN';
-
-    for (const x of spl) {
-      const y = x === a ? b : a;
-      // Si el otro extremo es directamente una PON o ya transporta luz de PON:
-      const hasPonSource = portInfo(y).kind === 'PON' || originsIn(y).some(o => portInfo(o).kind === 'PON');
-      if (hasPonSource) {
-        if (!isIn(x)) {
-          return bad(`Colisión óptica: la potencia de la PON no puede entrar por una salida (${x.port}) del splitter. Debe entrar por la entrada IN.`);
-        }
-        const q = eqOf(x);
-        if (q && q.clase === 'AC' && portInfo(y).kind === 'PON') {
-          return bad('Una PON solo puede conectarse a un splitter AF (primario), no a un AC (cliente).');
-        }
-      }
-    }
-
-    // Entre dos splitters: cascada OUT -> IN
-    if (spl.length === 2 && isIn(a) === isIn(b)) {
-      return bad('Entre splitters conecta una salida OUT con una entrada IN (cascada).');
-    }
-  }
-
-  // 7. PON como origen o destino: prevenir alimentación inversa
-  if (pa.kind === 'PON' || pb.kind === 'PON') {
-    const ponEp = pa.kind === 'PON' ? a : b;
-    const otherEp = ponEp === a ? b : a;
-    const hitSpl = forwardWalkToSplitter(otherEp);
-    if (hitSpl && hitSpl.port !== 'IN') {
-      return bad(`Colisión óptica: la potencia de la PON entraría por una salida (${hitSpl.port}) del splitter a través del ODF. La señal de la OLT solo puede alimentar la entrada IN.`);
-    }
-  }
-
-  if (pb.kind === 'PON') {
-    const oc = originConnOf(a);
-    const upstream = asOrigin ? (pa.kind === 'HILO' && (opt.signal || 'ACCESO') === 'ACCESO') : !!(oc && portInfo(oc.from).kind === 'HILO' && (chainDomain(a) || 'ACCESO') === 'ACCESO');
-    if (!upstream && pa.kind !== 'ODF' && pa.kind !== 'SPLITTER' && pa.kind !== 'HILO') {
-      return bad('Una PON es origen. Solo puede recibir una conexión desde ODF, Splitter o hilo de red de acceso.');
-    }
-  }
-  if (pa.kind === 'PON' && !asOrigin) {
-    asOrigin = true;
-  }
-
-  // Estilo OZMap: ODF y Splitter son pasivos (nunca son origen por sí mismos).
-  // Si se inicia un tramo desde ODF/Splitter o si el cable se une a una cadena con origen, es un tramo pasivo.
-  if (!pa.origin) {
-    asOrigin = false;
-    if (opt) opt.asOrigin = false;
-  } else if (asOrigin && !pa.active && (originsIn(b).length > 0 || pb.active)) {
-    asOrigin = false;
-    if (opt) opt.asOrigin = false;
-  }
-
-  if (asOrigin) {
-    const co = canBeOrigin(a, opt.signal || (pa.needsSignal ? 'ACCESO' : null));
-    if (!co.ok) return co;
-  }
-
-  // 8. Lazos dentro de la misma cadena
-  if (chainOf(a).has(b.key)) {
-    return bad('Esta conexión cerraría un lazo dentro de la misma cadena.');
-  }
-
-  // 9. Dominios (ACCESO vs ENLACE)
-  const doms = new Set([...activeDomains(a), ...activeDomains(b)]);
-  const dA = asOrigin ? (pa.domain || opt.signal || null) : chainDomain(a);
-  const dB = chainDomain(b) || pb.domain;
-  if (dA) doms.add(dA);
-  if (dB) doms.add(dB);
-
-  if (doms.size > 1 && doms.has('ACCESO') && doms.has('ENLACE')) {
-    return bad(DOMAIN_MSG);
-  }
-
-  if (doms.has('ENLACE') && [a, b].some(ep => [...chainOf(ep)].some(k => { const e = EP.get(k); return e && e.type === 'SPLITTER'; }))) {
-    return bad('Los splitters solo transportan señal PON (ACCESO). No se pueden usar en una cadena de enlace de datos.');
-  }
-
-  // 10. Orígenes activos (Estilo OZMap: un origen activo OLT/Switch promueve y reemplaza orígenes provisionales de cable)
-  const activeOrigA = originsIn(a).filter(o => portInfo(o).active);
-  const activeOrigB = originsIn(b).filter(o => portInfo(o).active);
-  if (pa.active && !activeOrigA.some(o => o.key === a.key)) activeOrigA.push(a);
-  if (pb.active && !activeOrigB.some(o => o.key === b.key)) activeOrigB.push(b);
-
-  if (activeOrigA.length > 0 && activeOrigB.length > 0) {
-    const diffActive = activeOrigA.some(oa => !activeOrigB.some(ob => ob.key === oa.key));
-    if (diffActive) {
-      return bad(`Colisión de fuentes activas: esta conexión uniría dos orígenes transmisores (${epLabel(activeOrigA[0])} y ${epLabel(activeOrigB[0])}).`);
-    }
-  }
-
-  return { ok: true };
-}
-
-const canConnect=(a,b,asOrigin=false)=>validateStep(a,b,{asOrigin});
-
-function tryConnect(a,b,asOrigin=false,opt={}){
-  // Estilo OZMap: si cualquiera de los dos extremos es un puerto activo (PON/SFP/RJ45)
-  // o si se conecta de un pasivo (ODF/Splitter) hacia un puerto con capacidad de origen,
-  // orientamos el tramo desde el origen activo y promovemos la fuente de luz.
-  const pa0 = portInfo(a), pb0 = portInfo(b);
-  if (pb0.active && !pa0.active) {
-    const t = a; a = b; b = t;
-    asOrigin = true;
-  } else if (pa0.active) {
-    asOrigin = true;
-  } else if (!pa0.origin && pb0.origin && originsIn(a, b).length === 0) {
-    const t = a; a = b; b = t;
-    asOrigin = true;
-  } else if (!pa0.origin && !pb0.origin) {
-    asOrigin = false;
-  }
-
-  const sig = opt.signal || (portInfo(a).needsSignal ? 'ACCESO' : null);
-  const vOpt = { asOrigin, signal: sig };
-  const r = validateStep(a, b, vOpt);
-  if (!r.ok) return r;
-  asOrigin = !!vOpt.asOrigin;
-
-  let from = a, to = b;
-  if (!opt.keepDir && !asOrigin && rank(a) > rank(b)) { from = b; to = a; }
-
-  const c = { id: ++connSeq, from, to, origin: asOrigin };
-
-  if (asOrigin && portInfo(from).needsSignal) c.signal = sig;
-
-  if (typeof pushUndoState === 'function') pushUndoState();
-  connections.push(c);
-
-  // Reconciliación automática de origen en la cadena (Estilo OZMap):
-  // Si la cadena ahora tiene un transmisor activo (OLT/Switch), cualquier origen
-  // provisional en un hilo de cable dentro de la misma cadena pasa a pasivo (origin = false).
-  const chain = chainOf(c.from);
-  const chainConns = connections.filter(x => chain.has(x.from.key) || chain.has(x.to.key));
-  let activeOrigConn = chainConns.find(x => x.origin && portInfo(x.from).active);
-  if (!activeOrigConn) {
-    // Verificar si en la cadena hay un puerto activo conectado cuyo tramo quedó con origin=false o invertido
-    const connWithActive = chainConns.find(x => portInfo(x.from).active || portInfo(x.to).active);
-    if (connWithActive) {
-      if (!portInfo(connWithActive.from).active && portInfo(connWithActive.to).active) {
-        const tmp = connWithActive.from;
-        connWithActive.from = connWithActive.to;
-        connWithActive.to = tmp;
-      }
-      connWithActive.origin = true;
-      activeOrigConn = connWithActive;
-    }
-  }
-  if (activeOrigConn) {
-    chainConns.forEach(x => {
-      if (x !== activeOrigConn && x.origin && !portInfo(x.from).active) {
-        x.origin = false;
-      }
-    });
-    traces.forEach(t => {
-      if (t.connIds && t.connIds.some(id => chainConns.some(cc => cc.id === id))) {
-        t.origin = activeOrigConn.from;
-        t.domain = portInfo(activeOrigConn.from).domain || t.domain || 'ACCESO';
-      }
-    });
-  } else {
-    const passiveOrigs = chainConns.filter(x => x.origin);
-    if (passiveOrigs.length > 1) {
-      passiveOrigs.slice(1).forEach(x => { x.origin = false; });
-    }
-  }
-
-  if (!opt.silent) logTrace('add', c);
-  if (typeof triggerAutoSave === 'function') triggerAutoSave();
-
-  return { ok: true, conn: c, msg: `Conectado: ${epLabel(c.from)} → ${epLabel(c.to)}${c.origin ? ` · origen TX ${fmt(getTx(c.from))} dBm` : ''}` };
-}
+const {
+  baseColor,
+  cableEnd,
+  fmtDbm: fmt,
+  roleOfEp: role,
+  rankOfEp: rank,
+  createOpticalModel,
+} = ctx.pop.engineOpticalModel;
+
+const {
+  connOf,
+  otherEnd,
+  connColor,
+  getTx,
+  isOriginEp,
+  domainOfOrigin,
+  computeEnergy,
+  chainOf,
+  originsIn,
+  originConnOf,
+  chainDomain,
+  activeDomains,
+  canBeOrigin,
+  odfPortColor,
+  validateStep,
+  canConnect,
+  tryConnect,
+} = createOpticalModel({
+  getConnections: () => connections,
+  getEpByKey: (k) => EP.get(k),
+  mkEp,
+  splitN,
+  splitLoss,
+  eqOf,
+  epLabel,
+  getOriginTx: (k) => originTx[k],
+  getEquipColor: () => EQUIP_COLOR,
+  nextConnId: () => ++connSeq,
+  getTraces: () => (typeof traces !== 'undefined' ? traces : []),
+  onBeforeMutate: () => { if (typeof pushUndoState === 'function') pushUndoState(); },
+  onAfterConnect: (c, silent) => {
+    if (!silent) logTrace('add', c);
+    if (typeof triggerAutoSave === 'function') triggerAutoSave();
+  },
+});
 
 function logTrace(kind,c){traceLog.push({n:++traceN,kind,ts:new Date(),connId:c.id,origin:!!c.origin,from:epLabel(c.from),to:epLabel(c.to),fromKey:c.from.key,fromType:c.from.type,toType:c.to.type,tx:c.origin?getTx(c.from):null});}
 

@@ -6,6 +6,7 @@
 import { legacyContext } from '@/lib/legacy/registry'
 import * as engineAdapterPure from './engineAdapterPure'
 import * as engineDom from './engineDom'
+import * as engineOpticalModel from './engine/opticalModel'
 import { createDynModalController, createOzDynTipController } from './engineModals'
 import { triggerOtdrArmario, type OtdrArmarioContext } from './engineOtdr'
 import { frameLight } from './enginePulse'
@@ -87,6 +88,7 @@ interface PopEngineApi {
   openEditModal?: (id: number | string | undefined) => void
   enginePure?: typeof enginePure
   engineDom?: typeof engineDom
+  engineOpticalModel?: typeof engineOpticalModel
   engineAdapterPure?: typeof engineAdapterPure
   engineStorage?: typeof engineStorage
   engineRouting?: typeof engineRouting
@@ -696,6 +698,7 @@ export function registrarV25NativoEnContexto(): void {
   pop.cerrarArmarioNativo = cerrarArmarioNativo
   pop.enginePure = enginePure
   pop.engineDom = engineDom
+  pop.engineOpticalModel = engineOpticalModel
   pop.engineAdapterPure = engineAdapterPure
   pop.engineStorage = engineStorage
   pop.engineRouting = engineRouting
