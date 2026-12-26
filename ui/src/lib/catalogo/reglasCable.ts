@@ -28,26 +28,36 @@ export const FTTHCableReglas = (() => {
   const HILOS_DROP = Object.freeze([1, 2, 4, 6, 8]);   // totales reales de mercado
 
   // ── Utilidades ────────────────────────────────────────────────────────────
-  function entero(valor: any) {
+  function entero(valor: unknown): number | null {
     if (valor === null || valor === undefined || valor === '') return null;
     const n = Number(valor);
     return Number.isFinite(n) ? Math.trunc(n) : null;
   }
 
-  function maxFibrasPorBuffer(perfil: any) {
+  function maxFibrasPorBuffer(perfil: unknown): number {
     const clave = String(perfil || '').trim().toLowerCase();
     return Object.prototype.hasOwnProperty.call(MAX_FIBRAS_POR_BUFFER_POR_PERFIL, clave)
       ? (MAX_FIBRAS_POR_BUFFER_POR_PERFIL as Record<string, number>)[clave]
       : MAX_FIBRAS_POR_BUFFER_POR_PERFIL.custom;
   }
 
+  interface CablePropsInput {
+    estructura?: unknown;
+    looses?: unknown;
+    fibras?: unknown;
+    fibrasLoose?: unknown;
+    perfil?: unknown;
+    plantilla_visual?: unknown;
+    [key: string]: unknown;
+  }
+
   /** ¿Esta plantilla es un drop? (sirve también para tipos antiguos sin el campo) */
-  function esDrop(props: any) {
+  function esDrop(props?: CablePropsInput | null): boolean {
     return String((props || {}).estructura || '').trim().toLowerCase() === ESTRUCTURA_DROP;
   }
 
   /** Fibras por buffer que saldrían con esos valores (para la vista previa). */
-  function fibrasPorBuffer(total: any, looses: any) {
+  function fibrasPorBuffer(total: unknown, looses: unknown): number | null {
     const t = entero(total);
     const l = entero(looses);
     if (t === null || l === null || l < 1) return null;
@@ -55,7 +65,7 @@ export const FTTHCableReglas = (() => {
   }
 
   /** Texto de vista previa del envase: lo que va a nacer al guardar. */
-  function describir(props: any) {
+  function describir(props?: CablePropsInput | null): string {
     const r = normalizar(props);
     if (!r.ok) return r.error;
     const p = r.props;
@@ -72,8 +82,8 @@ export const FTTHCableReglas = (() => {
    *   ok=true  → props con estructura, looses, fibras, fibrasLoose y plantilla_visual
    *   ok=false → error con el motivo exacto (el formulario no deja guardar)
    */
-  function normalizar(props: any) {
-    const datos = Object.assign({}, props || {});
+  function normalizar(props?: CablePropsInput | null): { ok: boolean; props: CablePropsInput; error: string } {
+    const datos: CablePropsInput = Object.assign({}, props || {});
     const estructura = String(datos.estructura || ESTRUCTURA_CON_BUFFER).trim().toLowerCase();
 
     if (estructura !== ESTRUCTURA_CON_BUFFER && estructura !== ESTRUCTURA_DROP) {

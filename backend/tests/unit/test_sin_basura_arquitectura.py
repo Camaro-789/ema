@@ -234,7 +234,6 @@ def test_globals_window_en_legacy_solo_puede_decrecer():
 def test_ui_any_y_casts_inseguros_solo_pueden_decrecer():
     """Trinquete: ': any', 'as any', '<any>' y 'as unknown as' en ui/src/ solo pueden bajar."""
     maximos = {
-        "ui/src/app/appApi.ts": 1,
         "ui/src/components/informe/InformeModal.tsx": 2,
         "ui/src/islands/ArmarioPropsIsland.tsx": 2,
         "ui/src/islands/AuthUserIsland.tsx": 1,
@@ -256,19 +255,12 @@ def test_ui_any_y_casts_inseguros_solo_pueden_decrecer():
         "ui/src/islands/UserAdminIsland.tsx": 3,
         "ui/src/lib/api.ts": 13,
         "ui/src/lib/app/appController.ts": 7,
-        "ui/src/lib/catalogo/plantillas/fibra.ts": 30,
-        "ui/src/lib/catalogo/plantillas/splitter.ts": 11,
-        "ui/src/lib/catalogo/plantillas.ts": 37,
-        "ui/src/lib/catalogo/reglasCable.ts": 7,
         "ui/src/lib/informe/dataset.ts": 15,
         "ui/src/lib/informe/geo.ts": 1,
         "ui/src/lib/informe/map-draw.ts": 16,
         "ui/src/lib/informe/mock.ts": 1,
         "ui/src/lib/informe/resumen.ts": 3,
         "ui/src/lib/layers/layersBridge.ts": 2,
-        "ui/src/lib/legacy/adapters.ts": 1,
-        "ui/src/lib/legacy/contracts.ts": 29,
-        "ui/src/lib/legacy/windowFacade.ts": 3,
         "ui/src/lib/map/mapService.ts": 2,
     }
     patron = re.compile(r"(?::\s*any\b|\bas\s+any\b|<any>|as\s+unknown\s+as\b)")

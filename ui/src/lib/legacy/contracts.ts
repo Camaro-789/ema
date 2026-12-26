@@ -11,17 +11,17 @@ import { legacyWindow } from "./windowFacade"
 export interface LegacyMapaApi {
   init?: () => void
   cargarTodosElementos?: () => Promise<unknown> | void
-  showPropertiesModal?: (props: Record<string, any>, geometry?: any) => void
+  showPropertiesModal?: (props: Record<string, unknown>, geometry?: unknown) => void
   showPropertiesModalById?: (id: number | string, ev?: Event) => void | Promise<void>
   irAElemento?: (id: number | string) => void
   fitToElements?: (ids: Array<number | string>) => void
-  obtenerFeature?: (id: number | string) => any
+  obtenerFeature?: (id: number | string) => Record<string, unknown> | null | undefined
   resaltarElemento?: (id: number | string) => void
   abrirDiagramaDelElemento?: (id: number | string) => void
   abrirDiagramaGlobal?: (id: number | string, cat?: string, tipo?: string) => void
   eliminarElementoDirecto?: (id: number | string) => Promise<unknown> | unknown
   tieneDiagrama?: (cat: string) => boolean
-  ejecutarAccionContextMenu?: (action: string, id: number | string, extra?: any) => void
+  ejecutarAccionContextMenu?: (action: string, id: number | string, extra?: unknown) => void
   pendientesCount?: () => number
   getPendientes?: () => Array<{ tempId: string }>
   descartarPendientes?: (ids: string[]) => number
@@ -29,96 +29,130 @@ export interface LegacyMapaApi {
   seleccionarObjeto?: (categoria: string) => void
   guardarObjetos?: () => Promise<unknown> | unknown
   desactivarModoColocacion?: () => void
-  activarModoColocacion?: (categoria: string, tipoId: any, nombre: string, color: string) => void
-  localizarEventoOTDR?: (...args: any[]) => void
+  activarModoColocacion?: (categoria: string, tipoId: number | string | null, nombre: string, color: string) => void
+  localizarEventoOTDR?: (...args: unknown[]) => void
   limpiarEventoOTDR?: () => void
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export interface LegacyTiposApi {
   showToast?: (mensaje: string, tipo?: string) => void
-  getTipos?: (categoria: string) => Promise<any[]>
+  getTipos?: (categoria: string) => Promise<Array<Record<string, unknown>>>
   openModal?: (categoria?: string) => void
   closeModal?: (categoria?: string) => void
   abrirTipo?: (categoria?: string) => void
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export interface LegacyPersonalizacionApi {
   open?: (submodulo?: string) => void
   close?: () => void
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export interface LegacyFiberInspectorApi {
-  abrir?: (cableId: number | string, extra?: any) => void
+  abrir?: (cableId: number | string, extra?: unknown) => void
   cerrar?: () => void
-  getColor?: (t?: any) => string
-  [key: string]: any
+  getColor?: (t?: unknown) => string
+  [key: string]: unknown
 }
 
 export interface LegacySplitterInspectorApi {
-  abrir?: (deviceId: number | string, opts?: any) => void
+  abrir?: (deviceId: number | string, opts?: unknown) => void
   cerrar?: () => void
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export interface LegacyArmarioPropsApi {
-  abrir?: (armarioId: number | string, extra?: any) => void
+  abrir?: (armarioId: number | string, extra?: unknown) => void
   cerrar?: () => void
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export interface LegacyPopPapelApi {
-  abrir?: (id: number | string, opts?: any) => any
+  abrir?: (id: number | string, opts?: unknown) => unknown
   cerrar?: () => void
   recargarNodoActual?: () => void
   toggleBufferUI?: (el: Element) => void
-  [key: string]: any
+  [key: string]: unknown
+}
+
+export interface LegacyPopNativoApi {
+  abrir?: (id: number | string, opts?: unknown) => unknown
+  cerrar?: () => void
+  [key: string]: unknown
 }
 
 export interface LegacyLuzApi {
-  activar?: (payload: any) => void
+  activar?: (payload: unknown) => void
   apagar?: () => void
   toggleComunicacion?: () => void
-  getEstado?: () => any
-  mostrarVentanaTorch?: (estado: any) => void
-  [key: string]: any
+  getEstado?: () => Record<string, unknown> | null | undefined
+  mostrarVentanaTorch?: (estado: unknown) => void
+  [key: string]: unknown
 }
 
 export interface LegacyDiagramaApi {
-  abrir?: (...args: any[]) => any
+  abrir?: (...args: unknown[]) => unknown
   cerrar?: () => void
-  boxId?: () => any
-  triggerOtdr?: (...args: any[]) => any
-  [key: string]: any
+  boxId?: () => number | string | null | undefined
+  triggerOtdr?: (...args: unknown[]) => unknown
+  [key: string]: unknown
 }
 
 export interface LegacyFusionesApi {
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export interface LegacyIconosApi {
   url?: (categoria: string) => string
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export interface LegacyCategoriasMapaApi {
   poste: readonly string[]
   cajaManga: readonly string[]
   otrosNodos: readonly string[]
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export interface LegacyFlagsApi {
   pop_v25_enabled?: boolean
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export interface LegacyBasemapApi {
   aplicar?: (vista: string) => void
   actual?: () => string
-  [key: string]: any
+  [key: string]: unknown
+}
+
+export interface LegacyFibraGeometriaApi {
+  coordsDeTrazado: (geom: unknown) => Array<[number, number]>
+  reconciliarRuta?: (...args: unknown[]) => unknown
+  [key: string]: unknown
+}
+
+export interface LegacyEqItem {
+  id?: number | string
+  nombre?: string
+  tipo_id?: number | string | null
+  tipo_nombre?: string
+  clase?: string
+  ratio?: number
+  division?: string
+  loss?: number
+  tags?: string[]
+  etiquetas?: string[]
+  etiqueta?: string
+  nota?: string
+  propiedades?: Record<string, unknown>
+  [key: string]: unknown
+}
+
+export interface LegacyNodeData {
+  dispositivos?: Array<Record<string, unknown>>
+  [key: string]: unknown
 }
 
 export interface LegacyWindowApi {
@@ -126,36 +160,51 @@ export interface LegacyWindowApi {
   FTTHTipos?: LegacyTiposApi
   FTTHPersonalizacion?: LegacyPersonalizacionApi
   FTTHFibraInspector?: LegacyFiberInspectorApi
-  FTTHFibraGeometria?: Record<string, any>
+  FTTHFibraGeometria?: LegacyFibraGeometriaApi
   FTTHSplitterInspector?: LegacySplitterInspectorApi
   FTTHArmarioPropsModal?: LegacyArmarioPropsApi
   FTTHPopPapel?: LegacyPopPapelApi
+  POPNativo?: LegacyPopNativoApi
   FTTHLuzGlobal?: LegacyLuzApi
   FTTHDiagrama?: LegacyDiagramaApi
   FTTHFusiones?: LegacyFusionesApi
   FTTHIconos?: LegacyIconosApi
   FTTHCategoriasMapa?: LegacyCategoriasMapaApi
-  FTTHCapasMapa?: Record<string, any>
-  FTTHColocacionMapa?: Record<string, any>
-  FTTHOtdrMapa?: Record<string, any>
-  FTTHPulsosMapa?: Record<string, any>
-  FTTHTrazadoMapa?: Record<string, any>
-  FTTHSeleccionMapa?: Record<string, any>
-  FTTHTilesMapa?: Record<string, any>
-  FTTHClustersMapa?: Record<string, any>
+  FTTHCapasMapa?: Record<string, unknown>
+  FTTHColocacionMapa?: Record<string, unknown>
+  FTTHOtdrMapa?: Record<string, unknown>
+  FTTHPulsosMapa?: Record<string, unknown>
+  FTTHTrazadoMapa?: Record<string, unknown>
+  FTTHSeleccionMapa?: Record<string, unknown>
+  FTTHTilesMapa?: Record<string, unknown>
+  FTTHClustersMapa?: Record<string, unknown>
   FTTH_FLAGS?: LegacyFlagsApi
-  FTTHFlags?: Record<string, any>
+  FTTHFlags?: Record<string, unknown>
   FTTHBasemap?: LegacyBasemapApi
-  FTTHAuth?: Record<string, any>
-  FTTHCarpetas?: Record<string, any>
-  FTTHSidebar?: Record<string, any>
-  ShadcnIslands?: Record<string, any>
+  setBasemap?: (vista: string) => void
+  FTTHAuth?: Record<string, unknown>
+  FTTHCarpetas?: Record<string, unknown>
+  FTTHSidebar?: Record<string, unknown>
+  ShadcnIslands?: Record<string, unknown>
+  currentProjectId?: number | null
+  currentProjectName?: string
+  parent?: LegacyWindowApi
+  nodeData?: LegacyNodeData
+  splitterTypes?: Array<Record<string, unknown>>
+  catalogTypes?: Record<string, Array<Record<string, unknown>>>
+  eqById?: (id: number | string) => LegacyEqItem | null | undefined
+  mostrarAviso?: (msg: string, tipo?: string) => void
+  nodeCache?: Map<unknown, unknown>
+  armarioDataCache?: Map<string, unknown>
+  cargarNodo?: () => Promise<void> | void
+  renderDyn?: () => void
+  updateUI?: () => void
   torchClear?: () => void
   toggleComm?: () => void
-  [key: string]: any
+  [key: string]: unknown
 }
 
-export type LegacyFacade = LegacyWindowApi & Record<string, any>
+export type LegacyFacade = LegacyWindowApi & Record<string, unknown>
 
 const SERVICE_ALIASES: Record<string, keyof typeof legacyContext.services> = {
   ShadcnIslands: "ui",
@@ -168,7 +217,7 @@ const SERVICE_ALIASES: Record<string, keyof typeof legacyContext.services> = {
   FTTHAuth: "auth",
 }
 
-const legacyProxy = new Proxy(legacyWindow, {
+const legacyProxy = new Proxy(legacyWindow as LegacyFacade, {
   get(target, prop) {
     if (typeof prop === "string") {
       if (prop in legacyContext.modules) return legacyContext.modules[prop]
@@ -187,6 +236,6 @@ const legacyProxy = new Proxy(legacyWindow, {
   },
 })
 
-export const legacy: LegacyFacade = legacyProxy as unknown as LegacyFacade
+export const legacy: LegacyFacade = legacyProxy
 
 export const legacyWindowFacade = legacyWindow

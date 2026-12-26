@@ -30,8 +30,8 @@ const REAL_EVENT_NAMES = new Set([
   "pagehide",
 ])
 
-const realWindow = globalThis as unknown as Window & Record<string, unknown>
-const store: Record<PropertyKey, any> = Object.create(null)
+const realWindow: Window = window
+const store: Record<PropertyKey, unknown> = Object.create(null)
 
 function isConstructor(value: unknown): boolean {
   if (typeof value !== "function") return false
@@ -53,7 +53,7 @@ function realValue(prop: PropertyKey): unknown {
 }
 
 function eventMethod(method: "addEventListener" | "removeEventListener" | "dispatchEvent") {
-  return (...args: any[]) => {
+  return (...args: unknown[]) => {
     if (method === "dispatchEvent") {
       const event = args[0] as Event
       if (event && REAL_EVENT_NAMES.has(event.type)) {
@@ -147,11 +147,17 @@ function createFacade(): LegacyWindow {
       return undefined
     },
   })
-  return proxy as unknown as LegacyWindow
+  return proxy as LegacyWindow
 }
 
 /** Ventana interna que reciben los legados. Nunca es el `window` real. */
-export type LegacyWindow = Window & Record<string, any>
+export type LegacyWindow = Record<PropertyKey, unknown> & {
+  addEventListener: typeof addEventListener
+  removeEventListener: typeof removeEventListener
+  dispatchEvent: typeof dispatchEvent
+  currentProjectId?: number | null
+  currentProjectName?: string
+}
 
 export const legacyWindow: LegacyWindow = createFacade()
 

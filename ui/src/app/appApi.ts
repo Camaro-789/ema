@@ -49,7 +49,7 @@ export const app = {
   },
   get pop() {
     return {
-      abrir: (id: number | string, opts?: any) => legacy.POPNativo?.abrir?.(id, opts),
+      abrir: (id: number | string, opts?: Record<string, unknown>) => legacy.POPNativo?.abrir?.(id, opts),
       cerrar: () => legacy.POPNativo?.cerrar?.(),
     }
   },

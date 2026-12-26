@@ -37,7 +37,57 @@ export const plantillaSplitter = (() => {
 
 
 
-  function crear(tag: string, props: Record<string, any> = {}, ...hijos: any[]) {
+  type DomChild = Node | string | number | boolean | null | undefined | DomChild[];
+  type DomProps = Record<string, string | number | boolean | null | undefined>;
+
+  interface SalidaSplitterInput {
+    id?: unknown;
+    numero?: unknown;
+    etiqueta?: unknown;
+    estado?: unknown;
+    conector?: unknown;
+    teorica_dbm?: unknown;
+    otdr_dbm?: unknown;
+    color?: unknown;
+    color_hex?: unknown;
+    seleccionado?: boolean;
+  }
+
+  interface EntradaSplitterInput {
+    id?: unknown;
+    etiqueta?: unknown;
+    potencia_dbm?: unknown;
+    color_hex?: unknown;
+    seleccionado?: boolean;
+  }
+
+  interface DatosSplitterInput {
+    id?: unknown;
+    dispositivo_id?: unknown;
+    modelo?: unknown;
+    nombre?: unknown;
+    serie?: unknown;
+    subtitulo?: unknown;
+    relacion?: unknown;
+    icono?: unknown;
+    estado?: unknown;
+    atenuacion_db?: unknown;
+    salidasDeclaradas?: unknown;
+    salidasLibres?: unknown;
+    colorPorHilo?: boolean;
+    entrada?: EntradaSplitterInput | null;
+    salidas?: SalidaSplitterInput[] | null;
+  }
+
+  function appendHijos(el: Element, hijos: DomChild[]) {
+    for (const h of hijos) {
+      if (h == null || h === false) continue;
+      if (Array.isArray(h)) appendHijos(el, h);
+      else el.append(h instanceof Node ? h : document.createTextNode(String(h)));
+    }
+  }
+
+  function crear(tag: string, props: DomProps = {}, ...hijos: DomChild[]): HTMLElement {
     const el = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) {
       if (v == null || v === false) continue;
@@ -46,16 +96,13 @@ export const plantillaSplitter = (() => {
       else if (k === 'style') el.style.cssText = String(v);
       else el.setAttribute(k, String(v));
     }
-    for (const h of hijos.flat()) {
-      if (h == null || h === false) continue;
-      el.append(h instanceof Node ? h : document.createTextNode(String(h)));
-    }
+    appendHijos(el, hijos);
     return el;
   }
 
   /** Texto limpio: '' en vez de undefined/null/'null'. */
 
-  function texto(v: any) {
+  function texto(v: unknown): string {
 
     const s = String(v == null ? '' : v).trim();
 
@@ -65,7 +112,7 @@ export const plantillaSplitter = (() => {
 
 
 
-  function numero(v: any) {
+  function numero(v: unknown): number | null {
 
     if (v === null || v === undefined || v === '') return null;
 
@@ -79,7 +126,7 @@ export const plantillaSplitter = (() => {
 
   /** '— dBm' cuando no hay medida; si la hay, 2 decimales. */
 
-  function fDbm(v: any) {
+  function fDbm(v: unknown): string {
 
     const n = numero(v);
 
@@ -91,7 +138,7 @@ export const plantillaSplitter = (() => {
 
   /** '— dB' cuando no hay valor; si lo hay, 2 decimales. */
 
-  function fDb(v: any) {
+  function fDb(v: unknown): string {
 
     const n = numero(v);
 
@@ -109,7 +156,7 @@ export const plantillaSplitter = (() => {
 
    */
 
-  function colorDeSalida(salida: any, indice: any) {
+  function colorDeSalida(salida: SalidaSplitterInput | null | undefined, indice: number) {
 
     const col = FTTHColores;
 
@@ -125,9 +172,10 @@ export const plantillaSplitter = (() => {
 
     }
 
-    const hexPorNombre = (col && texto(s.color)) ? col.hexPorNombre(s.color) : '';
+    const colorNombre = texto(s.color);
+    const hexPorNombre = (col && colorNombre) ? col.hexPorNombre(colorNombre) : '';
 
-    if (hexPorNombre) return { hex: hexPorNombre, nombre: texto(s.color) };
+    if (hexPorNombre) return { hex: hexPorNombre, nombre: colorNombre };
 
 
 
@@ -141,15 +189,16 @@ export const plantillaSplitter = (() => {
 
   /** Una fila de puerto de salida (número · teórica · OTDR · color). */
 
-  function filaSalida(salida: any, indice: any) {
+  function filaSalida(salida: SalidaSplitterInput | null | undefined, indice: number) {
     const s = salida || {};
     const color = colorDeSalida(s, indice);
-    const numeroPuerto = numero(s.numero) === null ? indice + 1 : numero(s.numero);
+    const numParsed = numero(s.numero);
+    const numeroPuerto = numParsed === null ? indice + 1 : numParsed;
     const detalles = [texto(s.etiqueta), texto(s.estado), texto(s.conector)].filter(Boolean);
     const id = numero(s.id);
     const lit = s.teorica_dbm !== null && s.teorica_dbm !== undefined;
     const clases = 'pv-splitter__fila' + (s.seleccionado ? ' pv-splitter__fila--sel' : '') + (lit ? ' is-lit-row' : '');
-    const props: Record<string, any> = { class: clases };
+    const props: DomProps = { class: clases };
     if (detalles.length) props.title = detalles.join(' · ');
     if (id !== null) {
       props['data-puerto'] = id;
@@ -160,7 +209,7 @@ export const plantillaSplitter = (() => {
       props['data-port-type'] = 'device';
       props['data-port-id'] = id;
     }
-    const colorProps: Record<string, any> = { class: 'pv-splitter__color' + (lit ? ' is-lit' : '') };
+    const colorProps: DomProps = { class: 'pv-splitter__color' + (lit ? ' is-lit' : '') };
     if (color.hex) colorProps.style = `--pv-color:${color.hex}`;
     if (color.nombre) colorProps.title = color.nombre;
     return crear('div', props,
@@ -181,7 +230,7 @@ export const plantillaSplitter = (() => {
 
    */
 
-  function alternarColores(boton: any) {
+  function alternarColores(boton: Element | null) {
 
     if (!boton || typeof boton.closest !== 'function') return;
 
@@ -203,7 +252,7 @@ export const plantillaSplitter = (() => {
 
     if (icono) icono.className = pasaANeutro ? 'fa-solid fa-eye-slash' : 'fa-solid fa-palette';
 
-    if (boton.style) boton.style.opacity = pasaANeutro ? '0.5' : '1';
+    if (boton instanceof HTMLElement && boton.style) boton.style.opacity = pasaANeutro ? '0.5' : '1';
 
   }
 
@@ -229,8 +278,8 @@ export const plantillaSplitter = (() => {
 
    */
 
-  function render(datos: any) {
-    const d = datos || {};
+  function render(datos?: DatosSplitterInput | null): HTMLElement {
+    const d: DatosSplitterInput = datos || {};
     const modelo = texto(d.modelo) || texto(d.nombre) || 'Splitter';
     const serie = texto(d.serie);
     const subtitulo = serie ? `S/N ${serie}` : texto(d.subtitulo);
@@ -241,7 +290,7 @@ export const plantillaSplitter = (() => {
     const arrancaNeutro = d.colorPorHilo === false;
     const herramienta = [texto(d.serie), texto(d.estado)].filter(Boolean).join(' · ');
     const idDev = numero(d.dispositivo_id !== undefined ? d.dispositivo_id : d.id);
-    const propsRaiz: Record<string, any> = {
+    const propsRaiz: DomProps = {
       class: `pv-splitter ${arrancaNeutro ? 'pv-neutro' : 'pv-coloreado'}`,
       'data-pv-plantilla': CLAVE,
     };
@@ -259,11 +308,11 @@ export const plantillaSplitter = (() => {
       relacion ? crear('span', { class: 'pv-splitter__badge', text: relacion }) : null
     );
 
-    const entrada = d.entrada || {};
+    const entrada: EntradaSplitterInput = d.entrada || {};
     const etiquetaIn = texto(entrada.etiqueta) || 'IN';
     const idIn = numero(entrada.id);
     const litIn = entrada.potencia_dbm !== null && entrada.potencia_dbm !== undefined;
-    const propsIn: Record<string, any> = {
+    const propsIn: DomProps = {
       class: 'pv-splitter__entrada' + (entrada.seleccionado ? ' pv-splitter__entrada--sel' : '') + (litIn ? ' is-lit-row' : ''),
     };
     if (idIn !== null) {
