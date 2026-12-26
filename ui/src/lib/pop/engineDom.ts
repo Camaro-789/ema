@@ -243,3 +243,31 @@ export function instalarPanScroll(
     }
   })
 }
+
+export function inyectarEstilosScrollbar(): void {
+  if (document.getElementById('mapolt-slim-scroll-style')) return
+  const st = document.createElement('style')
+  st.id = 'mapolt-slim-scroll-style'
+  st.textContent = `
+      * {
+        scrollbar-width: none !important;
+        -ms-overflow-style: none !important;
+      }
+      ::-webkit-scrollbar {
+        display: none !important;
+        width: 0px !important;
+        height: 0px !important;
+      }
+      .dnode {
+        overflow: visible !important;
+      }
+      .dnode .drow {
+        overflow: visible !important;
+      }
+      .mx-device-ports {
+        overflow-y: auto !important;
+        overflow-x: hidden !important;
+      }
+    `
+  document.head.appendChild(st)
+}

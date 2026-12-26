@@ -4,12 +4,14 @@
  * Migrado desde `frontend/js/pop/v25-nativo.js` a TypeScript estricto.
  */
 import { legacyContext } from '@/lib/legacy/registry'
+import * as engineAdapterPure from './engineAdapterPure'
 import * as engineDom from './engineDom'
 import { createDynModalController, createOzDynTipController } from './engineModals'
 import { triggerOtdrArmario, type OtdrArmarioContext } from './engineOtdr'
 import { frameLight } from './enginePulse'
 import * as enginePure from './enginePure'
 import * as engineRouting from './engineRouting'
+import * as engineStorage from './engineStorage'
 import * as engineTags from './engineTags'
 import { createDynUndoController } from './engineUndo'
 import { asegurarCssV25, crearV25BodyDom } from './v25BodyTree'
@@ -85,6 +87,8 @@ interface PopEngineApi {
   openEditModal?: (id: number | string | undefined) => void
   enginePure?: typeof enginePure
   engineDom?: typeof engineDom
+  engineAdapterPure?: typeof engineAdapterPure
+  engineStorage?: typeof engineStorage
   engineRouting?: typeof engineRouting
   engineTags?: typeof engineTags
   createDynUndoController?: typeof createDynUndoController
@@ -692,6 +696,8 @@ export function registrarV25NativoEnContexto(): void {
   pop.cerrarArmarioNativo = cerrarArmarioNativo
   pop.enginePure = enginePure
   pop.engineDom = engineDom
+  pop.engineAdapterPure = engineAdapterPure
+  pop.engineStorage = engineStorage
   pop.engineRouting = engineRouting
   pop.engineTags = engineTags
   pop.createDynUndoController = createDynUndoController

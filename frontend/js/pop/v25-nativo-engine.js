@@ -12,6 +12,7 @@ const {
   makeModalsDraggable,
   instalarDespachadorV25e,
   instalarPanScroll,
+  inyectarEstilosScrollbar,
   SVG_NS: NS,
 } = ctx.pop.engineDom;
 const v25eEl = domEl;
@@ -89,6 +90,23 @@ const {
   hideOzDynTip,
 } = ctx.pop.createOzDynTipController(() => Boolean(typeof dyn !== 'undefined' && (dyn.nodeDrag || dyn.waypointDrag || dyn.link)));
 const frameLight = ctx.pop.frameLight;
+const {
+  loadWaypointsFor,
+  saveWaypointsFor,
+  loadBandejasFor,
+  saveBandejasFor,
+  loadDynLayoutFor,
+  saveDynLayoutFor,
+} = ctx.pop.engineStorage;
+const {
+  EIA598_BUFFERS,
+  portLabel,
+  deviceType,
+  normalizarTextoPuerto: normalizar,
+  digitoNumero,
+  construirIndicesPuertosFibras,
+  hiloInfoConBuffer,
+} = ctx.pop.engineAdapterPure;
 function v25eEjecutar(accion,el,ev,arg,arg2,arg3){
   switch(accion){
     case 'go-cab': goCab(arg); break;
@@ -1563,48 +1581,19 @@ const connKey=c=>[c.from.key,c.to.key].sort().join('~');
 const keyOfId=id=>{const c=connections.find(k=>k.id===id);return c?connKey(c):null;};
 
 function loadWaypoints(){
-
-  const aid=getStorageArmarioId();if(dyn._wpFor===aid)return;   // se carga una sola vez por armario (no pisa lo que se esta editando)
-
+  const aid=getStorageArmarioId();if(dyn._wpFor===aid)return;
   dyn._wpFor=aid;
-
-  try{const raw=localStorage.getItem('popDynWaypoints2_'+aid);dyn.waypoints=raw?JSON.parse(raw):{};}catch(e){dyn.waypoints={};}
-
+  dyn.waypoints=loadWaypointsFor(String(aid));
   depurarWaypoints();
-
 }
-
-function saveWaypoints(){
-
-  try{localStorage.setItem('popDynWaypoints2_'+getStorageArmarioId(),JSON.stringify(dyn.waypoints));}catch(e){}
-
-}
-
-function saveDynLayout(){
-
-  try{localStorage.setItem('popDynLayout_'+getStorageArmarioId(),JSON.stringify(dyn.layout));}catch(e){}
-
-}
-
-/* Bandejas de ODF plegadas en el panel dinámico (por equipo + número de bandeja).
-
-   Se guardan aparte del layout y también viajan al servidor con el lienzo. */
-
+function saveWaypoints(){ saveWaypointsFor(String(getStorageArmarioId()), dyn.waypoints); }
+function saveDynLayout(){ saveDynLayoutFor(String(getStorageArmarioId()), dyn.layout); }
 function loadBandejas(){
-
   const aid=getStorageArmarioId();if(dyn._bdFor===aid)return;
-
   dyn._bdFor=aid;
-
-  try{const raw=localStorage.getItem('popDynBandejas_'+aid);dyn.bandejasCerradas=new Set(raw?JSON.parse(raw):[]);}catch(e){dyn.bandejasCerradas=new Set();}
-
+  dyn.bandejasCerradas=loadBandejasFor(String(aid));
 }
-
-function saveBandejas(){
-
-  try{localStorage.setItem('popDynBandejas_'+getStorageArmarioId(),JSON.stringify(Array.from(dyn.bandejasCerradas)));}catch(e){}
-
-}
+function saveBandejas(){ saveBandejasFor(String(getStorageArmarioId()), dyn.bandejasCerradas); }
 
 function toggleDynBandejaOdf(id,t){
 
@@ -1635,19 +1624,10 @@ function toggleAllOdfTrays(id,n){
 }
 
 function loadDynLayout(){
-
   const aid=getStorageArmarioId();if(dyn._layFor===aid)return;
-
   dyn._layFor=aid;
-
-  try{
-
-    const raw=localStorage.getItem('popDynLayout_'+aid);
-
-    if(raw){const l=JSON.parse(raw);if(l&&typeof l==='object'){Object.assign(dyn.layout,l);dyn.hasSavedLayout=Object.keys(l).length>0;}}
-
-  }catch(e){}
-
+  const l=loadDynLayoutFor(String(aid));
+  if(l){Object.assign(dyn.layout,l);dyn.hasSavedLayout=Object.keys(l).length>0;}
 }
 
 const COLX={dev:1260,odf:1520,spl:1710,cable:1920};
@@ -5661,64 +5641,6 @@ ctx.pop.onEngineLoad = () => { switchView('dyn'); updateUI(); };
 
 
 
-  function portLabel(port) {
-
-    return String(port.etiqueta || `${port.direccion || 'PORT'} ${port.puerto_no || port.numero || ''}`).trim();
-
-  }
-
-
-
-  function deviceType(device) {
-
-    const type = String(device.tipo || device.clase || '').toLowerCase();
-
-    if (type === 'switches' || type === 'switch') return 'SWITCH';
-
-    if (type === 'olt') return 'OLT';
-
-    if (type === 'odf') return 'ODF';
-
-    return 'SPLITTER';
-
-  }
-
-
-
-  /* ── Traducción extremo del HTML v25 → IDs reales de Map OLT ───────────────
-
-     El HTML v25 vuelve a crear sus extremos con `mkEp(...)` cada vez que se
-
-     redibuja (y lo hace SIN el `extra` que traía el puente). Por eso los IDs no
-
-     se pueden leer de `ep.extra`: se resuelven aquí, contra los puertos y los
-
-     hilos que devolvió el servidor, usando la etiqueta que pinta el v25
-
-     («PON 1», «SFP+ 1», «OUT 2», «Hilo 7», «ODF 3 cara A»…).
-
-     Sin esto, el POST viajaba con `from/to` vacíos y el backend guardaba 0.  */
-
-  function normalizar(texto) {
-
-    return String(texto == null ? '' : texto)
-
-      .trim().toUpperCase().replace(/[-_]+/g, ' ').replace(/\s+/g, ' ');
-
-  }
-
-
-
-  function digitoNumero(texto) {
-
-    const digitos = String(texto == null ? '' : texto).replace(/\D+/g, '');
-
-    return digitos ? Number(digitos) : 0;
-
-  }
-
-
-
   let puertosPorEquipo = new Map();   // equipoId -> [puerto, ...] en orden de creación
 
   let fibrasPorCable = new Map();     // cableId -> [{ n, fibraId, extremo }, ...]
@@ -5730,58 +5652,10 @@ ctx.pop.onEngineLoad = () => { switchView('dyn'); updateUI(); };
 
 
   function construirIndices(ports, fibers) {
-
-    puertosPorEquipo = new Map();
-
-    ports.forEach((port) => {
-
-      const equipoId = Number(port.dispositivo_id);
-
-      if (!equipoId) return;
-
-      if (!puertosPorEquipo.has(equipoId)) puertosPorEquipo.set(equipoId, []);
-
-      puertosPorEquipo.get(equipoId).push(port);
-
-    });
-
-    puertosPorEquipo.forEach((lista) => lista.sort(
-
-      (a, b) => (Number(a.id) || 0) - (Number(b.id) || 0),
-
-    ));
-
-
-
-    fibrasPorCable = new Map();
-
-    fibers.forEach((fiber) => {
-
-      const cableId = Number(fiber.cable_id);
-
-      const fibraId = Number(fiber.fibra_id);
-
-      if (!cableId || !fibraId) return;
-
-      if (!fibrasPorCable.has(cableId)) fibrasPorCable.set(cableId, []);
-
-      const lista = fibrasPorCable.get(cableId);
-
-      lista.push({
-
-        n: Number(fiber.hilo_global_no || fiber.global || lista.length + 1),
-
-        fibraId,
-
-        extremo: fiber.extremo || null,
-
-      });
-
-    });
-
+    const res = construirIndicesPuertosFibras(ports, fibers);
+    puertosPorEquipo = res.puertosPorEquipo;
+    fibrasPorCable = res.fibrasPorCable;
   }
-
-
 
   /** Puerto real que corresponde a la etiqueta que pinta el HTML v25. */
 
@@ -8305,81 +8179,9 @@ ctx.pop.onEngineLoad = () => { switchView('dyn'); updateUI(); };
 
     /* ── EIA-598-A BUFFER & FIBER STANDARDS (MODELO A) ───────────────────────── */
 
-  const EIA598_BUFFERS = [
-
-    { num: 1, name: 'Azul', hex: '#2563eb' },
-
-    { num: 2, name: 'Naranja', hex: '#ea580c' },
-
-    { num: 3, name: 'Verde', hex: '#16a34a' },
-
-    { num: 4, name: 'Marrón', hex: '#854d0e' },
-
-    { num: 5, name: 'Gris', hex: '#64748b' },
-
-    { num: 6, name: 'Blanco', hex: '#f8fafc', border: '#cbd5e1' },
-
-    { num: 7, name: 'Rojo', hex: '#dc2626' },
-
-    { num: 8, name: 'Negro', hex: '#09090b' },
-
-    { num: 9, name: 'Amarillo', hex: '#eab308' },
-
-    { num: 10, name: 'Violeta', hex: '#9333ea' },
-
-    { num: 11, name: 'Rosa', hex: '#ec4899' },
-
-    { num: 12, name: 'Aqua', hex: '#06b6d4' }
-
-  ];
-
-
-
   ctx.pop.matrixClosedBuffers = ctx.pop.matrixClosedBuffers || new Set();
-
   ctx.pop.dynClosedBuffers = ctx.pop.dynClosedBuffers || new Set();
-
-
-
-  // Helper para hiloInfo con terminología BUFFER
-
-  const originalHiloInfo = ctx.pop.hiloInfo;
-
-  ctx.pop.hiloInfo = function (cable, i) {
-
-    const fiberColors = (typeof FIBER_COLORS !== 'undefined') ? FIBER_COLORS : EIA598_BUFFERS;
-
-    const c = fiberColors[i % 12];
-
-    const bufferNum = Math.floor(i / 12) + 1;
-
-    const bufColor = EIA598_BUFFERS[(bufferNum - 1) % 12];
-
-    const padB = String(bufferNum).padStart(2, '0');
-
-    const padH = String((i % 12) + 1).padStart(2, '0');
-
-    return {
-
-      nombre: cable.hilos > 12 ? `${c.nombre} (B${padB}-H${padH})` : c.nombre,
-
-      hex: c.hex,
-
-      t: c.t,
-
-      bufferNum,
-
-      bufferName: bufColor.name,
-
-      bufferHex: bufColor.hex,
-
-      hiloEnBuffer: (i % 12) + 1
-
-    };
-
-  };
-
-
+  ctx.pop.hiloInfo = hiloInfoConBuffer;
 
   // MODELO A PARA LA MATRIZ: Cables agrupados en BUFFERS con alto contraste
 
@@ -8526,62 +8328,6 @@ ctx.pop.onEngineLoad = () => { switchView('dyn'); updateUI(); };
   
 
   // Inyectar estilos para scrollbars finas y transparentes que no tapen puertos
-
-  function inyectarEstilosScrollbar() {
-
-    if (document.getElementById('mapolt-slim-scroll-style')) return;
-
-    const st = document.createElement('style');
-
-    st.id = 'mapolt-slim-scroll-style';
-
-    st.textContent = `
-
-      * {
-
-        scrollbar-width: none !important;
-
-        -ms-overflow-style: none !important;
-
-      }
-
-      ::-webkit-scrollbar {
-
-        display: none !important;
-
-        width: 0px !important;
-
-        height: 0px !important;
-
-      }
-
-      .dnode {
-
-        overflow: visible !important;
-
-      }
-
-      .dnode .drow {
-
-        overflow: visible !important;
-
-      }
-
-      
-
-      .mx-device-ports {
-
-        overflow-y: auto !important;
-
-        overflow-x: hidden !important;
-
-      }
-
-    `;
-
-    document.head.appendChild(st);
-
-  }
 
   inyectarEstilosScrollbar();
 
