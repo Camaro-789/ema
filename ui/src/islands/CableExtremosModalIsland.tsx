@@ -99,8 +99,8 @@ export const CableExtremosModalIsland: React.FC<CableExtremosModalIslandProps> =
       }
 
       onCloseExtremos()
-    } catch (err: any) {
-      showToast(err.message, "error")
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err), "error")
     } finally {
       setSavingExtremos(false)
     }

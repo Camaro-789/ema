@@ -232,28 +232,8 @@ def test_globals_window_en_legacy_solo_puede_decrecer():
 
 
 def test_ui_any_y_casts_inseguros_solo_pueden_decrecer():
-    """Trinquete: ': any', 'as any', '<any>' y 'as unknown as' en ui/src/ solo pueden bajar."""
-    maximos = {
-        "ui/src/components/informe/InformeModal.tsx": 2,
-        "ui/src/islands/ArmarioPropsIsland.tsx": 2,
-        "ui/src/islands/AuthUserIsland.tsx": 1,
-        "ui/src/islands/CableExtremosModalIsland.tsx": 1,
-        "ui/src/islands/ClientesIsland.tsx": 2,
-        "ui/src/islands/ElementPropertiesIsland.tsx": 2,
-        "ui/src/islands/FiberInspectorIsland.tsx": 11,
-        "ui/src/islands/ImportarRedIsland.tsx": 2,
-        "ui/src/islands/LayersIsland.tsx": 16,
-        "ui/src/islands/MapContextMenuIsland.tsx": 5,
-        "ui/src/islands/OltIsland.tsx": 1,
-        "ui/src/islands/OperacionesIsland.tsx": 2,
-        "ui/src/islands/OtdrModalIsland.tsx": 1,
-        "ui/src/islands/OtdrResultPopupIsland.tsx": 4,
-        "ui/src/islands/ProjectManagerIsland.tsx": 1,
-        "ui/src/islands/ReportesIsland.tsx": 2,
-        "ui/src/islands/SplitterInspectorIsland.tsx": 18,
-        "ui/src/islands/TiposCatalogIsland.tsx": 16,
-        "ui/src/islands/UserAdminIsland.tsx": 3,
-    }
+    """Trinquete en 0: ': any', 'as any', '<any>' y 'as unknown as' prohibidos en ui/src/."""
+    maximos: dict[str, int] = {}
     patron = re.compile(r"(?::\s*any\b|\bas\s+any\b|<any>|as\s+unknown\s+as\b)")
     actual: dict[str, int] = {}
     for path in _archivos_ui():

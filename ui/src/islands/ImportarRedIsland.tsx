@@ -34,11 +34,17 @@ interface Tipo {
   categoria?: string
 }
 
+interface ImportedFeature {
+  type?: string
+  geometry?: { type?: string; coordinates?: unknown } | null
+  properties?: Record<string, unknown> | null
+}
+
 interface ParseResult {
   format: string
   features: number
   geometry_types: string[]
-  geojson: { type: string; features: any[] }
+  geojson: { type: string; features: ImportedFeature[] }
 }
 
 interface ImportResult {
@@ -61,7 +67,7 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
-    throw new Error((data as any).detail || `Error ${res.status}`)
+    throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
   }
   return data as T
 }
@@ -417,7 +423,7 @@ export const ImportarRedIsland: React.FC<ImportarRedIslandProps> = ({
                     {featuresImportables.slice(0, 8).map((f, i) => (
                       <tr key={i} className="border-t border-[#f1f5f9]">
                         <td className="px-2 py-1 text-[#0f172a]">
-                          {f.properties?.name || f.properties?.nombre || `Elemento ${i + 1}`}
+                          {String(f.properties?.name || f.properties?.nombre || `Elemento ${i + 1}`)}
                         </td>
                         <td className="px-2 py-1 text-[#64748b]">{f.geometry?.type || "—"}</td>
                       </tr>

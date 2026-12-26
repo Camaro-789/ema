@@ -123,7 +123,12 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
           if (resTipos.ok) {
             const tipos = await resTipos.json()
             if (!isCancelled && Array.isArray(tipos)) {
-              setTiposList(tipos.map((t: any) => ({ id: t.id, nombre: t.nombre || t.nombre_id || `Tipo #${t.id}` })))
+              setTiposList(
+                (tipos as Array<{ id: number; nombre?: string; nombre_id?: string }>).map((t) => ({
+                  id: t.id,
+                  nombre: t.nombre || t.nombre_id || `Tipo #${t.id}`,
+                }))
+              )
             }
           }
         } catch (e) {
@@ -335,8 +340,8 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
       }
 
       onClose()
-    } catch (err: any) {
-      showToast("Error guardando: " + err.message, "error")
+    } catch (err) {
+      showToast("Error guardando: " + (err instanceof Error ? err.message : String(err)), "error")
     } finally {
       setSaving(false)
     }

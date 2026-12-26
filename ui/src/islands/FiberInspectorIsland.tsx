@@ -166,9 +166,10 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
             const resTipos = await fetch(`/api/tipos/cables?proyecto_id=${proyId}`)
             if (resTipos.ok) {
               const tipos = await resTipos.json()
-              const cablesTipos = (Array.isArray(tipos) ? tipos : [])
-                .filter((t: any) => String(t.categoria || "").toLowerCase() === "cables")
-                .map((t: any) => ({
+              type TipoRaw = { id?: number | string; categoria?: string; nombre_id?: string; nombre?: string }
+              const cablesTipos = (Array.isArray(tipos) ? (tipos as TipoRaw[]) : [])
+                .filter((t) => String(t.categoria || "").toLowerCase() === "cables")
+                .map((t) => ({
                   id: Number(t.id),
                   nombre: t.nombre_id || t.nombre || `Tipo #${t.id}`,
                 }))
@@ -194,11 +195,13 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
           const resHilos = await fetch(`/api/cables/${cableId}/hilos`)
           if (resHilos.ok) {
             const hData = await resHilos.json()
-            const tubos = hData.tubos || []
-            const totalH = tubos.reduce((s: number, t: any) => s + (t.hilos || []).length, 0)
+            type HiloRaw = { estado?: string }
+            type TuboRaw = { hilos?: HiloRaw[] }
+            const tubos: TuboRaw[] = Array.isArray(hData.tubos) ? hData.tubos : []
+            const totalH = tubos.reduce((s, t) => s + (t.hilos || []).length, 0)
             const usadasH = tubos.reduce(
-              (s: number, t: any) =>
-                s + (t.hilos || []).filter((h: any) => h.estado && h.estado !== "libre").length,
+              (s, t) =>
+                s + (t.hilos || []).filter((h) => h.estado && h.estado !== "libre").length,
               0
             )
             setLooses(tubos.length || 1)
@@ -209,13 +212,14 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
         }
 
         // Resolución del Trazado Geométrico
-        let features: any[] = []
+        type GeoFeatRaw = { id?: number | string; geometry?: unknown; properties?: { id?: number | string } }
+        let features: GeoFeatRaw[] = []
         if (proyId) {
           try {
             const resFeat = await fetch(`/api/elementos/todos?proyecto_id=${proyId}`)
             if (resFeat.ok) {
               const geojson = await resFeat.json()
-              features = geojson.features || []
+              features = Array.isArray(geojson.features) ? geojson.features : []
             }
           } catch {
             // fallback
@@ -224,14 +228,37 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
 
         // Recuperar geometría canónica del cable
         const enInventario = features.find(
-          (f: any) => Number(f.id ?? f.properties?.id) === Number(cableId),
+          (f) => Number(f.id ?? f.properties?.id) === Number(cableId),
         )
         const geom = (enInventario && enInventario.geometry) || cableData.geometry || null
 
+        type NodoRutaRaw = {
+          id?: number | string
+          nombre?: string
+          categoria?: string
+          es_poste?: boolean
+          paso_m?: number | string | null
+          acumulada_m?: number | string | null
+          otros?: TimelineNode["otros"]
+        }
+        type RecorridoRaw = {
+          total_m?: number
+          punta_a?: { nombre?: string }
+          punta_b?: { nombre?: string }
+          postes_trazado?: NodoRutaRaw[]
+          postes?: NodoRutaRaw[]
+          ruta_trazado?: boolean
+          distancia_postes_m?: number
+        }
         const fibraGeo = legacy.FTTHFibraGeometria
         if (fibraGeo && typeof fibraGeo.resolverRecorridoFibra === "function") {
           const coords = fibraGeo.coordsDeTrazado(geom)
-          const recorrido = fibraGeo.resolverRecorridoFibra(
+          const recorrido = (fibraGeo.resolverRecorridoFibra as (
+            c: unknown,
+            f: unknown,
+            pi: unknown,
+            tr: unknown
+          ) => RecorridoRaw)(
             coords,
             features,
             instProps.postes_intermedios,
@@ -247,13 +274,13 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
           setPuntaA(pA)
           setPuntaB(pB)
 
-          const listaRuta =
+          const listaRuta: NodoRutaRaw[] =
             recorrido.postes_trazado && recorrido.postes_trazado.length
               ? recorrido.postes_trazado
               : recorrido.postes || []
 
-          const nArm = listaRuta.filter((p: any) => p.categoria === "armario").length
-          const nPost = listaRuta.filter((p: any) => p.categoria === "poste" || p.es_poste).length
+          const nArm = listaRuta.filter((p) => p.categoria === "armario").length
+          const nPost = listaRuta.filter((p) => p.categoria === "poste" || p.es_poste).length
 
           const itemsDesc: string[] = []
           if (nArm) itemsDesc.push(`${nArm} armario${nArm > 1 ? "s" : ""}`)
@@ -266,7 +293,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
           )
 
           setDistPostesTexto(
-            listaRuta.length >= 2 ? `${recorrido.distancia_postes_m.toFixed(1)} m` : "—"
+            listaRuta.length >= 2 ? `${(recorrido.distancia_postes_m || 0).toFixed(1)} m` : "—"
           )
 
           setRouteSummary({
@@ -277,7 +304,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
           })
 
           // Nodos para el timeline
-          const mappedNodes: TimelineNode[] = listaRuta.map((p: any, idx: number) => ({
+          const mappedNodes: TimelineNode[] = listaRuta.map((p, idx) => ({
             id: Number(p.id),
             orden: idx + 1,
             nombre: p.nombre || `Poste #${p.id}`,
@@ -349,8 +376,8 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
       }
 
       onClose()
-    } catch (err: any) {
-      showToast("Error al guardar fibra: " + err.message, "error")
+    } catch (err) {
+      showToast("Error al guardar fibra: " + (err instanceof Error ? err.message : String(err)), "error")
     } finally {
       setSaving(false)
     }

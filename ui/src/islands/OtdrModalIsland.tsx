@@ -36,7 +36,12 @@ interface OtdrModalIslandProps {
 
 interface OtdrPreview {
   valid: boolean
-  calc: any | null
+  calc: {
+    totalM: number
+    atenuacionEstimadaDb: number | string
+    excedeLongitud?: boolean
+    [key: string]: unknown
+  } | null
 }
 
 export const OtdrModalIsland: React.FC<OtdrModalIslandProps> = ({ payload, onClose }) => {

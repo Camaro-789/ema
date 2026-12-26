@@ -102,7 +102,7 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
-    throw new Error((data as any).detail || `Error ${res.status}`)
+    throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
   }
   return (await res.json()) as T
 }
@@ -134,7 +134,7 @@ async function descargar(url: string, nombre: string) {
   const res = await fetch(url)
   if (!res.ok) {
     const data = await res.json().catch(() => ({}))
-    throw new Error((data as any).detail || `Error ${res.status}`)
+    throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
   }
   const blob = await res.blob()
   const enlace = document.createElement("a")

@@ -27,14 +27,19 @@ import { legacy } from "@/lib/legacy/contracts"
 import { getMap } from "@/lib/map/mapService"
 import { currentProject } from "@/lib/project/currentProject"
 import { railController } from "@/lib/rail/railController"
+import type { FilterSpecification } from "maplibre-gl"
 import { showToast } from "@/lib/ui/toast"
+
+function errorMessage(err: unknown, fallback = "Error inesperado"): string {
+  return err instanceof Error ? err.message : fallback
+}
 
 interface ElementData {
   elemento_tipo: string
   elemento_id: number
   numero?: number | null
   tipo_nombre?: string
-  propiedades_instancia?: any
+  propiedades_instancia?: Record<string, unknown> | string | null
   orden?: number
 }
 
@@ -53,7 +58,7 @@ interface UnassignedData {
   elemento_id: number
   numero?: number | null
   tipo_nombre?: string
-  propiedades_instancia?: any
+  propiedades_instancia?: Record<string, unknown> | string | null
   orden?: number
 }
 
@@ -188,7 +193,7 @@ const updateFolderVisible = (folders: FolderData[], folderId: number, visible: b
       : { ...folder, subcarpetas: updateFolderVisible(folder.subcarpetas || [], folderId, visible) }
   )
 
-const api = async (path: string, options: { method?: string; body?: any } = {}) => {
+const api = async (path: string, options: { method?: string; body?: Record<string, unknown> } = {}) => {
   const pid = currentProject.getId()
   const headers: Record<string, string> = { "Content-Type": "application/json" }
   const url =
@@ -210,14 +215,15 @@ const api = async (path: string, options: { method?: string; body?: any } = {}) 
 }
 
 const elementLabel = (element: ElementData) => {
-  let inst = element.propiedades_instancia
-  if (typeof inst === "string") {
+  let instRaw = element.propiedades_instancia
+  if (typeof instRaw === "string") {
     try {
-      inst = JSON.parse(inst)
+      instRaw = JSON.parse(instRaw)
     } catch {
-      inst = {}
+      instRaw = {}
     }
   }
+  const inst = (instRaw && typeof instRaw === "object" ? instRaw : {}) as Record<string, unknown>
   const tipo = String(element.elemento_tipo || "").toLowerCase()
   const label =
     inst?.nombre ||
@@ -229,6 +235,17 @@ const elementLabel = (element: ElementData) => {
     "Elemento"
   const numero = element.numero ?? inst?.numero ?? element.elemento_id
   return `${label} #${numero}`
+}
+
+interface GeoFeatureLite {
+  properties?: {
+    id?: number
+    categoria?: string
+    numero?: number | null
+    tipo_nombre?: string
+    propiedades_instancia?: Record<string, unknown> | string | null
+    orden?: number
+  }
 }
 
 const fetchPayload = async (): Promise<Payload> => {
@@ -244,12 +261,12 @@ const fetchPayload = async (): Promise<Payload> => {
   walkFolders(carpetas || [], (folder) => {
     ;(folder.elementos || []).forEach((element) => asignados.add(Number(element.elemento_id)))
   })
-  const features = elementosGeojson?.features || []
-  const sinAsignar = features
-    .filter((feature: any) => !asignados.has(Number(feature?.properties?.id)))
-    .map((feature: any) => ({
-      elemento_tipo: feature.properties?.categoria,
-      elemento_id: feature.properties?.id,
+  const features: GeoFeatureLite[] = elementosGeojson?.features || []
+  const sinAsignar: UnassignedData[] = features
+    .filter((feature) => !asignados.has(Number(feature?.properties?.id)))
+    .map((feature) => ({
+      elemento_tipo: String(feature.properties?.categoria || ""),
+      elemento_id: Number(feature.properties?.id || 0),
       numero: feature.properties?.numero,
       tipo_nombre: feature.properties?.tipo_nombre,
       propiedades_instancia: feature.properties?.propiedades_instancia,
@@ -301,8 +318,8 @@ const aplicarFiltroMapa = (payload: Payload): boolean => {
     }
   })
 
-  const setFilter = (layerId: string, filter: any) => {
-    if (map.getLayer(layerId)) map.setFilter(layerId, filter)
+  const setFilter = (layerId: string, filter: unknown) => {
+    if (map.getLayer(layerId)) map.setFilter(layerId, filter as FilterSpecification)
   }
 
   if (!allHidden.size) {
@@ -426,8 +443,8 @@ export const LayersIsland: React.FC = () => {
       const next = await fetchPayload()
       receivePayload(next)
       return next
-    } catch (err: any) {
-      notify(err?.message || "No se pudieron cargar las capas", "error")
+    } catch (err) {
+      notify(errorMessage(err, "No se pudieron cargar las capas"), "error")
       return payloadRef.current
     }
   }
@@ -542,8 +559,8 @@ export const LayersIsland: React.FC = () => {
       setFolderName("")
       setCreating(false)
       await reload()
-    } catch (err: any) {
-      notify(err.message, "error")
+    } catch (err) {
+      notify(errorMessage(err), "error")
     } finally {
       setBusy(false)
     }
@@ -566,8 +583,8 @@ export const LayersIsland: React.FC = () => {
       })
       setExpanded((current) => new Set(current).add(folder.id))
       await reload()
-    } catch (err: any) {
-      notify(err.message, "error")
+    } catch (err) {
+      notify(errorMessage(err), "error")
     } finally {
       setBusy(false)
     }
@@ -583,8 +600,8 @@ export const LayersIsland: React.FC = () => {
     try {
       await api(`/api/carpetas/${folder.id}`, { method: "PUT", body: { visible } })
       await reload()
-    } catch (err: any) {
-      notify(err.message, "error")
+    } catch (err) {
+      notify(errorMessage(err), "error")
       await reload().catch(() => undefined)
     }
   }
@@ -601,8 +618,8 @@ export const LayersIsland: React.FC = () => {
     try {
       await api(`/api/carpetas/${folder.id}`, { method: "PUT", body: { nombre: nombre.trim() } })
       await reload()
-    } catch (err: any) {
-      notify(err.message, "error")
+    } catch (err) {
+      notify(errorMessage(err), "error")
     }
   }
 
@@ -618,8 +635,8 @@ export const LayersIsland: React.FC = () => {
     try {
       await api(`/api/carpetas/${folder.id}`, { method: "DELETE" })
       await reload()
-    } catch (err: any) {
-      notify(err.message, "error")
+    } catch (err) {
+      notify(errorMessage(err), "error")
     }
   }
 
@@ -630,8 +647,8 @@ export const LayersIsland: React.FC = () => {
         method: "DELETE",
       })
       await reload()
-    } catch (err: any) {
-      notify(err.message, "error")
+    } catch (err) {
+      notify(errorMessage(err), "error")
     }
   }
 
@@ -644,8 +661,8 @@ export const LayersIsland: React.FC = () => {
         if (!res.ok) throw new Error(`Error ${res.status}`)
       }
       await reload()
-    } catch (err: any) {
-      notify(err.message, "error")
+    } catch (err) {
+      notify(errorMessage(err), "error")
     }
   }
 
@@ -690,8 +707,8 @@ export const LayersIsland: React.FC = () => {
         setExpanded((current) => new Set(current).add(folderId))
       }
       await reload()
-    } catch (err: any) {
-      notify(err.message, "error")
+    } catch (err) {
+      notify(errorMessage(err), "error")
     } finally {
       setBusy(false)
     }
@@ -745,8 +762,8 @@ export const LayersIsland: React.FC = () => {
         },
       })
       await reload()
-    } catch (err: any) {
-      notify(err.message, "error")
+    } catch (err) {
+      notify(errorMessage(err), "error")
     } finally {
       setBusy(false)
     }

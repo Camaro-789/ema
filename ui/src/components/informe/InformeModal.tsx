@@ -81,7 +81,7 @@ function claveDeFila(fila: InformeFeature): string {
   return String(fila?.id ?? "")
 }
 
-function centroDeGeometria(geometry: any): LngLat | null {
+function centroDeGeometria(geometry: { type?: string; coordinates?: unknown } | null | undefined): LngLat | null {
   if (!geometry || !Array.isArray(geometry.coordinates)) return null
   switch (geometry.type) {
     case "Point":
@@ -109,7 +109,7 @@ function centroDeGeometria(geometry: any): LngLat | null {
   }
 }
 
-function acumularCoordenadas(coords: any, salida: LngLat[]): void {
+function acumularCoordenadas(coords: unknown, salida: LngLat[]): void {
   if (!Array.isArray(coords)) return
   if (typeof coords[0] === "number" && typeof coords[1] === "number") {
     salida.push([Number(coords[0]), Number(coords[1])])

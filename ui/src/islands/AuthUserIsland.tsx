@@ -38,7 +38,7 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
     },
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error((data as any).detail || `Error ${res.status}`)
+  if (!res.ok) throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
   return data as T
 }
 

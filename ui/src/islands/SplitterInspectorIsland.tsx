@@ -27,13 +27,43 @@ import {
   Clock,
 } from "lucide-react"
 
+interface SplitterDeviceRecord {
+  id?: number | string
+  serie?: string
+  nombre?: string
+  tipo_id?: number | string | null
+  tipo_nombre?: string
+  clase?: string
+  division?: string
+  ratio?: number
+  atenuacion_db?: number | null
+  puertos_in?: number
+  puertos_out?: number
+  propiedades?: Record<string, unknown>
+  propiedades_tipo?: Record<string, unknown>
+  cliente?: boolean
+  implantado?: boolean
+  etiquetas?: string[]
+  observaciones?: string
+  creado_en?: string
+  actualizado_en?: string
+  [key: string]: unknown
+}
+
+interface SplitterNodeDataLike {
+  dispositivos?: SplitterDeviceRecord[]
+  puertos?: Array<Record<string, unknown>>
+  empalmes?: Array<Record<string, unknown>>
+  [key: string]: unknown
+}
+
 export interface SplitterInspectorIslandProps {
   deviceId: number | null
   open: boolean
   opts?: {
     elemId?: number | null
-    nodeData?: any
-    onUpdated?: (device: any) => void
+    nodeData?: SplitterNodeDataLike | null
+    onUpdated?: (device: SplitterDeviceRecord | null) => void
   } | null
   onClose: () => void
 }
@@ -70,14 +100,14 @@ interface HistoryItem {
   actualizacion?: string
   detalle?: string
   descripcion?: string
-  cambios?: any
-  detalles?: any
+  cambios?: unknown
+  detalles?: unknown
 }
 
-function formatDate(f: any): string {
+function formatDate(f: unknown): string {
   if (!f) return "—"
   try {
-    const d = new Date(f)
+    const d = new Date(f as string | number | Date)
     if (isNaN(d.getTime())) return String(f)
     const pad = (n: number) => String(n).padStart(2, "0")
     return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(
@@ -99,7 +129,7 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
   const [saving, setSaving] = useState(false)
 
   // Data state
-  const [device, setDevice] = useState<any>(null)
+  const [device, setDevice] = useState<SplitterDeviceRecord | null>(null)
   const [elemId, setElemId] = useState<number | null>(null)
   const [serie, setSerie] = useState("")
   const [tipoNombre, setTipoNombre] = useState("Splitter")
@@ -206,9 +236,9 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
           }
         }
 
-        let dev: any = null
+        let dev: SplitterDeviceRecord | null = null
         if (nodeData && Array.isArray(nodeData.dispositivos)) {
-          dev = nodeData.dispositivos.find((item: any) => Number(item.id) === Number(deviceId))
+          dev = nodeData.dispositivos.find((item) => Number(item.id) === Number(deviceId)) || null
         }
 
         if (!dev && typeof legacy.eqById === "function") {
@@ -242,17 +272,19 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         const splitterTypes = legacy.splitterTypes || (legacy.parent && legacy.parent.splitterTypes) || []
         const catalogTypes = legacy.catalogTypes || (legacy.parent && legacy.parent.catalogTypes) || {}
         const catTipos = (splitterTypes || []).concat(catalogTypes["splitter"] || [])
-        const tipoPlantilla = catTipos.find((t: any) => Number(t.id) === Number(dev.tipo_id)) || {}
-        const propsTipo = tipoPlantilla.propiedades || dev.propiedades_tipo || {}
+        const tipoPlantilla = catTipos.find((t) => Number(t.id) === Number(dev.tipo_id)) || {}
+        const propsTipo = (tipoPlantilla.propiedades || dev.propiedades_tipo || {}) as Record<string, unknown>
 
-        const tNombre =
+        const tNombre = String(
           dev.tipo_nombre ||
-          tipoPlantilla.nombre_id ||
-          propsTipo.codigo ||
-          propsTipo.nombre ||
-          (dev.division ? `Splitter ${dev.division}` : "Splitter")
-        const divisionStr =
-          dev.division || propsTipo.division || (tNombre.match(/\d+x\d+/i) ? tNombre.match(/\d+x\d+/i)[0] : "1x16")
+            tipoPlantilla.nombre_id ||
+            propsTipo.codigo ||
+            propsTipo.nombre ||
+            (dev.division ? `Splitter ${dev.division}` : "Splitter")
+        )
+        const divisionStr = String(
+          dev.division || propsTipo.division || (tNombre.match(/\d+x\d+/i) ? tNombre.match(/\d+x\d+/i)?.[0] : "1x16")
+        )
         const balanceado =
           propsTipo.balanceado !== false &&
           !String(divisionStr).toLowerCase().includes("desb") &&
@@ -260,30 +292,30 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
 
         // Puertos
         let puertos: SplitterPortItem[] = (nodeData?.puertos || [])
-          .filter((p: any) => Number(p.dispositivo_id) === Number(dev.id))
-          .map((p: any) => ({
+          .filter((p) => Number(p.dispositivo_id) === Number(dev.id))
+          .map((p) => ({
             id: Number(p.id),
-            puerto_no: p.puerto_no,
-            direccion: (p.direccion || "OUT").toUpperCase(),
+            puerto_no: Number(p.puerto_no),
+            direccion: String(p.direccion || "OUT").toUpperCase(),
             potencia_actual: p.potencia_actual != null ? Number(p.potencia_actual) : null,
             potencia_instalacion: p.potencia_instalacion != null ? Number(p.potencia_instalacion) : null,
             bloqueado: Boolean(p.bloqueado),
-            etiquetas: p.etiquetas || "",
-            observacion: p.observacion || "",
-            atenuacion_db: p.atenuacion_db != null ? Number(p.atenuacion_db) : dev.atenuacion_db,
+            etiquetas: String(p.etiquetas || ""),
+            observacion: String(p.observacion || ""),
+            atenuacion_db: p.atenuacion_db != null ? Number(p.atenuacion_db) : (dev.atenuacion_db ?? null),
           }))
 
         if (!puertos.length && typeof legacy.portsOfEq === "function") {
-          const eqPorts = legacy.portsOfEq(dev.id) || []
-          puertos = eqPorts.map((ep: any, idx: number) => ({
-            id: ep.id || ep.portId || dev.id * 100 + idx + 1,
-            puerto_no: ep.portNo || (idx === 0 && ep.dir === "in" ? 1 : ep.dir === "in" ? 1 : idx),
-            direccion: (ep.dir || (idx === 0 ? "in" : "out")).toUpperCase(),
+          const eqPorts = ((legacy.portsOfEq as (id: unknown) => Array<Record<string, unknown>>)(dev.id)) || []
+          puertos = eqPorts.map((ep, idx) => ({
+            id: Number(ep.id || ep.portId || Number(dev.id) * 100 + idx + 1),
+            puerto_no: Number(ep.portNo || (idx === 0 && ep.dir === "in" ? 1 : ep.dir === "in" ? 1 : idx)),
+            direccion: String(ep.dir || (idx === 0 ? "in" : "out")).toUpperCase(),
             potencia_actual: ep.potencia_dbm != null ? Number(ep.potencia_dbm) : null,
             potencia_instalacion: ep.potencia_instalacion != null ? Number(ep.potencia_instalacion) : null,
             bloqueado: Boolean(ep.bloqueado),
-            etiquetas: ep.etiqueta || "",
-            observacion: ep.observacion || "",
+            etiquetas: String(ep.etiqueta || ""),
+            observacion: String(ep.observacion || ""),
             atenuacion_db: 10.5,
           }))
         }
@@ -299,15 +331,18 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         if (pInList.length && nodeData) {
           const inId = pInList[0].id
           const empIn = (nodeData.empalmes || []).find(
-            (e: any) =>
+            (e) =>
               Number(e.puerto_id) === Number(inId) ||
               Number(e.puerto_origen_id) === Number(inId) ||
               (e.fibra_a_id && Number(e.fibra_a_id) === -Number(inId)) ||
               (e.fibra_b_id && Number(e.fibra_b_id) === -Number(inId))
           )
           if (empIn) {
+            const empProps = (empIn.propiedades && typeof empIn.propiedades === "object"
+              ? empIn.propiedades
+              : {}) as Record<string, unknown>
             tIn =
-              empIn.tipo === "conector" || empIn.propiedades?.tipo_enlace === "conector"
+              empIn.tipo === "conector" || empProps.tipo_enlace === "conector"
                 ? "Conector"
                 : "Fusión"
           }
@@ -317,13 +352,13 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         if (pOutList.length && nodeData) {
           const outIds = new Set(pOutList.map((p) => Number(p.id)))
           const empOut = (nodeData.empalmes || []).filter(
-            (e: any) =>
+            (e) =>
               outIds.has(Number(e.puerto_id)) ||
               outIds.has(Number(e.puerto_origen_id)) ||
               (e.fibra_a_id && outIds.has(-Number(e.fibra_a_id))) ||
               (e.fibra_b_id && outIds.has(-Number(e.fibra_b_id)))
           )
-          if (empOut.length && empOut.every((e: any) => e.tipo === "paso" || e.tipo === "fusion")) {
+          if (empOut.length && empOut.every((e) => e.tipo === "paso" || e.tipo === "fusion")) {
             tOut = "Fusión"
           }
         }
@@ -509,8 +544,8 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
       } else if (typeof legacy.updateUI === "function") {
         legacy.updateUI()
       }
-    } catch (err: any) {
-      showToast(err.message, "error")
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err), "error")
     } finally {
       setSaving(false)
     }
@@ -585,8 +620,8 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
       } else if (typeof legacy.renderDyn === "function") {
         legacy.renderDyn()
       }
-    } catch (err: any) {
-      showToast(err.message, "error")
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : String(err), "error")
     } finally {
       setSavingPort(false)
     }
@@ -604,7 +639,7 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
           const data = await res.json()
           if (Array.isArray(data)) {
             const nom = (serie || tipoNombre || "").toLowerCase()
-            entries = data.filter((item: any) => {
+            entries = (data as HistoryItem[]).filter((item) => {
               const txt = JSON.stringify(item).toLowerCase()
               return txt.includes(nom) || txt.includes("splitter") || txt.includes(String(deviceId))
             })

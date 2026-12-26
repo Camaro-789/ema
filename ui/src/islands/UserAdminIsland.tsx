@@ -57,7 +57,7 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
     },
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error((data as any).detail || `Error ${res.status}`)
+  if (!res.ok) throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
   return data as T
 }
 
@@ -151,7 +151,7 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
         return
       }
       const data = await res.json().catch(() => [])
-      if (!res.ok) throw new Error((data as any).detail || `Error ${res.status}`)
+      if (!res.ok) throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
       setEmpresas(Array.isArray(data) ? data : [])
       setPuedeEmpresas(true)
     } catch {
@@ -215,7 +215,7 @@ export const UserAdminIsland: React.FC<UserAdminIslandProps> = ({
         return
       }
       const data = await res.json().catch(() => [])
-      if (!res.ok) throw new Error((data as any).detail || `Error ${res.status}`)
+      if (!res.ok) throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
       setApiKeys(Array.isArray(data) ? data : [])
       setPuedeApiKeys(true)
     } catch {

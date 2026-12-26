@@ -123,7 +123,7 @@ const PRIORIDAD_CLASE: Record<string, string> = {
 async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error((data as any).detail || `Error ${res.status}`)
+  if (!res.ok) throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
   return data as T
 }
 
@@ -310,7 +310,7 @@ export const OperacionesIsland: React.FC<OperacionesIslandProps> = ({
             rest.push(item)
           } else {
             const data = await res.json().catch(() => ({}))
-            setFeedback({ type: "err", msg: (data as any).detail || `No se pudo sincronizar ${item.tipo}` })
+            setFeedback({ type: "err", msg: String((data as { detail?: string }).detail || `No se pudo sincronizar ${item.tipo}`) })
           }
         }
       } catch {

@@ -263,7 +263,7 @@ async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
     },
   })
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error((data as any).detail || `Error ${res.status}`)
+  if (!res.ok) throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
   return data as T
 }
 
@@ -330,7 +330,7 @@ export const ClientesIsland: React.FC<ClientesIslandProps> = ({
       params.set("offset", String(pagina * TAMANO_PAGINA))
       const res = await fetch(`/api/clientes?${params.toString()}`, { cache: "no-store" })
       const data = await res.json().catch(() => ([]))
-      if (!res.ok) throw new Error((data as any).detail || `Error ${res.status}`)
+      if (!res.ok) throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
       setClientes(Array.isArray(data) ? data : [])
       const total = Number(res.headers.get("X-Total-Count") || (Array.isArray(data) ? data.length : 0))
       setTotalClientes(Number.isFinite(total) ? total : 0)

@@ -20,12 +20,19 @@ import {
   Crosshair,
 } from "lucide-react"
 
+export interface MapContextFeature {
+  id?: number | string
+  properties?: Record<string, unknown>
+  geometry?: { type?: string; coordinates?: unknown }
+  [key: string]: unknown
+}
+
 export interface MapContextMenuPayload {
   x: number
   y: number
   lngLat?: { lng: number; lat: number }
-  feature: any
-  relatedFeature?: any | null
+  feature: MapContextFeature
+  relatedFeature?: MapContextFeature | null
   hasDiagram: boolean
 }
 
@@ -34,9 +41,9 @@ interface MapContextMenuIslandProps {
   onClose: () => void
 }
 
-function parseInstProps(raw: any): Record<string, any> {
+function parseInstProps(raw: unknown): Record<string, unknown> {
   if (!raw) return {}
-  if (typeof raw === "object" && !Array.isArray(raw)) return raw
+  if (typeof raw === "object" && !Array.isArray(raw)) return raw as Record<string, unknown>
   if (typeof raw === "string") {
     try {
       const parsed = JSON.parse(raw)
@@ -69,8 +76,8 @@ export const MapContextMenuIsland: React.FC<MapContextMenuIslandProps> = ({
   payload,
   onClose,
 }) => {
-  const [activeFeature, setActiveFeature] = useState<any>(null)
-  const [relatedFeature, setRelatedFeature] = useState<any>(null)
+  const [activeFeature, setActiveFeature] = useState<MapContextFeature | null>(null)
+  const [relatedFeature, setRelatedFeature] = useState<MapContextFeature | null>(null)
   const [askingReserva, setAskingReserva] = useState(false)
   const [reservaMeters, setReservaMeters] = useState("10")
 
@@ -116,10 +123,10 @@ export const MapContextMenuIsland: React.FC<MapContextMenuIslandProps> = ({
       ? Boolean(legacy.FTTHMapa.tieneDiagrama(cat))
       : payload.hasDiagram
 
-  const runAction = (action: string, extra?: Record<string, any>) => {
+  const runAction = (action: string, extra?: Record<string, unknown>) => {
     onClose()
     if (legacy.FTTHMapa && typeof legacy.FTTHMapa.ejecutarAccionContextMenu === "function") {
-      legacy.FTTHMapa.ejecutarAccionContextMenu(action, id, extra)
+      legacy.FTTHMapa.ejecutarAccionContextMenu(action, String(id ?? ""), extra)
     }
   }
 
@@ -166,7 +173,7 @@ export const MapContextMenuIsland: React.FC<MapContextMenuIslandProps> = ({
       width={264}
       zIndexClassName="z-[255000]"
       eyebrow={relatedFeature && relProps ? `${relCat} · #${relNum}` : `${cat} · #${numero}`}
-      title={displayName}
+      title={String(displayName)}
       icon={
         CAT_ICONS[cat] ? (
           <img src={CAT_ICONS[cat]} alt="" className="w-3.5 h-3.5 object-contain brightness-200" />
@@ -202,7 +209,7 @@ export const MapContextMenuIsland: React.FC<MapContextMenuIslandProps> = ({
         <div className="flex items-center justify-between">
           <span className="text-[#64748b]">Plantilla:</span>
           <span className="font-semibold text-[#141414] truncate max-w-[155px]">
-            {props.tipo_nombre || cat}
+            {String(props.tipo_nombre || cat)}
           </span>
         </div>
         {coordsLabel && (
@@ -214,29 +221,29 @@ export const MapContextMenuIsland: React.FC<MapContextMenuIslandProps> = ({
         {instProps.reserva_m != null && (
           <div className="flex items-center justify-between">
             <span className="text-[#64748b]">Reserva:</span>
-            <span className="font-mono font-semibold text-[#0085c8]">{instProps.reserva_m} m</span>
+            <span className="font-mono font-semibold text-[#0085c8]">{String(instProps.reserva_m)} m</span>
           </div>
         )}
         {isCliente && (
           <>
-            {instProps.contrato && (
+            {Boolean(instProps.contrato) && (
               <div className="flex items-center justify-between">
                 <span className="text-[#64748b]">Contrato:</span>
-                <span className="font-mono font-semibold text-[#141414]">{instProps.contrato}</span>
+                <span className="font-mono font-semibold text-[#141414]">{String(instProps.contrato)}</span>
               </div>
             )}
-            {instProps.cajanap_nombre && (
+            {Boolean(instProps.cajanap_nombre) && (
               <div className="flex items-center justify-between">
                 <span className="text-[#64748b]">Caja NAP:</span>
                 <span className="font-semibold text-[#0085c8] truncate max-w-[155px]">
-                  {instProps.cajanap_nombre} {instProps.puerto_nap ? `(P. ${instProps.puerto_nap})` : ""}
+                  {String(instProps.cajanap_nombre)} {instProps.puerto_nap ? `(P. ${String(instProps.puerto_nap)})` : ""}
                 </span>
               </div>
             )}
-            {instProps.potencia_rx && (
+            {Boolean(instProps.potencia_rx) && (
               <div className="flex items-center justify-between">
                 <span className="text-[#64748b]">Potencia RX:</span>
-                <span className="font-mono font-bold text-emerald-600">{instProps.potencia_rx} dBm</span>
+                <span className="font-mono font-bold text-emerald-600">{String(instProps.potencia_rx)} dBm</span>
               </div>
             )}
           </>

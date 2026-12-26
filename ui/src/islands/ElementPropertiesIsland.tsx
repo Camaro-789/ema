@@ -69,17 +69,19 @@ const CAT_TO_GROUP: Record<string, string> = {
 interface ElementPropertiesIslandProps {
   open: boolean
   onClose: () => void
-  elementProps: Record<string, any> | null
-  elementGeometry: any
+  elementProps: Record<string, unknown> | null
+  elementGeometry: unknown
   projectId: number | null
 }
 
-function parseJsonSafe(val: any): Record<string, any> {
+function parseJsonSafe(val: unknown): Record<string, unknown> {
   if (!val) return {}
-  if (typeof val === "object" && !Array.isArray(val)) return val
+  if (typeof val === "object" && !Array.isArray(val)) return val as Record<string, unknown>
   try {
-    const parsed = JSON.parse(val)
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {}
+    const parsed = JSON.parse(String(val))
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {}
   } catch {
     return {}
   }
@@ -151,16 +153,17 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
   const esCajaRed = ["cajanap", "manga", "armario", "pop", "cto", "ce", "caja", "cajas"].includes(cat) || cat.startsWith("cajanap")
   const esPosteRed = ["poste", "postes", "post", "pole", "poles"].includes(cat)
   const esRed = !isCliente
-  const elemId = elementProps?.id
+  const elemId = elementProps?.id != null ? Number(elementProps.id) : null
   const grupo = CAT_TO_GROUP[cat] || "general"
   const canOpenDiagram = ["cajanap", "manga", "mufa", "odf", "olt", "armario", "switches"].includes(cat)
 
   // Coordenadas
-  let lat: number | null = elementProps?.lat ?? null
-  let lon: number | null = elementProps?.lon ?? null
-  if (elementGeometry?.type === "Point" && Array.isArray(elementGeometry.coordinates)) {
-    lon = Number(elementGeometry.coordinates[0])
-    lat = Number(elementGeometry.coordinates[1])
+  let lat: number | null = elementProps?.lat != null ? Number(elementProps.lat) : null
+  let lon: number | null = elementProps?.lon != null ? Number(elementProps.lon) : null
+  const geomObj = elementGeometry as { type?: string; coordinates?: unknown } | null | undefined
+  if (geomObj?.type === "Point" && Array.isArray(geomObj.coordinates)) {
+    lon = Number(geomObj.coordinates[0])
+    lat = Number(geomObj.coordinates[1])
   }
 
   // Inicializar formulario al abrir o cambiar elemento (estado ajustado en render)
@@ -175,22 +178,25 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
       setFeedback(null)
 
       const inst = parseJsonSafe(elementProps.propiedades_instancia)
-      const tipoNombre = elementProps.tipo_nombre || cat
-      const displayName =
+      const tipoNombre = String(elementProps.tipo_nombre || cat)
+      const displayName = String(
         inst.name || inst.nombre || `${tipoNombre} #${elementProps.numero || elementProps.id}`
+      )
 
       setName(displayName)
-      setTipoId(elementProps.tipo_id ?? "")
-      setTipoVigente(elementProps.tipo_id ?? "")
-      setTipoNombreActual(elementProps.tipo_nombre || cat)
-      setNumeroActual(elementProps.numero ?? elementProps.id)
+      const tid = elementProps.tipo_id != null && elementProps.tipo_id !== "" ? Number(elementProps.tipo_id) : ""
+      setTipoId(tid)
+      setTipoVigente(tid)
+      setTipoNombreActual(tipoNombre)
+      const numVal = elementProps.numero ?? elementProps.id
+      setNumeroActual(typeof numVal === "number" || typeof numVal === "string" ? numVal : "")
       setColor(String(inst.color || elementProps.color || "#3B82F6"))
-      setLicencia(inst.licencia || "Desconocido")
-      setNotes(inst.notes || inst.observaciones || elementProps.observaciones || "")
+      setLicencia(String(inst.licencia || "Desconocido"))
+      setNotes(String(inst.notes || inst.observaciones || elementProps.observaciones || ""))
 
-      setContrato(inst.contrato || "")
-      setCedula(inst.cedula || inst.dni || "")
-      setEstadoServicio(inst.estado_servicio || inst.estado || "Activo")
+      setContrato(String(inst.contrato || ""))
+      setCedula(String(inst.cedula || inst.dni || ""))
+      setEstadoServicio(String(inst.estado_servicio || inst.estado || "Activo"))
 
       const estadoFeature = String(elementProps.estado || "")
       if (esCajaRed) {
@@ -212,14 +218,16 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
         const noImp = estadoFeature === "no_implantado" || elementProps.implantado === false || inst.implantado === false
         setEstadoRed(noImp ? "no_implantado" : "implantado")
       }
-      setCajaNapNombre(inst.cajanap_nombre || inst.caja_asociada || "")
+      setCajaNapNombre(String(inst.cajanap_nombre || inst.caja_asociada || ""))
       setPuertoNap(String(inst.puerto_nap || ""))
-      setSerialOnu(inst.serial_onu || inst.mac_onu || "")
+      setSerialOnu(String(inst.serial_onu || inst.mac_onu || ""))
       setPotenciaRx(String(inst.potencia_rx || "-19.5"))
       setDropMetros(String(inst.drop_metros || "45"))
 
       setTags(normalizeTags(inst.etiquetas ?? inst.etiqueta ?? elementProps.etiquetas))
-      setTagsColors(inst.etiquetas_colores || elementProps.etiquetas_colores || {})
+      setTagsColors(
+        ((inst.etiquetas_colores || elementProps.etiquetas_colores || {}) as Record<string, string>)
+      )
 
       if (Array.isArray(inst.mantenimiento) && inst.mantenimiento.length > 0) {
         setTasks(inst.mantenimiento)
@@ -228,7 +236,7 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
       }
 
       const initialPhotos: string[] = []
-      if (elementProps.foto) initialPhotos.push(elementProps.foto)
+      if (elementProps.foto) initialPhotos.push(String(elementProps.foto))
       if (Array.isArray(inst.fotos)) {
         inst.fotos.forEach((f: string) => {
           if (f && !initialPhotos.includes(f)) initialPhotos.push(f)
@@ -443,7 +451,7 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
   }
 
   const handleOpenDiagram = () => {
-    if (legacy.FTTHMapa && typeof legacy.FTTHMapa.abrirDiagramaDelElemento === "function") {
+    if (elemId && legacy.FTTHMapa && typeof legacy.FTTHMapa.abrirDiagramaDelElemento === "function") {
       onClose()
       legacy.FTTHMapa.abrirDiagramaDelElemento(elemId)
     }
@@ -515,7 +523,7 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
           <span>
             Plantilla:{" "}
             <strong className="text-[#141414]">
-              {tipoNombreActual || elementProps.tipo_nombre || cat}
+              {String(tipoNombreActual || elementProps.tipo_nombre || cat)}
               {numeroActual !== "" && numeroActual != null ? ` #${numeroActual}` : ""}
             </strong>
           </span>
@@ -593,7 +601,7 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
                   <Input
                     type="text"
                     disabled
-                    value={tipoNombreActual || elementProps.tipo_nombre || "Sin plantilla"}
+                    value={String(tipoNombreActual || elementProps.tipo_nombre || "Sin plantilla")}
                   />
                 )}
                 <p className="text-[10px] text-[#64748b] mt-1 leading-snug">
@@ -1094,13 +1102,13 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
               </div>
               <div className="text-[11px] text-[#64748b]">
                 Categoría: <strong className="text-[#141414]">{cat}</strong> · Plantilla:{" "}
-                <strong className="text-[#141414]">{tipoNombreActual || elementProps.tipo_nombre || "—"}</strong>
+                <strong className="text-[#141414]">{String(tipoNombreActual || elementProps.tipo_nombre || "—")}</strong>
                 {numeroActual !== "" && numeroActual != null ? ` #${numeroActual}` : ""}
               </div>
-              {elementProps.poste_ref_id && (
+              {Boolean(elementProps.poste_ref_id) && (
                 <div className="text-[11px] text-[#64748b]">
                   Anclado al poste de referencia:{" "}
-                  <strong className="text-[#141414]">#{elementProps.poste_ref_id}</strong>
+                  <strong className="text-[#141414]">#{String(elementProps.poste_ref_id)}</strong>
                 </div>
               )}
             </div>

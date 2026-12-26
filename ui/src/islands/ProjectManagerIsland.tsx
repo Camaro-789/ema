@@ -158,8 +158,8 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
       setNewProjectName("")
 
       showToast(`✓ Proyecto "${nom}" creado con éxito`, "success")
-    } catch (err: any) {
-      showToast("Error creando proyecto: " + err.message, "error")
+    } catch (err) {
+      showToast("Error creando proyecto: " + (err instanceof Error ? err.message : String(err)), "error")
     } finally {
       setCreating(false)
     }

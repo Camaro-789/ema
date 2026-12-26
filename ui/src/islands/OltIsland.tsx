@@ -63,7 +63,7 @@ interface Adaptador {
 async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init)
   const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error((data as any).detail || `Error ${res.status}`)
+  if (!res.ok) throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
   return data as T
 }
 

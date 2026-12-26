@@ -11,9 +11,8 @@ Estas reglas son **OBLIGATORIAS** en cada conversación, auditoría o modificaci
 3. **Respeto absoluto a los datos reales:**
    * `backend/tachira_maps.db` es la base de datos real de desarrollo (contiene el proyecto **`sasa`**, `Proyecto San Cristobal Centro`, etc.). **NUNCA** modificarla ni borrar registros mediante scripts de prueba.
    * Las pruebas automatizadas deben correr siempre contra BD sintética en memoria o transacciones con rollback.
-4. **Frontend 100% TypeScript (`frontend/js/` = 0 archivos):**
-   * Todos los motores (mapa, caja/manga, diagramas/fusiones, trazabilidad/luz global, armario POP v25 bajo `ui/src/lib/pop/engine/**`, iconos, flags, basemap y PWA) viven en TypeScript bajo `ui/src/lib/` con 0 `any` y 0 `as unknown as` en todo código nuevo y en los motores migrados (`ui/src/lib/pop/engine/**`), 0 `window.*` de aplicación y 0 archivos legacy en `frontend/js/`.
-   * La deuda histórica de `any` / `as unknown as` en archivos previos de `ui/src/` está congelada mediante trinquete en `backend/tests/unit/test_sin_basura_arquitectura.py` (270 ocurrencias en 35 archivos; solo puede bajar).
+4. **Frontend 100% TypeScript estricto (`frontend/js/` = 0 archivos, 0 `any`):**
+   * Todos los motores (mapa, caja/manga, diagramas/fusiones, trazabilidad/luz global, armario POP v25 bajo `ui/src/lib/pop/engine/**`, iconos, flags, basemap y PWA) y todas las islas React viven en TypeScript estricto bajo `ui/src/` con **0 `any`**, **0 `as unknown as`**, **0 `window.*` de aplicación** y **0 archivos legacy en `frontend/js/`** (trinquete sellado en `0` en `backend/tests/unit/test_sin_basura_arquitectura.py`).
    * `ui/vite-legacy-plugin.ts` y `frontend/js/pop/v25-nativo-engine.js` fueron eliminados definitivamente; las guardias de `test_sin_basura_arquitectura.py` y `test_arquitectura_sin_puente_global.py` prohíben cualquier archivo `.js` nuevo en `frontend/js/`.
 
 ---

@@ -482,20 +482,41 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
 
   const catDef = FTTH_CATEGORIAS.find((c) => c.id === activeCat) || FTTH_CATEGORIAS[0]
 
-  const presetsDisponibles = useMemo(() => {
-    const porCategoria: Record<string, any[]> = {
-      olt: PRESETS_OLT,
-      odf: PRESETS_ODF,
-      cables: PRESETS_CABLE,
-      splitter: PRESETS_SPLITTER,
-      switches: PRESETS_SWITCH,
+  type SlotDetalleItem = {
+    slot?: number
+    tarjeta?: string
+    puertos?: number
+    indice?: number
+    potencia?: number
+    [key: string]: unknown
+  }
+
+  type PresetCatalogoItem = {
+    id: string
+    nombre: string
+    codigo?: string
+    descripcion?: string
+    desc?: string
+    colorImp?: string
+    [key: string]: unknown
+  }
+
+  const presetsDisponibles = useMemo<PresetCatalogoItem[]>(() => {
+    const porCategoria: Record<string, readonly PresetCatalogoItem[]> = {
+      olt: PRESETS_OLT as readonly PresetCatalogoItem[],
+      odf: PRESETS_ODF as readonly PresetCatalogoItem[],
+      cables: PRESETS_CABLE as readonly PresetCatalogoItem[],
+      splitter: PRESETS_SPLITTER as readonly PresetCatalogoItem[],
+      switches: PRESETS_SWITCH as readonly PresetCatalogoItem[],
     }
     const lista = porCategoria[activeCat] || null
-    return Array.isArray(lista) ? lista : []
+    return Array.isArray(lista) ? [...lista] : []
   }, [activeCat])
 
-  const slots = Array.isArray(propsForm.slots_detalle) ? propsForm.slots_detalle : []
-  const totalPon = slots.reduce((total: number, s: any) => total + (Number(s.puertos) || 0), 0)
+  const slots: SlotDetalleItem[] = Array.isArray(propsForm.slots_detalle)
+    ? (propsForm.slots_detalle as SlotDetalleItem[])
+    : []
+  const totalPon = slots.reduce((total: number, s: SlotDetalleItem) => total + (Number(s.puertos) || 0), 0)
 
   const flash = (type: "ok" | "err", msg: string) => {
     showToast(msg, type === "ok" ? "success" : "error")
@@ -627,14 +648,16 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
       if (!["id", "nombre", "descripcion"].includes(k)) props[k] = v
     })
     if (activeCat === "olt") {
-      const crudos = Array.isArray(props.slots_detalle) ? props.slots_detalle : []
-      const norm = crudos.map((s: any, i: number) => ({
+      const crudos: SlotDetalleItem[] = Array.isArray(props.slots_detalle)
+        ? (props.slots_detalle as SlotDetalleItem[])
+        : []
+      const norm = crudos.map((s, i) => ({
         ...s,
         slot: i + 1,
         puertos: Number(s.puertos) || 0,
         potencia: Number(s.potencia) || 0,
       }))
-      const total = norm.reduce((t: number, s: any) => t + s.puertos, 0) || Number(props.puertos_pon) || Number(props.puertos) || 8
+      const total = norm.reduce((t, s) => t + s.puertos, 0) || Number(props.puertos_pon) || Number(props.puertos) || 8
       props.slots_detalle = norm.length ? norm : [{ slot: 1, tarjeta: `GPON ${total}P`, puertos: total, indice: 1, potencia: Number(props.potencia) || 6 }]
       props.puertos_pon = total
       props.puertos = total
@@ -687,11 +710,11 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
     setColorMapa(preset.colorImp || catDef.defaultColor)
   }
 
-  const handlePropChange = (key: string, value: any) => {
+  const handlePropChange = (key: string, value: unknown) => {
     const next = { ...propsForm, [key]: value }
     // Sugerir atenuación automática en splitters (tabla única del catálogo/backend)
     if (activeCat === "splitter" && key === "division") {
-      const perdida = nominalSplitter(value)
+      const perdida = nominalSplitter(String(value || ""))
       if (perdida !== undefined) {
         next.atenuacion = perdida
         next.relacion_division = value
@@ -708,14 +731,15 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
     if (activeCat === "olt") {
       if (key === "formato") {
         if (value === "modular") {
-          const actuales = Array.isArray(next.slots_detalle) && next.slots_detalle.length > 1
-            ? next.slots_detalle
+          const actuales: SlotDetalleItem[] = Array.isArray(next.slots_detalle) && next.slots_detalle.length > 1
+            ? (next.slots_detalle as SlotDetalleItem[])
             : [
                 { slot: 1, tarjeta: "GPON 16P", puertos: 16, indice: 1, potencia: 6 },
                 { slot: 2, tarjeta: "GPON 16P", puertos: 16, indice: 1, potencia: 6 },
               ]
-          next.slots_detalle = actuales.map((s: any, i: number) => ({ ...s, slot: i + 1, puertos: Number(s.puertos) || 0 }))
-          next.puertos_pon = next.slots_detalle.reduce((t: number, s: any) => t + s.puertos, 0)
+          const normSlots = actuales.map((s, i) => ({ ...s, slot: i + 1, puertos: Number(s.puertos) || 0 }))
+          next.slots_detalle = normSlots
+          next.puertos_pon = normSlots.reduce((t, s) => t + s.puertos, 0)
           next.puertos = next.puertos_pon
         } else {
           const total = Number(next.puertos) || Number(next.puertos_pon) || 16
@@ -740,28 +764,28 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
     setPropsForm(next)
   }
 
-  const actualizarSlot = (index: number, campo: string, valor: any) => {
-    const lista = [...(propsForm.slots_detalle || [])]
+  const actualizarSlot = (index: number, campo: string, valor: unknown) => {
+    const lista: SlotDetalleItem[] = [...((propsForm.slots_detalle as SlotDetalleItem[]) || [])]
     lista[index] = {
       ...lista[index],
       [campo]: campo === "puertos" || campo === "potencia" ? Number(valor) || 0 : valor,
     }
-    const total = lista.reduce((t: number, s: any) => t + (Number(s.puertos) || 0), 0)
+    const total = lista.reduce((t, s) => t + (Number(s.puertos) || 0), 0)
     setPropsForm({ ...propsForm, slots_detalle: lista, puertos_pon: total, puertos: total })
   }
 
   const agregarSlot = () => {
-    const lista = [...(propsForm.slots_detalle || [])]
+    const lista: SlotDetalleItem[] = [...((propsForm.slots_detalle as SlotDetalleItem[]) || [])]
     lista.push({ slot: lista.length + 1, tarjeta: "Vacío", puertos: 0, indice: 1, potencia: 0 })
-    const total = lista.reduce((t: number, s: any) => t + (Number(s.puertos) || 0), 0)
+    const total = lista.reduce((t, s) => t + (Number(s.puertos) || 0), 0)
     setPropsForm({ ...propsForm, slots_detalle: lista, puertos_pon: total, puertos: total })
   }
 
   const quitarSlot = (index: number) => {
-    const lista = (propsForm.slots_detalle || [])
-      .filter((_: any, i: number) => i !== index)
-      .map((s: any, i: number) => ({ ...s, slot: i + 1 }))
-    const total = lista.reduce((t: number, s: any) => t + (Number(s.puertos) || 0), 0)
+    const lista = ((propsForm.slots_detalle as SlotDetalleItem[]) || [])
+      .filter((_, i) => i !== index)
+      .map((s, i) => ({ ...s, slot: i + 1 }))
+    const total = lista.reduce((t, s) => t + (Number(s.puertos) || 0), 0)
     setPropsForm({ ...propsForm, slots_detalle: lista, puertos_pon: total, puertos: total })
   }
 
@@ -771,7 +795,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
     if (!nombreId.trim()) return
     setSaving(true)
     try {
-      const cleanedProps: Record<string, any> = { ...propsForm }
+      const cleanedProps: Record<string, unknown> = { ...propsForm }
       catDef.fields.forEach((f) => {
         if (f.type === "number" && cleanedProps[f.key] !== undefined && cleanedProps[f.key] !== "") {
           cleanedProps[f.key] = Number(cleanedProps[f.key])
@@ -781,14 +805,17 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
         cleanedProps.relacion_division = cleanedProps.division
       }
       if (activeCat === "olt") {
-        const lista = Array.isArray(cleanedProps.slots_detalle) ? cleanedProps.slots_detalle : []
-        cleanedProps.slots_detalle = lista.map((s: any, i: number) => ({
+        const lista: SlotDetalleItem[] = Array.isArray(cleanedProps.slots_detalle)
+          ? (cleanedProps.slots_detalle as SlotDetalleItem[])
+          : []
+        const normSlots = lista.map((s, i) => ({
           ...s,
           slot: i + 1,
           puertos: Number(s.puertos) || 0,
           potencia: Number(s.potencia) || 0,
         }))
-        const total = cleanedProps.slots_detalle.reduce((t: number, s: any) => t + s.puertos, 0)
+        cleanedProps.slots_detalle = normSlots
+        const total = normSlots.reduce((t, s) => t + s.puertos, 0)
         cleanedProps.puertos_pon = total || Number(cleanedProps.puertos) || 0
         cleanedProps.puertos = cleanedProps.puertos_pon
         cleanedProps.potencia = Number(cleanedProps.potencia_tx) || cleanedProps.potencia || 0
@@ -971,7 +998,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
                         <SelectValue placeholder="Elige un modelo o crea manualmente" />
                       </SelectTrigger>
                       <SelectContent>
-                        {presetsDisponibles.map((p: any) => (
+                        {presetsDisponibles.map((p) => (
                           <SelectItem key={p.id} value={p.id}>
                             {p.nombre}
                           </SelectItem>
@@ -1106,7 +1133,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
                         Total PON: <b className="text-[#09192d]">{totalPon}</b>
                       </span>
                     </div>
-                    {slots.map((s: any, i: number) => (
+                    {slots.map((s, i) => (
                       <div key={i} className="grid grid-cols-12 gap-2 items-center">
                         <span className="col-span-1 text-[10px] font-mono text-[#64748b]">S{i + 1}</span>
                         <Input

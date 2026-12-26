@@ -114,14 +114,14 @@ const OtdrResultContent: React.FC<{
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        throw new Error((data as any).detail || `Error ${res.status}`)
+        throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
       }
       const creado = data as EventoOtdr
       setEvento(creado)
       avisar(`Incidencia OTDR registrada: ${creado.codigo}`, "success")
       return creado
-    } catch (err: any) {
-      const mensaje = err && err.message ? String(err.message) : "Error de red"
+    } catch (err) {
+      const mensaje = err instanceof Error && err.message ? String(err.message) : "Error de red"
       setError(mensaje)
       avisar(`No se pudo registrar la falla: ${mensaje}`, "error")
       return null
@@ -145,7 +145,7 @@ const OtdrResultContent: React.FC<{
       const res = await fetch(`/api/otdr/eventos/${ev.id}/export?formato=${formato}`)
       if (!res.ok) {
         const data = await res.json().catch(() => ({}))
-        throw new Error((data as any).detail || `Error ${res.status}`)
+        throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
       }
       const blob = await res.blob()
       const url = URL.createObjectURL(blob)
@@ -162,8 +162,8 @@ const OtdrResultContent: React.FC<{
           : `GeoJSON exportado (${ev.codigo})`,
         "success"
       )
-    } catch (err: any) {
-      const mensaje = err && err.message ? String(err.message) : "Error de red"
+    } catch (err) {
+      const mensaje = err instanceof Error && err.message ? String(err.message) : "Error de red"
       setError(mensaje)
       avisar(`No se pudo exportar la falla: ${mensaje}`, "error")
     } finally {
