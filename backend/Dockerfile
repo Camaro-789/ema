@@ -1,10 +1,11 @@
 # Build de las islas React (UI moderna).
 FROM node:22-slim AS ui-build
 
-WORKDIR /ui
+WORKDIR /workspace/ui
 COPY ui/package.json ui/package-lock.json ./
 RUN npm ci
 COPY ui/ ./
+COPY frontend/js/ /workspace/frontend/js/
 RUN npm run build
 
 
@@ -29,7 +30,7 @@ RUN chmod +x /app/docker-entrypoint.sh
 COPY frontend/ /frontend/
 
 # Islas React compiladas en la etapa anterior.
-COPY --from=ui-build /ui/dist /ui/dist
+COPY --from=ui-build /workspace/ui/dist /ui/dist
 
 EXPOSE 8000
 

@@ -11,13 +11,10 @@ Estas reglas son **OBLIGATORIAS** en cada conversación, auditoría o modificaci
 3. **Respeto absoluto a los datos reales:**
    * `backend/tachira_maps.db` es la base de datos real de desarrollo (contiene el proyecto **`sasa`**, `Proyecto San Cristobal Centro`, etc.). **NUNCA** modificarla ni borrar registros mediante scripts de prueba.
    * Las pruebas automatizadas deben correr siempre contra BD sintética en memoria o transacciones con rollback.
-4. **Respeto a los archivos congelados (no destruir motores core):**
-   * `frontend/pop_gestor_v25.html`
-   * `frontend/js/pop-v25-mapolt-bridge.js`
-   * `frontend/js/ftth-pop-papel.js` (315 KB — motor de cajas/mangas)
-   * `frontend/js/pop/v25-nativo-engine.js` (308 KB — motor POP nativo)
-   * `frontend/js/trazabilidad/ftth-luz-global.js` (trazabilidad direccional de lámparas y potencias)
-   * Nunca se reescriben "de golpe"; solo se desacoplan progresivamente mediante contratos limpios.
+4. **Respeto al motor legacy restante (no destruir de golpe):**
+   * `frontend/js/pop/v25-nativo-engine.js` es el único archivo restante en `frontend/js/` (100% DOM directo, 0 `window.*`), ya apoyado en `ui/src/lib/pop/{enginePure,engineDom,engineOtdr}.ts`.
+   * Todo lo demás (mapa, caja/manga, diagramas/fusiones, trazabilidad/luz global, shell de armario, iconos, flags, basemap y PWA) ya vive en TypeScript estricto bajo `ui/src/lib/`.
+   * Nunca se reescribe "de golpe"; solo se desacopla progresivamente mediante contratos limpios.
 
 ---
 
@@ -54,6 +51,6 @@ Comando único obligatorio: `python backend/scripts/gate.py` (ejecuta los 4 prim
 1. **Build Frontend Islas:** `cd ui && npm.cmd run build` $\rightarrow$ 0 errores de TypeScript, 0 errores de Vite.
 2. **Lint Frontend Islas:** `cd ui && npm.cmd run lint` $\rightarrow$ 0 errores y warnings $\le$ `MAX_LINT_WARNINGS` en `backend/scripts/gate.py` (trinquete hacia 0).
 3. **Suite de Pruebas Backend + Guardias Frontend:**
-   `python -m pytest backend/tests -q` $\rightarrow$ **100% en verde (798 tests colectados: 794 passed, 4 skipped, exit 0)**.
+   `python -m pytest backend/tests -q` $\rightarrow$ **100% en verde (799 tests colectados: 795 passed, 4 skipped, exit 0)**.
 4. **Suite E2E Smoke:** `python backend/scripts/run_e2e_smoke.py` $\rightarrow$ 22/22 scripts en verde sobre copia sintética.
 5. **Verificación de No-Regresión en Proyecto `sasa`:** Confirmar que no se rompieron cables, diagramas de Armario/Caja/Manga, lámparas/potencias ni inspectores.

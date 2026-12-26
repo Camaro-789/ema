@@ -55,3 +55,14 @@ def test_migrador_sqlite_postgres_soporta_huerfanos_y_eventos_otdr():
     assert "--omitir-huerfanos" in script
     assert "app.models.otdr_eventos" in script
     assert "El origen se abre en solo lectura" in script
+
+
+def test_dockerfile_copia_frontend_js_para_build_ui():
+    dockerfile = (BACKEND / "Dockerfile").read_text(encoding="utf-8")
+    pos_copy_js = dockerfile.find("COPY frontend/js/ /workspace/frontend/js/")
+    pos_build = dockerfile.find("RUN npm run build")
+    assert pos_copy_js != -1, "Dockerfile debe copiar frontend/js/ al stage ui-build"
+    assert pos_build != -1 and pos_copy_js < pos_build, (
+        "COPY frontend/js/ debe ir antes de RUN npm run build"
+    )
+    assert "COPY --from=ui-build /workspace/ui/dist /ui/dist" in dockerfile

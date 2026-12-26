@@ -675,7 +675,9 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
     assert '"id":"popOtdrR"' in v25_body_ts
 
     v25_engine_js = (raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js").read_text(encoding="utf-8")
+    engine_otdr_ts = (raiz / "ui" / "src" / "lib" / "pop" / "engineOtdr.ts").read_text(encoding="utf-8")
     assert "triggerOtdrArmario" in v25_engine_js
+    assert "export function triggerOtdrArmario" in engine_otdr_ts
 
     # El diálogo OTDR del armario (v25 lo crea en body con z-index inline 100050)
     # debe quedar por encima del modal nativo (500000) mediante el override CSS.

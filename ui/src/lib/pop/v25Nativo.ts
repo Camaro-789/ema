@@ -4,6 +4,9 @@
  * Migrado desde `frontend/js/pop/v25-nativo.js` a TypeScript estricto.
  */
 import { legacyContext } from '@/lib/legacy/registry'
+import * as engineDom from './engineDom'
+import { triggerOtdrArmario, type OtdrArmarioContext } from './engineOtdr'
+import * as enginePure from './enginePure'
 import { asegurarCssV25, crearV25BodyDom } from './v25BodyTree'
 import {
   construirBodyEquipo,
@@ -75,6 +78,14 @@ interface PopEngineApi {
   cableUsedCount?: (item: PopSelectedItem) => number | string
   openCablePropsModal?: (id: number | string | undefined) => void
   openEditModal?: (id: number | string | undefined) => void
+  enginePure?: typeof enginePure
+  engineDom?: typeof engineDom
+  triggerOtdrArmarioImpl?: (
+    dir: string | null | undefined,
+    connId?: number | string | null,
+    cableId?: number | string | null,
+    ctxOtdr?: OtdrArmarioContext
+  ) => void
 }
 
 interface TiposServiceApi {
@@ -667,6 +678,9 @@ export function registrarV25NativoEnContexto(): void {
   }
   pop.abrirArmarioNativo = abrirArmarioNativo
   pop.cerrarArmarioNativo = cerrarArmarioNativo
+  pop.enginePure = enginePure
+  pop.engineDom = engineDom
+  pop.triggerOtdrArmarioImpl = triggerOtdrArmario
 
   pop.v25ToggleRightDock = (force?: boolean) => {
     const dock = document.getElementById('v25RightDock')

@@ -2,35 +2,49 @@
 
 const $=id=>((document.getElementById("popModalV25Native")&&document.getElementById("popModalV25Native").querySelector("#"+id))||document.getElementById(id));
 let triggerAutoSave = () => {};
-function domEl(tag, props, ...hijos) {
-  const el = document.createElement(tag);
-  if (props) {
-    for (const k of Object.keys(props)) {
-      const v = props[k];
-      if (v == null || v === false) continue;
-      if (k === 'class') el.className = v;
-      else if (k === 'style') el.style.cssText = v;
-      else if (k === 'text') el.textContent = String(v);
-      else if (k === 'attrs') {
-        for (const [a, val] of Object.entries(v)) {
-          if (val != null && val !== false) el.setAttribute(a, String(val));
-        }
-      } else if (k in el && k !== 'list') {
-        try { el[k] = v; } catch (_) { el.setAttribute(k, String(v)); }
-      } else {
-        el.setAttribute(k, String(v));
-      }
-    }
-  }
-  for (const h of hijos.flat()) {
-    if (h == null || h === false) continue;
-    el.append(h instanceof Node ? h : document.createTextNode(String(h)));
-  }
-  return el;
-}
-
-
-const v25eNum=v=>{const s=String(v??'').trim();if(s!==''&&/^-?\d+$/.test(s)){const n=Number(s);if(Number.isSafeInteger(n))return n;}return v;};
+const {
+  domEl,
+  v25eSvgEl,
+  v25eOpcion,
+  v25eFijarBoton,
+  mkBtn,
+  clearSvg,
+  makeModalsDraggable,
+  SVG_NS: NS,
+} = ctx.pop.engineDom;
+const v25eEl = domEl;
+const svgEl = v25eSvgEl;
+const {
+  FIBER_COLORS,
+  CAB_CATALOG,
+  CAB_COLORS,
+  CABLE_SIZES,
+  TYPE_COLOR,
+  LINE_COLOR,
+  PORT_BG,
+  SPLIT_CLASS,
+  SPLIT_LOSS,
+  SPLIT_MODELS,
+  ESTADOS,
+  LOSS,
+  TX_DEFAULT,
+  TX_KIND,
+  PORT_TABLE,
+  DOMAIN,
+  DOMAIN_MSG,
+  EXT_TYPES,
+  ATT_KM,
+  PULSE_SPEED,
+  PULSE_GAP,
+  PULSE_LEN,
+  v25eNum,
+  esc,
+  splitName,
+  portInfo,
+  powerState,
+  roundedPath,
+  midPoint,
+} = ctx.pop.enginePure;
 function v25eEjecutar(accion,el,ev,arg,arg2,arg3){
   switch(accion){
     case 'go-cab': goCab(arg); break;
@@ -93,61 +107,7 @@ function v25eDespachar(ev){
   if(stopEl){ev.stopPropagation();ev.stopImmediatePropagation();}
 }
 ['click','keydown','input'].forEach(tipo=>document.addEventListener(tipo,v25eDespachar,true));
-function v25eOpcion(valor,texto,seleccionado){
-  const o=document.createElement('option');
-  o.value=String(valor);
-  o.textContent=String(texto??'');
-  if(seleccionado)o.selected=true;
-  return o;
-}
-function v25eFijarBoton(btn,icono,texto){
-  const s=document.createElement('span');
-  s.textContent=icono;
-  btn.replaceChildren(s,document.createTextNode(' '+texto));
-}
-function v25eEl(tag,props,...hijos){
-  const el=document.createElement(tag);
-  if(props){
-    for(const k of Object.keys(props)){
-      const v=props[k];
-      if(v==null||v===false)continue;
-      if(k==='class')el.className=v;
-      else if(k==='style')el.style.cssText=v;
-      else if(k==='text')el.textContent=String(v);
-      else if(k==='attrs'){for(const [a,val] of Object.entries(v)){if(val!=null&&val!==false)el.setAttribute(a,String(val));}}
-      else if(k in el&&k!=='list'){try{el[k]=v;}catch(_){el.setAttribute(k,String(v));}}
-      else el.setAttribute(k,String(v));
-    }
-  }
-  for(const h of hijos.flat()){if(h==null||h===false)continue;el.append(h instanceof Node?h:document.createTextNode(String(h)));}
-  return el;
-}
-function v25eSvgEl(tag,attrs){
-  const el=document.createElementNS('http://www.w3.org/2000/svg',tag);
-  if(attrs)for(const [k,v] of Object.entries(attrs)){if(v!=null&&v!==false)el.setAttribute(k,String(v));}
-  return el;
-}
-
-
-const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-
-const FIBER_COLORS=[
-
- {nombre:'Azul',hex:'#3b82f6',t:'#fff'},{nombre:'Naranja',hex:'#f97316',t:'#000'},{nombre:'Verde',hex:'#16a34a',t:'#fff'},{nombre:'Marrón',hex:'#92400e',t:'#fff'},
-
- {nombre:'Gris',hex:'#9ca3af',t:'#000'},{nombre:'Blanco',hex:'#ffffff',t:'#000'},{nombre:'Rojo',hex:'#ef4444',t:'#fff'},{nombre:'Negro',hex:'#111111',t:'#fff'},
-
- {nombre:'Amarillo',hex:'#facc15',t:'#000'},{nombre:'Violeta',hex:'#a855f7',t:'#fff'},{nombre:'Rosa',hex:'#f472b6',t:'#000'},{nombre:'Cian',hex:'#22d3ee',t:'#000'},
-
- {nombre:'Reserva',hex:'#cbd5e1',t:'#000'},{nombre:'Reserva',hex:'#cbd5e1',t:'#000'},{nombre:'Reserva',hex:'#cbd5e1',t:'#000'},{nombre:'Reserva',hex:'#cbd5e1',t:'#000'}];
-
 /* ---- gabinetes y cables (POP → Gabinete → Equipo) ---- */
-
-const CAB_CATALOG=[{tipo:'Rack de piso 19"',sizes:[42,24,12]},{tipo:'Rack mural',sizes:[12,9,6]},{tipo:'Gabinete exterior / poste',sizes:[6,4]}];
-
-const CAB_COLORS=['#2563eb','#0891b2','#059669','#d97706','#7c3aed','#db2777','#475569'];
-
-const CABLE_SIZES=[4,8,12,16,24,48,96];
 
 let cabinets=[{id:'g1',nombre:'Gabinete 1',tipo:'Rack de piso 19"',u:12}];
 
@@ -155,27 +115,11 @@ let cables=[];
 
 let currentCabId='g1',currentCableId='C-GEN',matrixCab='all',dynCab='all';
 
-const TYPE_COLOR={CABLE:'#e08600',OLT:'#09192d',SWITCH:'#1fa84f',SPLITTER:'#e08600',ODF:'#0071e3'};
-
-const LINE_COLOR={SWITCH:'#0071e3',OLT:'#1fa84f',SPLITTER:'#e08600'};
-
-const PORT_BG={OLT:'#d9f2e4',SWITCH:'#d6ebfb',SPLITTER:'#fde9c4',ODF:'#e3ecff'};
-
-
-
 let equipmentData=[];
 
 equipmentData.forEach(e=>{e.cabId='g1';e.etiqueta='';e.estado='Implementado';});
 
 /* ---- catálogo de splitters: AF = primario (feeder, recibe de PON/calle) · AC = cliente (cuelga de un AF) ---- */
-
-const SPLIT_CLASS={AF:'AF · Primario (feeder)',AC:'AC · Cliente'};
-
-const SPLIT_LOSS={2:3.7,4:7.3,8:10.7,16:14.0,32:17.5,64:21.0};   // dB típicos de splitter PLC balanceado 1:N (editables por equipo)
-
-const SPLIT_MODELS=[2,4,8,16,32,64];
-
-const ESTADOS=['Implementado','En proyecto','Certificado'];
 
 {const sp=equipmentData.find(e=>e.tipo==='SPLITTER');if(sp){sp.clase='AF';sp.ratio=16;sp.loss=null;sp.nota='';}}
 
@@ -185,7 +129,6 @@ const splitN=id=>{const e=eqById(id);return e&&e.ratio?e.ratio:8;};
 
 const splitLoss=id=>{const e=eqById(id);return e?(e.loss!=null?e.loss:(SPLIT_LOSS[e.ratio]??LOSS.splitter)):LOSS.splitter;};
 
-const splitName=(clase,ratio)=>`Splitter ${clase} 1:${ratio}`;
 
 function getEqTags(e){
 
@@ -295,9 +238,7 @@ const eqMeta=e=>`${e.estado||'Implementado'}${getEqTags(e).length?' · '+getEqTa
 
 let EQUIP_COLOR='#dae2e1';   // un solo color para todo lo que va del origen / cara A hacia equipos (editable arriba)
 
-const LOSS={conn:0.3,splice:0.1,splitter:10.7};          // dB teóricos (editables)
 
-const TX_DEFAULT={OLT:3,SWITCH:-2,SPLITTER:0,ODF:0,CABLE:0};   // dBm por defecto en un origen
 
 const originTx={};
 
@@ -388,7 +329,6 @@ function baseColor(a,b){
 
 function connColor(c){const ce=cableEnd(c);return ce?ce.extra.hex:EQUIP_COLOR;}   // hilo→cara B: color del hilo · resto: color de equipos
 
-const TX_KIND={PON:3,SFP:-2,RJ45:0,HILO:-2};   // dBm por defecto en un origen según el tipo de puerto
 
 const getTx=ep=>originTx[ep.key]!==undefined?originTx[ep.key]:(TX_KIND[portInfo(ep).kind]??0);
 
@@ -452,41 +392,9 @@ const originsIn=(...eps)=>{const out=new Map();eps.forEach(ep=>{const s=chainOf(
 
    ===================================================================== */
 
-const PORT_TABLE=[
-
- {type:'OLT',   match:/^PON/,  kind:'PON',  domain:'ACCESO',active:true, origin:true, media:'fibra'},
-
- {type:'OLT',   match:/^SFP/,  kind:'SFP',  domain:'ENLACE',active:true, origin:true, media:'fibra'},
-
- {type:'OLT',   match:/^RJ45/, kind:'RJ45', domain:'ENLACE',active:true, origin:true, media:'cobre'},
-
- {type:'SWITCH',match:/^SFP/,  kind:'SFP',  domain:'ENLACE',active:true, origin:true, media:'fibra'},
-
- {type:'SWITCH',match:/^RJ45/, kind:'RJ45', domain:'ENLACE',active:true, origin:true, media:'cobre'},
-
- {type:'CABLE', match:/./,     kind:'HILO', domain:null,    active:false,origin:true, needsSignal:true},
-
- {type:'ODF',   match:/./,     kind:'ODF',  domain:null,    active:false,origin:false},
-
- {type:'SPLITTER',match:/./,   kind:'SPLITTER',domain:null, active:false,origin:false}];
-
-const portInfo=ep=>PORT_TABLE.find(r=>r.type===ep.type&&r.match.test(String(ep.port)))||{kind:'?',domain:null,active:false,origin:false};
-
 /* umbrales de potencia por dominio (dBm): fuera de rango = chip rojo */
 
-const DOMAIN={ACCESO:{label:'ACCESO · PON',min:-28,max:null},ENLACE:{label:'ENLACE · datos',min:-14.4,max:0.5}};
-
-const DOMAIN_MSG='No se pueden mezclar señales de ACCESO (PON) con ENLACE de datos. Una PON nunca va directo al switch/core: el core solo recibe señal de los SFP de la OLT.';
-
 const bad=msg=>({ok:false,msg});
-
-function powerState(en){
-
-  if(!en||en.copper)return'ok';const t=DOMAIN[en.domain]||DOMAIN.ACCESO;
-
-  if(t.min!=null&&en.power<t.min)return'low';if(t.max!=null&&en.power>t.max)return'high';return'ok';
-
-}
 
 function originConnOf(ep){const s=chainOf(ep);return connections.find(c=>c.origin&&s.has(c.from.key))||null;}
 
@@ -818,7 +726,6 @@ function setOrigin(id,which){
 
 function clearOrigin(id){const c=connections.find(k=>k.id===id);if(c){c.origin=false;hideLineMenu();toast('Origen quitado');updateUI();}}
 
-function mkBtn(txt,fn,cls=''){const b=document.createElement('button');b.className='btn sm '+cls;b.textContent=txt;b.onclick=fn;return b;}
 
 function showLineMenu(id,x,y){
 
@@ -924,35 +831,6 @@ const lcStyle=ep=>{const c=connOf(ep);return c?`--lc:${connColor(c)};`:''};
 
 /* ---------- línea ortogonal con esquinas redondeadas, borde negro ---------- */
 
-function roundedPath(pts,r=6){
-
-  const p=[pts[0]];for(let i=1;i<pts.length;i++)if(Math.hypot(pts[i].x-p[p.length-1].x,pts[i].y-p[p.length-1].y)>.5)p.push(pts[i]);
-
-  let d=`M ${p[0].x} ${p[0].y}`;
-
-  for(let i=1;i<p.length;i++) d+=` L ${p[i].x} ${p[i].y}`;
-
-  return d;
-
-}
-
-const NS='http://www.w3.org/2000/svg';
-
-const svgEl=(t,a,...hijos)=>{
-  const e=document.createElementNS(NS,t);
-  if(a){for(const k in a){if(a[k]!=null&&a[k]!==false)e.setAttribute(k,String(a[k]));}}
-  for(const h of hijos.flat()){if(h==null||h===false)continue;e.append(h instanceof Node?h:document.createTextNode(String(h)));}
-  return e;
-};
-
-function midPoint(pts){   // centro del tramo recto más largo (no cae en una esquina)
-
-  let best=0,bi=1;for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i].x-pts[i-1].x,pts[i].y-pts[i-1].y);if(l>best){best=l;bi=i;}}
-
-  return{x:(pts[bi-1].x+pts[bi].x)/2,y:(pts[bi-1].y+pts[bi].y)/2};
-
-}
-
 const CHIPS=[];
 
 const flushChips=svg=>{CHIPS.splice(0).forEach(ch=>svg.appendChild(ch));};
@@ -1021,7 +899,6 @@ function addConnGroup(svg,pts,c,r,glowId,startKey){
 
 }
 
-const clearSvg=svg=>Array.from(svg.children).forEach(c=>{if(c.tagName!=='defs'&&c.id!=='liveLine')c.remove();});
 
 const isFast=c=>c.from.type==='SWITCH'||c.to.type==='SWITCH';
 
@@ -4447,12 +4324,6 @@ const traces=[];let traceSeq=0;
 
 let session=null;   // {trace, origin, cursor, steps:[connId], signal, newOrigin, exit:ep|null, final:bool, extSnap}
 
-const EXT_TYPES={fusion:{label:'Fusión',loss:0.1},conector:{label:'Conector',loss:0.3},manga:{label:'Manga',loss:0},caja:{label:'Caja / CTO',loss:0},
-
-  s12:{label:'Splitter 1:2',loss:3.7},s14:{label:'Splitter 1:4',loss:7.3},s18:{label:'Splitter 1:8',loss:10.7},s116:{label:'Splitter 1:16',loss:14.0}};
-
-const ATT_KM=0.35;   // dB por km de fibra (editable; en Map OLT vendrá del catálogo de cable)
-
 const oppFace=e=>mkEp(e.eqId,'ODF',e.port,e.face==='A'?'B':'A',e.extra);
 
 const isSplitOut=e=>e.type==='SPLITTER'&&/^OUT/.test(String(e.port));
@@ -5933,7 +5804,6 @@ window.addEventListener('resize',redraw);
 
    Todas las cadenas salen a la vez y el ciclo se repite cada 1.5 s. Un solo requestAnimationFrame, solo mientras algo está encendido. */
 
-const PULSE_SPEED=300,PULSE_GAP=1500,PULSE_LEN=26;   // px/s · ms · px
 
 let commOn=false;const light={raf:0};
 
@@ -9609,44 +9479,6 @@ ctx.pop.onEngineLoad = () => { switchView('dyn'); updateUI(); };
 
 
 
-function makeModalsDraggable(){
-  document.querySelectorAll('.modal h2').forEach(h2=>{
-    if(h2.__dragInit) return;
-    h2.__dragInit = true;
-    h2.style.cursor = 'grab';
-    h2.title = 'Arrastra para mover la ventana';
-    let isDragging = false, startX = 0, startY = 0, initLeft = 0, initTop = 0;
-    const modal = h2.closest('.modal');
-    if(!modal) return;
-    h2.addEventListener('mousedown', (e)=>{
-      if(e.target.closest('button') || e.target.closest('input') || e.target.closest('span[onclick]')) return;
-      isDragging = true;
-      h2.style.cursor = 'grabbing';
-      startX = e.clientX; startY = e.clientY;
-      const r = modal.getBoundingClientRect();
-      initLeft = r.left; initTop = r.top;
-      modal.style.position = 'fixed';
-      modal.style.left = initLeft + 'px';
-      modal.style.top = initTop + 'px';
-      modal.style.margin = '0';
-      modal.style.transform = 'none';
-      const onMove = (ev)=>{
-        if(!isDragging) return;
-        const dx = ev.clientX - startX, dy = ev.clientY - startY;
-        modal.style.left = Math.max(10, Math.min(window.innerWidth - modal.offsetWidth - 10, initLeft + dx)) + 'px';
-        modal.style.top = Math.max(10, Math.min(window.innerHeight - 60, initTop + dy)) + 'px';
-      };
-      const onUp = ()=>{
-        isDragging = false;
-        h2.style.cursor = 'grab';
-        document.removeEventListener('mousemove', onMove);
-        document.removeEventListener('mouseup', onUp);
-      };
-      document.addEventListener('mousemove', onMove);
-      document.addEventListener('mouseup', onUp);
-    });
-  });
-}
 setTimeout(makeModalsDraggable, 500);
 
 
@@ -9777,149 +9609,18 @@ document.addEventListener('keydown', (e) => {
 
 /* ---- LOCALIZADOR OTDR EN ARMARIO / POP (PAPEL DINAMICO) ---- */
 function triggerOtdrArmario(dir, connId, cableId) {
-  const aid = (typeof currentArmarioId !== 'undefined' && currentArmarioId) ? currentArmarioId : (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : (ctx.pop.currentArmarioId || 130));
-  const isLeft = (dir === 'L' || dir === 'left');
-  const dirNorm = isLeft ? 'left' : 'right';
-
-  let listaCables = [];
-  if (Array.isArray(cables) && cables.length) {
-    listaCables = cables.map(c => ({
-      id: Number(c.id),
-      nombre: c.nombre || ('Cable #' + c.id),
-      hilos: c.hilos || 0,
-      tipo_nombre: c.tipo_nombre || 'Cable'
-    }));
-  }
-  if (ctx.modules.FTTHMapa && typeof ctx.modules.FTTHMapa.obtenerCablesDeNodo === 'function') {
-    const mapaCabs = ctx.modules.FTTHMapa.obtenerCablesDeNodo(aid);
-    mapaCabs.forEach(mc => {
-      if (!listaCables.some(c => c.id === Number(mc.id))) {
-        listaCables.push({
-          id: Number(mc.id),
-          nombre: mc.nombre || ('Cable #' + mc.id),
-          hilos: mc.capacidad || mc.hilos || 0,
-          tipo_nombre: mc.tipo_nombre || 'Cable'
-        });
-      }
+  const aid = (typeof currentArmarioId !== 'undefined' && currentArmarioId)
+    ? currentArmarioId
+    : (typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : (ctx.pop.currentArmarioId || 130));
+  if (typeof ctx.pop.triggerOtdrArmarioImpl === 'function') {
+    ctx.pop.triggerOtdrArmarioImpl(dir, connId, cableId, {
+      armarioId: aid,
+      cables: Array.isArray(cables) ? cables : [],
+      connections: typeof connections !== 'undefined' && Array.isArray(connections) ? connections : [],
+      currentCableId: typeof currentCableId !== 'undefined' ? currentCableId : null,
+      toast: typeof toast === 'function' ? toast : undefined,
+      cerrarArmarioNativo: ctx.pop.cerrarArmarioNativo,
     });
   }
-
-  let preId = cableId ? Number(cableId) : null;
-  if (!preId && connId) {
-    const conn = (typeof connections !== 'undefined' && connections) ? connections.find(x => x.id === connId) : null;
-    if (conn) {
-      const epCab = [conn.from, conn.to].find(ep => ep && ep.type === 'CABLE');
-      if (epCab && epCab.eqId) preId = Number(epCab.eqId);
-    }
-  }
-  if (!preId && typeof currentCableId !== 'undefined' && currentCableId) {
-    preId = Number(currentCableId);
-  }
-  if (!preId && listaCables.length) {
-    preId = listaCables[0].id;
-  }
-
-  if (!listaCables.length) {
-    if (typeof toast === 'function') toast('No hay cables de fibra registrados o conectados a este armario/POP.');
-    return;
-  }
-
-  const prevModal = document.getElementById('oz-pop-otdr-dialog');
-  if (prevModal) prevModal.remove();
-
-  const dlg = document.createElement('div');
-  dlg.id = 'oz-pop-otdr-dialog';
-  dlg.style.cssText = 'position:fixed; inset:0; z-index:100050; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,0.65); backdrop-filter:blur(2px);';
-
-  const svgOt=document.createElementNS('http://www.w3.org/2000/svg','svg');
-  for(const [k,v] of Object.entries({viewBox:'0 0 28 24',width:'18',height:'15',fill:'none',stroke:'#38bdf8','stroke-width':'1.8','stroke-linecap':'round','stroke-linejoin':'round'}))svgOt.setAttribute(k,v);
-  svgOt.append(
-    v25eSvgEl('rect',{x:'1.5',y:'2',width:'25',height:'20','stroke-width':'1.8'}),
-    v25eSvgEl('polyline',{points:'5,5 5,18 23,18','stroke-width':'1.1',opacity:'0.5'}),
-    v25eSvgEl('path',{d:isLeft ? 'M13 6H7M7 6L9.5 4M7 6L9.5 8' : 'M7 6h6M13 6l-2.5-2M13 6l-2.5 2','stroke-width':'1.6'})
-  );
-  const selOt=v25eEl('select',{id:'oz-pop-otdr-sel',style:'width:100%; padding:7px 10px; font-size:12px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:600; color:#0f172a;'},
-    ...listaCables.map(c=>v25eOpcion(c.id,`${c.nombre} (${c.hilos} hilos)`,Boolean(preId && c.id===preId)))
-  );
-  dlg.appendChild(v25eEl('div',{style:'background:#ffffff; border:1px solid #cbd5e1; box-shadow:0 20px 25px -5px rgba(0,0,0,0.3); width:90%; max-width:540px; border-radius:0; overflow:hidden; font-family:Inter,system-ui,sans-serif;'},
-    v25eEl('div',{style:'background:#09192d; color:#ffffff; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #0085c8;'},
-      v25eEl('div',{style:'font-weight:800; font-size:12px; display:flex; align-items:center; gap:8px; text-transform:uppercase; letter-spacing:0.5px;'},
-        svgOt,
-        v25eEl('span',{text:`OTDR — ${isLeft ? 'Sentido Izquierda (Hacia Origen/OLT)' : 'Sentido Derecha (Hacia Clientes/Red)'}`})
-      ),
-      v25eEl('button',{type:'button',id:'oz-pop-otdr-close',style:'background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer; line-height:1; font-weight:700;',text:'✕'})
-    ),
-    v25eEl('div',{style:'padding:14px;'},
-      v25eEl('div',{style:'background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; margin-bottom:12px; border-radius:0;'},
-        v25eEl('div',{style:'font-size:11.5px; color:#991b1b; font-weight:700; margin-bottom:3px;',text:'Localizador Geográfico de Fallas en Red Óptica (OTDR)'}),
-        v25eEl('div',{style:'font-size:11px; color:#7f1d1d;',text:'Ingresa los metros de distancia medidos desde el puerto/hilo para proyectar con precisión el punto sobre el cable en el mapa exterior.'})
-      ),
-      v25eEl('div',{style:'margin-bottom:12px;'},
-        v25eEl('label',{style:'display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;',text:'1. Selecciona el Cable:'}),
-        selOt
-      ),
-      v25eEl('div',{style:'margin-bottom:12px;'},
-        v25eEl('label',{style:'display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;',text:'2. Distancia OTDR (metros):'}),
-        v25eEl('input',{type:'number',id:'oz-pop-otdr-dist',placeholder:'Ej: 420',min:'0',step:'1',style:'width:100%; padding:7px 10px; font-size:13px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:800; color:#0f172a; box-sizing:border-box;'})
-      ),
-      v25eEl('div',{id:'oz-pop-otdr-prev',style:'background:#f0f9ff; border:1px solid #bae6fd; padding:8px 10px; font-size:11px; color:#0369a1; border-radius:0; margin-bottom:14px;',text:'💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.'}),
-      v25eEl('div',{style:'display:flex; justify-content:flex-end; gap:8px;'},
-        v25eEl('button',{type:'button',id:'oz-pop-otdr-cancel',style:'padding:6px 14px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:11px; font-weight:700; cursor:pointer; border-radius:0; text-transform:uppercase;',text:'Cancelar'}),
-        v25eEl('button',{type:'button',id:'oz-pop-otdr-submit',style:'padding:6px 16px; background:#dc2626; color:#ffffff; border:none; font-size:11px; font-weight:800; cursor:pointer; border-radius:0; text-transform:uppercase; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(0,0,0,0.2);',text:'🎯 Localizar en Mapa'})
-      )
-    )
-  ));
-
-  document.body.appendChild(dlg);
-
-  const sel = dlg.querySelector('#oz-pop-otdr-sel');
-  const inp = dlg.querySelector('#oz-pop-otdr-dist');
-  const prev = dlg.querySelector('#oz-pop-otdr-prev');
-  const btnClose = dlg.querySelector('#oz-pop-otdr-close');
-  const btnCancel = dlg.querySelector('#oz-pop-otdr-cancel');
-  const btnSubmit = dlg.querySelector('#oz-pop-otdr-submit');
-
-  const closeDlg = () => dlg.remove();
-  btnClose.onclick = closeDlg;
-  btnCancel.onclick = closeDlg;
-
-  const updatePreview = () => {
-    if (!prev) return;
-    const cId = parseInt(sel?.value, 10);
-    const d = parseFloat(inp?.value);
-    if (!cId || isNaN(d) || d <= 0) {
-      prev.textContent = '💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.';
-      return;
-    }
-    if (ctx.modules.FTTHMapa && typeof ctx.modules.FTTHMapa.calcularEventoOTDR === 'function') {
-      const calc = ctx.modules.FTTHMapa.calcularEventoOTDR(cId, d, aid, dirNorm);
-      if (calc) {
-        const vano = calc.postePrev ? ('Cerca de Poste #' + calc.postePrev.numero) : 'Sobre el tendido del cable';
-        const negrita=document.createElement('b');negrita.textContent='Punto a ' + d.toFixed(1) + ' m';
-        prev.replaceChildren('📍 ',negrita,' (Total cable: ' + calc.totalM.toFixed(1) + ' m) · ' + vano + ' · Pérdida est.: -' + calc.atenuacionEstimadaDb + ' dB');
-      }
-    }
-  };
-
-  inp.addEventListener('input', updatePreview);
-  sel.addEventListener('change', updatePreview);
-
-  btnSubmit.onclick = () => {
-    const cId = parseInt(sel?.value, 10);
-    const dist = parseFloat(inp?.value);
-    if (!cId || isNaN(dist) || dist <= 0) {
-      if (typeof toast === 'function') toast('Ingresa una distancia válida en metros.');
-      return;
-    }
-    closeDlg();
-    if (typeof ctx.pop.cerrarArmarioNativo === 'function') {
-      ctx.pop.cerrarArmarioNativo();
-    }
-    if (ctx.modules.FTTHMapa && typeof ctx.modules.FTTHMapa.localizarEventoOTDR === 'function') {
-      ctx.modules.FTTHMapa.localizarEventoOTDR(cId, dist, aid, dirNorm);
-    }
-  };
-
-  inp.focus();
 }
 ctx.pop.triggerOtdrArmario = triggerOtdrArmario;

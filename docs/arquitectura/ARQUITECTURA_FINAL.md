@@ -1,6 +1,6 @@
 # Arquitectura final — MapOLT / FiberMap FTTH
 
-> **Fecha:** 2026-12-11
+> **Fecha:** 2026-12-26
 > **Alcance:** estado actual del frontend, motores, backend y reglas de extensión.
 
 ## 1. Punto de entrada
@@ -27,14 +27,15 @@ El `window` real no expone `FTTH*`, `ShadcnIslands`, `map` ni `currentProjectId`
 
 | Archivo | Responsabilidad |
 |---|---|
-| `frontend/js/app.js` | Inicialización de MapLibre y mapas base. |
-| `frontend/js/ftth-iconos.js`, `ftth-flags.js` | Iconos SVG y flags de backend (adaptados al facade). |
-| `frontend/js/mapa/ftth-mapa.js` + módulos `mapa/ftth-*.js` | Objetos FTTH: colocación, selección, capas, pulsos, OTDR y guardado. |
-| `frontend/js/ftth-pop-papel.js` (congelado) | Cajas NAP, mangas y empalmes. |
-| `frontend/js/pop/v25-nativo.js` + `v25-nativo-engine.js` (congelado) | Armario/POP nativo. |
-| `frontend/js/trazabilidad/ftth-luz-global.js` (congelado) | Trazabilidad y linterna óptica. |
-| `frontend/js/diagrama/ftth-diagrama.js` + `ftth-fusiones.js` | Diagrama lógico y fusiones; consumen plantillas TS. |
-| `frontend/js/pwa.js` | Shell offline y cola de sincronización. |
+| `frontend/js/pop/v25-nativo-engine.js` | Único motor legacy restante (100% DOM directo, 0 `window.*`, conectado a `ui/src/lib/pop/{enginePure,engineDom,engineOtdr}.ts`). |
+
+Todo lo demás ya vive en TypeScript estricto bajo `ui/src/lib/`:
+- `ui/src/lib/app/` — inicialización MapLibre y mapas base (`basemap.ts`), `flags.ts`, `pwa.ts`.
+- `ui/src/lib/map/` — mapa completo, iconos SDF/SVG (`iconos.ts`), capas, pulsos, tiles, clusters, trazado, selección, OTDR y colocación.
+- `ui/src/lib/diagrama/` — geometría de fibra, fusiones y diagrama lógico (con tests unitarios TS).
+- `ui/src/lib/popPapel/` — cajas NAP, mangas, empalmes y panel derecho V7 (con tests unitarios TS).
+- `ui/src/lib/trazabilidad/` — trazabilidad global y linterna (`luzGlobal.ts`, `luzGlobalPure.ts` + tests).
+- `ui/src/lib/pop/` — shell nativo de armario (`v25Nativo.ts`, `v25BodyTree.ts`, `entrada.ts`, `enginePure.ts`, `engineDom.ts`, `engineOtdr.ts`).
 
 ### 2.2 Islas React + shadcn/ui (destino)
 
@@ -66,40 +67,26 @@ su código legacy. El borde legacy `crearFragmentoLegacy` (`DOMParser`) ya fue
 retirado de `frontend/js/app.js` y la guardia
 `test_crear_fragmento_legacy_solo_puede_decrecer` mantiene **0 usos permitidos**.
 
-**Estado de la migración DOM directo:**
-- `ftth-pop-papel.js` (0 usos): caja/manga migradas a DOM directo (`renderTab`,
-  `renderWorld`, `renderMatrix`, cables, splitters, modales y tooltips). Sin usos
-  de `crearFragmentoLegacy`.
-- `v25-nativo-engine.js` (0 usos): armario completo migrado a DOM directo
-  (`renderRackView`, `showOzDynTip` con `WeakMap`, panel dinámico `renderDyn`,
-  `renderTorchWin`, `showHoverTrace`, matriz `renderTreeView` / `matrixCableCard`
-  y modales `openDynModal` / `askConfirm` / `askSelect`). Sin plantillas HTML ni
-  usos de `crearFragmentoLegacy`.
-- `frontend/js/app.js`: helper `crearFragmentoLegacy` eliminado por completo.
-Decisión: no reescribir estos motores de golpe. Se migran por pantalla, con E2E
-por cada pantalla, y las guardias impiden que la cifra suba.
-
-No se reescriben de golpe; solo cambios puntuales con smoke obligatorio:
-
-- `frontend/js/ftth-pop-papel.js` — cajas, mangas y empalmes.
-- `frontend/js/pop/v25-nativo-engine.js` — armario/rack/panel dinámico/matriz.
-- `frontend/js/trazabilidad/ftth-luz-global.js` — lámparas y potencias.
-- `frontend/js/pop/entrada.js` - apertura del motor nativo (adaptador interno).
+**Estado de la migración:**
+- `frontend/js/` bajó de **22 archivos legacy → 1 solo archivo** (`frontend/js/pop/v25-nativo-engine.js`).
+- `v25-nativo-engine.js` ya está en DOM directo (0 usos de `crearFragmentoLegacy`, 0 plantillas HTML, 0 globals `window.*`) y consume `ui/src/lib/pop/{enginePure,engineDom,engineOtdr}.ts` como fuente única de constantes ópticas, helpers DOM/SVG, `makeModalsDraggable` y diálogo OTDR (`triggerOtdrArmario`).
+- `ftth-pop-papel.js`, `ftth-diagrama.js`, `ftth-fusiones.js`, `ftth-fibra-geometria.js`, `ftth-luz-global.js`, `v25-nativo.js`, `entrada.js`, `app.js`, `ftth-flags.js`, `ftth-iconos.js`, `pwa.js` y todo `frontend/js/mapa/` fueron migrados a TypeScript y eliminados.
 
 ### 2.4 Diagramas e inspectores
 
-`frontend/js/diagrama/`: hilos, fibra, splitter, fusiones y diagrama general.
-Consumen el estado del motor y no duplican reglas ópticas.
+Viven en `ui/src/lib/diagrama/` y `ui/src/lib/popPapel/` (con tests unitarios nativos en Node 24: `npm.cmd --prefix ui run test`). Consumen el estado del servidor y no duplican reglas ópticas.
 
 ## 3. Backend (autoridad)
 
 - `backend/app/main.py` monta FastAPI y los routers.
-- `backend/app/api/` expone el contrato HTTP. `ftth_tipos.py` normaliza tipos:
-  ODF (`bandejas × puertos_bandeja`), cable (`normalizar_cable`), splitter
-  (`división` y clase), OLT (`puertos_pon` modular).
-- `backend/app/domain/reglas.py` y `trazabilidad_optica.py` son la fuente única de
-  compatibilidad de puertos, pérdidas y presupuesto óptico.
-- `backend/app/models/ftth_logica.py` define límites (splitters, ODF, cables).
+- `backend/app/api/` expone el contrato HTTP (**111 rutas OpenAPI**), modularizado con fachadas retrocompatibles:
+  - `ftth_logica.py` → `ftth_logica_mod/` (`comunes`, `cables_hilos`, `dispositivos_nodo` → `bandejas_dispositivos`/`nodo_dto`/`mutaciones_nodo`, `division_cables`, `empalmes_trazas`).
+  - `clientes.py` → `clientes_mod/` (`schemas_helpers`, `ctos_puertos`, `clientes_crud`, `contratos_onts`).
+  - `reportes.py` → `reportes_mod/` (`metricas`, `exportacion`, `programados`).
+  - `ftth_tipos.py` normaliza tipos: ODF (`bandejas × puertos_bandeja`), cable (`normalizar_cable`), splitter (`división` y clase), OLT (`puertos_pon` modular).
+- `backend/app/domain/reglas.py`, `trazabilidad_optica.py` (fachada → `trazabilidad_optica_mod/{calculos,diagrama_traza,continuidad_luz}.py`) y `servicios.py` (fachada → `servicios_mod/{base,equipos_cables,conexiones_contexto}.py`) son la fuente única de reglas, pérdidas y presupuesto óptico.
+- `backend/app/models/ftth_logica.py` (fachada → `ftth_logica_mod/{normalizacion,tablas,secuencias,geometria_reactiva,elementos_crud}.py`) define límites y tablas ORM.
+- Ningún archivo Python de `backend/app/` supera las 900 líneas.
 - `backend/app/tenant.py` aplica el aislamiento multiempresa.
 - Los catálogos `ftth_etiquetas` y `ftth_colores` tienen `tenant_id` directo y
   filtran por tenant en la API; el catálogo base (tenant 1 / proyecto 1) se
@@ -128,8 +115,7 @@ solo la refleja para comodidad (p. ej. sugerir atenuación).
 ## 4. Flujos clave
 
 ### Mapa
-`app.js` inicializa MapLibre → `FTTHMapa.init()` → clics del panel
-(`data-cat`) → `FTTHMapa.seleccionarObjeto()` → picker del catálogo.
+`ui/src/lib/app/basemap.ts` inicializa MapLibre → `FTTHMapa.init()` (`ui/src/lib/map/mapa.ts`) → clics del rail (`LeftRailIsland`) → `FTTHMapa.seleccionarObjeto()` → picker del catálogo.
 
 ### Catálogo de tipos
 Rail React (`LeftRailIsland` / `appController.openTipos()`) → isla
@@ -137,12 +123,10 @@ Rail React (`LeftRailIsland` / `appController.openTipos()`) → isla
 `/api/tipos/` → normalización en backend → `appEvents.emit("ftth:tipos-updated")`.
 
 ### Armario
-`FTTHPopPapel.abrir(id, {categoria:'armario'})` → motor nativo
-(`v25-nativo-engine.js`) → panel dinámico / matriz / rack(retirado, redirige a dyn)
-→ estado de bandejas en `dyn.bandejasCerradas` (`localStorage` por armario).
+`app.pop.abrir(id, {categoria:'armario'})` → `ui/src/lib/pop/entrada.ts` → `v25Nativo.ts` → motor nativo (`v25-nativo-engine.js`, apoyado en `enginePure.ts`, `engineDom.ts`, `engineOtdr.ts`) → panel dinámico / matriz.
 
 ### Caja / manga / cable
-Motor `ftth-pop-papel.js` + inspectores de diagrama; sin reglas duplicadas.
+`ui/src/lib/popPapel/` + `ui/src/lib/diagrama/`; sin reglas duplicadas.
 
 ## 5. Despliegue
 

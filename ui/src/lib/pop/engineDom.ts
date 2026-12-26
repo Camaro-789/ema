@@ -111,6 +111,61 @@ export function mkBtn(txt: string, fn: () => void, cls = ''): HTMLButtonElement 
 export function clearSvg(svg: Element | null | undefined): void {
   if (!svg) return
   Array.from(svg.children).forEach((ch) => {
-    if (ch.tagName.toLowerCase() !== 'defs') ch.remove()
+    if (ch.tagName.toLowerCase() !== 'defs' && ch.id !== 'liveLine') ch.remove()
+  })
+}
+
+const modalDragInitSet = new WeakSet<HTMLElement>()
+
+export function makeModalsDraggable(): void {
+  document.querySelectorAll<HTMLElement>('.modal h2').forEach((h2) => {
+    if (modalDragInitSet.has(h2)) return
+    modalDragInitSet.add(h2)
+    h2.style.cursor = 'grab'
+    h2.title = 'Arrastra para mover la ventana'
+    let isDragging = false
+    let startX = 0
+    let startY = 0
+    let initLeft = 0
+    let initTop = 0
+    const modal = h2.closest<HTMLElement>('.modal')
+    if (!modal) return
+    h2.addEventListener('mousedown', (e) => {
+      const target = e.target as Element | null
+      if (
+        target?.closest('button') ||
+        target?.closest('input') ||
+        target?.closest('span[onclick]')
+      ) {
+        return
+      }
+      isDragging = true
+      h2.style.cursor = 'grabbing'
+      startX = e.clientX
+      startY = e.clientY
+      const r = modal.getBoundingClientRect()
+      initLeft = r.left
+      initTop = r.top
+      modal.style.position = 'fixed'
+      modal.style.left = `${initLeft}px`
+      modal.style.top = `${initTop}px`
+      modal.style.margin = '0'
+      modal.style.transform = 'none'
+      const onMove = (ev: MouseEvent) => {
+        if (!isDragging) return
+        const dx = ev.clientX - startX
+        const dy = ev.clientY - startY
+        modal.style.left = `${Math.max(10, Math.min(window.innerWidth - modal.offsetWidth - 10, initLeft + dx))}px`
+        modal.style.top = `${Math.max(10, Math.min(window.innerHeight - 60, initTop + dy))}px`
+      }
+      const onUp = () => {
+        isDragging = false
+        h2.style.cursor = 'grab'
+        document.removeEventListener('mousemove', onMove)
+        document.removeEventListener('mouseup', onUp)
+      }
+      document.addEventListener('mousemove', onMove)
+      document.addEventListener('mouseup', onUp)
+    })
   })
 }
