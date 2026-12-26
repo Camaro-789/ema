@@ -367,8 +367,10 @@ def test_contrato_migracion_isla_trace_inspector():
     assert "islands.openTrace" in luz_content
 
     nativo_engine_file = raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js"
+    torch_trace_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "torchTrace.ts"
     nativo_content = nativo_engine_file.read_text(encoding="utf-8")
-    assert "islands.openTrace" in nativo_content
+    torch_trace_content = torch_trace_file.read_text(encoding="utf-8")
+    assert "islands.openTrace" in torch_trace_content
     assert "islands.setCommData" in nativo_content
 
 

@@ -1797,529 +1797,74 @@ function depurarWaypoints() {
 
 /* ---------- LINTERNA (izq/der) y TRAZABILIDAD AL PASAR EL CURSOR · Panel dinámico ---------- */
 
-const torch={dir:null};                 // dir = linterna armada (solo cambia el cursor) · torchLock = trazabilidad que se queda iluminada
+const torch={dir:null};
+let torchLock=null;
 
-let torchLock=null;                      // {label,origin,roots:Set,items,ids,eps,eqIds,cableIds,cabIds}
-
-function torchSvgEl(d,width=34,height=28){
-  return svgEl('svg',{
-    xmlns:NS,
-    width:String(width),
-    height:String(height),
-    viewBox:'0 0 26 24',
-    fill:'none',
-    stroke:'#000',
-    'stroke-width':'1.7',
-    transform:d==='L'?'scale(-1,1)':false,
-  },
-    svgEl('rect',{x:'2',y:'9',width:'9',height:'6',fill:'#f59e0b'}),
-    svgEl('path',{d:'M11 8 L15 6 V18 L11 16Z',fill:'#f59e0b'}),
-    svgEl('path',{d:'M18 8 L23 5 M19 12 H25 M18 16 L23 19'}));
-}
-
-const torchCursor=d=>`url("data:image/svg+xml;utf8,${encodeURIComponent(new XMLSerializer().serializeToString(torchSvgEl(d,34,28)))}") ${d==='L'?6:28} 14, crosshair`;
-
-function applyTorchState(){
-
-  document.querySelectorAll('.torch-btn-l, #torchL, #topTorchL').forEach(b => b.classList.toggle('on', torch.dir === 'L'));
-
-  document.querySelectorAll('.torch-btn-r, #torchR, #topTorchR').forEach(b => b.classList.toggle('on', torch.dir === 'R'));
-
-  const dw = $('dynWorld');
-
-  if (dw) dw.style.cursor = torch.dir ? torchCursor(torch.dir) : '';
-
-  const vr = $('viewRack');
-
-  if (vr) vr.style.cursor = torch.dir ? torchCursor(torch.dir) : '';
-
-  document.body.classList.toggle('torching', !!torch.dir);
-
-  document.body.classList.toggle('torching-left', torch.dir === 'L');
-
-  document.body.classList.toggle('torching-right', torch.dir === 'R');
-
-}
-
-function setTorch(d){
-
-  torch.dir = torch.dir === d ? null : d;
-
-  hideHoverTrace();
-
-  applyTorchState();
-
-  if (!torch.dir) {
-
-    torchClear();
-
-    if (typeof post === 'function') post('torch-unlock', {});
-
-    if (typeof toast === 'function') toast('Linterna apagada.');
-
-  } else {
-
-    if (typeof toast === 'function') {
-
-      toast(torch.dir === 'L' ? 'Linterna IZQUIERDA (hacia origen) activa: haz clic en un puerto, hilo o conexión para pasar luz.' : 'Linterna DERECHA (hacia clientes) activa: haz clic en un puerto, hilo o conexión para pasar luz.');
-
-    }
-
-  }
-
-}
+const {
+  hov,
+  torchSvgEl,
+  torchCursor,
+  applyTorchState,
+  setTorch,
+  partnersOf,
+  epLuz,
+  epRank,
+  connFlow,
+  torchFill,
+  torchSetLock,
+  torchClear,
+  torchSanitize,
+  torchTrace,
+  tl,
+  pasosNodes,
+  renderTorchWin,
+  applyTorchMarks,
+  hoverEl,
+  hideHoverTrace,
+  showHoverMsg,
+  placeHover,
+  traceOfConn,
+  showHoverTrace,
+} = ctx.pop.createTorchTraceController({
+  getById: $,
+  getUiBridge: () => ctx.services.ui,
+  getLuzGlobal: () => ctx.modules.FTTHLuzGlobal,
+  getTorch: () => torch,
+  getTorchLock: () => torchLock,
+  setTorchLock: (lock) => { torchLock = lock; ctx.pop.torchLock = lock; },
+  getEpByKey: (k) => EP.get(k),
+  getConnections: () => connections,
+  getEnergy: () => energy,
+  getTraces: () => traces,
+  getSession: () => session,
+  getMatrixOpenPanels: () => matrixOpenPanels,
+  getMatrixOpenCabs: () => matrixOpenCabs,
+  isLuzDesdePadre: () => Boolean(ctx.pop.__luzDesdePadre),
+  post: (t, p) => { if (typeof post === 'function') post(t, p); },
+  mkEp,
+  oppFace: (ep) => oppFace(ep),
+  splitN,
+  cableById,
+  hiloInfo,
+  eqOf,
+  epLabel,
+  connOf,
+  chainOf,
+  originConnOf,
+  chainDomain,
+  portXEst: (ep) => portXEst(ep),
+  pulseItems: () => pulseItems(),
+  chainDirection: (r) => chainDirection(r),
+  metroRowsNodes: (t, live) => metroRowsNodes(t, live),
+  lightEnsure: () => lightEnsure(),
+  toast,
+  updateUI: () => updateUI(),
+});
 
 ctx.pop.setTorch = setTorch;
-
 ctx.pop.torch = torch;
-
-const partnersOf=ep=>ep.type==='ODF'?[oppFace(ep)]:ep.type==='SPLITTER'?(ep.port==='IN'?Array.from({length:splitN(ep.eqId)},(_,i)=>mkEp(ep.eqId,'SPLITTER',`OUT ${i+1}`)):[mkEp(ep.eqId,'SPLITTER','IN')]):[];
-
-/* Nombres con el color del hilo, para que el recorrido de la luz se lea completo */
-
-const epLuz=ep=>{
-
-  if(ep.type==='CABLE'){
-
-    const k=cableById(ep.eqId),m=/(\d+)/.exec(String(ep.port));
-
-    if(k&&m){const h=hiloInfo(k,Number(m[1])-1);return `${k.nombre} · Hilo ${m[1]}${h&&h.nombre?' · '+h.nombre:''}`;}
-
-  }
-
-  return epLabel(ep);
-
-};
-
-/* ── PASAR LUZ **EXACTO** ─────────────────────────────────────────────────────
-
-   La luz sale del punto pulsado y recorre SOLO esa fibra:
-
-     · sus fusiones (las conexiones del dibujo),
-
-     · el paso interno del ODF (cara A ⇄ cara B),
-
-     · el paso del splitter (IN ⇄ OUT, en cualquier sentido).
-
-   No se ilumina la trazabilidad entera: si el hilo termina en una caja sin
-
-   empalme, la luz se apaga ahí. De cada tramo se guarda si es FUSIÓN o
-
-   CONECTOR para poder resaltar la fusión en el dibujo. */
-
-function epRank(ep){
-
-  if(!ep)return 9;
-
-  if(ep.type==='OLT')return 0;
-
-  if(ep.type==='SWITCH')return 1;
-
-  if(ep.type==='ODF')return ep.face==='A'?2:3;
-
-  if(ep.type==='SPLITTER')return ep.port==='IN'?4:5;
-
-  return 6;
-
-}
-
-function connFlow(c){
-
-  const en=energy.get(c.id);
-
-  if(en&&en.start&&en.end)return[en.start,en.end];
-
-  if(c.origin)return[c.from,c.to];
-
-  const rf=epRank(c.from),rt=epRank(c.to);
-
-  if(rf!==rt)return rf<rt?[c.from,c.to]:[c.to,c.from];
-
-  return portXEst(c.from)<=portXEst(c.to)?[c.from,c.to]:[c.to,c.from];
-
-}
-
-function torchFill(L){
-
-  const dir=(L.dir==='L'||L.dir==='R')?L.dir:((typeof torch!=='undefined'&&torch.dir)||'R');
-
-  const isLeft=dir==='L';
-
-  const vistos=new Set(),vconn=new Set(),vpaso=new Set(),cola=[...(L.seeds||[])];
-
-  L.items=[];L.ids=new Set();L.eps=new Set();L.eqIds=new Set();L.cableIds=new Set();L.cabIds=new Set();
-
-  L.hilos=new Set();L.fusionIds=new Set();L.pasos=[];
-
-  const empuja=k=>{if(k&&!vistos.has(k))cola.push(k);};
-
-  const paso=(a,b,tipo,txt)=>{const kk=[a,b].sort().join('~');if(vpaso.has(kk))return;vpaso.add(kk);L.pasos.push({tipo,txt});};
-
-  const markEp=ep=>{
-
-    if(!ep)return;
-
-    L.eps.add(ep.key);
-
-    if(ep.type==='CABLE'){
-
-      L.cableIds.add(String(ep.eqId));
-
-      const m=/(\d+)/.exec(String(ep.port));if(m)L.hilos.add(String(ep.eqId)+':'+Number(m[1]));
-
-      const kb=cableById(ep.eqId);if(kb)L.cabIds.add(kb.cabId);
-
-    }else{
-
-      L.eqIds.add(String(ep.eqId));const q=eqOf(ep);if(q)L.cabIds.add(q.cabId);
-
-    }
-
-  };
-
-  if(L.directConnId){
-
-    const dc=connections.find(x=>x.id===L.directConnId);
-
-    if(dc){
-
-      const[up,down]=connFlow(dc);
-
-      vconn.add(dc.id);L.ids.add(dc.id);
-
-      const fus=up.type==='CABLE'||down.type==='CABLE';
-
-      if(fus)L.fusionIds.add(dc.id);
-
-      L.items.push({cid:dc.id,src:up.key,dst:down.key,root:dc.id});
-
-      paso(up.key,down.key,fus?'FUSIÓN':'CONECTOR',`${epLuz(up)} ⇄ ${epLuz(down)}`);
-
-      markEp(up);markEp(down);
-
-    }
-
-  }
-
-  while(cola.length){
-
-    const key=cola.shift();if(vistos.has(key))continue;vistos.add(key);
-
-    const ep=EP.get(key);if(!ep)continue;
-
-    markEp(ep);
-
-    if(ep.type!=='CABLE'){
-
-      const q=eqOf(ep),nom=q?q.nombre:ep.type;
-
-      const canCross=ep.type==='ODF'?(isLeft?ep.face==='B':ep.face==='A'):(ep.type==='SPLITTER'?(isLeft?ep.port!=='IN':ep.port==='IN'):false);
-
-      if(canCross){
-
-        partnersOf(ep).forEach(pp=>{                       // ODF A->B (R) / B->A (L) · splitter IN->OUT (R) / OUT->IN (L)
-
-          if(!connOf(pp))return;
-
-          paso(key,pp.key,ep.type==='ODF'?'ODF':'SPLITTER',
-
-            ep.type==='ODF'?`${nom} · P${ep.port} · cara ${ep.face} ➔ cara ${pp.face}`:`${nom} · ${ep.port} ➔ ${pp.port}`);
-
-          empuja(pp.key);
-
-        });
-
-      }
-
-    }
-
-    connections.forEach(c=>{
-
-      const[up,down]=connFlow(c);
-
-      const match=isLeft?(down.key===key):(up.key===key);
-
-      if(!match)return;
-
-      const otro=isLeft?up:down;
-
-      if(!vconn.has(c.id)){
-
-        vconn.add(c.id);L.ids.add(c.id);
-
-        const fus=ep.type==='CABLE'||otro.type==='CABLE';   // se empalma una fibra → FUSIÓN
-
-        if(fus)L.fusionIds.add(c.id);
-
-        L.items.push({cid:c.id,src:up.key,dst:down.key,root:c.id});
-
-        paso(key,otro.key,fus?'FUSIÓN':'CONECTOR',`${epLuz(ep)} ⇄ ${epLuz(otro)}`);
-
-      }
-
-      empuja(otro.key);
-
-    });
-
-  }
-
-  const all=pulseItems(),roots=new Set();
-
-  L.items.forEach(i=>{const it=all.find(x=>x.cid===i.cid);if(it)roots.add(it.root);});
-
-  L.roots=roots;
-
-  const oc=connections.find(c=>c.origin&&L.eps.has(c.from.key));
-
-  L.originCid=oc?oc.id:null;
-
-}
-
-function torchSetLock(target){
-
-  const dir = (typeof torch !== 'undefined' && torch.dir) || 'R';
-
-  const seeds = []; let label = ''; let directConnId = null;
-
-  if(target.cid){
-
-    const c = connections.find(x => x.id === target.cid); if(!c) return;
-
-    const[up,down] = connFlow(c);
-
-    seeds.push(dir === 'L' ? up.key : down.key);
-
-    directConnId = c.id;
-
-    label = 'Tramo · ' + epLuz(up) + ' ⇄ ' + epLuz(down);
-
-  } else if(target.ep){
-
-    seeds.push(target.ep.key); label = (target.ep.type === 'CABLE' ? 'Hilo · ' : 'Punto · ') + epLuz(target.ep);
-
-  }
-
-  if(!seeds.length) return;
-
-  const L = {label, seeds, dir, directConnId}; torchFill(L);
-
-  if(!L.ids.size && !L.cableIds.size){ toast('Ese punto no tiene fibra conectada hacia esa dirección.', 'err'); return; }
-
-  L.origin = label; torchLock = L;
-
-  ctx.pop.torchLock = L;
-
-  L.cableIds.forEach(id => matrixOpenPanels.add('cable-' + id)); L.eqIds.forEach(id => matrixOpenPanels.add(id)); L.cabIds.forEach(id => matrixOpenCabs.add(id));
-
-  updateUI();
-
-}
-
 ctx.pop.torchSetLock = torchSetLock;
-
-function torchClear(){
-
-  torchLock = null;
-
-  ctx.pop.torchLock = null;
-
-  if (typeof torch !== 'undefined' && torch) { torch.dir = null; }
-
-  if (typeof applyTorchState === 'function') applyTorchState();
-
-  if (typeof torch !== 'undefined') torch.dir = null;
-
-  document.querySelectorAll('.torch-btn-l, #torchL, #topTorchL, .torch-btn-r, #torchR, #topTorchR').forEach(b => b.classList.remove('on'));
-
-  document.body.classList.remove('torching', 'torching-left', 'torching-right', 'torchlock');
-
-  updateUI();
-
-  if (!ctx.pop.__luzDesdePadre && typeof post === 'function') {
-
-    post('torch-unlock', {});
-
-  }
-
-}
-
 ctx.pop.torchClear = torchClear;
-
-function torchSanitize(){
-
-  if(!torchLock)return;
-
-  torchFill(torchLock);
-
-  if(!torchLock.ids.size&&!torchLock.cableIds.size)torchLock=null;
-
-}
-
-const torchTrace=t=>!!(torchLock&&t.connIds.some(id=>torchLock.ids.has(id)));
-
-const tl=ep=>torchLock&&torchLock.eps.has(ep.key)?' tlit':'';
-
-const pasosNodes=L=>{
-  const list=(L.pasos||[]);
-  if(!list.length)return [domEl('div',{class:'tw-step'},domEl('em',{text:'Sin empalmes: la luz no pasa de este punto.'}))];
-  return list.map((p,i)=>domEl('div',{class:'tw-step'},
-    domEl('i',{text:String(i+1)}),
-    domEl('span',{class:p.tipo==='FUSIÓN'?'fus':(p.tipo==='CONECTOR'?'con':''),text:p.tipo}),
-    domEl('em',{text:p.txt})));
-};
-
-function renderTorchWin(){
-  const islands = ctx.services.ui;
-
-  let w=$('torchWin');
-  if(!w && !islands){w=document.createElement('div');w.id='torchWin';document.body.appendChild(w);}
-
-  const luzGlobal = (typeof window !== 'undefined' && ctx.modules.FTTHLuzGlobal && typeof ctx.modules.FTTHLuzGlobal.getEstado === 'function')
-    ? ctx.modules.FTTHLuzGlobal.getEstado()
-    : ((ctx.modules.FTTHLuzGlobal && typeof ctx.modules.FTTHLuzGlobal.getEstado === 'function')
-        ? ctx.modules.FTTHLuzGlobal.getEstado()
-        : null);
-
-  const globalActiva = !!(luzGlobal && luzGlobal.activa);
-  document.body.classList.toggle('torchlock', !!torchLock || globalActiva);
-
-  // Si hay una trazabilidad global activa (por ej. desde una Caja o mapa exterior),
-  // la ventana FTTHLuzGlobal conserva la prioridad absoluta y muestra la ruta completa intacta.
-  if (globalActiva) {
-    if (islands && typeof islands.openTrace === 'function') {
-      islands.openTrace(luzGlobal);
-      if (w) w.classList.add('hidden');
-      lightEnsure();
-      return;
-    }
-    const targetLuz = (ctx.modules.FTTHLuzGlobal && typeof ctx.modules.FTTHLuzGlobal.mostrarVentanaTorch === 'function')
-      ? ctx.modules.FTTHLuzGlobal
-      : ((ctx.modules.FTTHLuzGlobal && typeof ctx.modules.FTTHLuzGlobal.mostrarVentanaTorch === 'function')
-          ? ctx.modules.FTTHLuzGlobal
-          : null);
-    if (targetLuz) {
-      targetLuz.mostrarVentanaTorch(luzGlobal);
-      lightEnsure();
-      return;
-    }
-  }
-
-  if(!torchLock){
-    if (islands && typeof islands.closeTrace === 'function' && !globalActiva) {
-      islands.closeTrace();
-    }
-    if (w) w.classList.add('hidden');
-    return;
-  }
-
-  const L=torchLock;
-  if (islands && typeof islands.openTrace === 'function') {
-    const rawSteps = [];
-    if (Array.isArray(L.pasos) && L.pasos.length) {
-      L.pasos.forEach(p => { if (p && p.txt) rawSteps.push(p.txt); });
-    } else if (Array.isArray(L.items) && typeof conns !== 'undefined') {
-      L.items.forEach(it => {
-        const c = conns.find(x => x.id === it.cid);
-        const txt = c && typeof epLabel === 'function' ? `${epLabel(c.from)} → ${epLabel(c.to)}` : `Tramo ${it.cid}`;
-        rawSteps.push(txt);
-      });
-    }
-    islands.openTrace({
-      activa: true,
-      direccion: L.dir || 'R',
-      origen: L.label,
-      color: '#f59e0b',
-      potencia: L.potencia || (L.potVal != null ? L.potVal : null),
-      items: rawSteps,
-      summary: {
-        tramos: L.ids ? L.ids.size : 0,
-        fusiones: (L.fusionIds || new Set()).size,
-        cables: L.cableIds ? L.cableIds.size : 0,
-        equipos: L.eqIds ? L.eqIds.size : 0
-      }
-    });
-    if (w) w.classList.add('hidden');
-    lightEnsure();
-    return;
-  }
-
-  if (w) {
-    w.classList.remove('hidden');
-    const r = L.roots && L.roots.size ? [...L.roots][0] : null;
-    const dir = r != null ? chainDirection(r) : null;
-    w.replaceChildren(
-      domEl('div', { class: 'tw-h' },
-        domEl('span', { class: 'tw-ic' }, torchSvgEl(L.dir || 'R', 24, 20)),
-        domEl('b', { text: 'PASANDO LUZ · TRAMO EXACTO' }),
-        domEl('button', { title: 'Apagar la luz', attrs: { 'data-v25e-click': 'torch-clear' }, text: 'DETENER' })),
-      domEl('div', { class: 'tw-b' },
-        domEl('small', { text: 'Punto pulsado' }),
-        domEl('b', { text: L.label }),
-        domEl('small', { text: 'Recorrido de la luz (solo esta fibra)' }),
-        domEl('div', { class: 'tw-steps' }, ...pasosNodes(L)),
-        dir ? domEl('div', { class: `dirbadge ${dir.kind === 'PON' ? 'pon' : 'dat'}`, text: dir.txt }) : null,
-        domEl('em', { text: `${L.ids.size} tramo(s) · ${(L.fusionIds || new Set()).size} fusión(es) · ${L.cableIds.size} cable(s) · ${L.eqIds.size} equipo(s)` })));
-  }
-  lightEnsure();
-}
-
-function applyTorchMarks(){
-
-  document.querySelectorAll('.tlit-mark').forEach(n=>n.classList.remove('tlit','tlit-mark'));
-
-  if(!torchLock)return;
-
-  const mark=el=>{if(el){el.classList.add('tlit','tlit-mark');}};
-
-  torchLock.eqIds.forEach(id=>mark($('mxpanel-'+id)));
-
-  torchLock.cableIds.forEach(id=>mark($('mxpanel-cable-'+id)));
-
-}
-
-/* --- panel flotante: historial de trazabilidad de la línea bajo el cursor --- */
-
-function hoverEl(){let d=$('hoverTrace');if(!d){d=document.createElement('div');d.id='hoverTrace';d.className='hidden';document.body.appendChild(d);}return d;}
-
-function hideHoverTrace(){const d=$('hoverTrace');if(d)d.classList.add('hidden');hov.key=null;}
-
-function showHoverMsg(msg){const d=hoverEl();const c=document.createElement('div');c.className='ht-msg';c.textContent=String(msg??'');d.replaceChildren(c);d.classList.remove('hidden');hov.key='msg';placeHover(hov.x,hov.y);}
-
-const hov={key:null,x:0,y:0};
-
-function placeHover(x,y){const d=hoverEl(),w=d.offsetWidth,h=d.offsetHeight;let L=x+18,T=y+14;if(L+w>innerWidth-8)L=x-w-18;if(T+h>innerHeight-8)T=Math.max(8,innerHeight-h-8);d.style.left=Math.max(8,L)+'px';d.style.top=T+'px';}
-
-function traceOfConn(cid){
-
-  let t=traces.find(x=>x.connIds.includes(cid));if(t)return t;
-
-  const c=connections.find(x=>x.id===cid);if(!c)return null;
-
-  const set=chainOf(c.from),ids=connections.filter(k=>set.has(k.from.key)||set.has(k.to.key)).map(k=>k.id).sort((a,b)=>a-b);
-
-  const oc=originConnOf(c.from),o=oc?oc.from:c.from;
-
-  return{id:'—',origin:o,domain:chainDomain(c.from),copper:portInfo(o).media==='cobre',connIds:ids,ext:{},status:'closed',created:new Date(),updated:new Date()};
-
-}
-
-function showHoverTrace(cid,x,y){
-
-  const t=traceOfConn(cid);if(!t)return;
-
-  const live=session&&session.trace===t,dom=t.domain&&DOMAIN[t.domain]?DOMAIN[t.domain].label:'';
-
-  const d=hoverEl();
-
-  d.replaceChildren(
-    domEl('div',{class:'ht-h'},
-      domEl('b',{text:`TRAZABILIDAD ${t.id!=='—'?'#'+t.id:''} · ${live?'EN CURSO':'CERRADA'}`}),
-      dom?domEl('span',{text:dom}):null),
-    ...metroRowsNodes(t,false));
-
-  d.classList.remove('hidden');placeHover(x,y);
-
-}
 
 $('dynWrap').addEventListener('mousemove',e=>{
 
