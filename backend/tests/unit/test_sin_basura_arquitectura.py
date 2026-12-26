@@ -253,15 +253,6 @@ def test_ui_any_y_casts_inseguros_solo_pueden_decrecer():
         "ui/src/islands/SplitterInspectorIsland.tsx": 18,
         "ui/src/islands/TiposCatalogIsland.tsx": 16,
         "ui/src/islands/UserAdminIsland.tsx": 3,
-        "ui/src/lib/api.ts": 13,
-        "ui/src/lib/app/appController.ts": 7,
-        "ui/src/lib/informe/dataset.ts": 15,
-        "ui/src/lib/informe/geo.ts": 1,
-        "ui/src/lib/informe/map-draw.ts": 16,
-        "ui/src/lib/informe/mock.ts": 1,
-        "ui/src/lib/informe/resumen.ts": 3,
-        "ui/src/lib/layers/layersBridge.ts": 2,
-        "ui/src/lib/map/mapService.ts": 2,
     }
     patron = re.compile(r"(?::\s*any\b|\bas\s+any\b|<any>|as\s+unknown\s+as\b)")
     actual: dict[str, int] = {}

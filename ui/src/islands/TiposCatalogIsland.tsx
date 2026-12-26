@@ -582,12 +582,14 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
     setColorMapa(item.color_mapa || catDef.defaultColor)
     setObservaciones(item.observaciones || "")
     setPresetId(
-      item.propiedades?.preset_olt ||
-        item.propiedades?.preset_odf ||
-        item.propiedades?.preset_cable ||
-        item.propiedades?.preset_splitter ||
-        item.propiedades?.preset_switch ||
-        "custom",
+      String(
+        item.propiedades?.preset_olt ||
+          item.propiedades?.preset_odf ||
+          item.propiedades?.preset_cable ||
+          item.propiedades?.preset_splitter ||
+          item.propiedades?.preset_switch ||
+          "custom",
+      ),
     )
     setPropsForm({ ...(item.propiedades || {}) })
     setFormOpen(true)
@@ -1215,7 +1217,7 @@ export const TiposCatalogIsland: React.FC<TiposCatalogIslandProps> = ({
                         </td>
                         {catDef.summaryCols.map((col) => (
                           <td key={col.key} className="py-2 px-3 text-[#475569] font-mono">
-                            {item.propiedades?.[col.key] ?? "—"}
+                            {String(item.propiedades?.[col.key] ?? "—")}
                           </td>
                         ))}
                         <td className="py-2 px-3 text-right">

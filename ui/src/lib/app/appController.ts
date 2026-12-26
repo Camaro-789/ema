@@ -9,7 +9,8 @@
 import { appEvents } from "@/lib/events/appEvents"
 import { legacy } from "@/lib/legacy/contracts"
 import type { MapContextMenuPayload } from "@/islands/MapContextMenuIsland"
-import type { TraceData, CommData } from "@/islands/TraceInspectorIsland"
+import type { InformePolygon } from "@/lib/informe/geo"
+import type { TraceData, CommData, CommRow } from "@/islands/TraceInspectorIsland"
 import type {
   SlotConfigPayload,
   SignalConfigPayload,
@@ -44,7 +45,7 @@ export interface AppState {
   persTab: PersTab
   tiposWindows: Record<string, TiposWindowState>
   propOpen: boolean
-  propData: { props: Record<string, any> | null; geometry: any }
+  propData: { props: Record<string, unknown> | null; geometry: unknown }
   ctxMenuPayload: MapContextMenuPayload | null
   traceData: TraceData | null
   commData: CommData | null
@@ -56,7 +57,7 @@ export interface AppState {
   cablePosteMenu: CablePosteMenuPayload | null
   otdrModal: OtdrModalPayload | null
   otdrResult: OtdrResultPayload | null
-  splitterPayload: { deviceId: number; opts?: any } | null
+  splitterPayload: { deviceId: number; opts?: unknown } | null
   armarioPropsId: number | null
   cableExtremosPayload: CableExtremosPayload | null
   reservaPromptPayload: CableReservaPromptPayload | null
@@ -123,7 +124,7 @@ function installLegacyEventListeners(): void {
     if (detail) setState({ traceData: detail as TraceData })
   })
   appEvents.addEventListener("ftth:luz-apagada", () => setState({ traceData: null }))
-  appEvents.on<{ commOn?: boolean; rows?: any[] }>("ftth:comunicacion-toggle", (detail) => {
+  appEvents.on<{ commOn?: boolean; rows?: CommRow[] }>("ftth:comunicacion-toggle", (detail) => {
     updateState((current) => ({
       commData: {
         commOn: Boolean(detail?.commOn),
@@ -131,7 +132,7 @@ function installLegacyEventListeners(): void {
       },
     }))
   })
-  appEvents.on<{ commOn?: boolean; rows?: any[] }>("ftth:comunicacion-actualizada", (detail) => {
+  appEvents.on<{ commOn?: boolean; rows?: CommRow[] }>("ftth:comunicacion-actualizada", (detail) => {
     setState({
       commData: {
         commOn: Boolean(detail?.commOn ?? true),
@@ -219,7 +220,7 @@ const actions = {
     }))
   },
 
-  openElementProperties: (props: Record<string, any>, geometry: any) => {
+  openElementProperties: (props: Record<string, unknown>, geometry: unknown) => {
     setState({
       ctxMenuPayload: null,
       propData: { props, geometry },
@@ -288,7 +289,7 @@ const actions = {
     setState({ fiberInspectorId: Number(cableId) }),
   closeFiberInspector: () => setState({ fiberInspectorId: null }),
 
-  openSplitterInspector: (deviceId: number | string, opts?: any) =>
+  openSplitterInspector: (deviceId: number | string, opts?: unknown) =>
     setState({ splitterPayload: { deviceId: Number(deviceId), opts } }),
   closeSplitterInspector: () => setState({ splitterPayload: null }),
 
@@ -311,7 +312,7 @@ const actions = {
   openTypePicker: (payload: TypePickerPayload) => setState({ typePickerPayload: payload }),
   closeTypePicker: () => setState({ typePickerPayload: null }),
 
-  openInforme: (payload?: { poligono?: any; demo?: boolean }) => {
+  openInforme: (payload?: { poligono?: InformePolygon | null; demo?: boolean }) => {
     appEvents.emit("ftth:informe-abrir", payload || {})
   },
   openInformeDemo: () => appEvents.emit("ftth:informe-abrir", { demo: true }),

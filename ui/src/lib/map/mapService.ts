@@ -15,12 +15,11 @@ export function setMap(map: MaplibreMap | null): void {
 
 export function getMap(): MaplibreMap | null {
   if (activeMap) return activeMap
-  const map = (legacyWindow as unknown as { map?: MaplibreMap }).map
+  const map = legacyWindow.map as MaplibreMap | undefined
   return map || null
 }
 
 export function getMaplibre(): typeof import("maplibre-gl") | null {
-  const lib = (globalThis as unknown as { maplibregl?: typeof import("maplibre-gl") })
-    .maplibregl
+  const lib = (globalThis as { maplibregl?: typeof import("maplibre-gl") }).maplibregl
   return lib || null
 }

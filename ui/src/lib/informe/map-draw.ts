@@ -19,6 +19,7 @@
  *     'important')`, así los `style.cursor = 'pointer'` del hover legacy no lo
  *     pisan.
  */
+import type { GeoJSONSource, Map as MaplibreMap, Marker } from "maplibre-gl"
 import { getMaplibre, getMap } from "@/lib/map/mapService"
 import {
   anilloCerrado,
@@ -43,7 +44,7 @@ const CAPA_PUNTOS = "informe-dibujo-puntos"
 const TOLERANCIA_CLIC_PX = 4
 const TOLERANCIA_CIERRE_PX = 10
 
-let etiquetasActivas: any[] = []
+let etiquetasActivas: Marker[] = []
 
 export interface ControlHerramienta {
   /** Cierra el trazado y deja el dibujo visible. */
@@ -57,13 +58,13 @@ export interface ControlHerramienta {
   activa: () => boolean
 }
 
-export function obtenerMapa(): any | null {
+export function obtenerMapa(): MaplibreMap | null {
   const map = getMap()
   if (!map || typeof map.getCanvas !== "function" || typeof map.on !== "function") return null
   return map
 }
 
-function coordDeEvento(map: any, e: MouseEvent): LngLat | null {
+function coordDeEvento(map: MaplibreMap, e: MouseEvent): LngLat | null {
   try {
     const canvas = map.getCanvas()
     if (!canvas) return null
@@ -79,7 +80,7 @@ function coordDeEvento(map: any, e: MouseEvent): LngLat | null {
   }
 }
 
-function pantallaDeCoord(map: any, coord: LngLat): [number, number] | null {
+function pantallaDeCoord(map: MaplibreMap, coord: LngLat): [number, number] | null {
   try {
     const p = map.project(coord)
     if (!p) return null
@@ -89,14 +90,14 @@ function pantallaDeCoord(map: any, coord: LngLat): [number, number] | null {
   }
 }
 
-function distanciaPantalla(map: any, a: LngLat, b: LngLat): number {
+function distanciaPantalla(map: MaplibreMap, a: LngLat, b: LngLat): number {
   const pa = pantallaDeCoord(map, a)
   const pb = pantallaDeCoord(map, b)
   if (!pa || !pb) return Infinity
   return Math.hypot(pa[0] - pb[0], pa[1] - pb[1])
 }
 
-function ponerCursor(map: any, valor: string | null): void {
+function ponerCursor(map: MaplibreMap, valor: string | null): void {
   try {
     const canvas = map.getCanvas()
     if (!canvas) return
@@ -119,7 +120,7 @@ function limpiarEtiquetas(): void {
 }
 
 function crearEtiqueta(
-  map: any,
+  map: MaplibreMap,
   texto: string,
   coord: LngLat,
   variante: "punto" | "total" | "area"
@@ -167,7 +168,7 @@ export interface Dibujo {
   puntos?: LngLat[]
 }
 
-function asegurarFuente(map: any): boolean {
+function asegurarFuente(map: MaplibreMap): boolean {
   if (!map || typeof map.addSource !== "function") return false
   try {
     if (!map.getSource(FUENTE)) {
@@ -219,9 +220,9 @@ function asegurarFuente(map: any): boolean {
   }
 }
 
-function pintar(map: any, dibujo: Dibujo): void {
+function pintar(map: MaplibreMap, dibujo: Dibujo): void {
   if (!asegurarFuente(map)) return
-  const features: any[] = []
+  const features: GeoJSON.Feature[] = []
   if (dibujo.poligono && dibujo.poligono.length) {
     const anillos = dibujo.poligono
       .map((anillo) => anilloCerrado(anillo))
@@ -249,7 +250,7 @@ function pintar(map: any, dibujo: Dibujo): void {
     })
   }
   try {
-    const src = map.getSource(FUENTE)
+    const src = map.getSource(FUENTE) as GeoJSONSource | undefined
     if (src && typeof src.setData === "function") {
       src.setData({ type: "FeatureCollection", features })
     }
@@ -259,7 +260,7 @@ function pintar(map: any, dibujo: Dibujo): void {
 }
 
 /** Borra capas, fuente, etiquetas y restaura el cursor del mapa. */
-export function limpiarDibujo(map: any = obtenerMapa()): void {
+export function limpiarDibujo(map: MaplibreMap | null = obtenerMapa()): void {
   limpiarEtiquetas()
   if (!map) return
   try {
@@ -282,7 +283,7 @@ interface ManejadoresCanvas {
   mousemove?: (e: MouseEvent, coord: LngLat) => void
 }
 
-function escucharCanvas(map: any, manejadores: ManejadoresCanvas): () => void {
+function escucharCanvas(map: MaplibreMap, manejadores: ManejadoresCanvas): () => void {
   const contenedor = map.getContainer ? (map.getContainer() as HTMLElement) : null
   const canvas = map.getCanvas ? (map.getCanvas() as HTMLElement) : null
   if (!contenedor || !canvas) return () => {}
@@ -339,7 +340,7 @@ export interface OpcionesMedicion {
   onCancelar?: () => void
 }
 
-export function iniciarMedicion(map: any, opciones: OpcionesMedicion = {}): ControlHerramienta {
+export function iniciarMedicion(map: MaplibreMap, opciones: OpcionesMedicion = {}): ControlHerramienta {
   const puntos: LngLat[] = []
   let cursor: LngLat | null = null
   let activa = true
@@ -463,7 +464,7 @@ export interface OpcionesPoligono {
   onCancelar?: () => void
 }
 
-export function iniciarPoligono(map: any, opciones: OpcionesPoligono): ControlHerramienta {
+export function iniciarPoligono(map: MaplibreMap, opciones: OpcionesPoligono): ControlHerramienta {
   const puntos: LngLat[] = []
   let cursor: LngLat | null = null
   let activa = true
@@ -593,7 +594,7 @@ export function iniciarPoligono(map: any, opciones: OpcionesPoligono): ControlHe
 }
 
 /** Pinta un polígono ya cerrado (sin interacción). `null` limpia el dibujo. */
-export function dibujarPoligonoEstatico(map: any, poligono: InformePolygon | null): void {
+export function dibujarPoligonoEstatico(map: MaplibreMap | null, poligono: InformePolygon | null): void {
   limpiarDibujo(map)
   if (!map || !poligono) return
   const anillo = anilloCerrado(poligono.coordinates?.[0] || [])
@@ -605,7 +606,7 @@ export function dibujarPoligonoEstatico(map: any, poligono: InformePolygon | nul
 }
 
 /** Encuadra el mapa en una lista de coordenadas (resaltar conjunto filtrado). */
-export function encuadrarEnCoordenadas(map: any, coords: LngLat[], padding = 80): void {
+export function encuadrarEnCoordenadas(map: MaplibreMap | null, coords: LngLat[], padding = 80): void {
   if (!map || !coords.length) return
   try {
     const LngLatBounds = getMaplibre()?.LngLatBounds

@@ -9,9 +9,10 @@ import {
   longitudTotalM,
   perimetroAnilloM,
   anilloCerrado,
+  type InformeFeature,
   type InformePolygon,
 } from "./geo"
-import { INFORME_TABS, type InformeDataset, type InformeTabId } from "./types"
+import { INFORME_TABS, type InformeDataset, type InformeTabId, type InformeValores } from "./types"
 
 export interface ResumenTipo {
   id: InformeTabId
@@ -31,7 +32,7 @@ export interface ResumenInforme {
   area: { m2: number; texto: string; perimetroM: number; textoPerimetro: string }
 }
 
-function sumaPuertos(filas: any[], campo: string): number {
+function sumaPuertos(filas: InformeFeature[], campo: keyof InformeValores): number {
   let total = 0
   for (const feature of filas) {
     const valor = feature?.properties?.informe?.[campo]
@@ -40,7 +41,7 @@ function sumaPuertos(filas: any[], campo: string): number {
   return total
 }
 
-function cuentaBandera(filas: any[], campo: string): number {
+function cuentaBandera(filas: InformeFeature[], campo: keyof InformeValores): number {
   return filas.filter((f) => Boolean(f?.properties?.informe?.[campo])).length
 }
 
@@ -90,7 +91,7 @@ export function resumenDelFiltro(
   }
 
   const anillo = polygon?.coordinates?.length ? anilloCerrado(polygon.coordinates[0]) : []
-  const perimetro = anillo.length >= 4 ? perimetroAnilloM(anillo as any) : 0
+  const perimetro = anillo.length >= 4 ? perimetroAnilloM(anillo) : 0
 
   return {
     totalElementos,

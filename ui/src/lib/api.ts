@@ -55,14 +55,14 @@ export interface FtthTipoItem {
   color_mapa?: string
   foto?: string
   observaciones?: string
-  propiedades: Record<string, any>
+  propiedades: Record<string, unknown>
 }
 
 export interface GeoJsonFeature {
   type: "Feature"
   geometry: {
     type: "Point" | "LineString" | "Polygon"
-    coordinates: any
+    coordinates: number[] | number[][] | number[][][]
   }
   properties: {
     id: number
@@ -76,9 +76,9 @@ export interface GeoJsonFeature {
     poste_ref_id?: number
     foto?: string
     observaciones?: string
-    propiedades_tipo?: Record<string, any>
-    propiedades_instancia?: Record<string, any>
-    [key: string]: any
+    propiedades_tipo?: Record<string, unknown>
+    propiedades_instancia?: Record<string, unknown>
+    [key: string]: unknown
   }
 }
 
@@ -96,7 +96,7 @@ export interface NodoDTO {
     lat?: number
     lon?: number
     poste_ref_id?: number
-    propiedades_instancia?: Record<string, any>
+    propiedades_instancia?: Record<string, unknown>
   }
   bandejas: Array<{
     id: number
@@ -127,9 +127,9 @@ export interface NodoDTO {
     extremo_b_id: number
     perdida_db?: number
   }>
-  hilos: any[]
-  hilos_que_terminan: any[]
-  resumen: Record<string, any>
+  hilos: Array<Record<string, unknown>>
+  hilos_que_terminan: Array<Record<string, unknown>>
+  resumen: Record<string, unknown>
   advertencias: string[]
 }
 
@@ -180,9 +180,9 @@ export const api = {
     categoria: string
     lat?: number
     lon?: number
-    coords_json?: any
+    coords_json?: unknown
     poste_ref_id?: number
-    propiedades_instancia?: Record<string, any>
+    propiedades_instancia?: Record<string, unknown>
   }): Promise<GeoJsonFeature> {
     const res = await fetch('/api/elementos/', {
       method: 'POST',
@@ -196,7 +196,7 @@ export const api = {
     return res.json()
   },
 
-  async updateElemento(elemId: number, payload: Record<string, any>): Promise<any> {
+  async updateElemento(elemId: number, payload: Record<string, unknown>): Promise<{ feature?: GeoJsonFeature; [key: string]: unknown }> {
     const res = await fetch(`/api/elementos/${elemId}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -209,7 +209,7 @@ export const api = {
     return res.json()
   },
 
-  async deleteElemento(elemId: number): Promise<any> {
+  async deleteElemento(elemId: number): Promise<Record<string, unknown>> {
     const res = await fetch(`/api/elementos/${elemId}`, {
       method: 'DELETE',
     })
@@ -236,7 +236,7 @@ export const api = {
     color_mapa?: string
     foto?: string | null
     observaciones?: string | null
-    propiedades: Record<string, any>
+    propiedades: Record<string, unknown>
   }): Promise<FtthTipoItem> {
     const res = await fetch('/api/tipos/', {
       method: 'POST',
@@ -259,7 +259,7 @@ export const api = {
       color_mapa?: string
       foto?: string | null
       observaciones?: string | null
-      propiedades: Record<string, any>
+      propiedades: Record<string, unknown>
     }
   ): Promise<FtthTipoItem> {
     const res = await fetch(`/api/tipos/${tipoId}`, {
@@ -274,7 +274,7 @@ export const api = {
     return res.json()
   },
 
-  async deleteTipo(tipoId: number): Promise<any> {
+  async deleteTipo(tipoId: number): Promise<Record<string, unknown>> {
     const res = await fetch(`/api/tipos/${tipoId}`, { method: 'DELETE' })
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))
@@ -283,7 +283,7 @@ export const api = {
     return res.json()
   },
 
-  async getCarpetas(proyectoId: number): Promise<any[]> {
+  async getCarpetas(proyectoId: number): Promise<Array<Record<string, unknown>>> {
     const res = await fetch(`/api/carpetas?proyecto_id=${proyectoId}`)
     if (!res.ok) throw new Error(`Carpetas error: ${res.statusText}`)
     return res.json()
@@ -297,7 +297,7 @@ export const api = {
     bandeja_id?: number
     tipo?: string
     etiqueta?: string
-  }): Promise<any> {
+  }): Promise<Record<string, unknown>> {
     const res = await fetch(`/api/elementos/${elemId}/empalmes`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -310,7 +310,7 @@ export const api = {
     return res.json()
   },
 
-  async deleteEmpalme(elemId: number, empalmeId: number): Promise<any> {
+  async deleteEmpalme(elemId: number, empalmeId: number): Promise<Record<string, unknown>> {
     const res = await fetch(`/api/elementos/${elemId}/empalmes/${empalmeId}`, {
       method: 'DELETE',
     })
@@ -325,7 +325,7 @@ export const api = {
     puertos_in?: number
     puertos_out?: number
     bandeja_id?: number
-  }): Promise<any> {
+  }): Promise<Record<string, unknown>> {
     const res = await fetch(`/api/elementos/${elemId}/dispositivos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -371,7 +371,7 @@ export const api = {
     return res.json()
   },
 
-  async deleteColor(colorId: number): Promise<any> {
+  async deleteColor(colorId: number): Promise<Record<string, unknown>> {
     const res = await fetch(`/api/colores/${colorId}`, { method: 'DELETE' })
     if (!res.ok) throw new Error(`Error al eliminar color: ${res.statusText}`)
     return res.json()
@@ -420,7 +420,7 @@ export const api = {
     return res.json()
   },
 
-  async deleteEtiqueta(etiquetaId: number): Promise<any> {
+  async deleteEtiqueta(etiquetaId: number): Promise<Record<string, unknown>> {
     const res = await fetch(`/api/etiquetas/${etiquetaId}`, { method: 'DELETE' })
     if (!res.ok) throw new Error(`Error al eliminar etiqueta: ${res.statusText}`)
     return res.json()

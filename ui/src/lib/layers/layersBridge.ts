@@ -4,8 +4,8 @@
  * la consumen a través del facade de ventana interno.
  */
 export interface LayersPayload {
-  carpetas: any[]
-  sinAsignar: any[]
+  carpetas: readonly unknown[]
+  sinAsignar: readonly unknown[]
 }
 
 export interface LayersApi {

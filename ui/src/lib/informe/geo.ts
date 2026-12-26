@@ -19,7 +19,7 @@ export type LngLat = [number, number]
 
 export interface GeoJsonGeometry {
   type: string
-  coordinates?: any
+  coordinates?: unknown
   geometries?: GeoJsonGeometry[]
 }
 

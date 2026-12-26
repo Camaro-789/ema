@@ -64,11 +64,11 @@ export function colorDesdeValor(valor: unknown, porDefecto = 1): ColorTia {
   return hallado ? { n: hallado.n, nombre: hallado.nombre, hex: hallado.hex } : colorTia598(porDefecto)
 }
 
-function esObjeto(valor: unknown): valor is Record<string, any> {
+function esObjeto(valor: unknown): valor is Record<string, unknown> {
   return Boolean(valor) && typeof valor === "object" && !Array.isArray(valor)
 }
 
-function objeto(valor: unknown): Record<string, any> {
+function objeto(valor: unknown): Record<string, unknown> {
   return esObjeto(valor) ? valor : {}
 }
 
@@ -143,11 +143,43 @@ interface ColoresCable {
  * Valores de tabla para un elemento del mapa. `coloresHeredados` lo usan las
  * cajas/POP: heredan el color de fibra/tubo del primer cable que llega a ellas.
  */
+interface ElementoGeoInput {
+  id?: number | string | null
+  geometry?: { type: string; coordinates?: unknown; geometries?: unknown[] } | null
+  properties?: Record<string, unknown> | null
+}
+
+interface OcupacionInput {
+  id?: number | string | null
+  total?: unknown
+  libres?: unknown
+  ocupados?: unknown
+  clientes?: unknown
+  reservados?: unknown
+}
+
+interface ClienteInput {
+  id?: number | string | null
+  nombre?: unknown
+  codigo?: unknown
+  estado?: unknown
+  estado_red_label?: unknown
+  certificado?: unknown
+  implantado?: unknown
+  direccion?: unknown
+  telefono?: unknown
+  notas?: unknown
+  creado_en?: unknown
+  lat?: unknown
+  lon?: unknown
+  [key: string]: unknown
+}
+
 export function valoresDeElemento(
-  feature: any,
+  feature: ElementoGeoInput | null | undefined,
   tab: InformeTabId,
   proyectoNombre: string,
-  ocupacion: any | undefined,
+  ocupacion: OcupacionInput | undefined,
   coloresHeredados?: ColoresCable
 ): InformeValores {
   const props = objeto(feature?.properties)
@@ -176,7 +208,7 @@ export function valoresDeElemento(
     )
     v.colorTubo = colorDesdeValor(inst.color_tubo ?? tipo.color_tubo, porDefectoTubo)
     v.colorFibra = colorDesdeValor(inst.color_fibra ?? tipo.color_fibra, porDefectoHilo)
-    v.longitudM = longitudLineaM(feature?.geometry?.coordinates)
+    v.longitudM = longitudLineaM(feature?.geometry?.coordinates as Array<[number, number]> | undefined)
   } else if (coloresHeredados) {
     v.colorFibra = coloresHeredados.colorFibra
     v.colorTubo = coloresHeredados.colorTubo
@@ -218,7 +250,7 @@ export function valoresDeElemento(
 }
 
 /** Fila del CRM (clientes / prospectos) como feature puntual. */
-export function valoresDeCliente(cliente: any, proyectoNombre: string): InformeValores {
+export function valoresDeCliente(cliente: ClienteInput | null | undefined, proyectoNombre: string): InformeValores {
   const v = valoresInformeVacios()
   const estado = texto(cliente?.estado) || "activo"
   v.nombre = texto(cliente?.nombre) || `Cliente #${texto(cliente?.id)}`
@@ -236,14 +268,14 @@ export function valoresDeCliente(cliente: any, proyectoNombre: string): InformeV
   v.creado = texto(cliente?.creado_en)
   v.implementado = cliente?.implantado !== false
   v.certificado = Boolean(cliente?.certificado)
-  v.elementoId = Number.isFinite(Number(cliente?.id)) ? Number(cliente.id) : null
+  v.elementoId = Number.isFinite(Number(cliente?.id)) ? Number(cliente?.id) : null
   return v
 }
 
 export interface EntradaDatasetInforme {
-  elementos?: any[]
-  clientes?: any[]
-  ocupacion?: any[]
+  elementos?: ElementoGeoInput[]
+  clientes?: ClienteInput[]
+  ocupacion?: OcupacionInput[]
   proyecto?: { id?: number | null; nombre?: string }
 }
 
@@ -262,16 +294,16 @@ export function construirDatasetInforme(entrada: EntradaDatasetInforme): Informe
     tab: InformeTabId,
     origen: InformeOrigen,
     refId: number | null,
-    feature: any,
+    feature: ElementoGeoInput | null | undefined,
     valores: InformeValores,
-    propsOriginales: Record<string, any> | null
+    propsOriginales: Record<string, unknown> | null
   ) => {
     secuencia += 1
     const clave = `${tab}:${origen}:${refId ?? "s"}:${secuencia}`
     const fila: InformeFeature = {
       type: "Feature",
       id: clave,
-      geometry: feature?.geometry ?? null,
+      geometry: (feature?.geometry as InformeFeature["geometry"]) ?? null,
       properties: {
         informe: valores,
         __clave: clave,
@@ -284,15 +316,15 @@ export function construirDatasetInforme(entrada: EntradaDatasetInforme): Informe
     dataset[tab].push(fila)
   }
 
-  const ocupacionPorElemento = new Map<number, any>()
+  const ocupacionPorElemento = new Map<number, OcupacionInput>()
   for (const fila of entrada.ocupacion || []) {
-    const id = Number((fila as any)?.id)
+    const id = Number(fila?.id)
     if (Number.isFinite(id)) ocupacionPorElemento.set(id, fila)
   }
 
   const elementos = (entrada.elementos || []).filter((f) => f && f.geometry)
   const coloresHeredados = new Map<number, ColoresCable>()
-  const restantes: Array<{ feature: any; tab: InformeTabId; id: number }> = []
+  const restantes: Array<{ feature: ElementoGeoInput; tab: InformeTabId; id: number }> = []
 
   // 1ª pasada: cables (alimentan los colores que heredan cajas/POP conectados).
   for (const feature of elementos) {
@@ -329,6 +361,7 @@ export function construirDatasetInforme(entrada: EntradaDatasetInforme): Informe
     const inst = objeto(props.propiedades_instancia)
     if (Array.isArray(inst.pendientes) && inst.pendientes.length) {
       for (const pendiente of inst.pendientes) {
+        const pObj = objeto(pendiente)
         const pv = valoresInformeVacios()
         pv.nombre = valores.nombre
         pv.elementoNombre = valores.nombre
@@ -336,10 +369,10 @@ export function construirDatasetInforme(entrada: EntradaDatasetInforme): Informe
         pv.tipo = valores.tipo
         pv.categoria = valores.categoria
         pv.pendienteTexto =
-          texto((pendiente as any)?.texto ?? (pendiente as any)?.descripcion) ||
+          texto(pObj.texto ?? pObj.descripcion) ||
           "Pendiente sin descripción"
-        pv.pendienteCompletado = Boolean((pendiente as any)?.completado)
-        pv.pendienteFecha = texto((pendiente as any)?.fecha)
+        pv.pendienteCompletado = Boolean(pObj.completado)
+        pv.pendienteFecha = texto(pObj.fecha)
         pv.etiqueta = valores.etiqueta
         pv.comentarios = valores.comentarios
         pv.proyecto = proyectoNombre
@@ -379,22 +412,22 @@ export function leerProyectoActivo(): ProyectoInforme {
   return { id, nombre }
 }
 
-async function jsonSeguro(url: string): Promise<any> {
+async function jsonSeguro(url: string): Promise<unknown> {
   const res = await fetch(url, { cache: "no-store" })
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   return res.json()
 }
 
 /** Clientes del proyecto paginando el endpoint existente (límite máx. 500). */
-async function cargarClientesProyecto(proyectoId: number, marca: number): Promise<any[]> {
-  const todos: any[] = []
+async function cargarClientesProyecto(proyectoId: number, marca: number): Promise<ClienteInput[]> {
+  const todos: ClienteInput[] = []
   const limite = 500
   for (let pagina = 0; pagina < 10; pagina += 1) {
     const offset = pagina * limite
     const fila = await jsonSeguro(
       `/api/clientes?proyecto_id=${proyectoId}&limite=${limite}&offset=${offset}&_t=${marca}`
     )
-    const lista = Array.isArray(fila) ? fila : []
+    const lista = Array.isArray(fila) ? (fila as ClienteInput[]) : []
     todos.push(...lista)
     if (lista.length < limite) break
   }
@@ -423,10 +456,11 @@ export async function cargarDatasetProyecto(
     jsonSeguro(`/api/reportes/ocupacion?proyecto_id=${proyectoId}&_t=${marca}`).catch(() => []),
     cargarClientesProyecto(proyectoId, marca).catch(() => []),
   ])
+  const geoObj = objeto(geojson)
   return construirDatasetInforme({
-    elementos: Array.isArray(geojson?.features) ? geojson.features : [],
+    elementos: Array.isArray(geoObj.features) ? (geoObj.features as ElementoGeoInput[]) : [],
     clientes,
-    ocupacion: Array.isArray(ocupacion) ? ocupacion : [],
+    ocupacion: Array.isArray(ocupacion) ? (ocupacion as OcupacionInput[]) : [],
     proyecto: { id: proyectoId, nombre: proyectoNombre },
   })
 }

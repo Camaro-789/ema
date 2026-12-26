@@ -59,7 +59,7 @@ function fila(
   tab: InformeTabId,
   clave: string,
   refId: number | null,
-  geometry: any,
+  geometry: InformeFeature["geometry"],
   informe: InformeValores,
   origen: "elemento" | "cliente" | "pendiente" = "elemento"
 ): InformeFeature {
