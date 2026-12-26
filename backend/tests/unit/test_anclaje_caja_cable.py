@@ -213,3 +213,85 @@ def test_editar_coords_json_recoloca_caja_anclada(db_session):
     assert _dist_a_linea_m(cable.coords_json, caja.lon, caja.lat) < 0.01
     ids_reubicados = {e["elemento_id"] for e in res["elementos_recalculados"]}
     assert caja.id in ids_reubicados
+
+
+def test_mover_poste_con_ruta_en_punto_libre_no_devuelve_la_caja(db_session):
+    """Regresión: ruta que empieza en `{"punto": [pos vieja de la caja]}`.
+
+    Al mover el poste, la caja debe acompañarlo y la ruta debe pasar a apuntar
+    al elemento vivo; el recálculo de cables del poste no puede recolocarla en
+    la posición vieja.
+    """
+    esc = _crear_escenario(db_session)
+    cable, caja, p1, p2, p3 = esc["cable"], esc["caja"], esc["p1"], esc["p2"], esc["p3"]
+    caja.lat, caja.lon, caja.poste_ref_id = p1.lat, p1.lon, p1.id
+    cable.extremo_A_id = caja.id
+    cable.propiedades_instancia = {
+        **cable.propiedades_instancia,
+        "trazado_ruta": [
+            {"punto": [p1.lon, p1.lat]},
+            {"poste": p2.id},
+            {"poste": p3.id},
+        ],
+        "postes_intermedios": [p2.id, p3.id],
+    }
+    cable.coords_json = [
+        [p1.lon, p1.lat],
+        [p2.lon, p2.lat],
+        [p3.lon, p3.lat],
+    ]
+    db_session.commit()
+
+    nueva_lon, nueva_lat = -72.22950, 7.76950
+    res = actualizar_elemento(p1.id, {"lat": nueva_lat, "lon": nueva_lon}, db_session)
+    db_session.refresh(p1)
+    db_session.refresh(caja)
+    db_session.refresh(cable)
+
+    assert (caja.lat, caja.lon) == pytest.approx((nueva_lat, nueva_lon))
+    assert cable.coords_json[0] == pytest.approx([nueva_lon, nueva_lat])
+    assert _dist_a_linea_m(cable.coords_json, caja.lon, caja.lat) < 0.01
+    ruta = cable.propiedades_instancia["trazado_ruta"]
+    assert ruta[0] == {"elemento": caja.id}
+    assert all("punto" not in paso for paso in ruta)
+    assert any(c["cable_id"] == cable.id for c in res["cables_recalculados"])
+    ids_reubicados = {e["elemento_id"] for e in res["elementos_recalculados"]}
+    assert caja.id in ids_reubicados
+
+    # Un movimiento posterior de otro poste de la ruta no revierte la caja.
+    actualizar_elemento(p2.id, {"lat": 7.77180, "lon": -72.23180}, db_session)
+    db_session.refresh(caja)
+    db_session.refresh(cable)
+    assert (caja.lat, caja.lon) == pytest.approx((nueva_lat, nueva_lon))
+    assert cable.coords_json[0] == pytest.approx([nueva_lon, nueva_lat])
+    assert _dist_a_linea_m(cable.coords_json, caja.lon, caja.lat) < 0.01
+
+
+def test_mover_poste_arrastra_reserva_montada(db_session):
+    esc = _crear_escenario(db_session)
+    p2, cable = esc["p2"], esc["cable"]
+    t_reserva = models.FtthTipo(
+        proyecto_id=esc["proy"].id, nombre_id="Reserva", categoria="reserva", propiedades={}
+    )
+    db_session.add(t_reserva)
+    db_session.flush()
+    reserva = models.FtthElemento(
+        proyecto_id=esc["proy"].id, tipo_id=t_reserva.id, categoria="reserva",
+        lat=p2.lat, lon=p2.lon, poste_ref_id=p2.id,
+        propiedades_instancia={"numero": 13, "reserva_m": 10},
+    )
+    db_session.add(reserva)
+    db_session.commit()
+
+    nueva_lon, nueva_lat = -72.23150, 7.77150
+    res = actualizar_elemento(p2.id, {"lat": nueva_lat, "lon": nueva_lon}, db_session)
+    db_session.refresh(p2)
+    db_session.refresh(reserva)
+    db_session.refresh(cable)
+
+    assert (reserva.lat, reserva.lon) == pytest.approx((nueva_lat, nueva_lon))
+    ids_reubicados = {e["elemento_id"] for e in res["elementos_recalculados"]}
+    assert reserva.id in ids_reubicados
+    # La reserva no altera la ruta del cable (no es un ancla lógica del cable).
+    ruta = cable.propiedades_instancia["trazado_ruta"]
+    assert all(paso.get("elemento") != reserva.id for paso in ruta)

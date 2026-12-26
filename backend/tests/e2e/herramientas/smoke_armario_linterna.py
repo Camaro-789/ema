@@ -59,6 +59,35 @@ def main() -> int:
         page.wait_for_selector("#popModalV25Native", state="visible", timeout=20000)
         page.wait_for_timeout(2000)
 
+        # 0) Los puertos de hilo (.oz-dyn-strand-port) deben quedar centrados con
+        #    la rayita punteada y con su fila (sin heredar el margin-top de .dport).
+        alineacion = page.evaluate(
+            """() => {
+              const rows = [...document.querySelectorAll('#dynWorld .oz-dyn-strand-row')];
+              let maxDiff = 0;
+              let medidos = 0;
+              for (const row of rows) {
+                const port = row.querySelector('.oz-dyn-strand-port');
+                const dot = row.querySelector('.oz-dyn-dotted');
+                if (!port || !dot) continue;
+                const rr = row.getBoundingClientRect();
+                const pr = port.getBoundingClientRect();
+                const dr = dot.getBoundingClientRect();
+                const rcy = rr.y + rr.height / 2;
+                const pcy = pr.y + pr.height / 2;
+                const dcy = dr.y + dr.height / 2;
+                maxDiff = Math.max(maxDiff, Math.abs(pcy - dcy), Math.abs(pcy - rcy));
+                medidos++;
+              }
+              return { filas: rows.length, medidos, maxDiff };
+            }"""
+        )
+        notas.append(f"alineacion puertos armario: {alineacion}")
+        if alineacion["medidos"] == 0:
+            fallos.append("No se encontraron filas de hilos con puerto y rayita en #dynWorld")
+        elif alineacion["maxDiff"] > 0.5:
+            fallos.append(f"Puertos de hilo desalineados en armario (maxDiff={alineacion['maxDiff']:.2f}px)")
+
         # 1) Hover sobre un puerto visible en el panel dinámico (tooltip WeakMap)
         puerto = page.locator("#dynWorld .dport").first
         if puerto.count() == 0:
@@ -114,6 +143,36 @@ def main() -> int:
                         fallos.append(f"{label} apareció vacío")
                     elif not _sin_html_crudo(txt):
                         fallos.append(f"{label} muestra HTML/entidad cruda: {txt[:120]!r}")
+
+            # Un clic en el fondo del panel dinámico no debe apagar la luz ni
+            # dejar el resaltado y la ventana de trazabilidad inconsistentes.
+            estado_antes = page.evaluate(
+                """() => ({
+                  torchlock: document.body.classList.contains('torchlock'),
+                  tlit: document.querySelectorAll('#dynWorld .tlit').length,
+                })"""
+            )
+            if estado_antes["torchlock"]:
+                page.evaluate(
+                    """() => {
+                      const w = document.getElementById('dynWrap');
+                      if (w) w.dispatchEvent(new MouseEvent('click', {bubbles: true, clientX: 900, clientY: 750}));
+                    }"""
+                )
+                page.wait_for_timeout(350)
+                estado_despues = page.evaluate(
+                    """() => ({
+                      torchlock: document.body.classList.contains('torchlock'),
+                      tlit: document.querySelectorAll('#dynWorld .tlit').length,
+                    })"""
+                )
+                notas.append(f"clic fondo: antes={estado_antes} despues={estado_despues}")
+                if not estado_despues["torchlock"]:
+                    fallos.append("Clic en el fondo del panel dinámico apagó la luz (torchlock perdido)")
+                if estado_despues["tlit"] != estado_antes["tlit"]:
+                    fallos.append(
+                        f"Clic en el fondo alteró el resaltado de la traza: {estado_antes['tlit']} -> {estado_despues['tlit']}"
+                    )
 
             page.screenshot(path=str(salida / "01_linterna.png"), full_page=True)
             # Apagar linterna

@@ -268,11 +268,17 @@ CATS_CAJA_MANGA = (
     "cajanap", "caja", "cajas", "nap", "caja-nap", "caja_nap", "cto",
     "manga", "mangas",
 )
+CATS_RESERVA_POSTE = ("reserva", "reservas")
+CATS_ANCLABLES_POSTE = CATS_CAJA_MANGA + CATS_RESERVA_POSTE
 TOLERANCIA_ANCLAJE_M = 2.5
 
 
 def _es_caja_o_manga(categoria):
     return str(categoria or "").strip().lower() in CATS_CAJA_MANGA
+
+
+def _es_anclable_al_poste(categoria):
+    return str(categoria or "").strip().lower() in CATS_ANCLABLES_POSTE
 
 
 def _punto_proyectado_en_segmento(p, a, b):
@@ -658,7 +664,7 @@ def actualizar_cables_por_punto_movido(db, punto, lon_antes=None, lat_antes=None
 
 def mover_puntos_anclados_al_poste(db, poste, lon_antes=None, lat_antes=None):
     """
-    Mueve con el poste las cajas/mangas montadas en él (`poste_ref_id`).
+    Mueve con el poste las cajas/mangas y reservas montadas en él (`poste_ref_id`).
 
     Devuelve [{elemento, lon_antes, lat_antes}] para que quien llama pueda
     arrastrar después los cables anclados a esas cajas (p. ej. los que usaban un
@@ -679,7 +685,7 @@ def mover_puntos_anclados_al_poste(db, poste, lon_antes=None, lat_antes=None):
     )
     movidos = []
     for box in filas:
-        if not _es_caja_o_manga(box.categoria):
+        if not _es_anclable_al_poste(box.categoria):
             continue
         old_lon, old_lat = box.lon, box.lat
         if old_lon is None or old_lat is None:

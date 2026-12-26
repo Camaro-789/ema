@@ -457,19 +457,40 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
 
     if es_punto_movido:
         db.flush()
-        # 1) Las cajas/mangas montadas en el elemento movido siguen al elemento.
+        # 1) Las cajas/mangas y reservas montadas en el elemento movido siguen al elemento.
         boxes_montadas = logica.mover_puntos_anclados_al_poste(db, el, lon_antes, lat_antes)
         _agregar_elementos([logica._info_punto_movido(item["elemento"]) for item in boxes_montadas])
         if boxes_montadas:
+            db.flush()
+        # 2) Si se movió una caja/manga, los cables anclados la siguen.
+        if categoria_norm in logica.CATS_CAJA_MANGA:
+            for c in logica.actualizar_cables_por_punto_movido(db, el, lon_antes, lat_antes):
+                _agregar_elementos(c.get("puntos_anclados"))
+                _agregar_cable(c)
+        # 3) Los cables anclados a las cajas/mangas que se movieron con el poste
+        #    también se actualizan ANTES de recalcular los cables del poste: así la
+        #    ruta deja de apuntar al punto libre viejo y pasa a `{"elemento": id}`,
+        #    de modo que el recálculo posterior ya no devuelve la caja atrás.
+        #    (Las reservas no son anclas de cable: solo acompañan al poste.)
+        for item in boxes_montadas:
+            box = item["elemento"]
+            if not logica._es_caja_o_manga(box.categoria):
+                continue
+            for c in logica.actualizar_cables_por_punto_movido(
+                db, box, item["lon_antes"], item["lat_antes"]
+            ):
+                _agregar_elementos(c.get("puntos_anclados"))
+                _agregar_cable(c)
+        if boxes_montadas or categoria_norm in logica.CATS_CAJA_MANGA:
             db.flush()
 
     # ¿Se movió un POSTE o ARMARIO? Entonces los cables que pasan por él o anclan en él
     # se rehacen para que su línea siga al elemento.
     if ("lat" in payload or "lon" in payload) and categoria_norm in ("poste", "postes", "armario"):
         db.flush()
-        recalculados = logica.recalcular_cables_del_poste(db, el, lon_antes, lat_antes)
-        for c in recalculados:
+        for c in logica.recalcular_cables_del_poste(db, el, lon_antes, lat_antes):
             _agregar_elementos(c.get("puntos_anclados"))
+            _agregar_cable(c)
         # Log de servidor: deja ver que el recálculo está disparando y a qué cables
         print(f"[geometria] {el.categoria} #{nuevo_propiedades.get('numero')} (id {el.id}) movido "
               f"({lon_antes},{lat_antes}) -> ({el.lon},{el.lat}) · "
@@ -478,22 +499,6 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
             print(f"[geometria]    cable {c['cable_id']}: {c['vertices']} vertices "
                   f"({c['vertices_movidos']} movidos, modo {c['modo']}) · "
                   f"postes_intermedios={c['postes_intermedios']}", flush=True)
-
-    if es_punto_movido:
-        # 2) Si se movió una caja/manga, los cables anclados la siguen.
-        if categoria_norm in logica.CATS_CAJA_MANGA:
-            for c in logica.actualizar_cables_por_punto_movido(db, el, lon_antes, lat_antes):
-                _agregar_elementos(c.get("puntos_anclados"))
-                _agregar_cable(c)
-        # 3) Los cables anclados a las cajas que se movieron con el poste también
-        #    se actualizan (p. ej. si el trazado usaba un punto libre en la caja).
-        for item in boxes_montadas:
-            box = item["elemento"]
-            for c in logica.actualizar_cables_por_punto_movido(
-                db, box, item["lon_antes"], item["lat_antes"]
-            ):
-                _agregar_elementos(c.get("puntos_anclados"))
-                _agregar_cable(c)
 
     if es_lineal and isinstance(el.coords_json, list) and len(el.coords_json) >= 2:
         nuevas_norm = logica._coords_normalizadas(el.coords_json)

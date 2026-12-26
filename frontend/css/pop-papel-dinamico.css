@@ -1379,6 +1379,7 @@
 
 #pop-papel-modal .oz-v6-strand-port {
   position: relative;
+  margin: 0 !important;
   width: 8px !important;
   height: 8px !important;
   border-radius: 50% !important;

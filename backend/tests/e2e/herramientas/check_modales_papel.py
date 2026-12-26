@@ -70,6 +70,36 @@ def main() -> int:
             page.wait_for_selector("#oz-v7-main-win", state="visible", timeout=20000)
             page.wait_for_timeout(1200)
 
+            # 0) Los puertos de hilo deben quedar centrados con la rayita y la fila.
+            alineacion = page.evaluate(
+                """() => {
+                  const rows = [...document.querySelectorAll('#oz-v7-main-win .oz-v6-strand-row')];
+                  let maxDiff = 0;
+                  let medidos = 0;
+                  for (const row of rows) {
+                    const port = row.querySelector('.oz-v6-strand-port');
+                    const dot = row.querySelector('.oz-v6-dotted');
+                    if (!port || !dot) continue;
+                    const rr = row.getBoundingClientRect();
+                    const pr = port.getBoundingClientRect();
+                    const dr = dot.getBoundingClientRect();
+                    const rcy = rr.y + rr.height / 2;
+                    const pcy = pr.y + pr.height / 2;
+                    const dcy = dr.y + dr.height / 2;
+                    maxDiff = Math.max(maxDiff, Math.abs(pcy - dcy), Math.abs(pcy - rcy));
+                    medidos++;
+                  }
+                  return { filas: rows.length, medidos, maxDiff };
+                }"""
+            )
+            notas.append(f"alineacion puertos caja/manga: {alineacion}")
+            if alineacion["medidos"] == 0:
+                fallos.append("No se encontraron filas de hilos con puerto y rayita en caja/manga")
+            elif alineacion["maxDiff"] > 0.5:
+                fallos.append(
+                    f"Puertos de hilo desalineados en caja/manga (maxDiff={alineacion['maxDiff']:.2f}px)"
+                )
+
             # 1) tooltip de hilo (texto plano, sin HTML crudo ni entidades)
             fila = page.locator("#oz-v7-main-win .oz-v6-strand-row").first
             fila.hover()

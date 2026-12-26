@@ -211,15 +211,6 @@ export function installEngineInteractions(deps: EngineInteractionsDeps): void {
       return
     }
 
-    if (
-      torch.dir &&
-      target.closest('#dynWrap') &&
-      !target.closest('.conn,.conn-chip,[data-ep],.mx-trace-event,.dnode,.dbar,button,input,select,.v25-right-dock')
-    ) {
-      lightSync.torchClearWrapped()
-      return
-    }
-
     const g = target.closest('.conn,.conn-chip')
     if (g && (deps.getCurrentView() === 'rack' || torch.dir)) return
     if (g) {

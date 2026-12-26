@@ -6,6 +6,7 @@
 import type { OpticalConnection, OpticalEndpoint, OpticalEnergyEntry } from './opticalModel'
 import type { DynCableLike } from './dynView'
 import type { TorchLockState, TorchState } from './torchTrace'
+import { normalizarPasosTraza, resolverConsultaTrazaLuz } from './mapOltLightTracePure'
 
 export interface ExternalTorchLock extends TorchLockState {
   __externo?: boolean
@@ -292,26 +293,27 @@ export function createMapOltLightSyncController(
       }
       deps.post('torch-lock', basePayload)
 
+      // Si el punto de partida es un puerto real (OLT, ODF, splitter…), la traza
+      // debe nacer en ese puerto: consultar por `fibra_id` (deducida del primer
+      // tramo) perdía los pasos anteriores al cable y cortaba el recorrido.
       let puertoRealId: number | string | null = null
-      if (!fibraReal) {
-        if (target && target.ep && target.ep.type !== 'CABLE') {
-          puertoRealId = deps.puertoIdDe(target.ep)
-        }
-        if (!puertoRealId && L.eps) {
-          for (const k of L.eps) {
-            const epObj = deps.getEpByKey(k)
-            if (epObj && epObj.type !== 'CABLE') {
-              puertoRealId = deps.puertoIdDe(epObj)
-              if (puertoRealId) break
-            }
+      if (target && target.ep && target.ep.type !== 'CABLE') {
+        puertoRealId = deps.puertoIdDe(target.ep)
+      }
+      if (!puertoRealId && !fibraReal?.fibraId && L.eps) {
+        for (const k of L.eps) {
+          const epObj = deps.getEpByKey(k)
+          if (epObj && epObj.type !== 'CABLE') {
+            puertoRealId = deps.puertoIdDe(epObj)
+            if (puertoRealId) break
           }
         }
       }
+      const consulta = resolverConsultaTrazaLuz(puertoRealId, fibraReal?.fibraId)
 
-      if (fibraReal?.fibraId || puertoRealId) {
+      if (consulta) {
         const q = new URLSearchParams({ direccion: dirTorch === 'L' ? 'left' : 'right' })
-        if (fibraReal?.fibraId) q.set('fibra_id', String(fibraReal.fibraId))
-        else if (puertoRealId) q.set('puerto_id', String(puertoRealId))
+        q.set(consulta.campo, consulta.valor)
         const lockRef = L
         fetch(`/api/traza-luz?${q.toString()}`)
           .then((r) => (r.ok ? r.json() : null))
@@ -334,10 +336,10 @@ export function createMapOltLightSyncController(
                   ...(data.cable_ids || []).map(Number).filter(Number.isFinite),
                 ])
               )
-              const mergedItems =
-                data.pasos && data.pasos.length
-                  ? Array.from(new Set([...steps, ...data.pasos]))
-                  : steps
+              // El backend devuelve la secuencia completa y ordenada desde el
+              // punto de partida; se usa tal cual en lugar de mezclarla con los
+              // pasos locales parciales.
+              const mergedItems = normalizarPasosTraza(data.pasos, steps)
               if (data.pasos && data.pasos.length) {
                 lockRef.pasos = mergedItems.map((p) => ({ tipo: 'FUSIÓN', txt: p }))
                 deps.renderTorchWin()
