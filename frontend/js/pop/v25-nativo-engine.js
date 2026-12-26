@@ -2614,529 +2614,82 @@ document.addEventListener('mouseup',e=>{
 
 /* =================== MATRIZ =================== */
 
-function routeHistory(ep){
-
-  const seen=new Set(),q=[],ordered=[];
-
-  const add=e=>{if(e&&!seen.has(e.key)){seen.add(e.key);q.push(e);}};
-
-  add(ep);
-
-  while(q.length){
-
-    const e=q.shift();ordered.push(e);
-
-    const c=connOf(e);if(c)add(c.from.key===e.key?c.to:c.from);
-
-    if(e.type==='ODF')add(mkEp(e.eqId,'ODF',e.port,e.face==='A'?'B':'A',e.extra));
-
-    if(e.type==='SPLITTER'){if(e.port==='IN')for(let i=1;i<=splitN(e.eqId);i++)add(mkEp(e.eqId,'SPLITTER',`OUT ${i}`));else add(mkEp(e.eqId,'SPLITTER','IN'));}
-
-  }
-
-  return ordered;
-
-}
-
-function matrixPort(ep,label,color){
-  const c=connOf(ep),peer=c?(c.from.key===ep.key?c.to:c.from):null;
-  const swatch=color?domEl('span',{class:'mx-swatch',style:`background:${color}`}):null;
-  return domEl('div',{
-    class:`mx-port ${c?'is-linked':''}${tl(ep)}`,
-    title:'Clic derecho: eliminar conexión o editar trazabilidad',
-    attrs:{'data-ep':ep.key},
-  },
-    swatch,
-    rportEl(ep),
-    domEl('div',{class:'mx-port-text'},
-      domEl('b',{text:label}),
-      domEl('small',{text:peer?'Conectado a: '+epLabel(peer):'Puerto libre'})),
-    domEl('span',{class:c?'mx-status':'mx-status free',text:c?'CONECTADO':'LIBRE'}));
-}
-
 let matrixOpenPanels=new Set(),matrixOpenCabs=new Set();
 
-let matrixCablesAutoOpened=false;
-
-let matrixSearch='', matrixStatusFilter='all';
-
-function matrixExpandAll(){
-
-  matrixOpenCabs=new Set(cabinets.map(c=>c.id));matrixOpenPanels=new Set([...cables.map(k=>'cable-'+k.id),...equipmentData.map(e=>String(e.id))]);
-
-  renderTreeView();
-
-}
-
-function matrixCollapseAll(){matrixOpenPanels.clear();matrixOpenCabs.clear();renderTreeView();}
-
-function toggleMatrixCab(id){if(matrixOpenCabs.has(id))matrixOpenCabs.delete(id);else matrixOpenCabs.add(id);renderTreeView();}
-
-function matrixCancelSelection(){selectedEndpoint=null;forcedOrigin=null;updateUI();}
-
-function filterMatrixItems(query){
-
-  matrixSearch=String(query||'').trim().toLowerCase();
-
-  applyMatrixFilters();
-
-}
-
-function setMatrixStatusFilter(value){
-
-  matrixStatusFilter=value;
-
-  document.querySelectorAll('[data-mx-filter]').forEach(b=>b.classList.toggle('active',b.dataset.mxFilter===value));
-
-  applyMatrixFilters();
-
-}
-
-function applyMatrixFilters(){
-
-  const q=matrixSearch;
-
-  document.querySelectorAll('#treeViewList .mx-inventory-item').forEach(el=>{
-
-    const match=(!q||el.textContent.toLowerCase().includes(q));
-
-    const linked=el.dataset.mxLinked==='true';
-
-    const status=matrixStatusFilter==='all'||(matrixStatusFilter==='connected'&&linked)||(matrixStatusFilter==='free'&&!linked);
-
-    el.style.display=match&&status?'':'none';
-
-  });
-
-  document.querySelectorAll('#treeViewList .mx-accordion').forEach(el=>{
-
-    const match=(!q||el.textContent.toLowerCase().includes(q));
-
-    const linked=el.dataset.mxLinked==='true';
-
-    const status=matrixStatusFilter==='all'||(matrixStatusFilter==='connected'&&linked)||(matrixStatusFilter==='free'&&!linked);
-
-    el.style.display=match&&status?'':'none';
-
-  });
-
-}
-
-/* ---- menú de una conexión (hilo) en la matriz: eliminar / editar trazabilidad ---- */
-
-let cableMenuCtx=null;
-
-function hideCableConnMenu(){
-  const islands = ctx.services.ui;
-  if (islands && typeof islands.closeLineMenu === 'function') {
-    islands.closeLineMenu();
-  }
-  const m=$('cableConnMenu');if(m)m.remove();cableMenuCtx=null;
-}
-
-function showCableConnMenu(ep,x,y){
-
-  const c=connOf(ep);
-
-  if(!c)return rightClickEndpoint(ep);
-
-  hideCableConnMenu();
-
-  const islands = ctx.services.ui;
-
-  if (islands && typeof islands.openLineMenu === 'function') {
-    islands.openLineMenu({
-      x,
-      y,
-      connId: c.id,
-      fromLabel: epLabel(c.from),
-      toLabel: epLabel(c.to),
-      onLightLeft: () => {
-        torch.dir = 'L';
-        applyTorchState();
-        torchSetLock({ cid: c.id });
-      },
-      onLightRight: () => {
-        torch.dir = 'R';
-        applyTorchState();
-        torchSetLock({ cid: c.id });
-      },
-      onDelete: () => {
-        removeConnection(c.id);
-        toast('Conexión eliminada');
-        updateUI();
-      }
-    });
-    return;
-  }
-
-  const t=traceOfConn(c.id);
-
-  const dom=t&&t.domain&&DOMAIN[t.domain]?DOMAIN[t.domain].label:'';
-
-  const m=document.createElement('div');m.id='cableConnMenu';
-
-  m.style.cssText=`position:fixed;z-index:130050;background:#fff;border:1px solid #000;box-shadow:5px 5px 0 #000;padding:9px;width:238px;font-size:11px;left:${Math.max(6,Math.min(x+8,innerWidth-256))}px;top:${Math.max(6,Math.min(y+8,innerHeight-176))}px`;
-
-  const cbTitle=document.createElement('b');cbTitle.style.cssText='display:block;margin-bottom:4px;line-height:1.3';cbTitle.textContent=epLabel(ep);
-  const cbSub=document.createElement('small');cbSub.style.cssText='display:block;color:#555;margin-bottom:8px';cbSub.textContent=t&&t.id!=='—'?`Trazabilidad #${t.id}${dom?' · '+dom:''}`:'Conexión sin trazabilidad';
-  const cbDel=document.createElement('button');cbDel.className='btn sm red';cbDel.style.cssText='width:100%;margin-bottom:6px';cbDel.setAttribute('data-v25e-click','eliminar-conexion-menu');cbDel.textContent='ELIMINAR CONEXIÓN';
-  const cbEdit=document.createElement('button');cbEdit.className='btn sm dark';cbEdit.style.cssText='width:100%';cbEdit.setAttribute('data-v25e-click','editar-trazabilidad-menu');cbEdit.textContent='EDITAR TRAZABILIDAD';
-  m.replaceChildren(cbTitle,cbSub,cbDel,cbEdit);
-
-  document.body.appendChild(m);
-
-  cableMenuCtx={connId:c.id,traceId:(t&&t.id!=='—')?t.id:null};
-
-}
-
-function eliminarConexionDelMenu(){
-
-  const ctx=cableMenuCtx;hideCableConnMenu();if(!ctx)return;
-
-  removeConnection(ctx.connId);toast('Conexión eliminada');updateUI();
-
-}
-
-function editarTrazabilidadDelMenu(){
-
-  const ctx=cableMenuCtx;hideCableConnMenu();if(!ctx)return;
-
-  const t=(ctx.traceId&&traces.find(x=>x.id===ctx.traceId))||traceOfConn(ctx.connId);
-
-  if(!t||!t.origin){toast('Esa conexión no tiene trazabilidad que editar.','err');return;}
-
-  if(currentView!=='tree')switchView('tree');
-
-  startContinue(t.origin,null);   // panel de trazabilidad abierto, con DESHACER
-
-  toast(`Editando la trazabilidad #${t.id}: usa DESHACER o agrega puntos.`);
-
-}
-
-function matrixCableCard(k){
-  const pid='cable-'+k.id,open=matrixOpenPanels.has(pid),linked=cableUsedCount(k);
-  const portNodes=Array.from({length:k.hilos},(_,i)=>{const h=hiloInfo(k,i);return matrixPort(hiloEp(k,i),`Hilo ${i+1} · ${h.nombre}`,h.hex);});
-  return domEl('section',{
-    class:'mx-accordion',
-    id:`mxpanel-${pid}`,
-    attrs:{'data-mx-linked':linked>0?'true':'false'},
+const {
+  routeHistory,
+  matrixPort,
+  matrixExpandAll,
+  matrixCollapseAll,
+  toggleMatrixCab,
+  matrixCancelSelection,
+  filterMatrixItems,
+  setMatrixStatusFilter,
+  applyMatrixFilters,
+  hideCableConnMenu,
+  showCableConnMenu,
+  eliminarConexionDelMenu,
+  editarTrazabilidadDelMenu,
+  matrixCableCard,
+  matrixCableCardBuffered,
+  setMatrixCab,
+  matrixOltPort,
+  matrixEquipmentCard,
+  toggleMatrixPanel,
+  focusMatrixPanel,
+  renderTreeView,
+} = ctx.pop.createMatrixViewController({
+  getById: $,
+  getUiBridge: () => ctx.services.ui,
+  getCabinets: () => cabinets,
+  getCables: () => cables,
+  getEquipmentData: () => equipmentData,
+  getConnections: () => connections,
+  getTraces: () => traces,
+  getTraceLog: () => traceLog,
+  getSession: () => session,
+  getCurrentView: () => currentView,
+  switchView: (v) => switchView(v),
+  getMatrixCab: () => matrixCab,
+  setMatrixCab: (id) => { matrixCab = id; },
+  getMatrixOpenPanels: () => matrixOpenPanels,
+  setMatrixOpenPanels: (s) => { matrixOpenPanels = s; },
+  getMatrixOpenCabs: () => matrixOpenCabs,
+  setMatrixOpenCabs: (s) => { matrixOpenCabs = s; },
+  getMatrixClosedBuffers: () => ctx.pop.matrixClosedBuffers || new Set(),
+  getBandejasCerradas: () => dyn.bandejasCerradas,
+  clearSelection: () => { selectedEndpoint = null; forcedOrigin = null; },
+  cabNameOf,
+  cabColorOf,
+  cabUsed,
+  eqsOf,
+  cableUsedCount,
+  hiloInfo,
+  hiloInfoWithBuffers: (k, i) => ctx.pop.hiloInfo(k, i),
+  hiloEp,
+  mkEp,
+  connOf,
+  epLabel,
+  splitN,
+  splitLoss,
+  rportEl,
+  tl: (ep) => tl(ep),
+  eqTagsNodes,
+  traceOfConn: (cid) => traceOfConn(cid),
+  traceNodes: (t) => traceNodes(t),
+  torchTrace: (t) => torchTrace(t),
+  metroRowsNodes: (t, live) => metroRowsNodes(t, live),
+  rightClickEndpoint: (ep) => rightClickEndpoint(ep),
+  setTorchDirAndLock: (dir, cid) => {
+    torch.dir = dir;
+    applyTorchState();
+    torchSetLock({ cid });
   },
-    matrixPanelHeader(pid,k.nombre,`Cable de entrada · ${k.hilos} hilos · ${cabNameOf(k.cabId)}`,'CABLE',`${linked} enlaces`,open,[
-      domEl('button',{title:'Mover a otro gabinete',attrs:{'data-v25e-click':'move-cable','data-v25e-arg':String(k.id)},text:'⇄'}),
-      domEl('button',{title:'Eliminar cable',attrs:{'data-v25e-click':'delete-cable','data-v25e-arg':String(k.id)},text:'✕'}),
-    ]),
-    domEl('div',{class:`mx-accordion-body ${open?'':'collapsed'}`},
-      domEl('div',{class:'mx-device-ports'},...portNodes)));
-}
-
-const setMatrixCab=id=>{matrixCab=(matrixCab===id)?'all':id;renderTreeView();};
-
-function matrixOltPort(ep,label,kind){
-  const c=connOf(ep),peer=c?(c.from.key===ep.key?c.to:c.from):null;
-  const isLinked=!!c;
-  const kindCls=kind||'pon';
-  const peerText=peer?('Conectado a: '+epLabel(peer)):'Puerto libre';
-  return domEl('div',{
-    class:`olt-ch-port ${kindCls} ${isLinked?'is-linked':''}${tl(ep)}`,
-    title:`${label} · ${peerText}\n(Clic: seleccionar/conectar · Clic derecho: opciones)`,
-    attrs:{'data-ep':ep.key},
-  },
-    rportEl(ep),
-    domEl('span',{class:'olt-ch-port-lbl',text:label}),
-    domEl('span',{class:`olt-ch-dot ${isLinked?'on':''}`}));
-}
-
-function matrixEquipmentCard(eq){
-  const id=String(eq.id),open=matrixOpenPanels.has(id);
-  let subtitle=`${eq.tipo} · ${eq.tamano}U`;
-  const portsContainer=domEl('div',{class:`mx-device-ports ${eq.tipo==='ODF'||eq.tipo==='SWITCH'?'two-faces':(eq.tipo==='OLT'?'olt-chassis-ports':'')}`});
-
-  if(eq.tipo==='ODF'){
-    const rep=repartoOdf(eq);
-    const aNodes=[],bNodes=[];
-    let hechos=0;
-    for(let t=1;t<=rep.n;t++){
-      const desde=hechos+1;
-      const cerrada=dyn.bandejasCerradas.has(eq.id+':'+t);
-      const rotTxt=`${cerrada?'▸':'▾'} B${t} · P${desde}–P${Math.min(rep.total,hechos+rep.por)}`;
-      const rotAttrs={'data-v25e-click':'toggle-odf-tray','data-v25e-arg':String(eq.id),'data-v25e-arg2':String(t),'data-v25e-stop':'1'};
-      const ca=[],cb=[];
-      for(let k=0;k<rep.por&&hechos<rep.total;k++){
-        const n=++hechos;
-        ca.push(matrixPort(mkEp(eq.id,'ODF',n,'A',{name:eq.nombre}),`Cara A · Puerto ${n}`));
-        cb.push(matrixPort(mkEp(eq.id,'ODF',n,'B',{name:eq.nombre}),`Cara B · Puerto ${n}`));
-      }
-      aNodes.push(
-        domEl('span',{class:'mx-tray',style:'cursor:pointer',attrs:rotAttrs,text:rotTxt}),
-        domEl('div',{class:'mx-tray-ports',style:cerrada?'display:none':''},...ca));
-      bNodes.push(
-        domEl('span',{class:'mx-tray',style:'cursor:pointer',attrs:rotAttrs,text:rotTxt}),
-        domEl('div',{class:'mx-tray-ports',style:cerrada?'display:none':''},...cb));
-    }
-    portsContainer.append(
-      domEl('div',{class:'mx-face'},domEl('h4',{text:'CARA A · EQUIPOS'}),...aNodes),
-      domEl('div',{class:'mx-face'},domEl('h4',{text:'CARA B · CABLES'}),...bNodes));
-    subtitle=`${rep.total} puertos · ${rep.n}×${rep.por} por cara · ${rep.total*2} puntos · ${eq.tamano}U`;
-  }else if(eq.tipo==='OLT'){
-    const esMod=(eq.formato==='modular'||(eq.slots_detalle&&eq.slots_detalle.length>1)||eq.tamano>1);
-    const nPon=Math.max(1,Number(eq.pon)||8),nSfp=Number.isFinite(Number(eq.sfp))?Number(eq.sfp):2,nRj45=Number.isFinite(Number(eq.rj45))?Number(eq.rj45):0;
-    const hasMgmt=eq.mgmt!==false,hasConsole=eq.console!==false;
-    const slotCards=[];
-    if(!esMod){
-      const topPorts=[],botPorts=[];
-      for(let i=1;i<=nPon;i++){
-        const pNode=matrixOltPort(mkEp(eq.id,'OLT',`PON ${i}`),`P${i}`,'pon');
-        if(i%2!==0) topPorts.push(pNode); else botPorts.push(pNode);
-      }
-      slotCards.push(domEl('div',{class:'olt-ch-slot-card'},
-        domEl('div',{class:'olt-ch-slot-head'},domEl('span',{text:`PUERTOS GPON (1–${nPon})`})),
-        domEl('div',{class:'olt-ch-slot-grid'},
-          domEl('div',{class:'olt-ch-row top'},...topPorts),
-          domEl('div',{class:'olt-ch-row bottom'},...botPorts))));
-    }else{
-      const slots=getOltSlots(eq);
-      let pGlobal=1;
-      slots.forEach((s,sIdx)=>{
-        const sNum=s.slot!==undefined?s.slot:(sIdx+1);
-        const sName=s.tarjeta||(s.puertos===0?'Vacío':`Tarjeta ${sNum}`);
-        const sPuertos=Number(s.puertos)||0;
-        const topPorts=[],botPorts=[];
-        for(let p=1;p<=sPuertos;p++){
-          const pNode=matrixOltPort(mkEp(eq.id,'OLT',`PON ${pGlobal}`),`P${p}`,'pon');
-          if(p%2!==0) topPorts.push(pNode); else botPorts.push(pNode);
-          pGlobal++;
-        }
-        slotCards.push(domEl('div',{class:'olt-ch-slot-card'},
-          domEl('div',{class:'olt-ch-slot-head'},
-            domEl('span',{text:`SLOT ${sNum} · ${sName} (${sPuertos} PON)`}),
-            domEl('button',{class:'olt-slot-edit',title:'Editar slot',attrs:{'data-v25e-click':'edit-olt-slot','data-v25e-arg':String(eq.id),'data-v25e-arg2':String(sIdx)},text:'✎'})),
-          domEl('div',{class:'olt-ch-slot-grid'},
-            domEl('div',{class:'olt-ch-row top'},...(topPorts.length?topPorts:[domEl('span',{class:'olt-ch-empty',text:'Sin puertos'})])),
-            domEl('div',{class:'olt-ch-row bottom'},...botPorts))));
-      });
-    }
-    const sfpNodes=[];
-    for(let i=1;i<=nSfp;i++) sfpNodes.push(matrixOltPort(mkEp(eq.id,'OLT',`SFP+ ${i}`),`SFP+ ${i}`,'sfp'));
-    const rj45Nodes=[];
-    for(let i=1;i<=nRj45;i++) rj45Nodes.push(matrixOltPort(mkEp(eq.id,'OLT',`RJ45 ${i}`),`RJ45 ${i}`,'rj45'));
-    if(hasMgmt) rj45Nodes.push(matrixOltPort(mkEp(eq.id,'OLT','RJ45 MGMT'),'MGMT','rj45'));
-    if(hasConsole) rj45Nodes.push(matrixOltPort(mkEp(eq.id,'OLT','RJ45 CONSOLE'),'CONSOLE','rj45'));
-    const ctrlCard=domEl('div',{class:'olt-ch-ctrl-card'},
-      domEl('div',{class:'olt-ch-ctrl-head'},domEl('span',{text:'UPLINK & CONTROL'})),
-      domEl('div',{class:'olt-ch-ctrl-body'},
-        sfpNodes.length?domEl('div',{class:'olt-ctrl-grp'},domEl('span',{class:'olt-ctrl-title',text:'10G Uplink (SFP+)'}),domEl('div',{class:'olt-ch-ctrl-ports'},...sfpNodes)):null,
-        rj45Nodes.length?domEl('div',{class:'olt-ctrl-grp'},domEl('span',{class:'olt-ctrl-title',text:'Datos & Gestión (RJ45)'}),domEl('div',{class:'olt-ch-ctrl-ports'},...rj45Nodes)):null));
-    portsContainer.append(domEl('div',{class:'olt-white-chassis'},
-      domEl('div',{class:'olt-ch-slots-col'},...slotCards),
-      domEl('div',{class:'olt-ch-ctrl-col'},ctrlCard)));
-    subtitle=`${nPon} PON · ${nSfp} SFP+ uplink · ${nRj45} RJ45 datos${esMod?' · Modular':''}`;
-  }else if(eq.tipo==='SWITCH'){
-    const sf=[],rj=[];
-    for(let i=1;i<=4;i++) sf.push(matrixPort(mkEp(eq.id,'SWITCH',`SFP+ ${i}`),`SFP+ ${i}`));
-    for(let i=1;i<=8;i++) rj.push(matrixPort(mkEp(eq.id,'SWITCH',`RJ45 ${i}`),`RJ45 ${i}`));
-    portsContainer.append(
-      domEl('div',{class:'mx-face'},domEl('h4',{text:'SFP+ · 1–4'}),...sf),
-      domEl('div',{class:'mx-face'},domEl('h4',{text:'RJ45 · 1–8'}),...rj));
-    subtitle='4 puertos SFP+ · 8 puertos RJ45';
-  }else if(eq.tipo==='SPLITTER'){
-    portsContainer.append(matrixPort(mkEp(eq.id,'SPLITTER','IN'),'ENTRADA · IN'));
-    for(let i=1;i<=splitN(eq.id);i++) portsContainer.append(matrixPort(mkEp(eq.id,'SPLITTER',`OUT ${i}`),`SALIDA · OUT ${i}`));
-    subtitle=`${eq.clase} · 1:${eq.ratio} · ${splitLoss(eq.id).toFixed(1)} dB`;
-  }
-
-  const total=portsContainer.querySelectorAll('.olt-ch-port').length||portsContainer.querySelectorAll('.mx-port').length;
-  const connected=portsContainer.querySelectorAll('.is-linked').length;
-
-  return domEl('section',{
-    class:'mx-accordion',
-    id:`mxpanel-${id}`,
-    attrs:{'data-mx-linked':connected>0?'true':'false'},
-  },
-    matrixPanelHeader(id,eq.nombre,subtitle,eq.tipo,`${connected}/${total} conectados`,open,eqActionsNodes(eq),eqTagsNodes(eq)),
-    domEl('div',{class:`mx-accordion-body ${open?'':'collapsed'}`},portsContainer));
-}
-
-function toggleMatrixPanel(id){
-  id=String(id);
-  if(matrixOpenPanels.has(id))matrixOpenPanels.delete(id);else matrixOpenPanels.add(id);
-  renderTreeView();
-}
-
-function focusMatrixPanel(id){
-  id=String(id);matrixOpenPanels.add(id);{const eq=equipmentData.find(e=>String(e.id)===id);if(eq){matrixOpenCabs.add(eq.cabId);if(matrixCab!=='all'&&matrixCab!==eq.cabId)matrixCab=eq.cabId;}}renderTreeView();
-  requestAnimationFrame(()=>{const el=document.getElementById('mxpanel-'+id);if(el)el.scrollIntoView({behavior:'smooth',block:'start'});});
-}
-
-function renderTreeView(){
-  const box=$('treeViewList');
-  if(!box)return;
-  const prevActive=document.activeElement;
-  const keepSearchFocus=!!(prevActive&&prevActive.id==='matrixSearchInput');
-  const selStart=keepSearchFocus?prevActive.selectionStart:null;
-  const selEnd=keepSearchFocus?prevActive.selectionEnd:null;
-
-  const visCables=cables.filter(k=>matrixCab==='all'||k.cabId===matrixCab);
-  if(!matrixCablesAutoOpened){visCables.forEach(k=>matrixOpenPanels.add('cable-'+k.id));matrixCablesAutoOpened=true;}
-
-  const cablePanelNodes=visCables.map(matrixCableCard);
-
-  const cabListNodes=cabinets.map((cab,ci)=>{
-    const eqs=eqsOf(cab.id),act=matrixCab===cab.id,u=cabUsed(cab.id);
-    const items=eqs.map(eq=>{
-      const count=connections.filter(c=>String(c.from.eqId)===String(eq.id)||String(c.to.eqId)===String(eq.id)).length;
-      return domEl('button',{
-        class:'mx-inventory-item',
-        attrs:{'data-mx-linked':count>0?'true':'false','data-v25e-click':'focus-matrix-panel','data-v25e-arg':String(eq.id)},
-      },
-        domEl('span',{class:'mx-inv-type',style:`background:${TYPE_COLOR[eq.tipo]||'#475569'}`,text:eq.tipo}),
-        domEl('span',{class:'mx-inv-name',text:eq.nombre}),
-        domEl('span',{class:'mx-inv-count',title:`${count} conexiones`,text:String(count)}),
-        domEl('span',{class:'mx-inv-arrow',text:'›'}));
-    });
-    return domEl('div',{class:`mx-cab ${act?'active':''}`,style:`--cc:${CAB_COLORS[ci%CAB_COLORS.length]}`},
-      domEl('button',{
-        class:'mx-cab-h',
-        title:'Clic para ver solo este gabinete',
-        attrs:{'data-v25e-click':'set-matrix-cab','data-v25e-arg':String(cab.id)},
-      },
-        domEl('b',{text:cab.nombre}),
-        domEl('small',null,`${cab.tipo} · `,domEl('span',{class:u>cab.u?'over':'',text:`${u}/${cab.u}U`})),
-        domEl('span',{class:'mx-inv-count',text:String(eqs.length)})),
-      ...(items.length?items:[domEl('div',{class:'mx-inv-footer',text:'Sin equipos'})]));
-  });
-
-  const deviceCardNodes=(matrixCab==='all'?cabinets:cabinets.filter(c=>c.id===matrixCab)).map(cab=>{
-    const eqs=eqsOf(cab.id),u=cabUsed(cab.id);
-    const open=matrixOpenCabs.has(cab.id),over=u>cab.u;
-    const nLink=eqs.reduce((n,e)=>n+connections.filter(c=>String(c.from.eqId)===String(e.id)||String(c.to.eqId)===String(e.id)).length,0);
-    return domEl('section',{class:`mx-cabsec ${open?'open':''}`,style:`--cc:${cabColorOf(cab.id)}`},
-      domEl('button',{
-        type:'button',
-        class:'mx-cab-title',
-        attrs:{'data-v25e-click':'toggle-matrix-cab','data-v25e-arg':String(cab.id),'aria-expanded':open?'true':'false'},
-      },
-        domEl('span',{class:'car',text:open?'▾':'▸'}),
-        domEl('b',{text:cab.nombre}),
-        domEl('small',null,`${cab.tipo} · `,domEl('span',{class:over?'over':'',text:`${u}/${cab.u}U${over?' · ⚠ excede '+(u-cab.u)+'U':''}`})),
-        domEl('span',{class:'sp'}),
-        domEl('em',{text:`${eqs.length} equipo(s) · ${nLink} enlaces`})),
-      open?domEl('div',{class:'mx-cabbody'},...(eqs.length?eqs.map(matrixEquipmentCard):[domEl('div',{class:'mx-empty',text:'Gabinete vacío. Usa + EQUIPO para agregar uno.'})])):null);
-  });
-
-  const tm=d=>d.toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
-  const liveT=session&&session.trace;
-  const items=[];
-  traces.forEach(t=>{
-    const live=liveT===t,nodes=traceNodes(t),dom=t.domain&&DOMAIN[t.domain]?DOMAIN[t.domain].label:'';
-    const last=nodes[nodes.length-1];
-    const foot=live
-      ? domEl('div',{class:'tn-foot',text:session.exit?'▸ Sale a la calle: agrega puntos en la barra superior':session.final?'▸ Puerto final alcanzado: pulsa FINALIZAR TRAZABILIDAD':session.cursor?'▸ Continúa desde '+epLabel(session.cursor):'▸ Elige un punto libre (azul punteado)'})
-      : (last&&last.power!=null?domEl('div',{class:'tn-foot end'},'Potencia al final: ',domEl('b',{text:last.copper?'ETH':fmt(last.power)+' dBm'})):null);
-    const btnLuzTrace=(t.connIds&&t.connIds.length)?domEl('button',{
-      class:'btn sm',
-      title:'Pasar luz por esta trazabilidad',
-      style:'background:#f59e0b;color:#000;font-weight:800;font-size:9px;padding:2px 8px;margin-left:auto;border:1px solid #d97706;cursor:pointer',
-      attrs:{'data-v25e-click':'torch-lock-cid','data-v25e-arg':String(t.connIds[0]),'data-v25e-stop':'1'},
-      text:'PASAR LUZ',
-    }):null;
-    items.push({
-      ts:live?Infinity:t.updated.getTime(),
-      node:domEl('div',{class:`mx-trace-event add${live?' live':''}${torchTrace(t)?' tlit':''}`},
-        domEl('div',{class:'mx-trace-step'},domEl('span',{text:String(t.id)}),domEl('i')),
-        domEl('div',{class:'mx-trace-content'},
-          domEl('div',{class:'mx-trace-event-head'},
-            domEl('b',null,
-              domEl('span',{class:`mx-trace-kind ${live?'live':'add'}`,text:live?'EN CURSO':'CERRADA'}),
-              dom?domEl('span',{class:'mx-trace-tag',text:dom}):null),
-            btnLuzTrace,
-            domEl('small',{text:tm(t.updated)})),
-          domEl('div',{class:'tnl'},...metroRowsNodes(t,live)),
-          foot)),
-    });
-  });
-  traceLog.filter(e=>e.kind==='del').forEach(e=>{
-    items.push({
-      ts:e.ts.getTime(),
-      node:domEl('div',{class:'mx-trace-event del'},
-        domEl('div',{class:'mx-trace-step'},domEl('span',{text:'✕'}),domEl('i')),
-        domEl('div',{class:'mx-trace-content'},
-          domEl('div',{class:'mx-trace-event-head'},
-            domEl('b',null,domEl('span',{class:'mx-trace-kind del',text:'DESCONECTADO'})),
-            domEl('small',{text:tm(e.ts)})),
-          domEl('div',{class:'mx-trace-endpoint'},domEl('span',{class:'mx-trace-dot'}),domEl('div',{text:e.from})),
-          domEl('div',{class:'mx-trace-linkline'}),
-          domEl('div',{class:'mx-trace-endpoint'},domEl('span',{class:'mx-trace-dot target'}),domEl('div',{text:e.to})))),
-    });
-  });
-  items.sort((x,y)=>y.ts-x.ts);
-
-  const traceItemNodes=items.length
-    ? items.map(x=>x.node)
-    : [domEl('div',{class:'mx-trace-empty'},
-        domEl('span',{class:'mx-trace-empty-icon',text:'⇄'}),
-        domEl('b',{text:'Sin trazabilidades todavía'}),
-        domEl('p',{text:'Haz clic derecho en un origen (PON, SFP, RJ45 o hilo). La trazabilidad aparecerá aquí y crecerá con cada punto que agregues, hasta que pulses FINALIZAR.'}))];
-
-  const tracePanel=domEl('aside',{class:'mx-trace-panel'},
-    domEl('div',{class:'mx-trace-header'},
-      domEl('div',{class:'mx-trace-title'},
-        domEl('span',{class:'mx-trace-live-dot'}),
-        domEl('div',null,domEl('b',{text:'HISTORIAL Y TRAZABILIDAD'}),domEl('small',{text:'Se actualiza con cada conexión'}))),
-      domEl('span',{class:'mx-trace-total',title:'Trazabilidades',text:String(traces.length)})),
-    domEl('div',{class:'mx-trace-legend'},
-      domEl('span',null,domEl('i',{class:'mx-legend-origin'}),'Desde'),
-      domEl('span',null,domEl('i',{class:'mx-legend-dest'}),'Hacia'),
-      domEl('span',null,domEl('i',{style:'background:#d97706'}),'Calle'),
-      domEl('span',null,domEl('i',{style:'background:#dc2626'}),'Desconectado')),
-    domEl('div',{class:'mx-trace-list'},...traceItemNodes),
-    domEl('div',{class:'mx-trace-footer'},
-      domEl('span',{text:`${connections.length} enlaces activos`}),
-      domEl('button',{class:'mx-trace-clear',attrs:{'data-v25e-click':'clear-history'},text:'Limpiar historial'})));
-
-  const searchInput=domEl('input',{
-    id:'matrixSearchInput',
-    type:'search',
-    placeholder:'Buscar cable, equipo o puerto…',
-    value:matrixSearch,
-    attrs:{'data-v25e-input':'filter-matrix-items'},
-  });
-
-  const toolbar=domEl('div',{class:'mx-toolbar'},
-    domEl('label',{class:'mx-search'},
-      domEl('span',{text:'⌕'}),
-      searchInput,
-      domEl('button',{type:'button',title:'Limpiar búsqueda',attrs:{'data-v25e-click':'clear-matrix-search'},text:'×'})),
-    domEl('div',{class:'mx-filter-group'},
-      domEl('button',{class:matrixStatusFilter==='all'?'active':'',attrs:{'data-mx-filter':'all','data-v25e-click':'set-matrix-status','data-v25e-arg':'all'},text:'Todos'}),
-      domEl('button',{class:matrixStatusFilter==='connected'?'active':'',attrs:{'data-mx-filter':'connected','data-v25e-click':'set-matrix-status','data-v25e-arg':'connected'},text:'Con enlaces'}),
-      domEl('button',{class:matrixStatusFilter==='free'?'active':'',attrs:{'data-mx-filter':'free','data-v25e-click':'set-matrix-status','data-v25e-arg':'free'},text:'Sin enlaces'})),
-    domEl('div',{class:'mx-bulk-actions'},
-      domEl('button',{class:'btn sm',attrs:{'data-v25e-click':'matrix-expand-all'},text:'Abrir todos'}),
-      domEl('button',{class:'btn sm',attrs:{'data-v25e-click':'matrix-collapse-all'},text:'Cerrar todos'})));
-
-  const workspace=domEl('div',{class:'mx-workspace'},
-    domEl('aside',{class:'mx-inventory'},
-      domEl('div',{class:'mx-inv-heading'},
-        domEl('div',null,domEl('b',{text:'CABLES'}),domEl('small',{text:`${visCables.length} cable(s)${matrixCab!=='all'?' · '+cabNameOf(matrixCab):''}`})),
-        domEl('button',{class:'btn sm',attrs:{'data-v25e-click':'open-cable-modal'},text:'+ CABLE'})),
-      ...(cablePanelNodes.length?cablePanelNodes:[domEl('div',{class:'mx-inv-footer',text:'Este gabinete no tiene cables.'})]),
-      domEl('div',{class:'mx-inv-heading rack-heading'},
-        domEl('div',null,domEl('b',{text:'GABINETES'}),domEl('small',{text:`${cabinets.length} · clic en uno para filtrar`})),
-        domEl('button',{class:'btn sm',attrs:{'data-v25e-click':'open-cab-modal'},text:'+ GABINETE'})),
-      ...cabListNodes,
-      domEl('div',{class:'mx-inv-footer',text:'Pulsa un equipo para abrir su panel en el área de trabajo.'})),
-    domEl('main',{class:'mx-workarea'},
-      domEl('div',{class:'mx-panels'},...deviceCardNodes)),
-    tracePanel);
-
-  box.replaceChildren(toolbar,workspace);
-  if(keepSearchFocus){
-    searchInput.focus();
-    if(selStart!=null&&selEnd!=null){try{searchInput.setSelectionRange(selStart,selEnd);}catch(_){}}
-  }
-  applyMatrixFilters();
-}
+  removeConnection,
+  startContinue: (origin, opt) => startContinue(origin, opt),
+  toast,
+  updateUI: () => updateUI(),
+});
 
 
 
@@ -7083,77 +6636,7 @@ ctx.pop.onEngineLoad = () => { switchView('dyn'); updateUI(); };
 
 
 
-  ctx.pop.matrixCableCard = function (k) {
-    const pid = 'cable-' + k.id;
-    const open = matrixOpenPanels.has(pid);
-    const linked = typeof cableUsedCount === 'function' ? cableUsedCount(k) : 0;
-    const bufferSize = 12;
-    const numBuffers = Math.ceil(k.hilos / bufferSize);
-    const bodyKids = [];
-
-    if (k.hilos >= 12) {
-      bodyKids.push(domEl('div', {
-        style: 'padding:6px 12px; background:#f8fafc; border-bottom:1.5px solid #334155; font-size:10px; font-family:var(--mono); display:flex; justify-content:space-between; color:#64748b;',
-      },
-        domEl('span', { text: `Estructura TIA/EIA-598-A (${numBuffers} Buffers × 12 hilos)` }),
-        domEl('div', { style: 'display:flex; gap:8px;' },
-          domEl('a', { href: '#', style: 'color:#2563eb; text-decoration:none; font-weight:700;', attrs: { 'data-v25e-click': 'matrix-expand-buffers', 'data-v25e-arg': String(k.id), 'data-v25e-arg2': String(numBuffers), 'data-v25e-arg3': '1' }, text: 'Expandir buffers' }),
-          domEl('span', { text: '·' }),
-          domEl('a', { href: '#', style: 'color:#2563eb; text-decoration:none; font-weight:700;', attrs: { 'data-v25e-click': 'matrix-expand-buffers', 'data-v25e-arg': String(k.id), 'data-v25e-arg2': String(numBuffers), 'data-v25e-arg3': '0' }, text: 'Colapsar buffers' }))));
-
-      for (let b = 1; b <= numBuffers; b++) {
-        const buf = EIA598_BUFFERS[(b - 1) % 12];
-        const key = `${k.id}-${b}`;
-        const isBufferOpen = !ctx.pop.matrixClosedBuffers.has(key);
-        const start = (b - 1) * bufferSize + 1;
-        const end = Math.min(b * bufferSize, k.hilos);
-        const portsInBuf = [];
-        let enlacesEnBuf = 0;
-        if (isBufferOpen) {
-          for (let i = start - 1; i < end; i++) {
-            const h = ctx.pop.hiloInfo(k, i);
-            const ep = hiloEp(k, i);
-            if (typeof connOf === 'function' && connOf(ep)) enlacesEnBuf++;
-            portsInBuf.push(matrixPort(ep, `Hilo ${i + 1} (B${String(b).padStart(2, '0')}-H${String((i % 12) + 1).padStart(2, '0')}) · ${h.nombre.split(' ')[0]}`, h.hex));
-          }
-        }
-        bodyKids.push(domEl('div', {
-          style: `border-left: 6px solid ${buf.hex}; border-top: 1.5px solid #334155; border-bottom: 1.5px solid #334155; margin-bottom: -1.5px; background: #fff;`,
-        },
-          domEl('div', {
-            class: 'mx-buffer-header',
-            style: `display:flex; align-items:center; justify-content:space-between; padding:8px 12px; background:#f8fafc; cursor:pointer; user-select:none; transition:background 0.15s; border-bottom: ${isBufferOpen ? '1px solid #e2e8f0' : 'none'};`,
-            attrs: { 'data-v25e-click': 'toggle-matrix-buffer-ui', 'data-v25e-arg': String(k.id), 'data-v25e-arg2': String(b) },
-          },
-            domEl('div', { style: 'display:flex; align-items:center; gap:8px;' },
-              domEl('span', { style: `width:10px; height:10px; border-radius:2px; background:${buf.hex}; border:1px solid rgba(0,0,0,0.2);` }),
-              domEl('span', { style: 'font-family:var(--mono); font-weight:800; font-size:11px;', text: `BUFFER ${b} · ${buf.name.toUpperCase()}` }),
-              domEl('span', { style: 'font-size:9.5px; font-family:var(--mono); background:#e2e8f0; padding:2px 6px; border-radius:10px; color:#475569; font-weight:700;', text: `Hilos ${start} a ${end}` })),
-            domEl('div', { style: 'display:flex; align-items:center; gap:8px;' },
-              domEl('span', { class: `mx-status ${enlacesEnBuf > 0 ? '' : 'free'}`, text: enlacesEnBuf > 0 ? `${enlacesEnBuf} ENLACE(S)` : '12 LIBRES' }),
-              domEl('span', { style: 'font-size:10px; color:#64748b; font-family:var(--mono); font-weight:800;', text: isBufferOpen ? '▲' : '▼' }))),
-          isBufferOpen ? domEl('div', { class: 'mx-device-ports', style: 'border-left: none;' }, ...portsInBuf) : null));
-      }
-    } else {
-      const portNodes = Array.from({ length: k.hilos }, (_, i) => {
-        const h = ctx.pop.hiloInfo(k, i);
-        return matrixPort(hiloEp(k, i), `Hilo ${i + 1} · ${h.nombre}`, h.hex);
-      });
-      bodyKids.push(domEl('div', { class: 'mx-device-ports' }, ...portNodes));
-    }
-
-    return domEl('section', {
-      class: 'mx-accordion',
-      id: `mxpanel-${pid}`,
-      attrs: { 'data-mx-linked': linked > 0 ? 'true' : 'false' },
-    },
-      matrixPanelHeader(pid, k.nombre, `Cable de entrada · ${k.hilos} hilos (${numBuffers} Buffers) · ${cabNameOf(k.cabId)}`, 'CABLE', `${linked} enlaces`, open, [
-        domEl('button', { title: 'Ver propiedades del cable', attrs: { 'data-v25e-click': 'open-cable-props', 'data-v25e-arg': String(k.id) }, text: '✎' }),
-        domEl('button', { title: 'Mover a otro gabinete', attrs: { 'data-v25e-click': 'move-cable', 'data-v25e-arg': String(k.id) }, text: '⇄' }),
-        domEl('button', { title: 'Eliminar cable', attrs: { 'data-v25e-click': 'delete-cable', 'data-v25e-arg': String(k.id) }, text: '✕' }),
-      ]),
-      domEl('div', { class: `mx-accordion-body ${open ? '' : 'collapsed'}` }, ...bodyKids));
-  };
+  ctx.pop.matrixCableCard = matrixCableCardBuffered;
 
 
 
