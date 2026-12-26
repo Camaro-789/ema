@@ -11,8 +11,9 @@ Estas reglas son **OBLIGATORIAS** en cada conversación, auditoría o modificaci
 3. **Respeto absoluto a los datos reales:**
    * `backend/tachira_maps.db` es la base de datos real de desarrollo (contiene el proyecto **`sasa`**, `Proyecto San Cristobal Centro`, etc.). **NUNCA** modificarla ni borrar registros mediante scripts de prueba.
    * Las pruebas automatizadas deben correr siempre contra BD sintética en memoria o transacciones con rollback.
-4. **Frontend 100% TypeScript estricto (`frontend/js/` = 0 archivos):**
-   * Todos los motores (mapa, caja/manga, diagramas/fusiones, trazabilidad/luz global, armario POP v25 bajo `ui/src/lib/pop/engine/**`, iconos, flags, basemap y PWA) viven en TypeScript estricto bajo `ui/src/lib/` con 0 `any`, 0 `as unknown as`, 0 `window.*` de aplicación y 0 archivos legacy en `frontend/js/`.
+4. **Frontend 100% TypeScript (`frontend/js/` = 0 archivos):**
+   * Todos los motores (mapa, caja/manga, diagramas/fusiones, trazabilidad/luz global, armario POP v25 bajo `ui/src/lib/pop/engine/**`, iconos, flags, basemap y PWA) viven en TypeScript bajo `ui/src/lib/` con 0 `any` y 0 `as unknown as` en todo código nuevo y en los motores migrados (`ui/src/lib/pop/engine/**`), 0 `window.*` de aplicación y 0 archivos legacy en `frontend/js/`.
+   * La deuda histórica de `any` / `as unknown as` en archivos previos de `ui/src/` está congelada mediante trinquete en `backend/tests/unit/test_sin_basura_arquitectura.py` (270 ocurrencias en 35 archivos; solo puede bajar).
    * `ui/vite-legacy-plugin.ts` y `frontend/js/pop/v25-nativo-engine.js` fueron eliminados definitivamente; las guardias de `test_sin_basura_arquitectura.py` y `test_arquitectura_sin_puente_global.py` prohíben cualquier archivo `.js` nuevo en `frontend/js/`.
 
 ---
@@ -25,7 +26,7 @@ Estas reglas son **OBLIGATORIAS** en cada conversación, auditoría o modificaci
    * Stack obligatorio: **React 19 + TypeScript estricto + Tailwind CSS v4 (sin preflight global) + `shadcn/ui` (Radix UI primitives) + `lucide-react`**.
    * **Aislamiento CSS:** Todos los estilos y portales Radix (`#shadcn-portal-root`) viven bajo `.shadcn-island` para garantizar **cero colisiones** con las hojas de estilo del mapa y los diagramas.
    * **Cero estética "Windows XP":** Evitar `<select>` nativos del navegador, `window.prompt()`, bordes negros duros (`border: 1px solid #000`) y estilos inline dispersos. Usar componentes compuestos de `shadcn/ui` (`Dialog`, `Select`, `ContextMenu`, `Popover`, `Tabs`, `Badge`, `Switch`, `Input`, `Textarea`, `ScrollArea`, `Separator`) con sistema de diseño moderno coherente con OZMap (cabeceras navy `#09192d`, superficies limpias `#ffffff` / `#f8fafc`, acento `#0085c8`, bordes suaves `#e2e8f0`, tipografía `Inter` + `monospace` para datos ópticos/GPS).
-4. **Cero puente global:** prohibido exponer `window.FTTH*`, `window.ShadcnIslands`, `window.map`, `window.currentProjectId` o cualquier API de la aplicación en el `window` real. Los motores legacy se empaquetan y reciben un facade interno (`ui/src/lib/legacy/**`); las islas consumen servicios TS (`lib/app`, `lib/auth`, `lib/map`, `lib/project`, `lib/layers`, `lib/rail`, `lib/catalogo`) y los adaptadores tipados de los motores. Las pruebas E2E importan la API pública del bundle (`app`) sin crear globals productivos.
+4. **Cero puente global:** prohibido exponer `window.FTTH*`, `window.ShadcnIslands`, `window.map`, `window.currentProjectId` o cualquier API de la aplicación en el `window` real. Los motores TS comparten un facade interno (`ui/src/lib/legacy/**`); las islas consumen servicios TS (`lib/app`, `lib/auth`, `lib/map`, `lib/project`, `lib/layers`, `lib/rail`, `lib/catalogo`) y los adaptadores tipados de los motores. Las pruebas E2E importan la API pública del bundle (`app`) sin crear globals productivos.
 5. **Reglas permanentes anti-basura (ver `.agents/skills/anti-patch-refactor/SKILL.md`, `.agents/skills/sin-basura-arquitectura/SKILL.md` y `.agents/skills/ozmap-feature-checklist/SKILL.md`):**
    - Toda UI nueva/modificada va en `ui/src/islands/` o `ui/src/components/ui/`; nunca HTML manual en `index.html` ni scripts UI nuevos en `frontend/js/`.
    - La lógica pura/compartida va en `ui/src/lib/**` (TS) con fuente única; no duplicar presets, reglas ni constantes.
@@ -49,7 +50,8 @@ Comando único obligatorio: `python backend/scripts/gate.py` (ejecuta los 4 prim
 
 1. **Build Frontend Islas:** `cd ui && npm.cmd run build` $\rightarrow$ 0 errores de TypeScript, 0 errores de Vite.
 2. **Lint Frontend Islas:** `cd ui && npm.cmd run lint` $\rightarrow$ 0 errores y warnings $\le$ `MAX_LINT_WARNINGS` en `backend/scripts/gate.py` (trinquete hacia 0).
-3. **Suite de Pruebas Backend + Guardias Frontend:**
+3. **Tests Unitarios UI (Node 24 TS):** `cd ui && npm.cmd run test` $\rightarrow$ 100% en verde (52/52 tests de lógica pura).
+4. **Suite de Pruebas Backend + Guardias Frontend:**
    `python -m pytest backend/tests -q` $\rightarrow$ **100% en verde (799 tests colectados: 795 passed, 4 skipped, exit 0)**.
-4. **Suite E2E Smoke:** `python backend/scripts/run_e2e_smoke.py` $\rightarrow$ 22/22 scripts en verde sobre copia sintética.
-5. **Verificación de No-Regresión en Proyecto `sasa`:** Confirmar que no se rompieron cables, diagramas de Armario/Caja/Manga, lámparas/potencias ni inspectores.
+5. **Suite E2E Smoke:** `python backend/scripts/run_e2e_smoke.py` $\rightarrow$ 22/22 scripts en verde sobre copia sintética.
+6. **Verificación de No-Regresión en Proyecto `sasa`:** Confirmar que no se rompieron cables, diagramas de Armario/Caja/Manga, lámparas/potencias ni inspectores.

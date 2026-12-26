@@ -18,24 +18,21 @@ módulo (`/ui-islands/islands.js`) más MapLibre; el antiguo delegado
 
 ## 2. Capas del frontend
 
-### 2.1 Motores legacy empaquetados (adaptadores internos)
+### 2.1 Motores TypeScript y facade interno
 
-Los motores de `frontend/js/**` ya no se cargan como `<script>` clásicos. El
-plugin `ui/vite-legacy-plugin.ts` los concatena dentro de `/ui-islands/islands.js`
-y los ejecuta con un facade interno de `window` (`ui/src/lib/legacy/windowFacade.ts`).
-El `window` real no expone `FTTH*`, `ShadcnIslands`, `map` ni `currentProjectId`.
+La migración de `frontend/js/**` a TypeScript está **100% completada**:
+`frontend/js/` tiene **0 archivos** y `ui/vite-legacy-plugin.ts` fue eliminado.
+Todos los motores se compilan dentro de `/ui-islands/islands.js` con un facade
+interno (`ui/src/lib/legacy/windowFacade.ts`). El `window` real no expone
+`FTTH*`, `ShadcnIslands`, `map` ni `currentProjectId`.
 
-| Archivo | Responsabilidad |
-|---|---|
-| `frontend/js/pop/v25-nativo-engine.js` | Único motor legacy restante (100% DOM directo, 0 `window.*`, conectado a `ui/src/lib/pop/{enginePure,engineDom,engineOtdr}.ts`). |
-
-Todo lo demás ya vive en TypeScript estricto bajo `ui/src/lib/`:
+Todos los motores y servicios viven en TypeScript bajo `ui/src/lib/`:
 - `ui/src/lib/app/` — inicialización MapLibre y mapas base (`basemap.ts`), `flags.ts`, `pwa.ts`.
 - `ui/src/lib/map/` — mapa completo, iconos SDF/SVG (`iconos.ts`), capas, pulsos, tiles, clusters, trazado, selección, OTDR y colocación.
 - `ui/src/lib/diagrama/` — geometría de fibra, fusiones y diagrama lógico (con tests unitarios TS).
 - `ui/src/lib/popPapel/` — cajas NAP, mangas, empalmes y panel derecho V7 (con tests unitarios TS).
 - `ui/src/lib/trazabilidad/` — trazabilidad global y linterna (`luzGlobal.ts`, `luzGlobalPure.ts` + tests).
-- `ui/src/lib/pop/` — shell nativo de armario (`v25Nativo.ts`, `v25BodyTree.ts`, `entrada.ts`, `enginePure.ts`, `engineDom.ts`, `engineOtdr.ts`).
+- `ui/src/lib/pop/` — shell nativo de armario (`v25Nativo.ts`, `v25BodyTree.ts`, `entrada.ts`, `enginePure.ts`, `engineDom.ts`, `engineOtdr.ts`, `engineRouting.ts`, `engineModals.ts`, `enginePulse.ts`, `engineTags.ts`) y el motor POP v25 completo bajo `ui/src/lib/pop/engine/**` (`initEngine.ts`, `rackView.ts`, `dynView.ts`, `matrixView.ts`, `torchTrace.ts`, `traceSession.ts`, `opticalModel.ts`, `equipModals.ts`, `cabCableModals.ts`, `pulseComm.ts`, `mapOltAdapter.ts`, `mapOltLightSync.ts`, `armarioState.ts`, `uiCleanup.ts`).
 
 ### 2.2 Islas React + shadcn/ui (destino)
 
@@ -68,9 +65,9 @@ retirado de `frontend/js/app.js` y la guardia
 `test_crear_fragmento_legacy_solo_puede_decrecer` mantiene **0 usos permitidos**.
 
 **Estado de la migración:**
-- `frontend/js/` bajó de **22 archivos legacy → 1 solo archivo** (`frontend/js/pop/v25-nativo-engine.js`).
-- `v25-nativo-engine.js` ya está en DOM directo (0 usos de `crearFragmentoLegacy`, 0 plantillas HTML, 0 globals `window.*`) y consume `ui/src/lib/pop/{enginePure,engineDom,engineOtdr}.ts` como fuente única de constantes ópticas, helpers DOM/SVG, `makeModalsDraggable` y diálogo OTDR (`triggerOtdrArmario`).
-- `ftth-pop-papel.js`, `ftth-diagrama.js`, `ftth-fusiones.js`, `ftth-fibra-geometria.js`, `ftth-luz-global.js`, `v25-nativo.js`, `entrada.js`, `app.js`, `ftth-flags.js`, `ftth-iconos.js`, `pwa.js` y todo `frontend/js/mapa/` fueron migrados a TypeScript y eliminados.
+- `frontend/js/` bajó de **22 archivos legacy → 0 archivos** (migración 100% completada; `v25-nativo-engine.js` y `ui/vite-legacy-plugin.ts` fueron eliminados).
+- El motor de armario POP v25 vive íntegramente en TypeScript bajo `ui/src/lib/pop/engine/**` (100% DOM directo, 0 usos de `crearFragmentoLegacy`, 0 plantillas HTML, 0 globals `window.*` y 0 `any`), apoyado en `ui/src/lib/pop/{enginePure,engineDom,engineOtdr,engineRouting,engineModals,enginePulse,engineTags}.ts`.
+- `ftth-pop-papel.js`, `ftth-diagrama.js`, `ftth-fusiones.js`, `ftth-fibra-geometria.js`, `ftth-luz-global.js`, `v25-nativo.js`, `v25-nativo-engine.js`, `entrada.js`, `app.js`, `ftth-flags.js`, `ftth-iconos.js`, `pwa.js` y todo `frontend/js/mapa/` fueron migrados a TypeScript y eliminados.
 
 ### 2.4 Diagramas e inspectores
 
@@ -123,7 +120,7 @@ Rail React (`LeftRailIsland` / `appController.openTipos()`) → isla
 `/api/tipos/` → normalización en backend → `appEvents.emit("ftth:tipos-updated")`.
 
 ### Armario
-`app.pop.abrir(id, {categoria:'armario'})` → `ui/src/lib/pop/entrada.ts` → `v25Nativo.ts` → motor nativo (`v25-nativo-engine.js`, apoyado en `enginePure.ts`, `engineDom.ts`, `engineOtdr.ts`) → panel dinámico / matriz.
+`app.pop.abrir(id, {categoria:'armario'})` → `ui/src/lib/pop/entrada.ts` → `v25Nativo.ts` → `ui/src/lib/pop/engine/initEngine.ts` + módulos (`rackView`, `dynView`, `matrixView`, `torchTrace`, `traceSession`, `opticalModel`, `equipModals`, `cabCableModals`, `pulseComm`, `mapOltAdapter`, `mapOltLightSync`) → panel dinámico / matriz.
 
 ### Caja / manga / cable
 `ui/src/lib/popPapel/` + `ui/src/lib/diagrama/`; sin reglas duplicadas.
@@ -139,27 +136,29 @@ persistentes para Postgres y evidencias.
 1. Auditar referencias antes de editar (`grep`/`Select-String` en `backend/`,
    `frontend/` y `ui/`).
 2. UI nueva: isla React en `ui/src/islands/` con shadcn/ui.
-3. Comportamiento de host: `data-action` + `ui-acciones.js`; nunca `onclick`.
+3. Comportamiento de host: servicios TS en `ui/src/lib/` y eventos tipados (`appEvents`); nunca `onclick` ni `innerHTML`.
 4. Reglas de red: backend; el frontend solo presenta/sugiere.
-5. Motores congelados: cambio mínimo + `smoke_motores.py`.
+5. Motores TS: cambio mínimo + tests unitarios (`npm.cmd --prefix ui run test`) y `smoke_motores.py`.
 6. Pruebas contra BD sintética; nunca `backend/tachira_maps.db`.
 
-## 6. Gate de entrega
+## 7. Gate de entrega
 
 ```powershell
-python -m pytest backend/tests
-cd ui; npm.cmd run build
-python backend/tests/e2e/herramientas/smoke_motores.py --url http://127.0.0.1:<puerto>/
-python backend/tests/e2e/herramientas/verificar_presets_olt_odf.py --url ...
-python backend/tests/e2e/herramientas/verificar_odf_bandejas.py --url ...
-python backend/tests/e2e/herramientas/verificar_host_sin_onclick.py --url ...
+python backend/scripts/gate.py
 ```
 
+Equivalente paso a paso:
 
-## 7. Deuda pendiente
+```powershell
+cd ui; npm.cmd run build; npm.cmd run lint; npm.cmd run test
+python -m pytest backend/tests -q
+python backend/scripts/run_e2e_smoke.py
+```
 
-- Retirar CSS/JS intra-archivo sin uso (la auditoría actual no encontró archivos
-  huérfanos ni funciones muertas fuera de `toggleSubmenuTipos`, ya eliminada).
-- Fase E: PostgreSQL/PostGIS, API pública, webhooks y backups.
+## 8. Deuda pendiente (endurecimiento)
+
+- Bajar progresivamente el trinquete de deuda histórica `any` / `as unknown as` en `ui/src/` (actualmente congelado en 270 ocurrencias en `test_sin_basura_arquitectura.py`; 0 permitidas en código nuevo).
+- Trocear por dominio cohesivo los 5 archivos TS grandes (`diagrama.ts`, `popPapel.ts`, `engine/initEngine.ts`, `mapa.ts`, `engine/dynView.ts`).
+- Ampliar cobertura de tests unitarios TS en módulos de lógica pura.
 - Fase D real: adaptadores de fabricante (requiere equipo/credenciales).
 - Fase C: granularidad fina de permisos por rol.

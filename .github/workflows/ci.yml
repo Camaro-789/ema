@@ -17,10 +17,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 22
+      - name: Setup Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
+          node-version: "24"
           cache: "npm"
           cache-dependency-path: ui/package-lock.json
 
@@ -32,6 +32,9 @@ jobs:
 
       - name: Lint Islands
         run: npm run lint
+
+      - name: Run Unit Tests (Node 24 TS)
+        run: npm run test
 
   backend-and-contracts:
     name: "Gate 2 & 3: Backend Domain, Golden Vectors & OpenAPI Contracts"

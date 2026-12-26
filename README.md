@@ -56,9 +56,18 @@ python scripts/reset_admin_password.py --username admin
 ## Pruebas
 
 ```powershell
-python -m pytest backend/tests -q
+python backend/scripts/gate.py
+```
+
+O por separado:
+
+```powershell
 cd ui
 npm.cmd run build
+npm.cmd run lint
+npm.cmd run test
+cd ..
+python -m pytest backend/tests -q
 ```
 
 Las pruebas usan una copia sintética de la base de datos. **Nunca** se debe
@@ -69,15 +78,16 @@ modificar `backend/tachira_maps.db` desde scripts de prueba.
 - `backend/app/api/`: endpoints FastAPI.
 - `backend/app/domain/`: reglas ópticas y trazabilidad.
 - `backend/app/models/`: modelos SQLAlchemy.
-- `frontend/`: shell HTML, CSS y motores legacy empaquetados por `ui/vite-legacy-plugin.ts`.
+- `frontend/`: shell HTML (`index.html`), CSS y recursos estáticos (`frontend/js/` y `ui/vite-legacy-plugin.ts` fueron eliminados).
 - `ui/src/app/`: `AppShell` único y API pública `app`.
 - `ui/src/islands/` y `ui/src/components/ui/`: islas y componentes React + shadcn/ui.
-- `ui/src/lib/`: servicios TS internos (estado, auth, proyecto, mapa, eventos, capas, catálogo y adaptadores legacy).
+- `ui/src/lib/`: motores y servicios 100% TypeScript (mapa, diagrama, caja/manga, trazabilidad, armario POP v25 bajo `pop/engine/**`, estado, auth, proyecto, eventos, capas y catálogo).
 - `docs/arquitectura/`: documentación vigente de arquitectura, motores, API y despliegue.
 
 ## Estado
 
-El frontend está montado sobre un único `AppShell` React con servicios TS internos y
-motores legacy empaquetados tras un facade interno. El `window` real no expone globals
-de aplicación (`FTTH*`, `ShadcnIslands`, `map`, `currentProjectId`). Las reglas de
-extensión y limpieza están en `AGENTS.md` y `.agents/skills/`.
+El frontend está 100% en TypeScript (`frontend/js/` = 0 archivos), montado sobre un
+único `AppShell` React con servicios y motores TS internos tras un facade interno.
+El `window` real no expone globals de aplicación (`FTTH*`, `ShadcnIslands`, `map`,
+`currentProjectId`). Las reglas de extensión y limpieza están en `AGENTS.md` y
+`.agents/skills/`.
