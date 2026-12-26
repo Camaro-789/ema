@@ -7,9 +7,11 @@ import { legacyContext } from '@/lib/legacy/registry'
 import * as engineAdapterPure from './engineAdapterPure'
 import * as engineDom from './engineDom'
 import { createArmarioStateController } from './engine/armarioState'
+import { createCabCableModalsController } from './engine/cabCableModals'
 import { createDynViewController } from './engine/dynView'
 import { createMatrixViewController } from './engine/matrixView'
 import * as engineOpticalModel from './engine/opticalModel'
+import { createPulseCommController } from './engine/pulseComm'
 import { createRackViewController } from './engine/rackView'
 import { createTorchTraceController } from './engine/torchTrace'
 import { createTraceSessionController } from './engine/traceSession'
@@ -97,8 +99,10 @@ interface PopEngineApi {
   engineDom?: typeof engineDom
   engineOpticalModel?: typeof engineOpticalModel
   createArmarioStateController?: typeof createArmarioStateController
+  createCabCableModalsController?: typeof createCabCableModalsController
   createDynViewController?: typeof createDynViewController
   createMatrixViewController?: typeof createMatrixViewController
+  createPulseCommController?: typeof createPulseCommController
   createRackViewController?: typeof createRackViewController
   createTorchTraceController?: typeof createTorchTraceController
   createTraceSessionController?: typeof createTraceSessionController
@@ -714,8 +718,10 @@ export function registrarV25NativoEnContexto(): void {
   pop.engineDom = engineDom
   pop.engineOpticalModel = engineOpticalModel
   pop.createArmarioStateController = createArmarioStateController
+  pop.createCabCableModalsController = createCabCableModalsController
   pop.createDynViewController = createDynViewController
   pop.createMatrixViewController = createMatrixViewController
+  pop.createPulseCommController = createPulseCommController
   pop.createRackViewController = createRackViewController
   pop.createTorchTraceController = createTorchTraceController
   pop.createTraceSessionController = createTraceSessionController

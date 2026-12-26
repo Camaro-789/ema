@@ -2050,662 +2050,85 @@ const openPowerModal=openEditModal;
 
 /* ---- gabinetes ---- */
 
-function openCabModal(id){
-  const ed=id?cabById(id):null;
-  const m=openDynModal(domEl('div',{class:'modal',style:'width:450px'},
-    domEl('h2',null,
-      domEl('span',{text:ed?'Editar gabinete':'Nuevo gabinete'}),
-      domEl('span',{style:'cursor:pointer',attrs:{'data-v25e-click':'close-dyn-modal'},text:'✕'})),
-    domEl('div',{class:'bd'},
-      domEl('div',null,
-        domEl('label',{text:'Nombre'}),
-        domEl('input',{id:'cbNombre',value:ed?ed.nombre:'Gabinete '+(cabinets.length+1)})),
-      domEl('div',null,
-        domEl('label',{text:'Tipo de gabinete'}),
-        domEl('select',{id:'cbTipo'},
-          ...CAB_CATALOG.map(t=>v25eOpcion(t.tipo,t.tipo,false)),
-          v25eOpcion('__c','Personalizado…',false)),
-        domEl('input',{id:'cbTipoC',placeholder:'Nombre del tipo',style:'display:none;margin-top:6px'})),
-      domEl('div',null,
-        domEl('label',{text:'Tamaño (U)'}),
-        domEl('select',{id:'cbU'}),
-        domEl('input',{id:'cbUC',type:'number',attrs:{min:'1',max:'60'},placeholder:'Número de U',style:'display:none;margin-top:6px'}))),
-    domEl('div',{class:'ft'},
-      domEl('button',{class:'btn',id:'cbNo',text:'CANCELAR'}),
-      domEl('button',{class:'btn dark',id:'cbOk',text:'GUARDAR'}))));
-
-  const fill=()=>{const t=CAB_CATALOG.find(x=>x.tipo===$('cbTipo').value),sizes=t?t.sizes:[12];
-
-    $('cbU').replaceChildren(...sizes.map(u=>v25eOpcion(u,`${u}U`,false)),v25eOpcion('__o','Otro tamaño…',false));
-
-    $('cbTipoC').style.display=$('cbTipo').value==='__c'?'':'none';$('cbUC').style.display='none';};
-
-  $('cbTipo').onchange=fill;fill();
-
-  $('cbU').onchange=()=>{$('cbUC').style.display=$('cbU').value==='__o'?'':'none';};
-
-  if(ed){const known=CAB_CATALOG.find(x=>x.tipo===ed.tipo);if(known){$('cbTipo').value=ed.tipo;fill();}else{$('cbTipo').value='__c';fill();$('cbTipoC').value=ed.tipo;}
-
-    if([...$('cbU').options].some(o=>o.value===String(ed.u)))$('cbU').value=String(ed.u);else{$('cbU').value='__o';$('cbUC').style.display='';$('cbUC').value=ed.u;}}
-
-  $('cbNo').onclick=closeDynModal;
-
-  $('cbOk').onclick=()=>{
-
-    const nombre=$('cbNombre').value.trim();if(!nombre){toast('Escribe un nombre para el gabinete.','err');return;}
-
-    const tipo=$('cbTipo').value==='__c'?($('cbTipoC').value.trim()||'Gabinete'):$('cbTipo').value;
-
-    const u=$('cbU').value==='__o'?parseInt($('cbUC').value):parseInt($('cbU').value);
-
-    if(!(u>=1&&u<=60)){toast('Indica un tamaño válido en U (1–60).','err');return;}
-
-    if(ed){if(u<cabUsed(ed.id)){toast(`${ed.nombre} tiene ${cabUsed(ed.id)}U instaladas; no puedes reducirlo a ${u}U.`,'err');return;}ed.nombre=nombre;ed.tipo=tipo;ed.u=u;}
-
-    else{const nc={id:'g'+Date.now(),nombre,tipo,u};cabinets.push(nc);currentCabId=nc.id;}
-
-    closeDynModal();updateUI();toast(ed?'Gabinete actualizado.':`Gabinete "${nombre}" creado (${u}U).`);
-
-  };
-
-}
-
-function deleteCabinet(id){
-
-  const cab=cabById(id);if(!cab)return;
-
-  if(cabinets.length<=1){toast('Debe existir al menos un gabinete.','err');return;}
-
-  const ne=eqsOf(id).length,nc=cables.filter(k=>k.cabId===id).length;
-
-  if(ne||nc){toast(`No se puede eliminar ${cab.nombre}: tiene ${ne} equipo(s) y ${nc} cable(s). Muévelos primero (⇄).`,'err');return;}
-
-  askConfirm('Eliminar gabinete',['¿Eliminar ',domEl('b',{text:cab.nombre}),'? Está vacío.'],'ELIMINAR',()=>{
-
-    cabinets=cabinets.filter(c=>c.id!==id);if(currentCabId===id)currentCabId=cabinets[0].id;if(matrixCab===id)matrixCab='all';if(dynCab===id)dynCab='all';updateUI();toast('Gabinete eliminado.');});
-
-}
-
-/* ---- cables ---- */
-
-function openCableModal(){
-  const selCab=currentView==='tree'&&matrixCab!=='all'?matrixCab:currentCabId;
-  openDynModal(domEl('div',{class:'modal',style:'width:450px'},
-    domEl('h2',null,
-      domEl('span',{text:'Nuevo cable de entrada'}),
-      domEl('span',{style:'cursor:pointer',attrs:{'data-v25e-click':'close-dyn-modal'},text:'✕'})),
-    domEl('div',{class:'bd'},
-      domEl('div',null,
-        domEl('label',{text:'Nombre'}),
-        domEl('input',{id:'kNombre',value:`Cable ${cables.length+1}`})),
-      domEl('div',null,
-        domEl('label',{text:'Número de hilos'}),
-        domEl('select',{id:'kHilos'},...CABLE_SIZES.map(n=>v25eOpcion(n,`${n} hilos`,n===12)))),
-      domEl('div',null,
-        domEl('label',{text:'Gabinete al que llega'}),
-        domEl('select',{id:'kCab'},...cabinets.map(c=>v25eOpcion(c.id,c.nombre,c.id===selCab))))),
-    domEl('div',{class:'ft'},
-      domEl('button',{class:'btn',id:'kNo',text:'CANCELAR'}),
-      domEl('button',{class:'btn dark',id:'kOk',text:'CREAR CABLE'}))));
-
-  $('kNo').onclick=closeDynModal;
-
-  $('kOk').onclick=()=>{const nombre=$('kNombre').value.trim();if(!nombre){toast('Escribe un nombre para el cable.','err');return;}
-
-    if(cables.some(k=>k.nombre.toLowerCase()===nombre.toLowerCase())){toast('Ya existe un cable con ese nombre.','err');return;}
-
-    const k={id:'K'+Date.now(),nombre,hilos:parseInt($('kHilos').value),cabId:$('kCab').value,sub:'Entrada'};
-
-    cables.push(k);currentCabId=k.cabId;currentCableId=k.id;matrixOpenPanels.add('cable-'+k.id);closeDynModal();updateUI();toast(`Cable "${nombre}" creado (${k.hilos} hilos).`);};
-
-}
-
-function moveCable(id){
-
-  const k=cableById(id);if(!k)return;
-
-  const dests=cabinets.filter(c=>c.id!==k.cabId);if(!dests.length){toast('Crea otro gabinete para poder mover el cable.','err');return;}
-
-  askSelect(`Mover ${k.nombre}`,'Gabinete destino',dests.map(c=>({v:c.id,t:c.nombre})),()=>`Las conexiones del cable se mantienen; las que lleguen a equipos de otro gabinete se verán como enlaces entre gabinetes.`,'MOVER',v=>{
-
-    k.cabId=v;currentCabId=v;currentCableId=k.id;updateUI();toast(`${k.nombre} ahora entra a ${cabNameOf(v)}.`);});
-
-}
-
-function deleteCable(id){
-  const k=cableById(id);if(!k)return;
-  const n=cableUsedCount(k);
-  const confirmMsg = n > 0
-    ? ['¿Eliminar ',domEl('b',{text:k.nombre}),` (${k.hilos} hilos)?`,domEl('br'),domEl('span',{style:'color:#d97706;font-size:11px;',text:`Se desconectará(n) automáticamente su(s) ${n} hilo(s) conectado(s).`})]
-    : ['¿Eliminar ',domEl('b',{text:k.nombre}),` (${k.hilos} hilos)?`];
-
-  askConfirm('Eliminar cable', confirmMsg, 'ELIMINAR', () => {
-    const toRemove = connections.filter(c => (c.from.type === 'CABLE' && String(c.from.eqId) === String(k.id)) || (c.to.type === 'CABLE' && String(c.to.eqId) === String(k.id)));
-    toRemove.forEach(c => removeConnection(c.id));
-    cables = cables.filter(x => x.id !== id);
-    delete dyn.layout[String(k.id)];
-    updateUI();
-    if (typeof triggerAutoSave === 'function') triggerAutoSave();
-    toast('Cable eliminado.');
-  });
-}
-
-/* ---- equipos: mover / eliminar ---- */
-
-function attachedCables(eq){
-
-  const out=new Map();
-
-  connections.forEach(c=>{[[c.from,c.to],[c.to,c.from]].forEach(([a,b])=>{if(String(a.eqId)===String(eq.id)&&b.type==='CABLE'){const k=cableById(b.eqId);if(k)out.set(k.id,k);}});});
-
-  return[...out.values()];
-
-}
-
-function cableOtherUsers(k,eq){
-
-  const names=new Set();
-
-  connections.forEach(c=>{[[c.from,c.to],[c.to,c.from]].forEach(([a,b])=>{if(a.type==='CABLE'&&String(a.eqId)===String(k.id)&&b.type!=='CABLE'&&String(b.eqId)!==String(eq.id)){const e=eqOf(b);if(e)names.add(e.nombre);}});});
-
-  return[...names];
-
-}
-
-function moveEquipment(id){
-
-  if(session){toast('Finaliza la trazabilidad en curso antes de mover equipos.','err');return;}
-
-  const eq=equipmentData.find(e=>String(e.id)===String(id));if(!eq)return;
-
-  const dests=cabinets.filter(c=>c.id!==eq.cabId);
-
-  const cs=attachedCables(eq);
-
-  const cabEqs=equipmentData.filter(e=>e.cabId===eq.cabId);
-  const idxEnCab=cabEqs.indexOf(eq);
-  const reorderNode=domEl('div',{style:'border-top:1px solid #ddd;padding-top:10px;margin-top:10px;'},
-    domEl('label',null,domEl('b',{text:`Posición en el Rack 19" (${cabNameOf(eq.cabId)})`})),
-    domEl('div',{style:'display:flex;gap:8px;margin-top:6px;'},
-      domEl('button',{type:'button',class:'btn sm',id:'btnSubirRack',disabled:idxEnCab<=0,style:idxEnCab<=0?'opacity:0.5':'',text:'▲ Subir Posición'}),
-      domEl('button',{type:'button',class:'btn sm',id:'btnBajarRack',disabled:idxEnCab>=cabEqs.length-1,style:idxEnCab>=cabEqs.length-1?'opacity:0.5':'',text:'▼ Bajar Posición'})));
-
-  const destOptionsNode=dests.length
-    ? domEl('div',null,
-        domEl('label',null,domEl('b',{text:'Gabinete destino'})),
-        domEl('select',{id:'dmSel',style:'border:1px solid #000;padding:7px;width:100%;margin-top:4px;'},
-          ...dests.map(c=>v25eOpcion(c.id,`${c.nombre} · ${cabUsed(c.id)}/${c.u}U`,false))),
-        domEl('div',{id:'dmNote',style:'min-height:24px;font-size:10.5px;line-height:1.4;margin-top:4px;color:#555;'}))
-    : domEl('div',null,
-        domEl('p',{style:'font-size:11px;color:#666;line-height:1.5;',text:'Actualmente hay un solo gabinete en este armario. Puedes reordenar este equipo en el rack o crear un nuevo gabinete.'}),
-        domEl('button',{type:'button',class:'btn sm dark',id:'btnCrearGabMover',style:'margin-top:6px;',text:'+ Crear Gabinete y Mover'}));
-
-  openDynModal(domEl('div',{class:'modal',style:'width:460px'},
-    domEl('div',{class:'sh',text:`Mover ${eq.nombre}`}),
-    domEl('div',{style:'padding:14px;font-size:11.5px;display:flex;flex-direction:column;gap:10px;'},
-      destOptionsNode,
-      reorderNode),
-    domEl('div',{class:'ft'},
-      domEl('button',{class:'btn',id:'dmNo',text:'CERRAR'}),
-      dests.length?domEl('button',{class:'btn dark',id:'dmOk',text:'MOVER DE GABINETE'}):null)));
-
-
-
-  $('dmNo').onclick = closeDynModal;
-
-
-
-  const btnSubir = $('btnSubirRack');
-
-  if(btnSubir){
-
-    btnSubir.onclick = () => {
-
-      const globalIdx = equipmentData.indexOf(eq);
-
-      const prevEq = cabEqs[idxEnCab - 1];
-
-      if(!prevEq) return;
-
-      const prevGlobalIdx = equipmentData.indexOf(prevEq);
-
-      equipmentData[globalIdx] = prevEq;
-
-      equipmentData[prevGlobalIdx] = eq;
-
-      closeDynModal();
-
-      updateUI();
-
-      if(typeof publicarLienzoSiCambio === 'function') publicarLienzoSiCambio(300);
-
-      toast(`${eq.nombre} subió una posición en el rack.`);
-
-    };
-
-  }
-
-
-
-  const btnBajar = $('btnBajarRack');
-
-  if(btnBajar){
-
-    btnBajar.onclick = () => {
-
-      const globalIdx = equipmentData.indexOf(eq);
-
-      const nextEq = cabEqs[idxEnCab + 1];
-
-      if(!nextEq) return;
-
-      const nextGlobalIdx = equipmentData.indexOf(nextEq);
-
-      equipmentData[globalIdx] = nextEq;
-
-      equipmentData[nextGlobalIdx] = eq;
-
-      closeDynModal();
-
-      updateUI();
-
-      if(typeof publicarLienzoSiCambio === 'function') publicarLienzoSiCambio(300);
-
-      toast(`${eq.nombre} bajó una posición en el rack.`);
-
-    };
-
-  }
-
-
-
-  const btnCrearGab = $('btnCrearGabMover');
-
-  if(btnCrearGab){
-
-    btnCrearGab.onclick = () => {
-
-      closeDynModal();
-
-      openCabModal();
-
-    };
-
-  }
-
-
-
-  if(dests.length && $('dmSel')){
-
-    const upd = () => {
-
-      const v = $('dmSel').value;
-
-      const d = cabById(v), free = d.u - cabUsed(v), ex = eq.tamano - free;
-
-      const moved = cs.filter(k=>k.cabId!==v&&!cableOtherUsers(k,eq).length);
-
-      const stay = cs.filter(k=>k.cabId!==v&&cableOtherUsers(k,eq).length);
-
-      const nota=$('dmNote');
-      if(nota){
-        const nodos=[];
-        if(ex>0){
-          const sp=document.createElement('span');sp.style.color='#b91c1c';
-          const b=document.createElement('b');b.textContent='⚠ Sin espacio suficiente:';
-          sp.append(b,document.createTextNode(` quedará excedido por ${ex}U; se coloca igual.`));
-          nodos.push(sp,document.createElement('br'));
-        }else{
-          nodos.push(document.createTextNode(`Espacio libre en destino: ${free}U.`),document.createElement('br'));
-        }
-        if(moved.length){
-          const b=document.createElement('b');b.textContent=moved.map(k=>k.nombre).join(', ');
-          nodos.push(document.createTextNode('Se moverán también los cables: '),b,document.createTextNode('.'));
-        }else{
-          nodos.push(document.createTextNode('No hay cables que mover con este equipo.'));
-        }
-        if(stay.length){
-          nodos.push(document.createElement('br'));
-          const sp=document.createElement('span');sp.style.color='#92400e';
-          const b=document.createElement('b');b.textContent='Cable compartido:';
-          const det=stay.map(k=>`${k.nombre} (también conecta con ${cableOtherUsers(k,eq).join(', ')})`).join('; ');
-          sp.append(b,document.createTextNode(` ${det} se queda en su gabinete; esos hilos pasan a ser enlaces entre gabinetes.`));
-          nodos.push(sp);
-        }
-        nota.replaceChildren(...nodos);
-      }
-
-    };
-
-    $('dmSel').onchange = upd;
-
-    upd();
-
-
-
-    const dmOk = $('dmOk');
-
-    if(dmOk){
-
-      dmOk.onclick = () => {
-
-        const v = $('dmSel').value;
-
-        const moved = cs.filter(k=>k.cabId!==v&&!cableOtherUsers(k,eq).length);
-
-        eq.cabId = v;
-
-        moved.forEach(k => { k.cabId = v; });
-
-        currentCabId = v;
-
-        if(matrixCab!=='all') matrixCab = v;
-
-        if(moved.length) currentCableId = moved[0].id;
-
-        closeDynModal();
-
-        updateUI();
-
-        const over = cabUsed(v) > cabById(v).u;
-
-        toast(`${eq.nombre} movido a ${cabNameOf(v)}${moved.length?` junto con ${moved.length} cable(s)`:''}${over?` · ⚠ excede ${cabUsed(v)-cabById(v).u}U`:''}.`, over?'err':'ok');
-
-      };
-
-    }
-
-  }
-
-}
-
-function deleteEquipment(id){
-  if(session){toast('Finaliza la trazabilidad en curso antes de eliminar equipos.','err');return;}
-  const eq=equipmentData.find(e=>String(e.id)===String(id));if(!eq)return;
-  const n=connections.filter(c=>String(c.from.eqId)===String(eq.id)||String(c.to.eqId)===String(eq.id)).length;
-  const confirmMsg = n > 0
-    ? ['¿Eliminar ',domEl('b',{text:eq.nombre}),'?',domEl('br'),domEl('span',{style:'color:#d97706;font-size:11px;',text:`Se desconectará(n) automáticamente su(s) ${n} conexión(es) activa(s).`})]
-    : ['¿Eliminar ',domEl('b',{text:eq.nombre}),` de ${cabNameOf(eq.cabId)}?`];
-
-  askConfirm('Eliminar equipo', confirmMsg, 'ELIMINAR', () => {
-    const toRemove = connections.filter(c => String(c.from.eqId) === String(eq.id) || String(c.to.eqId) === String(eq.id));
-    toRemove.forEach(c => removeConnection(c.id));
-    equipmentData=equipmentData.filter(e=>String(e.id)!==String(eq.id));
-    delete dyn.layout[String(eq.id)];
-    matrixOpenPanels.delete(String(eq.id));
-    updateUI();
-    if(typeof triggerAutoSave === 'function') triggerAutoSave();
-    if(typeof post === 'function') post('equipment-delete', { dispositivo_id: Number(eq.id), conexiones: listaDeConexiones() });
-    toast(`Equipo "${eq.nombre}" eliminado.`);
-  });
-}
+const {
+  openCabModal,
+  deleteCabinet,
+  openCableModal,
+  moveCable,
+  deleteCable,
+  attachedCables,
+  cableOtherUsers,
+  moveEquipment,
+  deleteEquipment,
+} = ctx.pop.createCabCableModalsController({
+  getById: $,
+  getCabinets: () => cabinets,
+  setCabinets: (next) => { cabinets = next; },
+  getCables: () => cables,
+  setCables: (next) => { cables = next; },
+  getEquipmentData: () => equipmentData,
+  setEquipmentData: (next) => { equipmentData = next; },
+  getConnections: () => connections,
+  getSession: () => session,
+  getCurrentView: () => currentView,
+  getCurrentCabId: () => currentCabId,
+  setCurrentCabId: (id) => { currentCabId = id; },
+  getCurrentCableId: () => currentCableId,
+  setCurrentCableId: (id) => { currentCableId = id; },
+  getMatrixCab: () => matrixCab,
+  setMatrixCab: (id) => { matrixCab = id; },
+  getDynCab: () => dynCab,
+  setDynCab: (id) => { dynCab = id; },
+  getMatrixOpenPanels: () => matrixOpenPanels,
+  deleteDynLayoutKey: (id) => { delete dyn.layout[id]; },
+  cabById,
+  cabNameOf,
+  cabUsed,
+  eqsOf,
+  eqOf,
+  cableById,
+  cableUsedCount,
+  openDynModal,
+  closeDynModal,
+  askConfirm,
+  askSelect,
+  removeConnection,
+  publicarLienzoSiCambio: (d) => { if (typeof publicarLienzoSiCambio === 'function') publicarLienzoSiCambio(d); },
+  triggerAutoSave: () => { if (typeof triggerAutoSave === 'function') triggerAutoSave(); },
+  post: (t, p) => { if (typeof post === 'function') post(t, p); },
+  listaDeConexiones: () => (typeof listaDeConexiones === 'function' ? listaDeConexiones() : []),
+  toast,
+  updateUI: () => updateUI(),
+});
 
 window.addEventListener('resize',redraw);
 
-/* ===== PULSO DE LUZ ÚNICO (VER COMUNICACIÓN y linternas) =====
-
-   Un pulso corto que SALE DEL ORIGEN de cada trazabilidad y recorre la cadena hasta el final (solo ida, sin regresar).
-
-   Todas las cadenas salen a la vez y el ciclo se repite cada 1.5 s. Un solo requestAnimationFrame, solo mientras algo está encendido. */
-
-
-let commOn=false;const light={raf:0};
-
-const partnerOfEp=ep=>ep.type==='ODF'?oppFace(ep):(ep.type==='SPLITTER'&&/^OUT/.test(String(ep.port))?mkEp(ep.eqId,'SPLITTER','IN'):null);
-
-/* todos los tramos con señal, en orden de recorrido: {cid,src,dst,parent,root} (root = conexión de origen de la cadena) */
-
-function pulseItems(){
-
-  if(pulseItems.e===energy&&pulseItems.c)return pulseItems.c;
-
-  const items=[],by=new Map();
-
-  energy.forEach((en,cid)=>{const it={cid,src:en.start.key,dst:en.end.key,parent:null,root:cid,off:0,len:0};by.set(cid,it);items.push(it);});
-
-  items.forEach(it=>{const c=connections.find(x=>x.id===it.cid);if(c&&!c.origin){const pr=partnerOfEp(EP.get(it.src)),pc=pr&&connOf(pr);if(pc&&by.has(pc.id))it.parent=pc.id;}});
-
-  items.forEach(it=>{let r=it,g=0;while(r.parent!=null&&by.has(r.parent)&&g++<200)r=by.get(r.parent);it.root=r.cid;});
-
-  pulseItems.e=energy;pulseItems.c=items;return items;
-
-}
-
-function lightTick(t){
-
-  if(!commOn){light.raf=0;return;}
-
-  if(commOn)frameLight(t,pulseItems(),'path.sw');
-
-  light.raf=requestAnimationFrame(lightTick);
-
-}
-
-const lightEnsure=()=>{if(commOn&&!light.raf)light.raf=requestAnimationFrame(lightTick);};
-
-function buildPulse(){}   // (compatibilidad: ya no hace falta precalcular)
-
-function renderCommLegend(){
-  const islands = ctx.services.ui;
-
-  let w=$('commLegend');
-  if(!commOn){
-    if (islands && typeof islands.setCommData === 'function') {
-      islands.setCommData({ commOn: false, rows: [] });
-    }
-    if (w) w.classList.add('hidden');
-    return;
-  }
-
-  const roots=[...new Set(pulseItems().map(i=>i.root))],rows=roots.map(r=>chainDirection(r)).filter(Boolean);
-
-  if (islands && typeof islands.setCommData === 'function') {
-    islands.setCommData({
-      commOn: true,
-      rows: rows.map(d => ({
-        kind: d.kind,
-        txt: d.txt,
-        origin: d.origin,
-        end: d.end
-      }))
-    });
-    if (w) w.classList.add('hidden');
-    return;
-  }
-
-  if(!w){w=document.createElement('div');w.id='commLegend';document.body.appendChild(w);}
-  w.classList.remove('hidden');
-  const clH=document.createElement('div');clH.className='cl-h';clH.style.cssText='display:flex;align-items:center;justify-content:space-between;';
-  const clTitle=document.createElement('span');clTitle.textContent='COMUNICACIÓN · sentido de cada trazabilidad';
-  const clClose=document.createElement('button');clClose.type='button';clClose.setAttribute('data-v25e-click','toggle-comm');clClose.title='Cerrar leyenda';clClose.style.cssText='background:none;border:none;color:#fff;cursor:pointer;font-weight:800;font-size:11px;padding:0 4px;';clClose.textContent='✕';
-  clH.append(clTitle,clClose);
-  const nodos=[clH];
-  if(rows.length){
-    rows.forEach(d=>{
-      const r=document.createElement('div');r.className='cl-r';
-      const badge=document.createElement('span');badge.className=`dirbadge ${d.kind==='PON'?'pon':'dat'}`;badge.textContent=d.txt;
-      const t=document.createElement('span');t.className='cl-t';t.textContent=`${d.origin} → ${d.end}`;
-      r.append(badge,t);nodos.push(r);
-    });
-  }else{
-    const r=document.createElement('div');r.className='cl-r';
-    const t=document.createElement('span');t.className='cl-t';t.textContent='Sin trazabilidades con señal.';
-    r.appendChild(t);nodos.push(r);
-  }
-  w.replaceChildren(...nodos);
-}
-
-function toggleComm(){
-
-  commOn=!commOn;const b=$('animToggle');
-
-  b.textContent=commOn?'VER COMUNICACIÓN ✓':'VER COMUNICACIÓN';b.classList.toggle('dark',commOn);
-
-  renderCommLegend();redraw();lightEnsure();
-
-}
-
-function editOltSlot(eqId, slotIdx){
-
-  const eq = equipmentData.find(e => Number(e.id) === Number(eqId));
-
-  if(!eq) return;
-
-  const slots = getOltSlots(eq);
-
-  const s = slots[slotIdx] || { slot: slotIdx + 1, tarjeta: 'Tarjeta GPON', puertos: 16, indice: 1 };
-
-  const sNum = s.slot !== undefined ? s.slot : (slotIdx + 1);
-
-  const islands = ctx.services.ui;
-
-  if (islands && typeof islands.openSlotConfig === 'function') {
-    islands.openSlotConfig({
-      eqId,
-      slotIdx,
-      sNum,
-      tarjeta: s.tarjeta || 'GTGH 16P',
-      puertos: s.puertos !== undefined ? s.puertos : 16,
-      potencia: s.potencia !== undefined ? s.potencia : 6,
-      onSave: async (data) => {
-        s.tarjeta = data.tarjeta;
-        s.puertos = data.puertos;
-        s.potencia = data.potencia;
-        slots[slotIdx] = s;
-        eq.slots_detalle = slots;
-
-        let suma = 0;
-        slots.forEach(x => { suma += (Number(x.puertos) || 0); });
-        eq.pon = suma;
-
-        if (typeof fetch === 'function') {
-          const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
-          if (popId && eq.id) {
-            try {
-              await fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ slots_detalle: slots })
-              });
-            } catch (err) { console.warn('No se pudo sincronizar el slot con el backend:', err); }
-          }
-        }
-        updateUI();
-        toast(`Slot ${sNum} actualizado: ${s.tarjeta} (${s.puertos} PON)`);
-      }
-    });
-    return;
-  }
-
-  const prevModal = $('editSlotModal');
-
-  if(prevModal) prevModal.remove();
-
-
-
-  const m = document.createElement('div');
-
-  m.id = 'editSlotModal';
-
-  m.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:510000 !important;display:flex;align-items:center;justify-content:center;';
-
-  const styleLabel='display:block;font-size:10px;font-weight:700;color:#555;margin-bottom:3px;';
-  const styleInput='width:100%;border:1px solid #000;padding:5px 7px;font-size:11px;';
-  m.appendChild(v25eEl('div',{style:'background:#fff;border:2px solid #000;box-shadow:8px 8px 0 rgba(0,0,0,0.4);width:320px;padding:16px;'},
-    v25eEl('h3',{style:'font-size:13px;font-weight:700;margin-bottom:12px;border-bottom:1px solid #ddd;padding-bottom:6px;',text:`Editar Propiedades Slot ${sNum}`}),
-    v25eEl('div',{style:'margin-bottom:10px;'},
-      v25eEl('label',{style:styleLabel,text:'Tarjeta / Modelo:'}),
-      v25eEl('input',{type:'text',id:'slotTarjetaInput',value:s.tarjeta || 'GTGH 16P',style:styleInput})
-    ),
-    v25eEl('div',{style:'margin-bottom:10px;'},
-      v25eEl('label',{style:styleLabel,text:'Puertos PON del Slot:'}),
-      v25eEl('input',{type:'number',id:'slotPuertosInput',value:s.puertos !== undefined ? s.puertos : 16,min:'0',max:'64',style:styleInput})
-    ),
-    v25eEl('div',{style:'margin-bottom:14px;'},
-      v25eEl('label',{style:styleLabel,text:'Potencia TX estándar (dBm):'}),
-      v25eEl('input',{type:'number',id:'slotPotenciaInput',step:'0.1',value:s.potencia !== undefined ? s.potencia : 6,style:styleInput})
-    ),
-    v25eEl('div',{style:'display:flex;gap:8px;justify-content:flex-end;'},
-      v25eEl('button',{class:'btn sm','data-v25e-click':'remove-edit-slot-modal',text:'Cancelar'}),
-      v25eEl('button',{class:'btn sm dark',id:'btnGuardarSlot',text:'Guardar Slot'})
-    )
-  ));
-
-  const parentContainer = document.getElementById('popModalV25Native') || document.body;
-
-  parentContainer.appendChild(m);
-
-
-
-  $('btnGuardarSlot').onclick = async () => {
-
-    const nuevaTarjeta = ($('slotTarjetaInput').value || '').trim() || 'Vacío';
-
-    const nuevosPuertos = Math.max(0, parseInt($('slotPuertosInput').value, 10) || 0);
-
-    const nuevaPotencia = parseFloat($('slotPotenciaInput').value) || 6;
-
-
-
-    s.tarjeta = nuevaTarjeta;
-
-    s.puertos = nuevosPuertos;
-
-    s.potencia = nuevaPotencia;
-
-    slots[slotIdx] = s;
-
-    eq.slots_detalle = slots;
-
-
-
-    // Recalcular el total de PON del equipo
-
-    let suma = 0;
-
-    slots.forEach(x => { suma += (Number(x.puertos) || 0); });
-
-    eq.pon = suma;
-
-
-
-    // Persistir si estamos bajo el puente MapOLT
-
-    if(typeof fetch === 'function'){
-
-      const popId = typeof getStorageArmarioId === 'function' ? getStorageArmarioId() : null;
-
-      if(popId && eq.id){
-
-        try{
-
-          await fetch(`/api/contenedores/${popId}/dispositivos/${eq.id}`, {
-
-            method: 'PATCH',
-
-            headers: { 'Content-Type': 'application/json' },
-
-            body: JSON.stringify({ slots_detalle: slots })
-
-          });
-
-        }catch(err){ console.warn('No se pudo sincronizar el slot con el backend:', err); }
-
-      }
-
-    }
-
-
-
-    $('editSlotModal').remove();
-
-    updateUI();
-
-    toast(`Slot ${sNum} actualizado: ${nuevaTarjeta} (${nuevosPuertos} PON)`);
-
-  };
-
-}
+let commOn=false;
+const {
+  pulseItems,
+  lightTick,
+  lightEnsure,
+  buildPulse,
+  renderCommLegend,
+  toggleComm,
+  editOltSlot,
+} = ctx.pop.createPulseCommController({
+  getById: $,
+  getUiBridge: () => ctx.services.ui,
+  getConnections: () => connections,
+  getEnergy: () => energy,
+  getEpByKey: (k) => EP.get(k),
+  getEquipmentData: () => equipmentData,
+  getStorageArmarioId,
+  mkEp,
+  oppFace,
+  connOf,
+  chainDirection,
+  redraw: () => redraw(),
+  updateUI: () => updateUI(),
+  toast,
+  onCommChange: (v) => { commOn = v; ctx.pop.commOn = v; },
+});
 
 
 

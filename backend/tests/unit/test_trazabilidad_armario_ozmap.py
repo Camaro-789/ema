@@ -366,12 +366,12 @@ def test_contrato_migracion_isla_trace_inspector():
     luz_content = luz_global_file.read_text(encoding="utf-8")
     assert "islands.openTrace" in luz_content
 
-    nativo_engine_file = raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js"
     torch_trace_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "torchTrace.ts"
-    nativo_content = nativo_engine_file.read_text(encoding="utf-8")
+    pulse_comm_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "pulseComm.ts"
     torch_trace_content = torch_trace_file.read_text(encoding="utf-8")
+    pulse_comm_content = pulse_comm_file.read_text(encoding="utf-8")
     assert "islands.openTrace" in torch_trace_content
-    assert "islands.setCommData" in nativo_content
+    assert "islands.setCommData" in pulse_comm_content
 
 
 def test_contrato_migracion_isla_pop_dialogs():
@@ -400,9 +400,11 @@ def test_contrato_migracion_isla_pop_dialogs():
 
     nativo_engine_file = raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js"
     trace_session_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "traceSession.ts"
+    pulse_comm_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "pulseComm.ts"
     nativo_content = nativo_engine_file.read_text(encoding="utf-8")
     trace_session_content = trace_session_file.read_text(encoding="utf-8")
-    assert "islands.openSlotConfig" in nativo_content
+    pulse_comm_content = pulse_comm_file.read_text(encoding="utf-8")
+    assert "islands.openSlotConfig" in pulse_comm_content
     assert "islands.openSignalConfig" in trace_session_content
     assert "islands.openLineMenu" in nativo_content
 
