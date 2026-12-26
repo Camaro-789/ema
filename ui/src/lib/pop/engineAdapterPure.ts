@@ -153,3 +153,145 @@ export function hiloInfoConBuffer(
     hiloEnBuffer: (i % 12) + 1,
   }
 }
+
+export interface EndpointLookupLike {
+  eqId?: number | string
+  type?: string | null
+  port?: string | number | null
+}
+
+export interface EquipmentPropsLike {
+  puertos_pon?: number | string
+  puertos_sfp?: number | string
+  puertos_rj45_datos?: number | string
+}
+
+export function resolverPuertoId<P extends PortDtoLike>(
+  ep: EndpointLookupLike,
+  puertosPorEquipo: ReadonlyMap<number, readonly P[]>,
+  etiquetasPorEquipo: ReadonlyMap<number, ReadonlyMap<string, number>>,
+  propsEquipo?: EquipmentPropsLike | null
+): number | null {
+  const eqId = Number(ep.eqId)
+  const lista = puertosPorEquipo.get(eqId) || []
+  if (!lista.length) return null
+  const tipo = String(ep.type || '').toUpperCase()
+  const texto = normalizarTextoPuerto(ep.port)
+
+  const mapa = etiquetasPorEquipo.get(eqId)
+  const delMapa = mapa?.get(texto)
+  if (delMapa) return delMapa
+
+  const porNumero = (n: number) => lista.find((p) => Number(p.puerto_no) === Number(n)) || null
+  const porIndice = (n: number) => (n >= 1 && n <= lista.length ? lista[n - 1] : null)
+  const idDe = (fila: P | null | undefined): number | null => (fila ? Number(fila.id) : null)
+
+  if (tipo === 'SPLITTER') {
+    if (texto === 'IN') {
+      return idDe(
+        lista.find((p) => normalizarTextoPuerto(p.direccion) === 'IN') || porIndice(1)
+      )
+    }
+    const m = /^OUT (\d+)$/.exec(texto)
+    if (m) {
+      const n = Number(m[1])
+      return idDe(
+        lista.find(
+          (p) => normalizarTextoPuerto(p.direccion) === 'OUT' && Number(p.puerto_no) === n
+        ) || porIndice(n)
+      )
+    }
+  }
+
+  if (tipo === 'ODF') {
+    const m = /^(?:BIDI|ODF|PUERTO)? ?(\d+)$/.exec(texto)
+    if (m) return idDe(porNumero(Number(m[1])) || porIndice(Number(m[1])))
+  }
+
+  if (tipo === 'OLT') {
+    const p = propsEquipo || {}
+    const pon = Number(p.puertos_pon) || 8
+    const sfp = p.puertos_sfp !== undefined ? Number(p.puertos_sfp) : 2
+    let m = /^PON (\d+)$/.exec(texto)
+    if (m) return idDe(porIndice(Number(m[1])) || porNumero(Number(m[1])))
+    m = /^SFP\+? (\d+)$/.exec(texto)
+    if (m) return idDe(porIndice(pon + Number(m[1])))
+    m = /^RJ45 (\d+)$/.exec(texto)
+    if (m) return idDe(porIndice(pon + sfp + Number(m[1])))
+    if (texto === 'RJ45 MGMT' || texto === 'MGMT') {
+      const found = lista.find((pt) => normalizarTextoPuerto(pt.etiqueta).includes('MGMT'))
+      if (found) return Number(found.id)
+    }
+    if (texto === 'RJ45 CONSOLE' || texto === 'CONSOLE') {
+      const found = lista.find((pt) => normalizarTextoPuerto(pt.etiqueta).includes('CONSOLE'))
+      if (found) return Number(found.id)
+    }
+  }
+
+  if (tipo === 'SWITCH') {
+    let m = /^SFP\+? (\d+)$/.exec(texto)
+    if (m) return idDe(porIndice(Number(m[1])))
+    m = /^RJ45 (\d+)$/.exec(texto)
+    if (m) return idDe(porIndice(4 + Number(m[1])))
+  }
+
+  const exacto = lista.find(
+    (p) =>
+      normalizarTextoPuerto(p.etiqueta) === texto ||
+      normalizarTextoPuerto(`${p.direccion || ''} ${p.puerto_no ?? ''}`) === texto
+  )
+  if (exacto) return Number(exacto.id)
+  const mGen = /^(\w+) (\d+)$/.exec(texto)
+  if (mGen && normalizarTextoPuerto(lista[0].direccion) === mGen[1]) {
+    return idDe(porNumero(Number(mGen[2])))
+  }
+  const n = digitoNumero(texto)
+  return idDe((n ? porNumero(n) : null) || null)
+}
+
+export function resolverFibraDe(
+  ep: EndpointLookupLike,
+  fibrasPorCable: ReadonlyMap<number, readonly IndexedFiberEntry[]>
+): IndexedFiberEntry | null {
+  const lista = fibrasPorCable.get(Number(ep.eqId)) || []
+  if (!lista.length) return null
+  const n = digitoNumero(ep.port)
+  if (!n) return null
+  return lista.find((fila) => fila.n === n) || lista[n - 1] || null
+}
+
+export function etiquetaUiDePuerto(
+  device: DeviceDtoLike,
+  port: PortDtoLike,
+  indice: number,
+  props?: EquipmentPropsLike | null
+): string | number {
+  const tipo = deviceType(device)
+  const p = props || {}
+  if (tipo === 'ODF') {
+    return (
+      Number(port.puerto_no) ||
+      Number(String(port.etiqueta || '').replace(/\D/g, '')) ||
+      indice
+    )
+  }
+  if (tipo === 'SPLITTER') {
+    return normalizarTextoPuerto(port.direccion) === 'IN'
+      ? 'IN'
+      : `OUT ${Number(port.puerto_no) || indice}`
+  }
+  if (tipo === 'OLT') {
+    const pon = Number(p.puertos_pon) || 8
+    const sfp = p.puertos_sfp !== undefined ? Number(p.puertos_sfp) : 2
+    const rj45 = p.puertos_rj45_datos !== undefined ? Number(p.puertos_rj45_datos) : 1
+    if (indice <= pon) return `PON ${indice}`
+    if (indice <= pon + sfp) return `SFP+ ${indice - pon}`
+    if (indice <= pon + sfp + rj45) return `RJ45 ${indice - pon - sfp}`
+    if (indice === pon + sfp + rj45 + 1) return 'RJ45 MGMT'
+    return 'RJ45 CONSOLE'
+  }
+  if (tipo === 'SWITCH') {
+    return indice <= 4 ? `SFP+ ${indice}` : `RJ45 ${indice - 4}`
+  }
+  return portLabel(port)
+}

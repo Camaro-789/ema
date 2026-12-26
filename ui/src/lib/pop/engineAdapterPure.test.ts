@@ -5,9 +5,12 @@ import {
   construirIndicesPuertosFibras,
   deviceType,
   digitoNumero,
+  etiquetaUiDePuerto,
   hiloInfoConBuffer,
   normalizarTextoPuerto,
   portLabel,
+  resolverFibraDe,
+  resolverPuertoId,
 } from './engineAdapterPure.ts'
 
 describe('engineAdapterPure', () => {
@@ -60,5 +63,59 @@ describe('engineAdapterPure', () => {
     assert.equal(troncal.bufferNum, 2)
     assert.equal(troncal.bufferName, 'Naranja')
     assert.equal(troncal.hiloEnBuffer, 2)
+  })
+
+  it('resuelve puertoId para SPLITTER, ODF, OLT y SWITCH', () => {
+    const puertos = new Map([
+      [
+        1,
+        [
+          { id: 101, direccion: 'IN', puerto_no: 1, etiqueta: 'IN' },
+          { id: 102, direccion: 'OUT', puerto_no: 1, etiqueta: 'OUT-1' },
+          { id: 103, direccion: 'OUT', puerto_no: 2, etiqueta: 'OUT-2' },
+        ],
+      ],
+      [
+        2,
+        [
+          { id: 201, direccion: 'PON', puerto_no: 1, etiqueta: 'PON 1' },
+          { id: 202, direccion: 'PON', puerto_no: 2, etiqueta: 'PON 2' },
+          { id: 203, direccion: 'SFP', puerto_no: 1, etiqueta: 'SFP+ 1' },
+          { id: 204, direccion: 'MGMT', puerto_no: 1, etiqueta: 'RJ45 MGMT' },
+        ],
+      ],
+    ])
+    const vacio = new Map<number, Map<string, number>>()
+    assert.equal(resolverPuertoId({ eqId: 1, type: 'SPLITTER', port: 'IN' }, puertos, vacio), 101)
+    assert.equal(resolverPuertoId({ eqId: 1, type: 'SPLITTER', port: 'OUT 2' }, puertos, vacio), 103)
+    assert.equal(
+      resolverPuertoId({ eqId: 2, type: 'OLT', port: 'SFP+ 1' }, puertos, vacio, {
+        puertos_pon: 2,
+        puertos_sfp: 1,
+      }),
+      203
+    )
+    assert.equal(resolverPuertoId({ eqId: 2, type: 'OLT', port: 'RJ45 MGMT' }, puertos, vacio), 204)
+  })
+
+  it('resuelve fibra real desde índice y genera etiquetas UI por tipo de equipo', () => {
+    const fibras = new Map([
+      [7, [{ n: 1, fibraId: 501, extremo: 'A' }, { n: 2, fibraId: 502, extremo: 'B' }]],
+    ])
+    assert.equal(resolverFibraDe({ eqId: 7, port: 'Hilo 2' }, fibras)?.fibraId, 502)
+    assert.equal(resolverFibraDe({ eqId: 7, port: 'sin-numero' }, fibras), null)
+
+    assert.equal(etiquetaUiDePuerto({ tipo: 'odf' }, { puerto_no: 12 }, 1), 12)
+    assert.equal(etiquetaUiDePuerto({ tipo: 'splitter' }, { direccion: 'IN' }, 1), 'IN')
+    assert.equal(etiquetaUiDePuerto({ tipo: 'splitter' }, { direccion: 'OUT', puerto_no: 3 }, 4), 'OUT 3')
+    assert.equal(
+      etiquetaUiDePuerto({ tipo: 'olt' }, {}, 5, { puertos_pon: 4, puertos_sfp: 2, puertos_rj45_datos: 1 }),
+      'SFP+ 1'
+    )
+    assert.equal(
+      etiquetaUiDePuerto({ tipo: 'olt' }, {}, 8, { puertos_pon: 4, puertos_sfp: 2, puertos_rj45_datos: 1 }),
+      'RJ45 MGMT'
+    )
+    assert.equal(etiquetaUiDePuerto({ tipo: 'switch' }, {}, 5), 'RJ45 1')
   })
 })

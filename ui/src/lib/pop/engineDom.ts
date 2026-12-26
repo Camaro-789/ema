@@ -3,6 +3,8 @@
  * Helpers DOM/SVG puros compartidos por el motor nativo de Armario (POP v25).
  */
 
+import { TYPE_COLOR } from './enginePure'
+
 export type EngineChild = Node | string | number | boolean | null | undefined | EngineChild[]
 
 export interface EngineDomProps {
@@ -270,4 +272,93 @@ export function inyectarEstilosScrollbar(): void {
       }
     `
   document.head.appendChild(st)
+}
+
+export function matrixPanelHeader(
+  id: string | number,
+  title: string,
+  subtitle: string,
+  type: string,
+  count: string,
+  open: boolean,
+  actionNodes: EngineChild,
+  tagNodes: EngineChild = []
+): HTMLElement {
+  const acts = (Array.isArray(actionNodes) ? actionNodes : [actionNodes]).filter(Boolean)
+  const tags = (Array.isArray(tagNodes) ? tagNodes : [tagNodes]).filter(Boolean)
+  return domEl(
+    'div',
+    {
+      class: `mx-accordion-head ${open ? 'open' : ''}`,
+      attrs: {
+        role: 'button',
+        tabindex: '0',
+        'data-v25e-click': 'toggle-matrix-panel',
+        'data-v25e-keydown': 'toggle-matrix-panel',
+        'data-v25e-arg': String(id),
+        'aria-expanded': open ? 'true' : 'false',
+      },
+    },
+    domEl('span', {
+      class: 'mx-acc-type',
+      style: `background:${TYPE_COLOR[type] || '#475569'};flex-shrink:0;`,
+      text: type,
+    }),
+    domEl(
+      'span',
+      {
+        class: 'mx-acc-title',
+        style:
+          'display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0;overflow:hidden;',
+      },
+      domEl(
+        'b',
+        {
+          style:
+            'font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;',
+        },
+        title,
+        ...(tags.length ? [' ', ...tags] : [])
+      ),
+      domEl('small', {
+        style:
+          'font-size:9.5px;opacity:0.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;',
+        text: subtitle,
+      })
+    ),
+    domEl('span', { class: 'mx-acc-count', style: 'flex-shrink:0;white-space:nowrap;', text: count }),
+    acts.length
+      ? domEl(
+          'span',
+          {
+            class: 'mx-acc-actions',
+            style: 'flex-shrink:0;display:flex;gap:3px;',
+            attrs: { 'data-v25e-stop': '1' },
+          },
+          ...acts
+        )
+      : null,
+    domEl('span', { class: 'mx-acc-chevron', style: 'flex-shrink:0;', text: open ? '−' : '+' })
+  )
+}
+
+export function eqActionsNodes(eq: { id?: number | string }): HTMLElement[] {
+  const id = String(eq.id ?? '')
+  return [
+    domEl('button', {
+      title: 'Editar nombre, etiqueta, estado y propiedades',
+      attrs: { 'data-v25e-click': 'open-edit-modal', 'data-v25e-arg': id },
+      text: '✎',
+    }),
+    domEl('button', {
+      title: 'Mover a otro gabinete',
+      attrs: { 'data-v25e-click': 'move-equipment', 'data-v25e-arg': id },
+      text: '⇄',
+    }),
+    domEl('button', {
+      title: 'Eliminar equipo',
+      attrs: { 'data-v25e-click': 'delete-equipment', 'data-v25e-arg': id },
+      text: '✕',
+    }),
+  ]
 }

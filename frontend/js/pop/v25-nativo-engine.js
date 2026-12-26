@@ -13,6 +13,8 @@ const {
   instalarDespachadorV25e,
   instalarPanScroll,
   inyectarEstilosScrollbar,
+  matrixPanelHeader,
+  eqActionsNodes,
   SVG_NS: NS,
 } = ctx.pop.engineDom;
 const v25eEl = domEl;
@@ -106,6 +108,9 @@ const {
   digitoNumero,
   construirIndicesPuertosFibras,
   hiloInfoConBuffer,
+  resolverPuertoId,
+  resolverFibraDe,
+  etiquetaUiDePuerto,
 } = ctx.pop.engineAdapterPure;
 function v25eEjecutar(accion,el,ev,arg,arg2,arg3){
   switch(accion){
@@ -3551,38 +3556,6 @@ function editarTrazabilidadDelMenu(){
 
 }
 
-function matrixPanelHeader(id,title,subtitle,type,count,open,actionNodes,tagNodes=[]){
-  const acts=Array.isArray(actionNodes)?actionNodes.filter(Boolean):(actionNodes?[actionNodes]:[]);
-  const tags=Array.isArray(tagNodes)?tagNodes.filter(Boolean):(tagNodes?[tagNodes]:[]);
-  return domEl('div',{
-    class:`mx-accordion-head ${open?'open':''}`,
-    attrs:{
-      role:'button',
-      tabindex:'0',
-      'data-v25e-click':'toggle-matrix-panel',
-      'data-v25e-keydown':'toggle-matrix-panel',
-      'data-v25e-arg':String(id),
-      'aria-expanded':open?'true':'false',
-    },
-  },
-    domEl('span',{class:'mx-acc-type',style:`background:${TYPE_COLOR[type]||'#475569'};flex-shrink:0;`,text:type}),
-    domEl('span',{class:'mx-acc-title',style:'display:flex;flex-direction:column;gap:2px;flex:1 1 auto;min-width:0;overflow:hidden;'},
-      domEl('b',{style:'font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;'},title,...(tags.length?[' ',...tags]:[])),
-      domEl('small',{style:'font-size:9.5px;opacity:0.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%;',text:subtitle})),
-    domEl('span',{class:'mx-acc-count',style:'flex-shrink:0;white-space:nowrap;',text:count}),
-    acts.length?domEl('span',{class:'mx-acc-actions',style:'flex-shrink:0;display:flex;gap:3px;',attrs:{'data-v25e-stop':'1'}},...acts):null,
-    domEl('span',{class:'mx-acc-chevron',style:'flex-shrink:0;',text:open?'−':'+'}));
-}
-
-function eqActionsNodes(eq){
-  const id=String(eq.id);
-  return [
-    domEl('button',{title:'Editar nombre, etiqueta, estado y propiedades',attrs:{'data-v25e-click':'open-edit-modal','data-v25e-arg':id},text:'✎'}),
-    domEl('button',{title:'Mover a otro gabinete',attrs:{'data-v25e-click':'move-equipment','data-v25e-arg':id},text:'⇄'}),
-    domEl('button',{title:'Eliminar equipo',attrs:{'data-v25e-click':'delete-equipment','data-v25e-arg':id},text:'✕'}),
-  ];
-}
-
 function matrixCableCard(k){
   const pid='cable-'+k.id,open=matrixOpenPanels.has(pid),linked=cableUsedCount(k);
   const portNodes=Array.from({length:k.hilos},(_,i)=>{const h=hiloInfo(k,i);return matrixPort(hiloEp(k,i),`Hilo ${i+1} · ${h.nombre}`,h.hex);});
@@ -5660,162 +5633,14 @@ ctx.pop.onEngineLoad = () => { switchView('dyn'); updateUI(); };
   /** Puerto real que corresponde a la etiqueta que pinta el HTML v25. */
 
   function puertoIdDe(ep) {
-
-    const lista = puertosPorEquipo.get(Number(ep.eqId)) || [];
-
-    if (!lista.length) return null;
-
-    const tipo = String(ep.type || '').toUpperCase();
-
-    const texto = normalizar(ep.port);
-
-    // Primero, el mapa exacto que se armó con las etiquetas del propio equipo
-
-    // (sirve para cualquier preset: 4 PON, 16 PON, 48 puertos de ODF…).
-
-    const mapa = etiquetasPorEquipo.get(Number(ep.eqId));
-
-    const delMapa = mapa && mapa.get(String(texto));
-
-    if (delMapa) return delMapa;
-
-    const porNumero = (n) => lista.find((p) => Number(p.puerto_no) === Number(n));
-
-    const porIndice = (n) => (n >= 1 && n <= lista.length ? lista[n - 1] : null);
-
-    const idDe = (fila) => (fila ? Number(fila.id) : null);
-
-    let m = null;
-
-
-
-    if (tipo === 'SPLITTER') {
-
-      if (texto === 'IN') {
-
-        return idDe(lista.find((p) => normalizar(p.direccion) === 'IN') || porIndice(1));
-
-      }
-
-      m = /^OUT (\d+)$/.exec(texto);
-
-      if (m) {
-
-        const n = Number(m[1]);
-
-        return idDe(lista.find(
-
-          (p) => normalizar(p.direccion) === 'OUT' && Number(p.puerto_no) === n,
-
-        ) || porIndice(n));
-
-      }
-
-    }
-
-
-
-    if (tipo === 'ODF') {
-
-      m = /^(?:BIDI|ODF|PUERTO)? ?(\d+)$/.exec(texto);
-
-      if (m) return idDe(porNumero(Number(m[1])) || porIndice(Number(m[1])));
-
-    }
-
-
-
-    if (tipo === 'OLT') {
-
-      const p = propsDe(device) || {};
-
-      const pon = Number(p.puertos_pon) || 8;
-
-      const sfp = p.puertos_sfp !== undefined ? Number(p.puertos_sfp) : 2;
-
-      m = /^PON (\d+)$/.exec(texto);
-
-      if (m) return idDe(porIndice(Number(m[1])) || porNumero(Number(m[1])));
-
-      m = /^SFP\+? (\d+)$/.exec(texto);
-
-      if (m) return idDe(porIndice(pon + Number(m[1])));
-
-      m = /^RJ45 (\d+)$/.exec(texto);
-
-      if (m) return idDe(porIndice(pon + sfp + Number(m[1])));
-
-      if (texto === 'RJ45 MGMT' || texto === 'MGMT') {
-
-        const found = lista.find(p => normalizar(p.etiqueta).includes('MGMT'));
-
-        if (found) return Number(found.id);
-
-      }
-
-      if (texto === 'RJ45 CONSOLE' || texto === 'CONSOLE') {
-
-        const found = lista.find(p => normalizar(p.etiqueta).includes('CONSOLE'));
-
-        if (found) return Number(found.id);
-
-      }
-
-    }
-
-
-
-    if (tipo === 'SWITCH') {
-
-      m = /^SFP\+? (\d+)$/.exec(texto);
-
-      if (m) return idDe(porIndice(Number(m[1])));
-
-      m = /^RJ45 (\d+)$/.exec(texto);
-
-      if (m) return idDe(porIndice(4 + Number(m[1])));
-
-    }
-
-
-
-    // Etiquetas del DTO (OUT-3, BIDI-7, IN-1…) y último recurso por número.
-
-    const exacto = lista.find((p) => normalizar(p.etiqueta) === texto
-
-      || normalizar(`${p.direccion} ${p.puerto_no}`) === texto);
-
-    if (exacto) return Number(exacto.id);
-
-    m = /^(\w+) (\d+)$/.exec(texto);
-
-    if (m && normalizar(lista[0].direccion) === m[1]) return idDe(porNumero(Number(m[2])));
-
-    const n = digitoNumero(texto);
-
-    return idDe((n && porNumero(n)) || null);
-
+    const eq = typeof eqById === 'function' ? eqById(ep.eqId) : null;
+    const props = eq ? (eq.propiedades || null) : null;
+    return resolverPuertoId(ep, puertosPorEquipo, etiquetasPorEquipo, props);
   }
-
-
-
-  /** Hilo de cable real que corresponde a «Hilo N» del HTML v25. */
 
   function fibraDe(ep) {
-
-    const lista = fibrasPorCable.get(Number(ep.eqId)) || [];
-
-    if (!lista.length) return null;
-
-    const n = digitoNumero(ep.port);
-
-    if (!n) return null;
-
-    return lista.find((fila) => fila.n === n) || lista[n - 1] || null;
-
+    return resolverFibraDe(ep, fibrasPorCable);
   }
-
-
 
   /** Completa el `extra` del extremo con los IDs reales de Map OLT. */
 
@@ -5884,62 +5709,6 @@ ctx.pop.onEngineLoad = () => { switchView('dyn'); updateUI(); };
   /** Etiqueta con la que el HTML v25 pinta el puerto (la que usa su validador).
 
       Las cantidades salen del TIPO real del equipo (props), no de la plantilla fija. */
-
-  function etiquetaUiDePuerto(device, port, indice, props) {
-
-    const tipo = deviceType(device);
-
-    const p = props || {};
-
-    if (tipo === 'ODF') {
-
-      return Number(port.puerto_no) || Number(String(port.etiqueta).replace(/\D/g, '')) || indice;
-
-    }
-
-    if (tipo === 'SPLITTER') {
-
-      return normalizar(port.direccion) === 'IN'
-
-        ? 'IN'
-
-        : `OUT ${Number(port.puerto_no) || indice}`;
-
-    }
-
-    if (tipo === 'OLT') {
-
-      // Orden real del backend: PON → SFP → RJ45 → MGMT → CONSOLE.
-
-      const pon = Number(p.puertos_pon) || 8;
-
-      const sfp = p.puertos_sfp !== undefined ? Number(p.puertos_sfp) : 2;
-
-      const rj45 = p.puertos_rj45_datos !== undefined ? Number(p.puertos_rj45_datos) : 1;
-
-      if (indice <= pon) return `PON ${indice}`;
-
-      if (indice <= pon + sfp) return `SFP+ ${indice - pon}`;
-
-      if (indice <= pon + sfp + rj45) return `RJ45 ${indice - pon - sfp}`;
-
-      if (indice === pon + sfp + rj45 + 1) return 'RJ45 MGMT';
-
-      return 'RJ45 CONSOLE';
-
-    }
-
-    if (tipo === 'SWITCH') {
-
-      return indice <= 4 ? `SFP+ ${indice}` : `RJ45 ${indice - 4}`;
-
-    }
-
-    return portLabel(port);
-
-  }
-
-
 
   /** Rearma el historial del panel derecho (traces) desde lo guardado. */
 
