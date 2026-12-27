@@ -295,3 +295,62 @@ def test_mover_poste_arrastra_reserva_montada(db_session):
     # La reserva no altera la ruta del cable (no es un ancla lógica del cable).
     ruta = cable.propiedades_instancia["trazado_ruta"]
     assert all(paso.get("elemento") != reserva.id for paso in ruta)
+
+def test_mover_caja_lejos_del_poste_la_desancla_y_no_vuelve(db_session):
+    esc = _crear_escenario(db_session)
+    caja, p2 = esc["caja"], esc["p2"]
+    res = actualizar_elemento(caja.id, {"lat": 7.79000, "lon": -72.25000}, db_session)
+    db_session.refresh(caja)
+    assert caja.poste_ref_id is None
+    assert res["feature"]["properties"]["poste_ref_id"] is None
+    # Mover despu?s el poste no teletransporta la caja desanclada.
+    actualizar_elemento(p2.id, {"lat": 7.77150, "lon": -72.23150}, db_session)
+    db_session.refresh(caja)
+    assert (caja.lat, caja.lon) == pytest.approx((7.79000, -72.25000))
+
+
+def test_mover_caja_junto_a_otro_poste_la_reancla(db_session):
+    esc = _crear_escenario(db_session)
+    caja, p3 = esc["caja"], esc["p3"]
+    res = actualizar_elemento(caja.id, {"lat": p3.lat, "lon": p3.lon}, db_session)
+    db_session.refresh(caja)
+    assert caja.poste_ref_id == p3.id
+    assert res["feature"]["properties"]["poste_ref_id"] == p3.id
+    nueva_lon, nueva_lat = -72.23300, 7.77300
+    actualizar_elemento(p3.id, {"lat": nueva_lat, "lon": nueva_lon}, db_session)
+    db_session.refresh(caja)
+    assert (caja.lat, caja.lon) == pytest.approx((nueva_lat, nueva_lon))
+
+
+def test_mover_poste_arrastra_armario_montado_y_su_cable(db_session):
+    esc = _crear_escenario(db_session)
+    p1, p2, p3, cable = esc["p1"], esc["p2"], esc["p3"], esc["cable"]
+    t_arm = models.FtthTipo(
+        proyecto_id=esc["proy"].id, nombre_id="Armario", categoria="armario", propiedades={}
+    )
+    db_session.add(t_arm)
+    db_session.flush()
+    armario = models.FtthElemento(
+        proyecto_id=esc["proy"].id, tipo_id=t_arm.id, categoria="armario",
+        lat=p3.lat, lon=p3.lon, poste_ref_id=p3.id,
+        propiedades_instancia={"numero": 20},
+    )
+    db_session.add(armario)
+    db_session.flush()
+    cable.extremo_A_id = p1.id
+    cable.extremo_B_id = armario.id
+    cable.propiedades_instancia = {
+        **cable.propiedades_instancia,
+        "trazado_ruta": [{"poste": p1.id}, {"poste": p2.id}, {"poste": armario.id}],
+        "postes_intermedios": [p1.id, p2.id],
+    }
+    db_session.commit()
+
+    nueva_lon, nueva_lat = -72.23260, 7.77260
+    actualizar_elemento(p3.id, {"lat": nueva_lat, "lon": nueva_lon}, db_session)
+    db_session.refresh(armario)
+    db_session.refresh(cable)
+    assert (armario.lat, armario.lon) == pytest.approx((nueva_lat, nueva_lon))
+    assert cable.coords_json[-1] == pytest.approx([nueva_lon, nueva_lat])
+    assert any(p.get("elemento") == armario.id for p in cable.propiedades_instancia["trazado_ruta"])
+

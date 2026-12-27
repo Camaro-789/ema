@@ -457,6 +457,11 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
 
     if es_punto_movido:
         db.flush()
+        # 0) Regla de anclaje: un hijo movido se reancla al poste bajo su nueva
+        #    posici?n o se desancla si se alej? del suyo (as? mover el poste luego
+        #    no lo teletransporta de vuelta).
+        logica.reanclar_punto_movido(db, el)
+        db.flush()
         # 1) Las cajas/mangas y reservas montadas en el elemento movido siguen al elemento.
         boxes_montadas = logica.mover_puntos_anclados_al_poste(db, el, lon_antes, lat_antes)
         _agregar_elementos([logica._info_punto_movido(item["elemento"]) for item in boxes_montadas])
@@ -474,7 +479,7 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
         #    (Las reservas no son anclas de cable: solo acompañan al poste.)
         for item in boxes_montadas:
             box = item["elemento"]
-            if not logica._es_caja_o_manga(box.categoria):
+            if not (logica._es_caja_o_manga(box.categoria) or logica._es_armario(box.categoria)):
                 continue
             for c in logica.actualizar_cables_por_punto_movido(
                 db, box, item["lon_antes"], item["lat_antes"]

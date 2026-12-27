@@ -269,12 +269,17 @@ CATS_CAJA_MANGA = (
     "manga", "mangas",
 )
 CATS_RESERVA_POSTE = ("reserva", "reservas")
-CATS_ANCLABLES_POSTE = CATS_CAJA_MANGA + CATS_RESERVA_POSTE
+CATS_ARMARIO = ("armario", "armarios")
+CATS_ANCLABLES_POSTE = CATS_CAJA_MANGA + CATS_RESERVA_POSTE + CATS_ARMARIO
 TOLERANCIA_ANCLAJE_M = 2.5
 
 
 def _es_caja_o_manga(categoria):
     return str(categoria or "").strip().lower() in CATS_CAJA_MANGA
+
+
+def _es_armario(categoria):
+    return str(categoria or "").strip().lower() in CATS_ARMARIO
 
 
 def _es_anclable_al_poste(categoria):
@@ -660,6 +665,39 @@ def actualizar_cables_por_punto_movido(db, punto, lon_antes=None, lat_antes=None
             "puntos_anclados": otros,
         })
     return tocados
+
+
+def reanclar_punto_movido(db, punto):
+    """
+    Regla de anclaje al mover un elemento hijo (caja/manga/reserva/armario).
+
+    El anclaje es de UN solo due?o (`poste_ref_id`). Al mover el hijo:
+    - Si queda dentro de la tolerancia de un poste, queda anclado a ESE poste
+      (el mismo u otro).
+    - Si se aleja de su poste actual m?s all? de la tolerancia, se DESANCLA
+      (`poste_ref_id = None`) para que un movimiento futuro del poste no lo
+      teletransporte de vuelta.
+    Devuelve True si cambi? `poste_ref_id`.
+    """
+    if punto is None or punto.id is None or punto.lon is None or punto.lat is None:
+        return False
+    if not _es_anclable_al_poste(punto.categoria):
+        return False
+    actual = _to_int(punto.poste_ref_id)
+    nuevo = poste_mas_cercano(db, punto.proyecto_id, punto.lon, punto.lat)
+    if nuevo is not None:
+        if nuevo == actual:
+            return False
+        punto.poste_ref_id = nuevo
+        return True
+    if not actual:
+        return False
+    padre = _postes_por_id(db, [actual]).get(actual)
+    if padre is not None and padre.lon is not None and padre.lat is not None:
+        if _metros_entre(punto.lon, punto.lat, padre.lon, padre.lat) <= TOLERANCIA_ANCLAJE_M:
+            return False
+    punto.poste_ref_id = None
+    return True
 
 
 def mover_puntos_anclados_al_poste(db, poste, lon_antes=None, lat_antes=None):

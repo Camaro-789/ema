@@ -70,6 +70,13 @@ interface RecalcElementoItem {
 interface MoverElementoResponse {
   cables_recalculados?: RecalcCableItem[]
   elementos_recalculados?: RecalcElementoItem[]
+  feature?: {
+    properties?: {
+      poste_ref_id?: number | string | null
+      lon?: number | string | null
+      lat?: number | string | null
+    }
+  }
 }
 
 export interface ColocacionDeps {
@@ -452,11 +459,16 @@ export function crearColocacionMapa(deps: ColocacionDeps): ColocacionMotor {
         )
 
         // 1) El objeto movido, con su coordenada nueva
+        const propsServidor = data.feature?.properties
         let featuresNuevas = d.getFeatures().map((f) => {
           if (f.properties && f.properties.id === elemId) {
             return {
               ...f,
               geometry: { type: 'Point', coordinates: [Number(lng), Number(lat)] },
+              properties:
+                propsServidor && propsServidor.poste_ref_id !== undefined
+                  ? { ...f.properties, poste_ref_id: propsServidor.poste_ref_id }
+                  : f.properties,
             }
           }
           return f
