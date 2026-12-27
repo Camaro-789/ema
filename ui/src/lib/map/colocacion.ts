@@ -448,7 +448,14 @@ export function crearColocacionMapa(deps: ColocacionDeps): ColocacionMotor {
           body: JSON.stringify({ lat: Number(lat), lon: Number(lng) }),
         })
 
-        if (!res.ok) throw new Error(`Error ${res.status}`)
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => null)) as { detail?: unknown } | null
+          const detail =
+            errBody && typeof errBody.detail === 'string' && errBody.detail.trim()
+              ? errBody.detail
+              : `Error ${res.status}`
+          throw new Error(detail)
+        }
         const data = (await res.json().catch(() => ({}))) as MoverElementoResponse
         const seguidos = data.cables_recalculados || []
         const puntosSeguidos = data.elementos_recalculados || []

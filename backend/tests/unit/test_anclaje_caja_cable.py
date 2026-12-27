@@ -12,6 +12,7 @@ Cubre:
 Usa una BD SQLite en memoria (nunca la BD real).
 """
 import pytest
+from fastapi import HTTPException
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
@@ -142,7 +143,7 @@ def test_mover_caja_arrastra_cable_y_persiste_tras_mover_otro_poste(db_session):
     ]
     db_session.commit()
 
-    nueva_lon, nueva_lat = -72.23350, 7.77300
+    nueva_lon, nueva_lat = -72.23001, 7.77001
     res = actualizar_elemento(caja.id, {"lat": nueva_lat, "lon": nueva_lon}, db_session)
     db_session.refresh(cable)
     db_session.refresh(caja)
@@ -163,7 +164,7 @@ def test_mover_caja_arrastra_cable_y_persiste_tras_mover_otro_poste(db_session):
 def test_mover_manga_intermedia_arrastra_el_vertice_del_cable(db_session):
     esc = _crear_escenario(db_session)
     cable, manga = esc["cable"], esc["manga"]
-    nueva_lon, nueva_lat = -72.23500, 7.77450
+    nueva_lon, nueva_lat = -72.23201, 7.77201
     res = actualizar_elemento(manga.id, {"lat": nueva_lat, "lon": nueva_lon}, db_session)
     db_session.refresh(cable)
     assert cable.coords_json[-1] == pytest.approx([nueva_lon, nueva_lat])
@@ -296,30 +297,56 @@ def test_mover_poste_arrastra_reserva_montada(db_session):
     ruta = cable.propiedades_instancia["trazado_ruta"]
     assert all(paso.get("elemento") != reserva.id for paso in ruta)
 
-def test_mover_caja_lejos_del_poste_la_desancla_y_no_vuelve(db_session):
+def test_caja_anclada_no_puede_mover_mas_alla_del_limite(db_session):
     esc = _crear_escenario(db_session)
     caja, p2 = esc["caja"], esc["p2"]
-    res = actualizar_elemento(caja.id, {"lat": 7.79000, "lon": -72.25000}, db_session)
+    lon_antes, lat_antes = caja.lon, caja.lat
+    with pytest.raises(HTTPException) as exc:
+        actualizar_elemento(caja.id, {"lat": 7.79000, "lon": -72.25000}, db_session)
+    assert exc.value.status_code == 409
+    assert "poste" in str(exc.value.detail).lower()
+    db_session.rollback()
     db_session.refresh(caja)
-    assert caja.poste_ref_id is None
-    assert res["feature"]["properties"]["poste_ref_id"] is None
-    # Mover despu?s el poste no teletransporta la caja desanclada.
-    actualizar_elemento(p2.id, {"lat": 7.77150, "lon": -72.23150}, db_session)
+    assert (caja.lon, caja.lat) == pytest.approx((lon_antes, lat_antes))
+    assert caja.poste_ref_id == p2.id
+    # Dentro del l?mite s? se mueve y conserva el anclaje.
+    cerca_lon, cerca_lat = p2.lon - 0.00001, p2.lat + 0.00001
+    res = actualizar_elemento(caja.id, {"lat": cerca_lat, "lon": cerca_lon}, db_session)
     db_session.refresh(caja)
-    assert (caja.lat, caja.lon) == pytest.approx((7.79000, -72.25000))
+    assert (caja.lon, caja.lat) == pytest.approx((cerca_lon, cerca_lat))
+    assert caja.poste_ref_id == p2.id
+    assert res["feature"]["properties"]["poste_ref_id"] == p2.id
 
 
-def test_mover_caja_junto_a_otro_poste_la_reancla(db_session):
+def test_mover_caja_sin_anclaje_junto_a_poste_la_ancla(db_session):
     esc = _crear_escenario(db_session)
     caja, p3 = esc["caja"], esc["p3"]
+    caja.poste_ref_id = None
+    db_session.commit()
     res = actualizar_elemento(caja.id, {"lat": p3.lat, "lon": p3.lon}, db_session)
     db_session.refresh(caja)
     assert caja.poste_ref_id == p3.id
     assert res["feature"]["properties"]["poste_ref_id"] == p3.id
+    # Ya anclada al p3, movimientos posteriores de p3 la arrastran.
     nueva_lon, nueva_lat = -72.23300, 7.77300
     actualizar_elemento(p3.id, {"lat": nueva_lat, "lon": nueva_lon}, db_session)
     db_session.refresh(caja)
     assert (caja.lat, caja.lon) == pytest.approx((nueva_lat, nueva_lon))
+
+
+def test_mover_caja_con_desanclaje_explicito_permite_alejarse(db_session):
+    esc = _crear_escenario(db_session)
+    caja, p2 = esc["caja"], esc["p2"]
+    res = actualizar_elemento(
+        caja.id, {"lat": 7.79000, "lon": -72.25000, "poste_ref_id": None}, db_session
+    )
+    db_session.refresh(caja)
+    assert caja.poste_ref_id is None
+    assert (caja.lat, caja.lon) == pytest.approx((7.79000, -72.25000))
+    assert res["feature"]["properties"]["poste_ref_id"] is None
+    actualizar_elemento(p2.id, {"lat": 7.77150, "lon": -72.23150}, db_session)
+    db_session.refresh(caja)
+    assert (caja.lat, caja.lon) == pytest.approx((7.79000, -72.25000))
 
 
 def test_mover_poste_arrastra_armario_montado_y_su_cable(db_session):

@@ -272,6 +272,31 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     lat_antes, lon_antes = el.lat, el.lon
     coords_antes = [list(c) for c in el.coords_json] if isinstance(el.coords_json, list) else None
 
+    # Regla de l?mite de movimiento: un elemento montado en un poste
+    # (`poste_ref_id`) no puede alejarse de ?l m?s de LIMITE_MOVIMIENTO_ANCLADO_M.
+    # Para moverlo m?s lejos hay que desanclarlo expl?citamente (`poste_ref_id: null`).
+    categoria_actual = (el.categoria or "").strip().lower()
+    if (
+        categoria_actual not in ("cables", "ducto")
+        and "lat" in payload and "lon" in payload
+        and payload.get("coords_json") is None
+        and "poste_ref_id" not in payload
+    ):
+        info_anclaje = logica.distancia_a_poste_anclado(
+            db, el, float(payload["lon"]), float(payload["lat"])
+        )
+        if info_anclaje is not None:
+            poste_ancla, distancia = info_anclaje
+            limite = logica.LIMITE_MOVIMIENTO_ANCLADO_M
+            if distancia > limite:
+                raise HTTPException(
+                    status_code=409,
+                    detail=(
+                        f"El elemento est? anclado al poste #{poste_ancla.id} y no puede "
+                        f"moverse m?s de {limite:g} m de ?l. Desancla el elemento o mueve el poste."
+                    ),
+                )
+
     # Actualización de tipo_id (plantilla)
     tipo_cambiado = False
     tipo_obj = None
@@ -460,7 +485,8 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
         # 0) Regla de anclaje: un hijo movido se reancla al poste bajo su nueva
         #    posici?n o se desancla si se alej? del suyo (as? mover el poste luego
         #    no lo teletransporta de vuelta).
-        logica.reanclar_punto_movido(db, el)
+        if "poste_ref_id" not in payload:
+            logica.reanclar_punto_movido(db, el)
         db.flush()
         # 1) Las cajas/mangas y reservas montadas en el elemento movido siguen al elemento.
         boxes_montadas = logica.mover_puntos_anclados_al_poste(db, el, lon_antes, lat_antes)

@@ -272,6 +272,9 @@ CATS_RESERVA_POSTE = ("reserva", "reservas")
 CATS_ARMARIO = ("armario", "armarios")
 CATS_ANCLABLES_POSTE = CATS_CAJA_MANGA + CATS_RESERVA_POSTE + CATS_ARMARIO
 TOLERANCIA_ANCLAJE_M = 2.5
+# Un elemento montado en un poste no puede moverse m?s all? de este radio
+# desde su poste: para moverlo m?s lejos debe desanclarse expl?citamente.
+LIMITE_MOVIMIENTO_ANCLADO_M = TOLERANCIA_ANCLAJE_M
 
 
 def _es_caja_o_manga(categoria):
@@ -667,36 +670,47 @@ def actualizar_cables_por_punto_movido(db, punto, lon_antes=None, lat_antes=None
     return tocados
 
 
+def poste_anclado_de_punto(db, punto):
+    """Elemento poste al que est? montado `punto` (o None)."""
+    if punto is None or not _es_anclable_al_poste(punto.categoria):
+        return None
+    ref = _to_int(punto.poste_ref_id)
+    if not ref:
+        return None
+    return _postes_por_id(db, [ref]).get(ref)
+
+
+def distancia_a_poste_anclado(db, punto, lon, lat):
+    """
+    (poste, distancia_m) desde (lon, lat) al poste al que est? anclado `punto`.
+    None si el punto no est? anclado a un poste existente.
+    """
+    padre = poste_anclado_de_punto(db, punto)
+    if padre is None or padre.lon is None or padre.lat is None:
+        return None
+    return padre, _metros_entre(lon, lat, padre.lon, padre.lat)
+
+
 def reanclar_punto_movido(db, punto):
     """
     Regla de anclaje al mover un elemento hijo (caja/manga/reserva/armario).
 
-    El anclaje es de UN solo due?o (`poste_ref_id`). Al mover el hijo:
-    - Si queda dentro de la tolerancia de un poste, queda anclado a ESE poste
-      (el mismo u otro).
-    - Si se aleja de su poste actual m?s all? de la tolerancia, se DESANCLA
-      (`poste_ref_id = None`) para que un movimiento futuro del poste no lo
-      teletransporte de vuelta.
+    - Un punto YA anclado a un poste conserva su anclaje: el l?mite de
+      movimiento (`LIMITE_MOVIMIENTO_ANCLADO_M`) se valida antes de mover.
+    - Un punto sin anclaje que queda dentro de la tolerancia de un poste se
+      ancla autom?ticamente a ESE poste.
     Devuelve True si cambi? `poste_ref_id`.
     """
     if punto is None or punto.id is None or punto.lon is None or punto.lat is None:
         return False
     if not _es_anclable_al_poste(punto.categoria):
         return False
-    actual = _to_int(punto.poste_ref_id)
-    nuevo = poste_mas_cercano(db, punto.proyecto_id, punto.lon, punto.lat)
-    if nuevo is not None:
-        if nuevo == actual:
-            return False
-        punto.poste_ref_id = nuevo
-        return True
-    if not actual:
+    if _to_int(punto.poste_ref_id):
         return False
-    padre = _postes_por_id(db, [actual]).get(actual)
-    if padre is not None and padre.lon is not None and padre.lat is not None:
-        if _metros_entre(punto.lon, punto.lat, padre.lon, padre.lat) <= TOLERANCIA_ANCLAJE_M:
-            return False
-    punto.poste_ref_id = None
+    nuevo = poste_mas_cercano(db, punto.proyecto_id, punto.lon, punto.lat)
+    if nuevo is None:
+        return False
+    punto.poste_ref_id = nuevo
     return True
 
 

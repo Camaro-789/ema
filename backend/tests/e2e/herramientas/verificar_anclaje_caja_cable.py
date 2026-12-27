@@ -185,7 +185,7 @@ def main() -> int:
                 notas.append("Mover poste: la caja anclada se movió con él y quedó sobre el cable (API + mapa)")
 
             # ── 2. Mover la caja (clic derecho → Mover Objeto): el cable la sigue ──
-            caja_lon, caja_lat = p2_lon - 0.0005, p2_lat + 0.0005
+            caja_lon, caja_lat = p2_lon - 0.00001, p2_lat + 0.00001
             _mover_ui(pagina, datos["caja"], caja_lon, caja_lat)
             f_caja2 = _feature_api(pagina, datos["caja"])
             f_cable2 = _feature_api(pagina, datos["cable"])
@@ -205,7 +205,7 @@ def main() -> int:
                 notas.append("Mover caja: el cable se actualizó hacia la nueva posición (API + mapa)")
 
             # ── 3. Mover la manga (extremo B): el cable sigue su nueva punta ──
-            manga_lon, manga_lat = -72.2424, 7.7825
+            manga_lon, manga_lat = -72.24201, 7.78201
             _mover_ui(pagina, datos["manga"], manga_lon, manga_lat)
             f_manga = _feature_api(pagina, datos["manga"])
             f_cable3 = _feature_api(pagina, datos["cable"])
