@@ -9,10 +9,12 @@ import { layersBridge } from '@/lib/layers/layersBridge'
 import { currentProject } from '@/lib/project/currentProject'
 import { dialogs } from '@/lib/ui/dialogs'
 import { showToast } from '@/lib/ui/toast'
+import { moverPendientesAnclados } from './anclajePoste'
 import { FTTHCapasMapa } from './capas'
 import { FTTHCategoriasMapa } from './categorias'
 import { FTTHClustersMapa } from './clusters'
 import { FTTHColocacionMapa, type EstadoColocacion, type MapClickEvent } from './colocacion'
+import { conservarFeaturesProvisionales } from './featuresProvisionales'
 import { getMap as getMapFromService, getMaplibre } from './mapService'
 import { FTTHOtdrMapa } from './otdr'
 import { FTTHPulsosMapa } from './pulsos'
@@ -239,6 +241,11 @@ function crearFTTHMapa() {
     addFeatureToMap: (feat) => _addFeatureToMap(feat),
     encolarPendiente: (tempId, body, etiqueta, alGuardar, meta, color) =>
       _encolarPendiente(tempId, body, etiqueta, alGuardar, meta, color),
+    moverAncladosPendientes: (elementoId, lon, lat) => {
+      if (moverPendientesAnclados(_pendientesGuardar, elementoId, lon, lat) > 0) {
+        _avisarPendientes()
+      }
+    },
     getPendientes: () => _pendientesGuardar,
     getTiposService: () => getTiposService(),
     crearAlGuardarCable: (meta) => _crearAlGuardarCable(meta),
@@ -346,7 +353,8 @@ function crearFTTHMapa() {
       )
       if (!res.ok) return
       const geojson = (await res.json()) as { features?: MapFeature[] }
-      _currentFeatures = (geojson && geojson.features) || []
+      const featuresServidor = (geojson && geojson.features) || []
+      _currentFeatures = conservarFeaturesProvisionales(featuresServidor, _currentFeatures)
       _pintarColeccion(map, _currentFeatures)
       _updateStats()
       if (layersBridge && typeof layersBridge.updateMapFilter === 'function') {
@@ -967,6 +975,7 @@ function crearFTTHMapa() {
       if (!feat.properties) feat.properties = {}
       feat.properties.id = it.tempId
       feat.properties.pendiente = true
+      feat.properties.poste_ref_id = body.poste_ref_id ?? null
       feat.properties.propiedades_instancia = body.propiedades_instancia || {}
       _addFeatureToMap(feat)
       const alGuardar = it.meta && it.meta.cat === 'cables' ? _crearAlGuardarCable(it.meta) : null

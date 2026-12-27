@@ -760,6 +760,7 @@ export const CATS: CategoriaCatalogo[] = [
   { clave: "poste", titulo: "Postes", color: "#8b4513" },
   { clave: "cajanap", titulo: "Cajas NAP", color: "#eab308" },
   { clave: "manga", titulo: "Mangas de Empalme", color: "#a855f7" },
+  { clave: "reserva", titulo: "Reservas", color: "#f59e0b" },
   { clave: "armario", titulo: "Armario", color: "#008000" },
   { clave: "cables", titulo: "Cables de Fibra", color: "#0284c7" },
   { clave: "ducto", titulo: "Ductos / Canalización", color: "#ff5722" },

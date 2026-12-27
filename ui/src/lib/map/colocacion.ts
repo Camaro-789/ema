@@ -12,6 +12,7 @@ import { layersBridge } from '@/lib/layers/layersBridge'
 import { currentProject } from '@/lib/project/currentProject'
 import { dialogs } from '@/lib/ui/dialogs'
 import { showToast } from '@/lib/ui/toast'
+import { moverFeaturesAncladasAPoste } from './anclajePoste'
 import {
   isPointCoords,
   toGeoJsonFeatureCollection,
@@ -105,6 +106,12 @@ export interface ColocacionDeps {
     alGuardar?: ((feature: MapFeature) => Promise<void>) | null,
     meta?: CablePendienteMeta | null,
     color?: string | null
+  ) => void
+  /** Reubica en su cola el body de los pendientes de guardar anclados al elemento movido. */
+  moverAncladosPendientes?: (
+    elementoId: number | string,
+    lon: number,
+    lat: number
   ) => void
   getPendientes?: () => PendienteGuardarItem[]
   getTiposService?: () => TiposServiceApi | null | undefined
@@ -454,6 +461,12 @@ export function crearColocacionMapa(deps: ColocacionDeps): ColocacionMotor {
           }
           return f
         })
+
+        // 1a) Cajas/mangas/reservas ancladas al elemento movido (incluidas las
+        //     provisionales que aún no conoce el servidor porque están pendientes
+        //     de GUARDAR): siguen al poste en el mapa y en su body pendiente.
+        featuresNuevas = moverFeaturesAncladasAPoste(featuresNuevas, elemId, Number(lng), Number(lat))
+        d.moverAncladosPendientes?.(elemId, Number(lng), Number(lat))
 
         // 1b) Cajas/mangas que el servidor recolocó (p. ej. las montadas en un poste movido)
         if (Array.isArray(puntosSeguidos) && puntosSeguidos.length) {
