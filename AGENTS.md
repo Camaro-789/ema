@@ -2,6 +2,16 @@
 
 Estas reglas son **OBLIGATORIAS** en cada conversación, auditoría o modificación del repositorio `MapOLT / FiberMap`. Ningún agente o desarrollador puede saltárselas.
 
+## 0. Disciplina de actuación y pruebas (prioridad sobre el resto)
+
+Detalle en [`.agents/skills/agent-discipline/SKILL.md`](.agents/skills/agent-discipline/SKILL.md).
+
+1. **Alcance mínimo:** haz solo lo pedido. No refactorices, renombres ni "mejores" nada fuera del pedido. Si el cambio exige tocar más de 3 archivos o cambiar un contrato (API/OpenAPI/modelo), explica el plan y espera confirmación.
+2. **Pregunta antes de editar** si el pedido es ambiguo o hay dos interpretaciones con impacto distinto; si puedes avanzar con un supuesto reversible, decláralo en una línea.
+3. **Pruebas por escalera:** durante la iteración corre solo el test del módulo tocado; ejecuta `python backend/scripts/gate.py` **una sola vez** antes de commitear/cerrar. Máximo **1 test de regresión** por bug corregido, salvo pedido explícito. No lances el gate en bucle.
+4. **No toques** archivos no relacionados, WIP ajeno, `backend/tachira_maps.db` ni bases reales. Si algo falla y no es tuyo, repórtalo; no lo arregles sin pedirlo.
+5. **Reporta con honestidad:** qué cambió, pruebas realmente ejecutadas, riesgos y siguiente paso.
+
 ---
 
 ## 1. Principio Rector: Cero Código "A Pata" y Cero Regresiones
