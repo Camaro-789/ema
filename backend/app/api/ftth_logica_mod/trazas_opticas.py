@@ -7,12 +7,50 @@ from sqlalchemy.orm import Session
 
 import app.models.ftth_logica as logica
 import app.models.ftth_models as fisicos
+from app.api.ftth_logica_mod.comunes import exigir_fibra_tenant
+from app.auth import usuario_actual
 from app.database import get_db
+from app.tenant import elemento_del_tenant, proyecto_del_tenant
 
 router = APIRouter(prefix="/api", tags=["ftth-logica"])
 
 
-@router.get("/fibras/{fibra_id}/traza", summary="Obtener la traza óptica de una fibra y ramificaciones")
+def _exigir_continuidad_tenant(
+    cable_id: int,
+    nodo_origen_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+) -> None:
+    elemento_del_tenant(db, cable_id, usuario)
+    if nodo_origen_id:
+        elemento_del_tenant(db, nodo_origen_id, usuario)
+
+
+def _exigir_traza_luz_tenant(
+    fibra_id: Optional[int] = None,
+    puerto_id: Optional[int] = None,
+    empalme_id: Optional[int] = None,
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+) -> None:
+    for obj_id, modelo, etiqueta in (
+        (fibra_id, logica.FtthCableFibra, "Fibra"),
+        (puerto_id, logica.FtthPuerto, "Puerto"),
+        (empalme_id, logica.FtthEmpalme, "Empalme"),
+    ):
+        if obj_id is None:
+            continue
+        fila = db.query(modelo).filter(modelo.id == obj_id).first()
+        if not fila:
+            raise HTTPException(404, f"{etiqueta} #{obj_id} no encontrado.")
+        proyecto_del_tenant(db, fila.proyecto_id, usuario)
+
+
+@router.get(
+    "/fibras/{fibra_id}/traza",
+    summary="Obtener la traza óptica de una fibra y ramificaciones",
+    dependencies=[Depends(exigir_fibra_tenant)],
+)
 def traza_fibra(fibra_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
     fibra = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == fibra_id).first()
     if not fibra:
@@ -88,7 +126,11 @@ def traza_fibra(fibra_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
     }
 
 
-@router.get("/continuidad-hilo", summary="Obtener la cadena completa de cables e hilos fusionados de un hilo")
+@router.get(
+    "/continuidad-hilo",
+    summary="Obtener la cadena completa de cables e hilos fusionados de un hilo",
+    dependencies=[Depends(_exigir_continuidad_tenant)],
+)
 def obtener_continuidad_hilo(
     cable_id: int,
     hilo_num: int,
@@ -109,7 +151,11 @@ def obtener_continuidad_hilo(
     return trazar_continuidad_externa(db, fib.id, nodo_origen_id or 0)
 
 
-@router.get("/traza-luz", summary="Paso de luz direccional (left=hacia la OLT, right=hacia clientes)")
+@router.get(
+    "/traza-luz",
+    summary="Paso de luz direccional (left=hacia la OLT, right=hacia clientes)",
+    dependencies=[Depends(_exigir_traza_luz_tenant)],
+)
 def traza_luz(
     direccion: str = "right",
     fibra_id: Optional[int] = None,

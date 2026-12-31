@@ -380,6 +380,62 @@ def test_mutaciones_nodo_aislamiento_tenant():
         _limpiar_escenario(db, ctx)
 
 
+def test_trazas_opticas_aislamiento_tenant(monkeypatch):
+    from app.api.ftth_logica_mod.cables_hilos import materializar_hilos
+
+    db, ctx = _crear_escenario_dos_tenants()
+    try:
+        materializar_hilos(ctx["cable1"].id, False, db)
+        materializar_hilos(ctx["cable2"].id, False, db)
+        f1 = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.elemento_id == ctx["cable1"].id).first()
+        f2 = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.elemento_id == ctx["cable2"].id).first()
+
+        d1 = logica.FtthDispositivo(proyecto_id=ctx["proy1"].id, elemento_id=ctx["caja1"].id, tipo="splitter", division="1x2")
+        d2 = logica.FtthDispositivo(proyecto_id=ctx["proy2"].id, elemento_id=ctx["caja2"].id, tipo="splitter", division="1x2")
+        db.add_all([d1, d2])
+        db.flush()
+
+        p1 = logica.FtthPuerto(proyecto_id=ctx["proy1"].id, elemento_id=ctx["caja1"].id, dispositivo_id=d1.id, puerto_no=1, direccion="OUT", estado="libre")
+        p2 = logica.FtthPuerto(proyecto_id=ctx["proy2"].id, elemento_id=ctx["caja2"].id, dispositivo_id=d2.id, puerto_no=1, direccion="OUT", estado="libre")
+        db.add_all([p1, p2])
+        db.flush()
+
+        e1 = logica.FtthEmpalme(proyecto_id=ctx["proy1"].id, nodo_id=ctx["caja1"].id, fibra_a_id=f1.id, puerto_id=p1.id, tipo="conector")
+        e2 = logica.FtthEmpalme(proyecto_id=ctx["proy2"].id, nodo_id=ctx["caja2"].id, fibra_a_id=f2.id, puerto_id=p2.id, tipo="conector")
+        # Fibras sin cable fisico para probar traza_fibra propio 200 sin disparar el bug preexistente cable.nombre en L80
+        f1_sin_cable = logica.FtthCableFibra(proyecto_id=ctx["proy1"].id, elemento_id=0, tubo_id=0, hilo_no_en_tubo=9901, hilo_global_no=9901, estado="libre")
+        f2_sin_cable = logica.FtthCableFibra(proyecto_id=ctx["proy2"].id, elemento_id=0, tubo_id=0, hilo_no_en_tubo=9902, hilo_global_no=9902, estado="libre")
+        db.add_all([e1, e2, f1_sin_cable, f2_sin_cable])
+        db.commit()
+
+        # Propio (tenant 1) -> 200
+        assert _peticion("GET", f"/api/fibras/{f1_sin_cable.id}/traza").status_code == 200
+        assert _peticion("GET", f"/api/continuidad-hilo?cable_id={ctx['cable1'].id}&hilo_num=1").status_code == 200
+        assert _peticion("GET", f"/api/traza-luz?fibra_id={f1.id}").status_code == 200
+        assert _peticion("GET", f"/api/traza-luz?puerto_id={p1.id}").status_code == 200
+        assert _peticion("GET", f"/api/traza-luz?empalme_id={e1.id}").status_code == 200
+
+        # Cruzado (tenant 2 desde dev tenant 1) -> 404
+        assert _peticion("GET", f"/api/fibras/{f2.id}/traza").status_code == 404
+        assert _peticion("GET", f"/api/fibras/{f2_sin_cable.id}/traza").status_code == 404
+        assert _peticion("GET", f"/api/continuidad-hilo?cable_id={ctx['cable2'].id}&hilo_num=1").status_code == 404
+        assert _peticion("GET", f"/api/continuidad-hilo?cable_id={ctx['cable1'].id}&hilo_num=1&nodo_origen_id={ctx['caja2'].id}").status_code == 404
+        assert _peticion("GET", f"/api/traza-luz?fibra_id={f2.id}").status_code == 404
+        assert _peticion("GET", f"/api/traza-luz?puerto_id={p2.id}").status_code == 404
+        assert _peticion("GET", f"/api/traza-luz?empalme_id={e2.id}").status_code == 404
+
+        # Verificación con AUTH_ENABLED=True para tenant 2
+        monkeypatch.setattr(config, "AUTH_ENABLED", True)
+        monkeypatch.setattr(config, "AUDITORIA_ENABLED", False)
+        h2 = _headers_tenant(db, ctx, 2)
+        assert _peticion("GET", f"/api/fibras/{f2_sin_cable.id}/traza", headers=h2).status_code == 200
+        assert _peticion("GET", f"/api/continuidad-hilo?cable_id={ctx['cable2'].id}&hilo_num=1", headers=h2).status_code == 200
+        assert _peticion("GET", f"/api/traza-luz?empalme_id={e2.id}", headers=h2).status_code == 200
+    finally:
+        _limpiar_escenario(db, ctx)
+
+
+
 
 
 
