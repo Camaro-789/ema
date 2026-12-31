@@ -54,8 +54,9 @@ def _calcular_perdida_cable_real(fibra_id: Optional[int], db: Optional[Session])
             # Sumar distancias geodésicas de todos los puntos
             for i in range(len(coords) - 1):
                 p1, p2 = coords[i], coords[i+1]
-                lat1, lon1 = (p1[0], p1[1]) if isinstance(p1, (list, tuple)) else (p1.get("lat"), p1.get("lng") or p1.get("lon"))
-                lat2, lon2 = (p2[0], p2[1]) if isinstance(p2, (list, tuple)) else (p2.get("lat"), p2.get("lng") or p2.get("lon"))
+                # coords_json almacena puntos GeoJSON en orden [lon, lat]
+                lat1, lon1 = (p1[1], p1[0]) if isinstance(p1, (list, tuple)) else (p1.get("lat"), p1.get("lng") or p1.get("lon"))
+                lat2, lon2 = (p2[1], p2[0]) if isinstance(p2, (list, tuple)) else (p2.get("lat"), p2.get("lng") or p2.get("lon"))
                 if lat1 is not None and lon1 is not None and lat2 is not None and lon2 is not None:
                     # Fórmula Haversine
                     phi1, phi2 = math.radians(float(lat1)), math.radians(float(lat2))

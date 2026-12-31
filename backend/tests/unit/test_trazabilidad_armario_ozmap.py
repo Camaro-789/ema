@@ -712,6 +712,67 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
     assert "triggerOtdrDiagrama" in diag_ts
 
 
+def _crear_cable_para_calculo(db, coords_json, props_tipo=None, props_instancia=None, reserva_a=0.0, reserva_b=0.0):
+    proy = MapProject(name="Proyecto Test Calculos Opticos")
+    db.add(proy)
+    db.flush()
+
+    tipo_props = {"estructura": "drop", "fibras": 2, "looses": 1, "fibrasLoose": 2}
+    if props_tipo:
+        tipo_props.update(props_tipo)
+
+    t_cab = models.FtthTipo(
+        proyecto_id=proy.id,
+        nombre_id="DROP-CALC-TEST",
+        categoria="cables",
+        propiedades=tipo_props,
+    )
+    db.add(t_cab)
+    db.flush()
+
+    cable = logica.crear_elemento_en_db(
+        db,
+        proyecto_id=proy.id,
+        tipo_id=t_cab.id,
+        categoria="cables",
+        coords_json=coords_json,
+        propiedades_instancia=props_instancia or {"nombre": "CABLE CALC"},
+        commit=False,
+    )
+    cable.reserva_A_m = reserva_a
+    cable.reserva_B_m = reserva_b
+    db.flush()
+
+    hilo = (
+        db.query(logica.FtthCableFibra)
+        .filter(logica.FtthCableFibra.elemento_id == cable.id, logica.FtthCableFibra.hilo_global_no == 1)
+        .first()
+    )
+    assert hilo is not None
+    return cable, hilo
+
+
+def test_perdida_cable_real_usa_orden_lon_lat_tachira(db_session):
+    from app.domain.trazabilidad_optica_mod.calculos import _calcular_perdida_cable_real
+    from app.api.reportes_mod.metricas import _longitud_cable_m
+
+    # Coordenadas reales en Táchira (lon ≈ -72, lat ≈ 7): tramo N-S de ~1.112 km
+    coords_tachira = [[-72.23500, 7.77200], [-72.23500, 7.78200]]
+    _, hilo = _crear_cable_para_calculo(
+        db_session,
+        coords_json=coords_tachira,
+        props_tipo={"atenuacion": 1.0},
+    )
+
+    distancia_ref_m = _longitud_cable_m(coords_tachira)
+    esperado_db = round(max(0.01, (distancia_ref_m / 1000.0) * 1.0), 2)
+    perdida = _calcular_perdida_cable_real(hilo.id, db_session)
+
+    assert 1100.0 <= distancia_ref_m <= 1125.0
+    assert perdida == esperado_db
+
+
+
 
 
 
