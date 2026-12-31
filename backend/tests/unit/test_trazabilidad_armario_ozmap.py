@@ -772,6 +772,31 @@ def test_perdida_cable_real_usa_orden_lon_lat_tachira(db_session):
     assert perdida == esperado_db
 
 
+def test_perdida_cable_real_prioriza_instancia_y_respeta_cero(db_session):
+    from app.domain.trazabilidad_optica_mod.calculos import _calcular_perdida_cable_real
+
+    coords = [[-72.23500, 7.77200], [-72.23500, 7.78200]]  # ~1.112 km
+
+    # Instancia con atenuacion=0.0 debe imponerse a plantilla con 0.40
+    _, hilo_inst = _crear_cable_para_calculo(
+        db_session,
+        coords_json=coords,
+        props_tipo={"atenuacion": 0.40},
+        props_instancia={"nombre": "CABLE CERO INST", "atenuacion": 0.0},
+    )
+    assert _calcular_perdida_cable_real(hilo_inst.id, db_session) == 0.01
+
+    # Plantilla con atenuacion=0.0 no debe tratarse como falsy (no caer a fallback 0.40)
+    _, hilo_tipo = _crear_cable_para_calculo(
+        db_session,
+        coords_json=coords,
+        props_tipo={"atenuacion": 0.0},
+        props_instancia={"nombre": "CABLE CERO TIPO"},
+    )
+    assert _calcular_perdida_cable_real(hilo_tipo.id, db_session) == 0.01
+
+
+
 
 
 

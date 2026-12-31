@@ -41,9 +41,11 @@ def _calcular_perdida_cable_real(fibra_id: Optional[int], db: Optional[Session])
         props_tipo = tipo.propiedades if (tipo and isinstance(tipo.propiedades, dict)) else {}
         props_elem = cable_elem.propiedades_instancia if isinstance(cable_elem.propiedades_instancia, dict) else {}
 
-        atenuacion_km = props_tipo.get("atenuacion") or props_elem.get("atenuacion")
+        atenuacion_raw = props_elem.get("atenuacion")
+        if atenuacion_raw is None or atenuacion_raw == "":
+            atenuacion_raw = props_tipo.get("atenuacion")
         try:
-            atenuacion_km = float(atenuacion_km) if atenuacion_km is not None else 0.40
+            atenuacion_km = float(atenuacion_raw) if (atenuacion_raw is not None and atenuacion_raw != "") else 0.40
         except (ValueError, TypeError):
             atenuacion_km = 0.40
 
