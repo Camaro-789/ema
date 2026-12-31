@@ -819,6 +819,36 @@ def test_perdida_splitter_usa_etiqueta_puerto_thru_tap(db_session):
     assert puertos[2]["potencia_dbm"] == -10.60
 
 
+def test_calcular_perdida_cable_real_loguea_geometria_invalida(db_session, caplog, monkeypatch):
+    import logging
+    from app.domain.trazabilidad_optica_mod import calculos as calculos_mod
+    from app.domain.trazabilidad_optica_mod.calculos import (
+        _calcular_perdida_cable_real,
+        PERDIDA_FIBRA_NOMINAL,
+    )
+
+    # Alembic (al importar app.main en otros tests) puede dejar disabled=True en loggers previos
+    monkeypatch.setattr(calculos_mod.logger, "disabled", False)
+
+    cable, hilo = _crear_cable_para_calculo(
+        db_session,
+        coords_json=[[-72.23500, 7.77200], [-72.23500, 7.78200]],
+        props_tipo={"atenuacion": 0.40},
+    )
+    cable.coords_json = [["invalido", "invalido"], [0.0, 0.0]]
+    db_session.flush()
+
+    with caplog.at_level(logging.WARNING, logger="app.domain.trazabilidad_optica_mod.calculos"):
+        perdida = _calcular_perdida_cable_real(hilo.id, db_session)
+
+    assert perdida == PERDIDA_FIBRA_NOMINAL
+    assert any(
+        r.levelno >= logging.WARNING and str(hilo.id) in r.getMessage()
+        for r in caplog.records
+    )
+
+
+
 
 
 

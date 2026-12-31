@@ -9,7 +9,10 @@ from app.models.ftth_logica import (
     FtthCableFibra, FtthCableTubo, FtthConexionMeta
 )
 
+import logging
 import math
+
+logger = logging.getLogger(__name__)
 
 # Pérdidas ópticas estándar (dB) según normas ITU-T G.671 / TIA-598
 PERDIDA_CONECTOR = 0.30
@@ -78,7 +81,13 @@ def _calcular_perdida_cable_real(fibra_id: Optional[int], db: Optional[Session])
             return round(max(0.01, perdida), 2)
         else:
             return PERDIDA_FIBRA_NOMINAL
-    except Exception:
+    except Exception as exc:
+        logger.warning(
+            "Error calculando pérdida óptica real para fibra_id=%s; usando nominal %.2f dB: %s",
+            fibra_id,
+            PERDIDA_FIBRA_NOMINAL,
+            exc,
+        )
         return PERDIDA_FIBRA_NOMINAL
 
 TX_POR_DEFECTO = {
