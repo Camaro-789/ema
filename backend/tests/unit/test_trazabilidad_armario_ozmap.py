@@ -352,7 +352,7 @@ def test_contrato_migracion_isla_trace_inspector():
     island_content = island_file.read_text(encoding="utf-8")
     assert "export const TraceInspectorIsland" in island_content
     assert "parseStepItem" in island_content
-    assert "z-[560000]" in island_content
+    assert "Z_CLASS.trace" in island_content or "z-[560000]" in island_content
 
     shell_content = (raiz / "frontend" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
     controller_content = (raiz / "frontend" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
@@ -424,7 +424,7 @@ def test_contrato_migracion_isla_fiber_inspector():
     assert "export const FiberInspectorIsland" in island_content
     assert "TimelineNode" in island_content
     assert "RouteSummaryData" in island_content
-    assert "z-[550000]" in island_content
+    assert "Z_CLASS.modal" in island_content or "z-[550000]" in island_content
     # La isla usa el módulo puro compartido y no el archivo legacy del inspector.
     assert "FTTHFibraGeometria" in island_content
     assert "FTTHFibraInspector" not in island_content
@@ -457,8 +457,8 @@ def test_contrato_migracion_isla_splitter_inspector():
     island_content = island_file.read_text(encoding="utf-8")
     assert "export const SplitterInspectorIsland" in island_content
     assert "SplitterInspectorIslandProps" in island_content
-    assert "z-[550000]" in island_content
-    assert "z-[565000]" in island_content
+    assert "Z_CLASS.modal" in island_content or "z-[550000]" in island_content
+    assert "Z_CLASS.submodal" in island_content or "z-[565000]" in island_content
     assert "rounded-none" in island_content
 
     shell_content = (raiz / "frontend" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
