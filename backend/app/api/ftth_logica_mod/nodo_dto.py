@@ -43,6 +43,7 @@ from app.api.ftth_logica_mod.comunes import (
     _to_float,
     _to_int,
     _validar_parametros,
+    exigir_elemento_tenant,
 )
 from app.api.ftth_logica_mod.cables_hilos import (
     _conteos_logicos,
@@ -231,7 +232,11 @@ def _precargar_cables(db: Session, cables) -> Dict[str, Any]:
     return {"tipos": tipos, "fibras": fibras_por_cable, "tubos": tubos, "extremos": extremos}
 
 
-@router.get("/elementos/{elem_id}/nodo", summary="DTO del diagrama de un nodo (bandejas, dispositivos, puertos, hilos)")
+@router.get(
+    "/elementos/{elem_id}/nodo",
+    summary="DTO del diagrama de un nodo (bandejas, dispositivos, puertos, hilos)",
+    dependencies=[Depends(exigir_elemento_tenant)],
+)
 def obtener_nodo(elem_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
     elemento = db.query(fisicos.FtthElemento).filter(fisicos.FtthElemento.id == elem_id).first()
     if not elemento:

@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 import app.models.ftth_models as fisicos
 import app.models.ftth_logica as logica
 import app.models.spatial as spatial
+from app.auth import usuario_actual
 from app.database import get_db
+from app.tenant import elemento_del_tenant, proyecto_del_tenant
 from app.domain import estados
 from app.domain.trazabilidad_optica import enriquecer_diagrama_con_trazabilidad
 from app.domain.topologia_cables import (
@@ -158,5 +160,14 @@ ATENUACION_SPLITTER = {
     "2x2": 3.6, "2x4": 7.3, "2x8": 10.7, "2x16": 13.7, "2x32": 16.9,
 }
 ATENUACION_ADAPTADOR_DB = 0.3
+
+
+def exigir_elemento_tenant(
+    elem_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+) -> None:
+    elemento_del_tenant(db, elem_id, usuario)
+
 
 

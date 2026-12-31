@@ -1,0 +1,135 @@
+"""Pruebas de aislamiento multi-tenant en `ftth_logica_mod`."""
+from __future__ import annotations
+
+import asyncio
+import uuid
+
+import httpx
+
+from app import config
+from app.auth import hash_password
+from app.database import SessionLocal
+from app.main import app
+from app.models.auth import Usuario
+import app.models.ftth_logica as logica
+import app.models.ftth_models as fisicos
+from app.models.spatial import MapProject
+
+
+def _peticion(metodo: str, ruta: str, **kwargs):
+    async def _hacer():
+        transporte = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transporte, base_url="http://prueba") as cli:
+            return await cli.request(metodo, ruta, **kwargs)
+    return asyncio.run(_hacer())
+
+
+def _crear_escenario_dos_tenants():
+    """Crea proyecto/tipos/caja/poste/cable en tenant 1 y tenant 2 en BD de prueba."""
+    db = SessionLocal()
+    proy1 = MapProject(tenant_id=1, name=f"P1-{uuid.uuid4().hex[:6]}", center_lat=7.0, center_lon=-72.0, zoom=12)
+    proy2 = MapProject(tenant_id=2, name=f"P2-{uuid.uuid4().hex[:6]}", center_lat=7.0, center_lon=-72.0, zoom=12)
+    db.add_all([proy1, proy2])
+    db.commit()
+    db.refresh(proy1)
+    db.refresh(proy2)
+
+    t1_nap = fisicos.FtthTipo(tenant_id=1, proyecto_id=proy1.id, categoria="cajanap", nombre_id="NAP-T1", propiedades={})
+    t2_nap = fisicos.FtthTipo(tenant_id=2, proyecto_id=proy2.id, categoria="cajanap", nombre_id="NAP-T2", propiedades={})
+    t1_cab = fisicos.FtthTipo(
+        tenant_id=1,
+        proyecto_id=proy1.id,
+        categoria="cables",
+        nombre_id="CAB-T1",
+        propiedades={"estructura": "drop", "fibras": 2, "looses": 1, "fibrasLoose": 2},
+    )
+    t2_cab = fisicos.FtthTipo(
+        tenant_id=2,
+        proyecto_id=proy2.id,
+        categoria="cables",
+        nombre_id="CAB-T2",
+        propiedades={"estructura": "drop", "fibras": 2, "looses": 1, "fibrasLoose": 2},
+    )
+    db.add_all([t1_nap, t2_nap, t1_cab, t2_cab])
+    db.commit()
+
+    caja1 = fisicos.FtthElemento(
+        tenant_id=1, proyecto_id=proy1.id, tipo_id=t1_nap.id, categoria="cajanap", lat=7.0, lon=-72.0, propiedades_instancia={}
+    )
+    caja2 = fisicos.FtthElemento(
+        tenant_id=2, proyecto_id=proy2.id, tipo_id=t2_nap.id, categoria="cajanap", lat=7.0, lon=-72.0, propiedades_instancia={}
+    )
+    cable1 = fisicos.FtthElemento(
+        tenant_id=1, proyecto_id=proy1.id, tipo_id=t1_cab.id, categoria="cables",
+        coords_json=[[-72.0, 7.0], [-72.001, 7.001]], propiedades_instancia={},
+    )
+    cable2 = fisicos.FtthElemento(
+        tenant_id=2, proyecto_id=proy2.id, tipo_id=t2_cab.id, categoria="cables",
+        coords_json=[[-72.0, 7.0], [-72.001, 7.001]], propiedades_instancia={},
+    )
+    db.add_all([caja1, caja2, cable1, cable2])
+    db.commit()
+    for obj in (caja1, caja2, cable1, cable2):
+        db.refresh(obj)
+    return db, {
+        "proy1": proy1,
+        "proy2": proy2,
+        "caja1": caja1,
+        "caja2": caja2,
+        "cable1": cable1,
+        "cable2": cable2,
+        "usuarios": [],
+    }
+
+
+def _headers_tenant(db, ctx, tenant_id: int, rol: str = "admin") -> dict:
+    username = f"t{tenant_id}_{uuid.uuid4().hex[:6]}"
+    usuario = Usuario(
+        tenant_id=tenant_id,
+        username=username,
+        password_hash=hash_password("sec123"),
+        rol=rol,
+        activo=True,
+    )
+    db.add(usuario)
+    db.commit()
+    db.refresh(usuario)
+    ctx["usuarios"].append(usuario.id)
+    res = _peticion("POST", "/api/auth/login", json={"username": username, "password": "sec123"})
+    assert res.status_code == 200, res.text
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+def _limpiar_escenario(db, ctx):
+    try:
+        for uid in ctx.get("usuarios", []):
+            db.query(Usuario).filter(Usuario.id == uid).delete()
+        logica.borrar_datos_del_proyecto(db, ctx["proy1"].id)
+        logica.borrar_datos_del_proyecto(db, ctx["proy2"].id)
+        db.delete(ctx["proy1"])
+        db.delete(ctx["proy2"])
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_nodo_dto_aislamiento_tenant(monkeypatch):
+    from app.api.ftth_logica_mod.nodo_dto import obtener_nodo
+
+    db, ctx = _crear_escenario_dos_tenants()
+    try:
+        # Llamador interno Python (usado por mutaciones_nodo.py) conserva firma de 2 args
+        assert obtener_nodo(ctx["caja2"].id, db)["nodo"]["box_id"] == ctx["caja2"].id
+
+        # Dev tenant 1: acceso propio 200, acceso cruzado a tenant 2 -> 404
+        assert _peticion("GET", f"/api/elementos/{ctx['caja1'].id}/nodo").status_code == 200
+        assert _peticion("GET", f"/api/elementos/{ctx['caja2'].id}/nodo").status_code == 404
+
+        monkeypatch.setattr(config, "AUTH_ENABLED", True)
+        monkeypatch.setattr(config, "AUDITORIA_ENABLED", False)
+        h1 = _headers_tenant(db, ctx, 1)
+        h2 = _headers_tenant(db, ctx, 2)
+        assert _peticion("GET", f"/api/elementos/{ctx['caja2'].id}/nodo", headers=h1).status_code == 404
+        assert _peticion("GET", f"/api/elementos/{ctx['caja2'].id}/nodo", headers=h2).status_code == 200
+    finally:
+        _limpiar_escenario(db, ctx)
