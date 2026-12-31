@@ -170,4 +170,34 @@ def exigir_elemento_tenant(
     elemento_del_tenant(db, elem_id, usuario)
 
 
+def exigir_cable_tenant(
+    cable_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+) -> None:
+    elemento_del_tenant(db, cable_id, usuario)
+
+
+def exigir_proyecto_tenant(
+    proyecto_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+) -> None:
+    proyecto_del_tenant(db, proyecto_id, usuario)
+
+
+def exigir_fibra_tenant(
+    fibra_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+) -> None:
+    fibra = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == fibra_id).first()
+    if not fibra:
+        raise HTTPException(404, f"El hilo #{fibra_id} no existe.")
+    if fibra.elemento_id:
+        elemento_del_tenant(db, fibra.elemento_id, usuario)
+    else:
+        proyecto_del_tenant(db, fibra.proyecto_id, usuario)
+
+
 

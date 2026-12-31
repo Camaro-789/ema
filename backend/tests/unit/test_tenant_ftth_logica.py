@@ -168,3 +168,50 @@ def test_bandejas_dispositivos_aislamiento_tenant():
     finally:
         _limpiar_escenario(db, ctx)
 
+
+def test_cables_hilos_aislamiento_tenant():
+    from app.api.ftth_logica_mod.cables_hilos import materializar_hilos
+
+    db, ctx = _crear_escenario_dos_tenants()
+    try:
+        # Llamador interno Python mantiene su firma sin `usuario`
+        materializar_hilos(ctx["cable2"].id, False, db)
+        f2 = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.elemento_id == ctx["cable2"].id).first()
+        assert f2 is not None
+
+        # 1. materializar-hilos: propio 200, cruzado 404
+        assert _peticion("POST", f"/api/cables/{ctx['cable1'].id}/materializar-hilos").status_code == 200
+        assert _peticion("POST", f"/api/cables/{ctx['cable2'].id}/materializar-hilos").status_code == 404
+        f1 = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.elemento_id == ctx["cable1"].id).first()
+        assert f1 is not None
+
+        # 2. obtener_hilos: propio 200, cruzado 404
+        assert _peticion("GET", f"/api/cables/{ctx['cable1'].id}/hilos").status_code == 200
+        assert _peticion("GET", f"/api/cables/{ctx['cable2'].id}/hilos").status_code == 404
+
+        # 3. actualizar_fibra: propio 200, cruzado 404
+        assert _peticion("PUT", f"/api/fibras/{f1.id}", json={"estado": "libre"}).status_code == 200
+        assert _peticion("PUT", f"/api/fibras/{f2.id}", json={"estado": "libre"}).status_code == 404
+
+        # 4. actualizar_extremo: propio 200, fibra cruzada 404, nodo cruzado en fibra propia 404
+        assert _peticion(
+            "PUT", f"/api/fibras/{f1.id}/extremos/A", json={"nodo_id": ctx["caja1"].id}
+        ).status_code == 200
+        assert _peticion(
+            "PUT", f"/api/fibras/{f1.id}/extremos/B", json={"nodo_id": ctx["caja2"].id}
+        ).status_code == 404
+        assert _peticion(
+            "PUT", f"/api/fibras/{f2.id}/extremos/A", json={"nodo_id": ctx["caja2"].id}
+        ).status_code == 404
+
+        # 5. listar_cables: propio 200, cruzado 404
+        assert _peticion("GET", f"/api/proyectos/{ctx['proy1'].id}/cables").status_code == 200
+        assert _peticion("GET", f"/api/proyectos/{ctx['proy2'].id}/cables").status_code == 404
+
+        # 6. materializar_todos: propio 200, cruzado 404
+        assert _peticion("POST", f"/api/proyectos/{ctx['proy1'].id}/materializar-todos").status_code == 200
+        assert _peticion("POST", f"/api/proyectos/{ctx['proy2'].id}/materializar-todos").status_code == 404
+    finally:
+        _limpiar_escenario(db, ctx)
+
+

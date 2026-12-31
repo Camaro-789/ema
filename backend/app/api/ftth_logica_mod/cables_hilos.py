@@ -10,7 +10,9 @@ from sqlalchemy.orm import Session
 import app.models.ftth_models as fisicos
 import app.models.ftth_logica as logica
 import app.models.spatial as spatial
+from app.auth import usuario_actual
 from app.database import get_db
+from app.tenant import elemento_del_tenant
 from app.domain import estados
 from app.domain.trazabilidad_optica import enriquecer_diagrama_con_trazabilidad
 from app.domain.topologia_cables import (
@@ -35,11 +37,18 @@ from app.api.ftth_logica_mod.comunes import (
     _to_float,
     _to_int,
     _validar_parametros,
+    exigir_cable_tenant,
+    exigir_fibra_tenant,
+    exigir_proyecto_tenant,
 )
 
 router = APIRouter(prefix="/api", tags=["ftth-logica"])
 
-@router.post("/cables/{cable_id}/materializar-hilos", summary="Generar tubos e hilos de un cable (idempotente)")
+@router.post(
+    "/cables/{cable_id}/materializar-hilos",
+    summary="Generar tubos e hilos de un cable (idempotente)",
+    dependencies=[Depends(exigir_cable_tenant)],
+)
 def materializar_hilos(cable_id: int, forzar: bool = False, db: Session = Depends(get_db)) -> Dict[str, Any]:
     elemento = db.query(fisicos.FtthElemento).filter(fisicos.FtthElemento.id == cable_id).first()
     if not elemento:
@@ -232,7 +241,11 @@ def _serializar_extremos(db: Session, ids_fibras: List[int]) -> Dict[int, Dict[s
     return mapa
 
 
-@router.get("/cables/{cable_id}/hilos", summary="Árbol tubo → hilo de un cable")
+@router.get(
+    "/cables/{cable_id}/hilos",
+    summary="Árbol tubo → hilo de un cable",
+    dependencies=[Depends(exigir_cable_tenant)],
+)
 def obtener_hilos(
     cable_id: int,
     estado: Optional[str] = None,
@@ -340,7 +353,11 @@ def obtener_hilos(
     }
 
 
-@router.put("/fibras/{fibra_id}", summary="Actualizar estado o perfil de un hilo")
+@router.put(
+    "/fibras/{fibra_id}",
+    summary="Actualizar estado o perfil de un hilo",
+    dependencies=[Depends(exigir_fibra_tenant)],
+)
 def actualizar_fibra(fibra_id: int, payload: Dict[str, Any], db: Session = Depends(get_db)) -> Dict[str, Any]:
     fibra = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == fibra_id).first()
     if not fibra:
@@ -377,7 +394,22 @@ class ExtremoUpdate(BaseModel):
     holgura_m: Optional[float] = None
 
 
-@router.put("/fibras/{fibra_id}/extremos/{extremo}", summary="Anclar el extremo de un hilo a un nodo (caja, manga, ODF...)")
+def _exigir_extremo_tenant(
+    fibra_id: int,
+    payload: ExtremoUpdate,
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+) -> None:
+    exigir_fibra_tenant(fibra_id, db, usuario)
+    if payload.nodo_id is not None:
+        elemento_del_tenant(db, payload.nodo_id, usuario)
+
+
+@router.put(
+    "/fibras/{fibra_id}/extremos/{extremo}",
+    summary="Anclar el extremo de un hilo a un nodo (caja, manga, ODF...)",
+    dependencies=[Depends(_exigir_extremo_tenant)],
+)
 def actualizar_extremo(
     fibra_id: int,
     extremo: str,
@@ -539,7 +571,11 @@ def _conteos_logicos(db: Session, ids_cables: List[int]) -> Dict[str, Dict[int, 
     return {"tubos": tubos, "hilos": hilos, "libres": libres}
 
 
-@router.get("/proyectos/{proyecto_id}/cables", summary="Cables del proyecto con su estado lógico (tubos/hilos)")
+@router.get(
+    "/proyectos/{proyecto_id}/cables",
+    summary="Cables del proyecto con su estado lógico (tubos/hilos)",
+    dependencies=[Depends(exigir_proyecto_tenant)],
+)
 def listar_cables(proyecto_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
     cables = (
         db.query(fisicos.FtthElemento)
@@ -615,7 +651,11 @@ def listar_cables(proyecto_id: int, db: Session = Depends(get_db)) -> Dict[str, 
     }
 
 
-@router.post("/proyectos/{proyecto_id}/materializar-todos", summary="Materializar hilos de todos los cables (dry_run por defecto)")
+@router.post(
+    "/proyectos/{proyecto_id}/materializar-todos",
+    summary="Materializar hilos de todos los cables (dry_run por defecto)",
+    dependencies=[Depends(exigir_proyecto_tenant)],
+)
 def materializar_todos(
     proyecto_id: int,
     dry_run: bool = True,
