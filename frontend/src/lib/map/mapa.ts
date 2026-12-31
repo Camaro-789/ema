@@ -14,7 +14,7 @@ import { FTTHCapasMapa } from './capas'
 import { FTTHCategoriasMapa } from './categorias'
 import { FTTHClustersMapa } from './clusters'
 import { FTTHColocacionMapa, type EstadoColocacion, type MapClickEvent } from './colocacion'
-import { conservarFeaturesProvisionales } from './featuresProvisionales'
+import { formatExpandedBbox, mergeViewportFeatures, shouldUseViewportBbox } from './viewportBbox'
 import { getMap as getMapFromService, getMaplibre } from './mapService'
 import { FTTHOtdrMapa } from './otdr'
 import { FTTHPulsosMapa } from './pulsos'
@@ -340,21 +340,68 @@ function crearFTTHMapa() {
     return getMapFromService()
   }
 
+  let _totalElementosProyecto = 0
+  let _proyectoBboxId: number | null = null
+  let _moveEndTimer: ReturnType<typeof setTimeout> | null = null
+
+  function _onProjectChanged(): void {
+    _totalElementosProyecto = 0
+    _proyectoBboxId = currentProject.getId()
+    if (_moveEndTimer) {
+      clearTimeout(_moveEndTimer)
+      _moveEndTimer = null
+    }
+    void cargarTodosElementos()
+  }
+
+  function _handleMoveEndViewport(): void {
+    const map = getMap()
+    if (!map || typeof map.getZoom !== 'function') return
+    if (!shouldUseViewportBbox(_totalElementosProyecto, Number(map.getZoom()))) return
+    if (_moveEndTimer) clearTimeout(_moveEndTimer)
+    _moveEndTimer = setTimeout(() => {
+      _moveEndTimer = null
+      void cargarTodosElementos({ soloViewport: true })
+    }, 300)
+  }
+
   // ── Carga y renderizado de capas en MapLibre ──────────────────────────────
-  async function cargarTodosElementos(): Promise<void> {
+  async function cargarTodosElementos(opciones?: { soloViewport?: boolean }): Promise<void> {
     const map = getMap()
     const projectId = currentProject.getId()
     if (!map || !projectId) return
 
+    if (_proyectoBboxId !== projectId) {
+      _proyectoBboxId = projectId
+      _totalElementosProyecto = 0
+    }
+
+    const zoom = typeof map.getZoom === 'function' ? Number(map.getZoom()) : 0
+    const usarBbox =
+      Boolean(opciones?.soloViewport) || shouldUseViewportBbox(_totalElementosProyecto, zoom)
+    const bbox =
+      usarBbox && typeof map.getBounds === 'function'
+        ? formatExpandedBbox(map.getBounds())
+        : null
+    const esCargaParcial = Boolean(bbox)
+    const qs = bbox
+      ? `proyecto_id=${projectId}&bbox=${encodeURIComponent(bbox)}&_t=${Date.now()}`
+      : `proyecto_id=${projectId}&_t=${Date.now()}`
+
     try {
       const res = await fetch(
-        apiUrl(`/api/elementos/todos?proyecto_id=${projectId}&_t=${Date.now()}`),
+        apiUrl(`/api/elementos/todos?${qs}`),
         { cache: 'no-store' }
       )
       if (!res.ok) return
-      const geojson = (await res.json()) as { features?: MapFeature[] }
+      const geojson = (await res.json()) as { features?: MapFeature[]; total?: number }
       const featuresServidor = (geojson && geojson.features) || []
-      _currentFeatures = conservarFeaturesProvisionales(featuresServidor, _currentFeatures)
+      if (!esCargaParcial && typeof geojson?.total === 'number') {
+        _totalElementosProyecto = geojson.total
+      } else if (!esCargaParcial) {
+        _totalElementosProyecto = featuresServidor.length
+      }
+      _currentFeatures = mergeViewportFeatures(featuresServidor, _currentFeatures, esCargaParcial)
       _pintarColeccion(map, _currentFeatures)
       _updateStats()
       if (layersBridge && typeof layersBridge.updateMapFilter === 'function') {
@@ -1376,6 +1423,8 @@ function crearFTTHMapa() {
 
     map.off('zoom', _handleZoomForStack)
     map.on('zoom', _handleZoomForStack)
+    map.off('moveend', _handleMoveEndViewport)
+    map.on('moveend', _handleMoveEndViewport)
 
     if (!_contextMenuBound) {
       _contextMenuBound = true
@@ -1385,8 +1434,8 @@ function crearFTTHMapa() {
     document.removeEventListener('keydown', _handleKeyDown)
     document.addEventListener('keydown', _handleKeyDown)
 
-    appEvents.removeEventListener('project-changed', cargarTodosElementos)
-    appEvents.addEventListener('project-changed', cargarTodosElementos)
+    appEvents.removeEventListener('project-changed', _onProjectChanged)
+    appEvents.addEventListener('project-changed', _onProjectChanged)
     appEvents.removeEventListener('ftth:flags', _alCambiarFlagsEscala)
     appEvents.addEventListener('ftth:flags', _alCambiarFlagsEscala)
 
