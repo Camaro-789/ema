@@ -11,7 +11,10 @@ from shapely.geometry import Point, LineString, Polygon, mapping, shape
 from shapely.wkt import loads as wkt_loads
 import json
 import io
-from typing import Any, Dict, List
+import logging
+from typing import Any, Dict, List, Optional
+
+logger = logging.getLogger(__name__)
 
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
@@ -119,6 +122,16 @@ def parse_gpx(content: str) -> dict:
     
     return {"type": "FeatureCollection", "features": features}
 
+def _parse_csv_coord(raw: Any, campo: str) -> Optional[float]:
+    if raw is None or not str(raw).strip():
+        return None
+    try:
+        return float(raw)
+    except (ValueError, TypeError) as exc:
+        logger.warning("Coordenada CSV inválida para '%s' (%r): %s", campo, raw, exc)
+        return None
+
+
 def parse_csv(content: str) -> dict:
     """Parsear CSV a GeoJSON.
 
@@ -133,11 +146,13 @@ def parse_csv(content: str) -> dict:
         for key in row.keys():
             key_lower = (key or "").lower().strip()
             if key_lower in ['lat', 'latitude', 'y']:
-                try: lat = float(row[key])
-                except ValueError: pass
+                val = _parse_csv_coord(row[key], key)
+                if val is not None:
+                    lat = val
             elif key_lower in ['lon', 'lng', 'longitude', 'x']:
-                try: lon = float(row[key])
-                except ValueError: pass
+                val = _parse_csv_coord(row[key], key)
+                if val is not None:
+                    lon = val
         geometry = None
         if lat is not None and lon is not None:
             geometry = {"type": "Point", "coordinates": [lon, lat]}
@@ -154,7 +169,8 @@ def parse_wkt(content: str) -> dict:
         try:
             geom = wkt_loads(line)
             features.append({"type": "Feature", "geometry": mapping(geom), "properties": {"id": i, "wkt": line[:100]}})
-        except Exception: pass
+        except Exception as exc:
+            logger.warning("WKT inválido en línea %d (%r): %s", i, line[:100], exc)
     return {"type": "FeatureCollection", "features": features}
 
 @router.post("/import")
@@ -436,7 +452,8 @@ async def export_format(data: dict, format: str):
                     try:
                         s = shape(geom)
                         wkt_lines.append(s.wkt)
-                    except Exception: pass
+                    except Exception as exc:
+                        logger.warning("Geometría inválida al exportar a WKT: %s", exc)
             return JSONResponse({"format": "wkt", "content": "\n".join(wkt_lines)})
         else:
             raise HTTPException(status_code=400, detail="Formato no implementado")

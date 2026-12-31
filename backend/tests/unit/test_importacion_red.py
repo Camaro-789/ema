@@ -88,3 +88,38 @@ def test_importar_red_tipo_de_otra_categoria():
     })
     assert res.status_code == 400
     assert "no 'poste'" in res.json()["detail"] or "tipo" in res.json()["detail"].lower()
+
+
+def test_formats_loguea_errores_parseo_y_exportacion_wkt(caplog, monkeypatch):
+    import logging
+    from app.api import formats as formats_mod
+
+    monkeypatch.setattr(formats_mod.logger, "disabled", False)
+
+    with caplog.at_level(logging.WARNING, logger="app.api.formats"):
+        csv_fc = formats_mod.parse_csv("lat,lon,nombre\nmal_lat,-72.2,P1\n7.77,mal_lon,P2\n")
+        assert len(csv_fc["features"]) == 2
+        assert all(f["geometry"] is None for f in csv_fc["features"])
+
+        wkt_fc = formats_mod.parse_wkt("POINT (-72.2 7.77)\nNO_ES_WKT\n")
+        assert len(wkt_fc["features"]) == 1
+
+        res = peticion(
+            "POST",
+            "/api/v1/formats/export/wkt",
+            json={
+                "features": [
+                    {"type": "Feature", "geometry": {"type": "Point", "coordinates": [-72.2, 7.77]}},
+                    {"type": "Feature", "geometry": {"type": "GeometriaInvalida", "coordinates": []}},
+                ]
+            },
+        )
+        assert res.status_code == 200, res.text
+        assert "POINT (-72.2 7.77)" in res.json()["content"]
+
+    mensajes = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING]
+    assert any("mal_lat" in m for m in mensajes)
+    assert any("mal_lon" in m for m in mensajes)
+    assert any("WKT inválido" in m for m in mensajes)
+    assert any("Geometría inválida al exportar a WKT" in m for m in mensajes)
+
