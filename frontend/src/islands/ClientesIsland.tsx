@@ -32,181 +32,28 @@ import {
   Wifi,
 } from "lucide-react"
 
-export interface ClienteItem {
-  id: number
-  tenant_id: number
-  proyecto_id: number
-  codigo?: string | null
-  nombre: string
-  documento?: string | null
-  telefono?: string | null
-  email?: string | null
-  direccion?: string | null
-  lat?: number | null
-  lon?: number | null
-  estado: string
-  implantado?: boolean
-  certificado?: boolean
-  estado_red?: string
-  estado_red_label?: string
-  estado_conexion?: number
-  notas?: string | null
-  creado_en?: string | null
-  actualizado_en?: string | null
-  contratos?: ContratoItem[]
-  onts?: OntItem[]
-}
+import {
+  accionLegible,
+  distanciaLegible,
+  ESTADOS_CLIENTE,
+  ESTADOS_CONTRATO,
+  ESTADOS_ONT,
+  fechaLegible,
+  FORM_CLIENTE,
+  FORM_CONTRATO,
+  FORM_ONT,
+  jsonFetch,
+  type AsignacionItem,
+  type ClienteItem,
+  type ContratoItem,
+  type CtoItem,
+  type HistorialItem,
+  type OntItem,
+  type PuertoCtoItem,
+  type ViabilidadItem,
+} from "@/lib/clientes/clientesModel"
 
-export interface ContratoItem {
-  id: number
-  cliente_id: number
-  plan?: string | null
-  estado: string
-  fecha_alta?: string | null
-  fecha_baja?: string | null
-  precio?: number | null
-  moneda: string
-  notas?: string | null
-}
-
-export interface OntItem {
-  id: number
-  cliente_id: number
-  serie?: string | null
-  modelo?: string | null
-  mac?: string | null
-  estado: string
-  potencia_dbm?: number | null
-  elemento_id?: number | null
-  puerto_id?: number | null
-  notas?: string | null
-}
-
-interface CtoItem {
-  id: number
-  nombre?: string | null
-  categoria?: string | null
-  numero?: number | null
-  lat?: number | null
-  lon?: number | null
-  total: number
-  libres: number
-}
-
-interface PuertoCtoItem {
-  id: number
-  dispositivo_id?: number | null
-  direccion: string
-  puerto_no: number
-  etiqueta: string
-  tipo_conector?: string | null
-  estado: string
-  disponible: boolean
-  asignacion?: AsignacionItem | null
-}
-
-interface AsignacionItem {
-  id: number
-  cliente_id: number
-  elemento_id?: number | null
-  puerto_id?: number | null
-  estado: string
-  fecha_asignacion?: string | null
-  fecha_liberacion?: string | null
-  notas?: string | null
-  elemento?: { id?: number | null; nombre?: string | null; categoria?: string | null }
-  puerto?: { id?: number | null; etiqueta?: string | null; direccion?: string | null; puerto_no?: number | null }
-}
-
-interface ViabilidadItem extends CtoItem {
-  distancia_m: number
-}
-
-interface HistorialItem {
-  id: number
-  usuario: string
-  accion: string
-  fecha?: string | null
-  detalle?: string | null
-}
-
-const ESTADOS_CLIENTE = [
-  { value: "prospecto", label: "Prospecto" },
-  { value: "activo", label: "Activo" },
-  { value: "suspendido", label: "Suspendido" },
-  { value: "retirado", label: "Retirado" },
-]
-
-const ESTADOS_CONTRATO = [
-  { value: "activo", label: "Activo" },
-  { value: "suspendido", label: "Suspendido" },
-  { value: "cancelado", label: "Cancelado" },
-]
-
-const ESTADOS_ONT = [
-  { value: "instalada", label: "Instalada" },
-  { value: "en_stock", label: "En stock" },
-  { value: "falla", label: "Falla" },
-  { value: "retirada", label: "Retirada" },
-]
-
-const FORM_CLIENTE = {
-  nombre: "",
-  documento: "",
-  telefono: "",
-  email: "",
-  direccion: "",
-  lat: "",
-  lon: "",
-  estado: "activo",
-  estado_red: "implantado",
-  estado_conexion: "0",
-  notas: "",
-  codigo: "",
-}
-
-const FORM_CONTRATO = {
-  id: 0,
-  plan: "",
-  estado: "activo",
-  fecha_alta: "",
-  fecha_baja: "",
-  precio: "",
-  moneda: "USD",
-  notas: "",
-}
-
-const FORM_ONT = {
-  id: 0,
-  serie: "",
-  modelo: "",
-  mac: "",
-  estado: "instalada",
-  potencia_dbm: "",
-  notas: "",
-}
-
-const ACCION_HISTORIAL: Record<string, string> = {
-  crear_cliente: "Cliente creado",
-  crear_clientes: "Contrato u ONT creado",
-  actualizar_clientes: "Cliente actualizado",
-  eliminar_clientes: "Cliente eliminado",
-  asignar_puerto: "Puerto asignado",
-  actualizar_puerto: "Puerto actualizado",
-  liberar_puerto: "Puerto liberado",
-  crear_usuario: "Usuario creado",
-  actualizar_usuario: "Usuario actualizado",
-}
-
-function accionLegible(accion: string) {
-  return ACCION_HISTORIAL[accion] || accion.replace(/_/g, " ")
-}
-
-function fechaLegible(valor?: string | null) {
-  if (!valor) return ""
-  const d = new Date(valor)
-  return Number.isNaN(d.getTime()) ? valor : d.toLocaleString("es-VE")
-}
+export type { ClienteItem, ContratoItem, OntItem }
 
 function estadoClienteBadge(estado: string) {
   const map: Record<string, string> = {
@@ -248,23 +95,6 @@ function estadoAsignacionBadge(estado: string) {
   }
   const label = estado === "activa" ? "Activa" : estado === "reservada" ? "Reservada" : "Liberada"
   return <Badge className={`rounded-none text-[10px] font-bold border ${map[estado] || map.liberada}`}>{label}</Badge>
-}
-
-function distanciaLegible(m: number) {
-  return m >= 1000 ? `${(m / 1000).toFixed(2)} km` : `${Math.round(m)} m`
-}
-
-async function jsonFetch<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers || {}),
-    },
-  })
-  const data = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(String((data as { detail?: string }).detail || `Error ${res.status}`))
-  return data as T
 }
 
 export interface ClientesIslandProps {
