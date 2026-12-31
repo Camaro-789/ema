@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
@@ -156,3 +156,46 @@ def test_borrar_elemento_y_puerto_aplica_set_null_y_conserva_historial(db_sessio
     assert fila_ev_postes is not None
     assert fila_ev_postes.poste_prev_id is None
     assert fila_ev_postes.poste_next_id is None
+
+
+def test_borrado_usa_ftth_carpeta_elementos_sin_operational_error(db_session):
+    proy, _, _, t_pos = _crear_proyecto_y_tipos(db_session)
+    poste_1 = logica.crear_elemento_en_db(
+        db_session, proyecto_id=proy.id, tipo_id=t_pos.id, categoria="poste", lat=7.770, lon=-72.230, commit=False
+    )
+    poste_2 = logica.crear_elemento_en_db(
+        db_session, proyecto_id=proy.id, tipo_id=t_pos.id, categoria="poste", lat=7.771, lon=-72.230, commit=False
+    )
+    carpeta = ftth_models.Carpeta(proyecto_id=proy.id, nombre="Carpeta Test")
+    db_session.add(carpeta)
+    db_session.flush()
+
+    link_1 = ftth_models.CarpetaElemento(carpeta_id=carpeta.id, elemento_id=poste_1.id, orden=0)
+    link_2 = ftth_models.CarpetaElemento(carpeta_id=carpeta.id, elemento_id=poste_2.id, orden=1)
+    db_session.add_all([link_1, link_2])
+    db_session.flush()
+
+    errores_sql = []
+
+    def _capturar_error(exception_context):
+        errores_sql.append(repr(exception_context.original_exception))
+
+    event.listen(db_session.bind, "handle_error", _capturar_error)
+    try:
+        logica.borrar_hijos_del_elemento(db_session, poste_1.id)
+        db_session.delete(poste_1)
+        db_session.flush()
+
+        logica.borrar_datos_del_proyecto(db_session, proy.id)
+        db_session.flush()
+    finally:
+        event.remove(db_session.bind, "handle_error", _capturar_error)
+
+    assert errores_sql == []
+    assert all(tabla != "carpeta_elementos" for tabla, _ in logica._HIJOS_POR_ELEMENTO)
+    assert "carpeta_elementos" not in logica._ENLACES_POR_ELEMENTO
+    assert "ftth_carpeta_elementos" in logica._ENLACES_POR_ELEMENTO
+    assert db_session.query(ftth_models.CarpetaElemento).filter(
+        ftth_models.CarpetaElemento.elemento_id.in_([poste_1.id, poste_2.id])
+    ).count() == 0
+

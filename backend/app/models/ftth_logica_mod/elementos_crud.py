@@ -199,7 +199,6 @@ _HIJOS_POR_ELEMENTO = (
     ("ftth_olt_onus", "elemento_id = :k"),
     ("ftth_olt_alarmas", "elemento_id = :k"),
     ("ftth_carpeta_elementos", "elemento_id = :k"),
-    ("carpeta_elementos", "elemento_id = :k"),
     ("ftth_cable_tubos", "elemento_id = :k"),
 )
 
@@ -218,7 +217,7 @@ _HIJOS_POR_PROYECTO = (
 )
 
 # Tablas de enlace sin `proyecto_id`: se borran por el elemento.
-_ENLACES_POR_ELEMENTO = ("ftth_carpeta_elementos", "carpeta_elementos")
+_ENLACES_POR_ELEMENTO = ("ftth_carpeta_elementos",)
 
 # Columnas FK nullable que deben quedar en NULL al borrar un elemento (conservar historial/cables).
 _NULL_COLS_POR_ELEMENTO = (
