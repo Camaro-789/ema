@@ -12,3 +12,6 @@ seguir el mismo estándar.
 - **`ReportesIsland.tsx`**: `document.write` se usa en ventana externa de impresión (`window.open` + `print`); no es DOM de la SPA, se mantiene como técnica válida.
 - **`OtdrResultPopupIsland.tsx`**: `<a download>` temporal + `URL.revokeObjectURL` es estándar para exportar KML/GeoJSON; no es deuda.
 - **`InformeGrid.tsx`**: `z-[1]` es sticky header interno de tabla; no se migra a `zLayers`.
+- **`TraceInspectorIsland.tsx` y `AuthIsland.tsx`**: congeladas como excepciones sin shell (`TraceInspectorIsland` como HUD flotante anclado con `ShellHeader` + `Z_CLASS.trace`; `AuthIsland` como pantalla completa de acceso con `Z_CLASS.auth`; ambas React puro sin DOM directo).
+
+> Auditoría de frontend completada; estándar de ventanas y `zLayers` aplicado en islas relevantes.
