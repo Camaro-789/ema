@@ -29,6 +29,7 @@ import { currentProject } from "@/lib/project/currentProject"
 import { railController } from "@/lib/rail/railController"
 import type { FilterSpecification } from "maplibre-gl"
 import { showToast } from "@/lib/ui/toast"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 
 function errorMessage(err: unknown, fallback = "Error inesperado"): string {
   return err instanceof Error ? err.message : fallback
@@ -1196,7 +1197,7 @@ export const LayersIsland: React.FC = () => {
     return (
       <div
         data-layers-collapsed="true"
-        className="fixed right-0 z-[20] flex items-center"
+        className={`fixed right-0 ${Z_CLASS.mapControls} flex items-center`}
         style={{ top: panelTop + 24 }}
       >
         <Button
@@ -1218,7 +1219,7 @@ export const LayersIsland: React.FC = () => {
     <aside
       data-layers-island="true"
       style={{ top: panelTop }}
-      className="fixed bottom-0 right-0 z-[20] flex w-[270px] flex-col border-l border-slate-300 bg-white text-slate-900 shadow-2xl"
+      className={`fixed bottom-0 right-0 ${Z_CLASS.mapControls} flex w-[270px] flex-col border-l border-slate-300 bg-white text-slate-900 shadow-2xl`}
     >
       <header className="flex h-[54px] shrink-0 items-center border-b border-slate-800 bg-[#0b1f35] px-2.5 text-white">
         <Layers3 className="mr-2 h-4 w-4 text-cyan-400" />
@@ -1308,7 +1309,7 @@ export const LayersIsland: React.FC = () => {
         {filterOpen && (
           <div
             data-layers-filter-menu="true"
-            className="absolute right-1 top-8 z-[30] max-h-[420px] w-52 overflow-y-auto border border-slate-300 bg-white p-2 shadow-xl"
+            className={`absolute right-1 top-8 ${Z_CLASS.mapControlsPopover} max-h-[420px] w-52 overflow-y-auto border border-slate-300 bg-white p-2 shadow-xl`}
           >
             <div className="mb-1 flex items-center justify-between gap-2 border-b border-slate-200 pb-1">
               <span className="text-[10px] font-bold uppercase text-slate-600">Tipos de objetos</span>
@@ -1420,7 +1421,7 @@ export const LayersIsland: React.FC = () => {
 
       {contextMenu && (
         <div
-          className="fixed z-[40] w-44 border border-slate-300 bg-white py-1 text-[11px] shadow-2xl"
+          className={`fixed ${Z_CLASS.mapControlsContextMenu} w-44 border border-slate-300 bg-white py-1 text-[11px] shadow-2xl`}
           style={{ left: contextMenu.x, top: contextMenu.y }}
           onMouseDown={(event) => event.stopPropagation()}
           onContextMenu={(event) => event.preventDefault()}

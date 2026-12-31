@@ -13,6 +13,7 @@ import { ModalShell } from "@/components/ui/modal-shell"
 import { UserAdminIsland, type UsuarioAdmin } from "@/islands/UserAdminIsland"
 import { ChevronDown, KeyRound, Loader2, LogOut, Shield, Users } from "lucide-react"
 import { authSession } from "@/lib/auth/session"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 
 const ROL_LABEL: Record<string, string> = {
   admin: "Administrador",
@@ -116,7 +117,7 @@ export const AuthUserIsland: React.FC = () => {
 
         <DropdownMenuContent
           align="end"
-          className="w-60 z-[600000] rounded-none border-slate-200 p-0"
+          className={`w-60 ${Z_CLASS.popoverElevated} rounded-none border-slate-200 p-0`}
         >
           <DropdownMenuLabel className="px-3 py-2.5 border-b border-slate-100">
             <div className="text-xs font-bold text-slate-800 truncate">{usuario.username}</div>

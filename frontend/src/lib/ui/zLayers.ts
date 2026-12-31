@@ -10,6 +10,10 @@
 export const Z_LAYER = {
   /** Controles flotantes del mapa (capas, basemap). */
   mapControls: 20,
+  /** Menús desplegables internos de controles del mapa (ej. filtro de capas). */
+  mapControlsPopover: 30,
+  /** Menú contextual de controles del mapa (ej. acciones sobre elemento en capas). */
+  mapControlsContextMenu: 40,
   /** Fondo del WindowShell. */
   windowBackdrop: 250000,
   /** WindowShell (ventana movible/minimizable). */
@@ -53,6 +57,9 @@ export type ZLayerName = keyof typeof Z_LAYER
  * coincide con su token numérico en `Z_LAYER`.
  */
 export const Z_CLASS = {
+  mapControls: "z-[20]",
+  mapControlsPopover: "z-[30]",
+  mapControlsContextMenu: "z-[40]",
   windowBackdrop: "z-[250000]",
   window: "z-[250001]",
   popup: "z-[255000]",

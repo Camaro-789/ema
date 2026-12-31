@@ -10,10 +10,6 @@ interface Marcador {
   remove: () => void
 }
 
-function toast(texto: string, tipo: "info" | "error" | "success" = "info"): void {
-  showToast(texto, tipo)
-}
-
 export const CoordinateSearchIsland: React.FC = () => {
   const [texto, setTexto] = useState("")
   const [error, setError] = useState<string | null>(null)
@@ -60,7 +56,7 @@ export const CoordinateSearchIsland: React.FC = () => {
 
     const resumen = formatearCoordenada(coord)
     setUltima(resumen)
-    toast(`Coordenada localizada: ${resumen}`, "success")
+    showToast(`Coordenada localizada: ${resumen}`, "success")
   }
 
   const limpiar = () => {
