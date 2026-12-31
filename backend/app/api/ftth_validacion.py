@@ -8,13 +8,27 @@ from sqlalchemy.orm import Session
 import app.models.ftth_logica as logica
 import app.models.ftth_models as fisicos
 from app.api.ftth_logica import ATENUACION_SPLITTER
+from app.auth import usuario_actual
 from app.database import get_db
 from app.domain.validacion_red import validar_red
+from app.tenant import proyecto_del_tenant
 
 router = APIRouter(prefix="/api", tags=["ftth-validacion"])
 
 
-@router.get("/proyectos/{proyecto_id}/validacion-red", summary="Reporte de validación de la red del proyecto")
+def _validar_proyecto_tenant(
+    proyecto_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+) -> None:
+    proyecto_del_tenant(db, proyecto_id, usuario)
+
+
+@router.get(
+    "/proyectos/{proyecto_id}/validacion-red",
+    summary="Reporte de validación de la red del proyecto",
+    dependencies=[Depends(_validar_proyecto_tenant)],
+)
 def validacion_red(proyecto_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
     cables = []
     for el in db.query(fisicos.FtthElemento).filter(
