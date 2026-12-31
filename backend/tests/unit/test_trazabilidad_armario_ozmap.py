@@ -796,6 +796,30 @@ def test_perdida_cable_real_prioriza_instancia_y_respeta_cero(db_session):
     assert _calcular_perdida_cable_real(hilo_tipo.id, db_session) == 0.01
 
 
+def test_perdida_splitter_usa_etiqueta_puerto_thru_tap(db_session):
+    from app.domain.trazabilidad_optica_mod.calculos import perdida_splitter
+
+    # Si el puerto 1 lleva etiqueta/rol THRU debe usar thru_loss y no asumir puerto 2
+    assert perdida_splitter("10/90", puerto_no=1, puerto_etiqueta="THRU") == 0.80
+    assert perdida_splitter("10/90", puerto_no=2, puerto_etiqueta="TAP") == 10.60
+    assert perdida_splitter("5/95", puerto_no=1, puerto_etiqueta="PASO 95%") == 0.60
+
+    # El enriquecimiento de diagrama debe respetar THRU en puerto 1 y TAP en puerto 2
+    dispositivos = [
+        {"id": 10, "tipo": "splitter", "division": "10/90", "potencia_manual_dbm": 0.0, "serie": "FBT-1"}
+    ]
+    puertos = [
+        {"id": 100, "dispositivo_id": 10, "direccion": "IN", "puerto_no": 1},
+        {"id": 101, "dispositivo_id": 10, "direccion": "OUT", "puerto_no": 1, "etiqueta": "THRU"},
+        {"id": 102, "dispositivo_id": 10, "direccion": "OUT", "puerto_no": 2, "etiqueta": "TAP"},
+    ]
+    enriquecer_diagrama_con_trazabilidad(1, [], dispositivos, puertos, [], db_session)
+
+    assert puertos[1]["potencia_dbm"] == -0.80
+    assert puertos[2]["potencia_dbm"] == -10.60
+
+
+
 
 
 

@@ -129,14 +129,23 @@ def _dict(obj: Any) -> dict:
 TOLERANCIA_MEDICION_DB = 1.0
 
 
-def perdida_splitter(division: Optional[str], puerto_no: Optional[int] = None) -> float:
+def perdida_splitter(
+    division: Optional[str],
+    puerto_no: Optional[int] = None,
+    puerto_etiqueta: Optional[str] = None,
+) -> float:
     if not division:
         return 10.70
     div = str(division).lower().replace(" ", "").replace(":", "x")
     if div in SPLITTER_LOSS:
         return SPLITTER_LOSS[div]
+    label = str(puerto_etiqueta or "").upper()
     for ratio_key, (tap_loss, thru_loss) in SPLITTER_DESBALANCEADO_LOSS.items():
         if ratio_key in div or ratio_key.replace("/", "-") in div:
+            if any(tok in label for tok in ("THRU", "PASS", "PASO", "TRONCAL")):
+                return thru_loss
+            if any(tok in label for tok in ("TAP", "DERIV", "DROP")):
+                return tap_loss
             return thru_loss if puerto_no == 2 else tap_loss
     return SPLITTER_LOSS.get(div, 10.70)
 

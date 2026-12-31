@@ -27,6 +27,24 @@ from app.domain.trazabilidad_optica_mod.calculos import (
     perdida_splitter,
 )
 
+
+def _etiqueta_puerto_splitter(etiqueta: Optional[str], props: Any) -> Optional[str]:
+    """Combina campos de rol y etiqueta del puerto para distinguir salidas THRU/TAP."""
+    pp = props if isinstance(props, dict) else {}
+    partes = [
+        str(v)
+        for v in (
+            pp.get("rol"),
+            pp.get("tipo_salida"),
+            pp.get("tipo_puerto"),
+            pp.get("etiqueta"),
+            etiqueta,
+        )
+        if v
+    ]
+    return " ".join(partes) or None
+
+
 def _trazar_puerto_interno(
     db: Session,
     pid: int,
@@ -92,7 +110,15 @@ def _trazar_puerto_interno(
                 .first()
             )
             if puerto_in and puerto_in.id not in visitados_puertos:
-                att_spl = float(dev.atenuacion_db) if getattr(dev, "atenuacion_db", None) is not None else perdida_splitter(dev.division)
+                p_lbl = _etiqueta_puerto_splitter(
+                    getattr(puerto, "etiqueta", None),
+                    getattr(puerto, "propiedades", None),
+                )
+                att_spl = (
+                    float(dev.atenuacion_db)
+                    if getattr(dev, "atenuacion_db", None) is not None
+                    else perdida_splitter(dev.division, puerto_no=puerto.puerto_no, puerto_etiqueta=p_lbl)
+                )
                 base = _trazar_puerto_interno(
                     db, puerto_in.id, elem.id if elem else nodo_id,
                     visitados_puertos, visitados_empalmes, visitados_fibras
@@ -449,7 +475,11 @@ def enriquecer_diagrama_con_trazabilidad(nodo_id: int, hilos: List[Dict[str, Any
                                     p_num = int(p_num) if p_num is not None else None
                                 except (ValueError, TypeError):
                                     p_num = None
-                                att_port = perdida_splitter(div, puerto_no=p_num)
+                                att_port = perdida_splitter(
+                                    div,
+                                    puerto_no=p_num,
+                                    puerto_etiqueta=_etiqueta_puerto_splitter(p_out.get("etiqueta"), pp),
+                                )
 
                             pot_teorica = round(pot_in - att_port, 2)
                             p_out["potencia_teorica"] = pot_teorica
