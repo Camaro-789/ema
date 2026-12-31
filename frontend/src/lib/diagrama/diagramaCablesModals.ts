@@ -3,6 +3,7 @@
  * Operaciones de cables (dividir, sangrar, anclar, cambiar lado) y modales
  * de alta de cables y aparatos (splitters/equipos) del diagrama lógico.
  */
+import { legacyContext } from '@/lib/legacy/registry'
 import { CATEGORIAS_APARATO, etiquetaAparato, sufijoTipo } from './diagramaPure'
 import {
   crearEl,
@@ -422,104 +423,50 @@ export function createDiagramaCablesModals(deps: DiagramaModalsDeps) {
         return
       }
 
-      const selCategoria = crearEl(
-        'select',
-        {
-          id: 'diag-select-categoria',
-          title: 'Tipo de aparato',
-          style: 'width:100%; padding: 8px; margin-bottom: 8px; border-radius: 4px; border: 1px solid #ccc;',
-        },
-        ...CATEGORIAS_APARATO.map((c) =>
-          crearEl('option', { value: c, selected: c === cat, text: etiquetaAparato(c) })
-        )
-      )
-      const selPlantilla = crearEl(
-        'select',
-        {
-          id: 'diag-select-splitter',
-          style: 'width:100%; padding: 8px; margin-bottom: 10px; border-radius: 4px; border: 1px solid #ccc;',
-        },
-        ...tipos.map((t) =>
-          crearEl('option', { value: t.id, text: `${t.nombre_id || ''}${sufijoTipo(cat, t)}` })
-        )
-      )
-
-      let picker = document.getElementById('diag-splitter-picker')
-      if (!picker) {
-        picker = document.createElement('div')
-        picker.id = 'diag-splitter-picker'
-        picker.style.cssText =
-          'position:fixed; top:50%; left:50%; transform:translate(-50%, -50%); background:white; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,0.5); z-index:120000; border-radius:8px; width:300px; font-family: Inter, sans-serif;'
-        picker.addEventListener('click', (e) => e.stopPropagation())
-        picker.addEventListener('mousedown', (e) => e.stopPropagation())
-        document.body.appendChild(picker)
+      const ui = legacyContext.services.ui as {
+        openDiagramaSplitterPicker?: (
+          payload: import('./splitterPickerTypes').DiagramaSplitterPickerPayload
+        ) => void
       }
-
-      picker.replaceChildren(
-        crearEl('h4', { style: 'margin-top:0; margin-bottom:15px; color:#1e293b;', text: `Añadir ${etiqueta} al Nodo` }),
-        selCategoria,
-        selPlantilla,
-        crearEl(
-          'div',
-          { style: 'display:flex; gap:10px; justify-content:flex-end; margin-top:15px;' },
-          crearEl('button', {
-            type: 'button',
-            class: 'btn-secondary',
-            'data-diag-picker-close': '1',
-            style: 'padding: 6px 12px; border: 1px solid #ccc; background: white; border-radius: 4px; cursor: pointer;',
-            text: 'Cancelar',
-          }),
-          crearEl('button', {
-            type: 'button',
-            class: 'btn-primary',
-            id: 'btn-diag-confirm-splitter',
-            style: 'padding: 6px 12px; background: #1d68bd; color: white; border: none; border-radius: 4px; cursor: pointer;',
-            text: 'Añadir',
-          })
-        )
-      )
-      picker.style.display = 'block'
-
-      const pickerRef = picker
-      const selCat = document.getElementById('diag-select-categoria') as HTMLSelectElement | null
-      if (selCat) {
-        selCat.onchange = () => {
-          const nueva = selCat.value
-          pickerRef.style.display = 'none'
+      if (typeof ui.openDiagramaSplitterPicker !== 'function') return
+      ui.openDiagramaSplitterPicker({
+        categoria: cat,
+        etiqueta,
+        categorias: CATEGORIAS_APARATO.map((c) => ({ value: c, label: etiquetaAparato(c) })),
+        tipos: tipos.map((t) => ({
+          id: t.id,
+          label: `${t.nombre_id || ''}${sufijoTipo(cat, t)}`,
+        })),
+        onCategoriaChange: (nueva) => {
           void mostrarModalAgregarSplitter(nueva)
-        }
-      }
-
-      const confirmBtn = document.getElementById('btn-diag-confirm-splitter')
-      if (confirmBtn) {
-        confirmBtn.onclick = async () => {
-          const sel = document.getElementById('diag-select-splitter') as HTMLSelectElement | null
-          const tipoId = sel?.value || ''
-          pickerRef.style.display = 'none'
-          if (!tipoId) {
-            aviso(`Elige el tipo de ${etiqueta.toLowerCase()} para poder añadirlo`, 'error')
-            return
-          }
-          try {
-            const res = await fetch(apiUrl(`/api/elementos/${deps.getBoxId()}/dispositivos`), {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ tipo: cat, tipo_id: Number(tipoId) }),
-            })
-            if (!res.ok) {
-              const err = (await res.json().catch(() => ({}))) as { detail?: string }
-              aviso(err.detail || `Error al añadir el ${etiqueta.toLowerCase()}`, 'error')
+        },
+        onSubmit: (tipoId) => {
+          void (async () => {
+            if (!tipoId) {
+              aviso(`Elige el tipo de ${etiqueta.toLowerCase()} para poder añadirlo`, 'error')
               return
             }
-            await cargar()
-            encuadrar()
-            marcarCambio()
-            aviso(`${etiqueta} añadido correctamente`, 'success')
-          } catch {
-            aviso('Error de red al añadir el aparato', 'error')
-          }
-        }
-      }
+            try {
+              const res = await fetch(apiUrl(`/api/elementos/${deps.getBoxId()}/dispositivos`), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tipo: cat, tipo_id: Number(tipoId) }),
+              })
+              if (!res.ok) {
+                const err = (await res.json().catch(() => ({}))) as { detail?: string }
+                aviso(err.detail || `Error al añadir el ${etiqueta.toLowerCase()}`, 'error')
+                return
+              }
+              await cargar()
+              encuadrar()
+              marcarCambio()
+              aviso(`${etiqueta} añadido correctamente`, 'success')
+            } catch {
+              aviso('Error de red al añadir el aparato', 'error')
+            }
+          })()
+        },
+      })
     } catch (e) {
       console.warn('Error cargando tipos de splitter', e)
     }

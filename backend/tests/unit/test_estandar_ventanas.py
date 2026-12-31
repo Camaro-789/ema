@@ -16,7 +16,7 @@ LIB = SRC / "lib"
 # Marcadores de ventana/emergente fabricada con DOM directo y z-index literal
 # (motores congelados). Solo pueden decrecer: no agregues archivos nuevos aquí.
 MAX_VENTANAS_DOM_DIRECTO: dict[str, int] = {
-    "lib/diagrama/diagramaCablesModals.ts": 2,
+    "lib/diagrama/diagramaCablesModals.ts": 1,
     "lib/diagrama/fusiones.ts": 1,
     "lib/pop/engine/matrixView.ts": 1,
     "lib/pop/engine/pulseComm.ts": 1,
@@ -196,6 +196,33 @@ def test_diagrama_otdr_usa_isla_react():
     assert "openDiagramaOtdr: appController.openDiagramaOtdr" in adapters
     app_shell = _leer(SRC / "app" / "AppShell.tsx")
     assert "<DiagramaOtdrModalIsland" in app_shell
+
+
+def test_diagrama_splitter_picker_usa_modal_shell_react():
+    modals = _leer(LIB / "diagrama" / "diagramaCablesModals.ts")
+    assert "openDiagramaSplitterPicker" in modals
+    for viejo in (
+        "diag-splitter-picker",
+        "diag-select-categoria",
+        "diag-select-splitter",
+        "btn-diag-confirm-splitter",
+        "data-diag-picker-close",
+    ):
+        assert viejo not in modals, f"diagramaCablesModals.ts conserva DOM del picker splitter ({viejo})"
+
+    island = _leer(SRC / "islands" / "DiagramaSplitterPickerIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    assert "<Select" in island
+    assert 'data-diag-picker-close="1"' in island
+    assert 'id="btn-diag-confirm-splitter"' in island
+    assert 'id="diag-select-categoria"' in island
+    assert 'id="diag-select-splitter"' in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openDiagramaSplitterPicker: appController.openDiagramaSplitterPicker" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<DiagramaSplitterPickerIsland" in app_shell
 
 
 def test_luz_global_torch_usa_isla_react():

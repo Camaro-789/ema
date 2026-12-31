@@ -73,8 +73,10 @@ inventariados en `MAX_VENTANAS_DOM_DIRECTO` y **solo pueden decrecer**:
 - `lib/pop/**` — POP nativo v25: ventana, `#dynModal` (solo formularios complejos), matriz, pulso.
   Ya migrados al motor React: confirmaciones/selects (`dialogs.confirm`/`dialogs.select` vía
   `engineModals.ts`) y el localizador OTDR (`PopOtdrModalIsland` + puente `openPopOtdr`).
-- `lib/diagrama/**` — pickers de cables/aparatos del diagrama lógico (`diagramaCablesModals.ts`).
-  Ya migrado: el OTDR del diagrama (`DiagramaOtdrModalIsland` + puente `openDiagramaOtdr`).
+- `lib/diagrama/**` — picker de cable del diagrama lógico (`diagramaCablesModals.ts`).
+  Ya migrados: el OTDR del diagrama (`DiagramaOtdrModalIsland` + puente `openDiagramaOtdr`)
+  y el picker de splitter/aparato (`DiagramaSplitterPickerIsland` + puente
+  `openDiagramaSplitterPicker`).
 - `lib/popPapel/**` — Caja/Manga: `#oz-v7-main-win`.
   Ya migrados al shell React: el modal de información/OTDR (`mostrarModalInformacionV7` →
   `dialogs.content` → `ModalShell`), el diálogo de propiedades de la conexión/fusión

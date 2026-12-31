@@ -27,6 +27,7 @@ import type {
 import type { TypePickerPayload } from "@/islands/TypePickerIsland"
 import type { PopOtdrPayload } from "@/lib/pop/otdrArmarioTypes"
 import type { DiagramaOtdrPayload } from "@/lib/diagrama/otdrTypes"
+import type { DiagramaSplitterPickerPayload } from "@/lib/diagrama/splitterPickerTypes"
 import type { ConexionFusionPayload } from "@/lib/popPapel/conexionFusionTypes"
 import type { SplitterPickerPayload } from "@/lib/popPapel/splitterPickerTypes"
 import type { CablePickerPayload } from "@/lib/popPapel/cablePickerTypes"
@@ -71,6 +72,7 @@ export interface AppState {
   typePickerPayload: TypePickerPayload | null
   popOtdrPayload: PopOtdrPayload | null
   diagramaOtdrPayload: DiagramaOtdrPayload | null
+  diagramaSplitterPickerPayload: DiagramaSplitterPickerPayload | null
   conexionFusionPayload: ConexionFusionPayload | null
   splitterPickerPayload: SplitterPickerPayload | null
   cablePickerPayload: CablePickerPayload | null
@@ -109,6 +111,7 @@ const INITIAL_STATE: AppState = {
   typePickerPayload: null,
   popOtdrPayload: null,
   diagramaOtdrPayload: null,
+  diagramaSplitterPickerPayload: null,
   conexionFusionPayload: null,
   splitterPickerPayload: null,
   cablePickerPayload: null,
@@ -339,6 +342,10 @@ const actions = {
   openDiagramaOtdr: (payload: DiagramaOtdrPayload) =>
     setState({ diagramaOtdrPayload: payload }),
   closeDiagramaOtdr: () => setState({ diagramaOtdrPayload: null }),
+
+  openDiagramaSplitterPicker: (payload: DiagramaSplitterPickerPayload) =>
+    setState({ diagramaSplitterPickerPayload: payload }),
+  closeDiagramaSplitterPicker: () => setState({ diagramaSplitterPickerPayload: null }),
 
   openConexionFusion: (payload: ConexionFusionPayload) =>
     setState({ conexionFusionPayload: payload }),
