@@ -265,6 +265,16 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     # Actualización genérica de instancia
     el = elemento_del_tenant(db, elem_id, usuario)
 
+    base_revision = payload.get("base_revision")
+    if base_revision is not None and int(base_revision) != int(el.revision or 0):
+        raise HTTPException(
+            status_code=409,
+            detail=(
+                f"Conflicto de revisión: el elemento #{el.id} está en revisión "
+                f"{int(el.revision or 0)} (se envió {int(base_revision)})."
+            ),
+        )
+
     nuevo_propiedades = dict(el.propiedades_instancia or {})
 
     # Posición ANTERIOR: la necesita el recálculo de los cables que pasan por este
@@ -559,6 +569,7 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
         "proyecto_id": el.proyecto_id,
         "categoria": el.categoria,
     })
+    el.revision = int(el.revision or 0) + 1
     db.commit()
     db.refresh(el)
     tipo_respuesta = tipo_obj or (
@@ -567,6 +578,7 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     )
     return {
         "status": "ok",
+        "revision": int(el.revision or 0),
         "cables_recalculados": recalculados,
         "elementos_recalculados": elementos_recalculados,
         "coords": el.coords_json if es_lineal else None,
@@ -638,6 +650,7 @@ def feature_from_elemento(el: models.FtthElemento, tipo: models.FtthTipo = None)
         "proyecto_id": el.proyecto_id,
         "categoria": el.categoria,
         "tipo_id": el.tipo_id,
+        "revision": int(el.revision or 0),
         "tipo_nombre": getattr(tipo, "nombre_id", None) or "Sin plantilla",
         "color": color_final,
         "estado_color": color_final,
