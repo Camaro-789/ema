@@ -5,5 +5,8 @@ modificar, migrar ni refactorizar** salvo que el usuario lo pida explícitamente
 su mensaje. Si una tarea los toca de forma indirecta, detenerse y preguntar antes
 de editar.
 
-- Cuerpo de tablas del modal de información de Caja/Manga (sigue siendo DOM del
-  motor dentro de `ModalShell`)
+- Cuerpos de los modales de información de Caja/Manga en
+  `lib/popPapel/panelDerecho.ts`: OTDR (`mostrarModalOtdrV7`), resumen de potencia
+  (`mostrarResumenPotenciaV7`) e inicio/fin de fibra (`mostrarInicioFinFibraV7`)
+  siguen siendo DOM del motor dentro de `ModalShell`. El modal de vecinos ya es
+  `VecinosModalIsland`.

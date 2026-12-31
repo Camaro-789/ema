@@ -467,6 +467,31 @@ def test_move_equipment_modal_usa_isla_react():
     assert "<MoveEquipmentModalIsland" in app_shell
 
 
+def test_vecinos_modal_usa_isla_react():
+    src = _leer(LIB / "popPapel" / "panelDerecho.ts")
+    assert "openVecinosModal" in src
+    assert "onAbrirVecino" in src
+    assert "contenidoNav" not in src
+    assert "data-open-neighbor" not in src
+    assert "data-neighbor-cat" not in src
+
+    island = _leer(SRC / "islands" / "VecinosModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    for attr in (
+        "data-open-neighbor={String(v.nodoId)}",
+        "data-neighbor-cat={v.categoria}",
+        "data-neighbor-name={v.nombre}",
+    ):
+        assert attr in island, f"la isla de vecinos no conserva {attr}"
+    assert "onAbrirVecino" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openVecinosModal: appController.openVecinosModal" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<VecinosModalIsland" in app_shell
+
+
 def test_luz_global_torch_usa_isla_react():
     luz = _leer(LIB / "trazabilidad" / "luzGlobal.ts")
     assert "torchWin" not in luz

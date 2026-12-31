@@ -4,6 +4,7 @@
  * pendientes, selector de switch, modal de información, OTDR, navegación a
  * vecino, resumen de potencia PON, inicio/fin de fibra y exportación PNG/PDF.
  */
+import { flushSync } from 'react-dom'
 import { legacyContext } from '@/lib/legacy/registry'
 import { FTTHMapa } from '@/lib/map/mapa'
 import { currentProject } from '@/lib/project/currentProject'
@@ -17,6 +18,7 @@ import type {
   PendienteCajaItem,
 } from './types'
 import type { PopPapelHooks, PopPapelState } from './domTypes'
+import type { VecinosModalPayload } from './vecinosModalTypes'
 
 interface HistorialItem {
   usuario?: string
@@ -865,43 +867,27 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
       return
     }
 
-    const botones = vecinos.map((v) => {
-      const btn = popEl(
-        'button',
-        {
-          type: 'button',
-          attrs: {
-            'data-open-neighbor': String(v.nodoId),
-            'data-neighbor-cat': v.categoria,
-            'data-neighbor-name': v.nombre,
-          },
-          style:
-            'width:100%; text-align:left; padding:9px 12px; margin-bottom:6px; background:#f8fafc; border:1px solid #cbd5e1; cursor:pointer; display:flex; justify-content:space-between; align-items:center; font-weight:700; color:#0f172a;',
-        },
-        popEl(
-          'span',
-          null,
-          `${v.nombre} `,
-          popEl('small', { style: 'color:#64748b; font-weight:600;', text: `(${v.categoria.toUpperCase()})` })
-        ),
-        popEl('span', { style: 'font-size:10.5px; color:#0284c7;', text: `vía ${v.cableNombre} ➔` })
-      )
-      btn.addEventListener('click', () => {
-        dialogs.close()
-        const nid = Number(btn.dataset.openNeighbor)
-        const ncat = btn.dataset.neighborCat || 'cajanap'
-        const nname = btn.dataset.neighborName || `Nodo #${nid}`
-        hooks.abrir(nid, { categoria: ncat, tipoNombre: nname })
-      })
-      return btn
+    const ui = legacyContext.services.ui as {
+      openVecinosModal?: (payload: VecinosModalPayload) => void
+    }
+    if (typeof ui.openVecinosModal !== 'function') return
+    dialogs.close()
+    const payload: VecinosModalPayload = {
+      titulo: `Seleccionar Diagrama ${isLeft ? 'Izquierdo' : 'Derecho'}`,
+      eyebrow: 'NAVEGACIÓN ENTRE NODOS',
+      vecinos: vecinos.map((v) => ({
+        nodoId: v.nodoId,
+        cableNombre: v.cableNombre,
+        categoria: v.categoria,
+        nombre: v.nombre,
+      })),
+      onAbrirVecino: (nodoId, categoria, nombre) => {
+        hooks.abrir(nodoId, { categoria, tipoNombre: nombre })
+      },
+    }
+    flushSync(() => {
+      ui.openVecinosModal?.(payload)
     })
-    const contenidoNav = document.createDocumentFragment()
-    contenidoNav.append(...botones)
-    mostrarModalInformacionV7(
-      `Seleccionar Diagrama ${isLeft ? 'Izquierdo' : 'Derecho'}`,
-      'NAVEGACIÓN ENTRE NODOS',
-      contenidoNav
-    )
   }
 
   async function mostrarResumenPotenciaV7(): Promise<void> {
