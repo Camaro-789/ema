@@ -80,10 +80,21 @@ def quitar_tabla(engine, tabla: str) -> bool:
 def crear_indice(engine, tabla: str, nombre: str, ddl: str) -> bool:
     if tabla not in _tablas(engine):
         return False
-    existentes = {indice["name"] for indice in inspect(engine).get_indexes(tabla)}
-    if nombre in existentes:
+    existentes = {indice["name"].lower() for indice in inspect(engine).get_indexes(tabla)}
+    if nombre.lower() in existentes:
         return False
     _ejecutar(engine, [ddl])
+    return True
+
+
+def quitar_indice(engine, tabla: str, nombre: str) -> bool:
+    """DROP INDEX idempotente."""
+    if tabla not in _tablas(engine):
+        return False
+    existentes = {indice["name"].lower() for indice in inspect(engine).get_indexes(tabla)}
+    if nombre.lower() not in existentes:
+        return False
+    _ejecutar(engine, [f"DROP INDEX IF EXISTS {nombre}"])
     return True
 
 
@@ -375,6 +386,41 @@ def paso_orden_carpeta_elementos(engine) -> None:
 
 def paso_orden_carpeta_elementos_reversa(engine) -> None:
     quitar_columna(engine, "ftth_carpeta_elementos", "orden")
+
+
+INDICES_ESCALABILIDAD = (
+    ("ftth_elementos", "ix_ftth_elementos_proyecto_id",
+     "CREATE INDEX ix_ftth_elementos_proyecto_id ON ftth_elementos(proyecto_id)"),
+    ("ftth_elementos", "ix_ftth_elementos_proyecto_categoria",
+     "CREATE INDEX ix_ftth_elementos_proyecto_categoria ON ftth_elementos(proyecto_id, categoria)"),
+    ("ftth_elementos", "ix_ftth_elementos_tipo_id",
+     "CREATE INDEX ix_ftth_elementos_tipo_id ON ftth_elementos(tipo_id)"),
+    ("ftth_elementos", "ix_ftth_elementos_poste_ref_id",
+     "CREATE INDEX ix_ftth_elementos_poste_ref_id ON ftth_elementos(poste_ref_id)"),
+    ("ftth_elementos", "ix_ftth_elementos_extremo_a_id",
+     "CREATE INDEX ix_ftth_elementos_extremo_a_id ON ftth_elementos(extremo_A_id)"),
+    ("ftth_elementos", "ix_ftth_elementos_extremo_b_id",
+     "CREATE INDEX ix_ftth_elementos_extremo_b_id ON ftth_elementos(extremo_B_id)"),
+    ("ftth_tipos", "ix_ftth_tipos_proyecto_id",
+     "CREATE INDEX ix_ftth_tipos_proyecto_id ON ftth_tipos(proyecto_id)"),
+    ("ftth_carpetas", "ix_ftth_carpetas_proyecto_id",
+     "CREATE INDEX ix_ftth_carpetas_proyecto_id ON ftth_carpetas(proyecto_id)"),
+    ("ftth_carpeta_elementos", "ix_ftth_carpeta_elementos_carpeta_id",
+     "CREATE INDEX ix_ftth_carpeta_elementos_carpeta_id ON ftth_carpeta_elementos(carpeta_id)"),
+    ("ftth_carpeta_elementos", "ix_ftth_carpeta_elementos_elemento_id",
+     "CREATE INDEX ix_ftth_carpeta_elementos_elemento_id ON ftth_carpeta_elementos(elemento_id)"),
+)
+
+
+def paso_indices_escalabilidad(engine) -> None:
+    """Índices en FKs críticas de elementos, tipos y carpetas."""
+    for tabla, nombre, ddl in INDICES_ESCALABILIDAD:
+        crear_indice(engine, tabla, nombre, ddl)
+
+
+def paso_indices_escalabilidad_reversa(engine) -> None:
+    for tabla, nombre, _ddl in INDICES_ESCALABILIDAD:
+        quitar_indice(engine, tabla, nombre)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

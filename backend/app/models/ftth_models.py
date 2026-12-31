@@ -11,7 +11,7 @@ class FtthTipo(Base):
     tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
 
     id = Column(Integer, primary_key=True, index=True)
-    proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=False)
+    proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=False, index=True)
     categoria = Column(String(50), nullable=False, index=True) # poste, manga, ducto, luminaria, odf, olt, cajanap, splitter
     
     # Campos base solicitados
@@ -31,8 +31,8 @@ class FtthElemento(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     tenant_id = Column(Integer, nullable=False, default=1, server_default="1", index=True)
-    proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=False)
-    tipo_id = Column(Integer, ForeignKey("ftth_tipos.id", ondelete="CASCADE"), nullable=False)
+    proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=False, index=True)
+    tipo_id = Column(Integer, ForeignKey("ftth_tipos.id", ondelete="CASCADE"), nullable=False, index=True)
     categoria = Column(String(50), nullable=False, index=True)
 
     # Concurrencia optimista por contenedor (Fase 2.4, columna aditiva).
@@ -46,11 +46,11 @@ class FtthElemento(Base):
     coords_json = Column(JSON, nullable=True) # Para ductos/lineas
     
     # Poste de referencia (para cajas, mangas, etc. que cuelgan de un poste)
-    poste_ref_id = Column(Integer, ForeignKey("ftth_elementos.id", ondelete="SET NULL"), nullable=True)
+    poste_ref_id = Column(Integer, ForeignKey("ftth_elementos.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Cable: extremos lógicos (A y B) - referencias a otros elementos (ODF, Caja NAP, Splitter, etc.)
-    extremo_A_id = Column(Integer, ForeignKey("ftth_elementos.id", ondelete="SET NULL"), nullable=True)
-    extremo_B_id = Column(Integer, ForeignKey("ftth_elementos.id", ondelete="SET NULL"), nullable=True)
+    extremo_A_id = Column(Integer, ForeignKey("ftth_elementos.id", ondelete="SET NULL"), nullable=True, index=True)
+    extremo_B_id = Column(Integer, ForeignKey("ftth_elementos.id", ondelete="SET NULL"), nullable=True, index=True)
 
     # Cable: reservas en metros por extremo
     reserva_A_m = Column(Float, nullable=True, default=0)
@@ -67,7 +67,7 @@ class Carpeta(Base):
     __tablename__ = "ftth_carpetas"
     tenant_id = Column(Integer, nullable=True, index=True, server_default="1")
     id = Column(Integer, primary_key=True, index=True)
-    proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=True)
+    proyecto_id = Column(Integer, ForeignKey("map_projects.id", ondelete="CASCADE"), nullable=True, index=True)
     nombre = Column(String, index=True)
     carpeta_padre_id = Column(Integer, ForeignKey("ftth_carpetas.id", ondelete="CASCADE"), nullable=True)
     orden = Column(Integer, default=0)
@@ -82,8 +82,8 @@ class CarpetaElemento(Base):
     """
     __tablename__ = "ftth_carpeta_elementos"
     id = Column(Integer, primary_key=True, index=True)
-    carpeta_id = Column(Integer, ForeignKey("ftth_carpetas.id", ondelete="CASCADE"))
-    elemento_id = Column(Integer, ForeignKey("ftth_elementos.id", ondelete="CASCADE"))
+    carpeta_id = Column(Integer, ForeignKey("ftth_carpetas.id", ondelete="CASCADE"), index=True)
+    elemento_id = Column(Integer, ForeignKey("ftth_elementos.id", ondelete="CASCADE"), index=True)
     orden = Column(Integer, nullable=False, default=0, server_default="0")
     
     carpeta = relationship("Carpeta", back_populates="elementos")
