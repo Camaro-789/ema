@@ -71,4 +71,6 @@ Comando único obligatorio: `python backend/scripts/gate.py` (ejecuta los 4 prim
 5. **Suite E2E Smoke:** `python backend/scripts/run_e2e_smoke.py` $\rightarrow$ 22/22 scripts en verde sobre copia sintética.
 6. **Verificación de No-Regresión en Proyecto `sasa`:** Confirmar que no se rompieron cables, diagramas de Armario/Caja/Manga, lámparas/potencias ni inspectores.
 
-> Durante migraciones usar `gate.py --fast`. `gate.py` completo solo antes de commit final.
+> Durante migraciones usar `gate.py --fast`. `gate.py` completo (`gate.py` / `--full`) solo antes de commit final o release.
+> Commits atómicos con `git add` explícito (prohibido `git add .`); revisar `git status --short` antes de commitear.
+> Pickers, ventanas y modales nuevos: siempre isla React (`ModalShell`/`WindowShell`/`PanelShell`) + `Z_CLASS` (`zLayers`) / `shellStack`; prohibido DOM legacy y `z-[...]` hardcodeado.
