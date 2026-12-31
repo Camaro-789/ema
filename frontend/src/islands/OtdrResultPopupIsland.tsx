@@ -1,6 +1,7 @@
 import { legacy } from "@/lib/legacy/contracts"
 import { currentProject } from "@/lib/project/currentProject"
 import { showToast } from "@/lib/ui/toast"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 import React, { useState } from "react"
 import { ShellHeader } from "@/components/ui/shell-header"
 import { Button } from "@/components/ui/button"
@@ -176,7 +177,7 @@ const OtdrResultContent: React.FC<{
   return (
     <div
       data-shell="otdr-window"
-      className="fixed bottom-4 right-4 z-[560000] w-[360px] max-w-[calc(100vw-32px)] pointer-events-auto select-none"
+      className={`fixed bottom-4 right-4 ${Z_CLASS.trace} w-[360px] max-w-[calc(100vw-32px)] pointer-events-auto select-none`}
     >
       <div className="bg-white border border-slate-300 shadow-2xl overflow-hidden">
         <ShellHeader

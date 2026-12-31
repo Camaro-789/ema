@@ -68,6 +68,7 @@ export const Z_CLASS = {
   modalOverlay: "z-[549999]",
   modal: "z-[550000]",
   popoverElevated: "z-[560000]",
+  trace: "z-[560000]",
   submodalOverlay: "z-[564999]",
   submodal: "z-[565000]",
   confirmOverlay: "z-[564999]",
