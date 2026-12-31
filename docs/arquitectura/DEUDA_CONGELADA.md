@@ -8,7 +8,6 @@ de editar.
 - `#torchWin` en `frontend/src/lib/trazabilidad/luzGlobal.ts`
 - Pickers de Caja/Manga: splitter, cable, equipo, switch
 - Pickers del Diagrama: `frontend/src/lib/diagrama/diagramaCablesModals.ts`
-- Diálogo de conexiones
 - `#dynModal` de formularios complejos del POP
 - Cuerpo de tablas del modal de información de Caja/Manga (sigue siendo DOM del
   motor dentro de `ModalShell`)

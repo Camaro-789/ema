@@ -35,6 +35,7 @@ import { MapBasemapIsland } from "@/islands/MapBasemapIsland"
 import { PopOtdrModalIsland } from "@/islands/PopOtdrModalIsland"
 import { DiagramaOtdrModalIsland } from "@/islands/DiagramaOtdrModalIsland"
 import { PwaOfflineBannerIsland } from "@/islands/PwaOfflineBannerIsland"
+import { ConexionFusionModalIsland } from "@/islands/ConexionFusionModalIsland"
 import { appController } from "@/lib/app/appController"
 import { useAppState } from "@/lib/app/useAppState"
 import { useCurrentProject } from "@/lib/project/useCurrentProject"
@@ -242,6 +243,10 @@ export const AppShell: React.FC = () => {
       <DiagramaOtdrModalIsland
         payload={state.diagramaOtdrPayload}
         onClose={appController.closeDiagramaOtdr}
+      />
+      <ConexionFusionModalIsland
+        payload={state.conexionFusionPayload}
+        onClose={appController.closeConexionFusion}
       />
       <LayersIsland />
       {typeof document !== "undefined"

@@ -4,7 +4,7 @@
  * remoto (`/api/traza-luz`), diálogo de propiedades de fusión y CRUD de empalmes.
  */
 import { legacyContext } from '@/lib/legacy/registry'
-import { apiUrl, popEl } from './domHelpers'
+import { apiUrl } from './domHelpers'
 import type { ConnectionEndpoint, PopPapelHooks, PopPapelState } from './domTypes'
 import {
   EIA598_BUFFERS,
@@ -146,126 +146,22 @@ export function crearConexionesCaja(state: PopPapelState, hooks: PopPapelHooks) 
           ? [`${origen} ➔ Nodo #${String(state.current?.id ?? '')}`]
           : ['Sin ruta de luz detectada']
 
-    const shell = state.modal.querySelector('.pop-paper-shell')
-    if (!shell) return
-    state.modal.querySelector('#pop-fusion-modal')?.remove()
-
-    const dialog = document.createElement('div')
-    dialog.id = 'pop-fusion-modal'
-    dialog.className = 'pop-fusion-dialog'
-    dialog.style.cssText = `
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%);
-      width: 420px;
-      max-width: 90vw;
-      background: #ffffff;
-      border: 1px solid #e5e5ea;
-      border-radius: 10px;
-      box-shadow: 0 12px 34px rgba(0,0,0,0.16), 0 2px 6px rgba(0,0,0,0.06);
-      overflow: hidden;
-      z-index: 500;
-      font-family: inherit;
-    `
-    const nodosRuta = ruta.map((r) =>
-      popEl('div', {
-        style: 'padding:4px 0; border-bottom:1px dashed #e2e8f0; font-size:10px; color:#334155;',
-        text: `➔ ${r}`,
-      })
-    )
-    dialog.replaceChildren(
-      popEl(
-        'div',
-        {
-          style:
-            'background:#ffffff; color:#1d1d1f; padding:11px 14px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #f0f0f2;',
-        },
-        popEl('b', { style: 'font-size:12px; font-weight:700;', text: 'Propiedades de Fusión · Trazabilidad' }),
-        popEl('button', {
-          type: 'button',
-          attrs: { 'data-close-fusion': '' },
-          style: 'background:transparent; border:none; color:#6e6e73; font-size:16px; cursor:pointer; line-height:1;',
-          text: '×',
-        })
-      ),
-      popEl(
-        'div',
-        { style: 'padding:14px; font-size:11px; display:flex; flex-direction:column; gap:10px;' },
-        popEl(
-          'div',
-          { style: 'display:grid; grid-template-columns:120px 1fr; gap:6px; align-items:center;' },
-          popEl('b', { style: 'color:#64748b;', text: 'Extremo A:' }),
-          popEl('span', { style: 'color:#0f172a; font-weight:600;', text: extremoATexto }),
-          popEl('b', { style: 'color:#64748b;', text: 'Extremo B:' }),
-          popEl('span', { style: 'color:#0f172a; font-weight:600;', text: extremoBTexto }),
-          popEl('b', { style: 'color:#64748b;', text: 'Tipo de Unión:' }),
-          popEl('span', {
-            style: 'color:#0f172a;',
-            text: `${empalme.tipo || 'Fusión óptica'} (Pérdida típica: 0.10 dB)`,
-          }),
-          popEl('b', { style: 'color:#64748b;', text: 'Potencia Óptica:' }),
-          popEl('span', {
-            style: 'color:#15803d; font-weight:700; font-size:12px;',
-            text:
-              potencia != null
-                ? `${Number(potencia) > 0 ? '+' : ''}${Number(potencia).toFixed(2)} dBm (${senal})`
-                : '— dBm (Sin luz)',
-          }),
-          popEl('b', { style: 'color:#64748b;', text: 'Origen de la Señal:' }),
-          popEl('span', { style: 'color:#0f172a;', text: origen })
-        ),
-        popEl(
-          'div',
-          { style: 'margin-top:4px;' },
-          popEl('b', {
-            style: 'color:#64748b; font-size:10px; text-transform:uppercase;',
-            text: 'Ruta de Trazabilidad Óptica:',
-          }),
-          popEl(
-            'div',
-            {
-              style:
-                'background:#f8fafc; border:1px solid #cbd5e1; border-radius:4px; padding:8px 10px; margin-top:4px; max-height:130px; overflow-y:auto;',
-            },
-            ...nodosRuta
-          )
-        ),
-        popEl(
-          'div',
-          {
-            style:
-              'display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid #e2e8f0;',
-          },
-          popEl('button', {
-            type: 'button',
-            attrs: { 'data-cut-fusion': '' },
-            class: 'pop-paper-btn',
-            style:
-              'background:#fee2e2; color:#b91c1c; border-color:#ef4444; font-weight:700; padding:6px 12px; cursor:pointer;',
-            text: '✂ CORTAR FUSIÓN',
-          }),
-          popEl('button', {
-            type: 'button',
-            attrs: { 'data-close-fusion': '' },
-            class: 'pop-paper-btn',
-            style: 'background:#f1f5f9; color:#0f172a; padding:6px 14px; cursor:pointer;',
-            text: 'Cerrar',
-          })
-        )
-      )
-    )
-    shell.appendChild(dialog)
-    dialog.querySelectorAll<HTMLButtonElement>('[data-close-fusion]').forEach((btn) => {
-      btn.onclick = () => dialog.remove()
-    })
-    const cutBtn = dialog.querySelector<HTMLButtonElement>('[data-cut-fusion]')
-    if (cutBtn) {
-      cutBtn.onclick = async () => {
-        dialog.remove()
-        await cortarConexionPorClave(connKey, empalme.id)
-      }
+    const ui = legacyContext.services.ui as {
+      openConexionFusion?: (payload: import('./conexionFusionTypes').ConexionFusionPayload) => void
     }
+    if (typeof ui.openConexionFusion !== 'function') return
+    ui.openConexionFusion({
+      extremoA: extremoATexto,
+      extremoB: extremoBTexto,
+      tipo: `${empalme.tipo || 'Fusión óptica'} (Pérdida típica: 0.10 dB)`,
+      potencia: potencia != null ? Number(potencia) : null,
+      senal,
+      origen,
+      ruta,
+      onCut: () => {
+        void cortarConexionPorClave(connKey, empalme.id)
+      },
+    })
   }
 
   async function cortarConexionPorClave(key: string, empId?: number | string | null): Promise<void> {

@@ -254,6 +254,27 @@ def test_caja_manga_info_usa_modal_shell_react():
             assert viejo not in css, f"{rel} conserva el override obsoleto {viejo}"
 
 
+def test_conexiones_fusion_usa_modal_shell_react():
+    conexiones = _leer(LIB / "popPapel" / "conexiones.ts")
+    assert "openConexionFusion" in conexiones
+    assert "pop-fusion-modal" not in conexiones
+    assert "pop-fusion-dialog" not in conexiones
+    assert "createElement(" not in conexiones or "data-cut-fusion" not in conexiones
+
+    island = _leer(SRC / "islands" / "ConexionFusionModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    assert "onCut" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openConexionFusion: appController.openConexionFusion" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<ConexionFusionModalIsland" in app_shell
+
+    css = _leer(FRONTEND / "public" / "css" / "pop-papel-dinamico.css")
+    assert ".pop-fusion-dialog" not in css
+
+
 def test_z_tailwind_alto_en_islas_solo_puede_decrecer():
     archivos = [
         p

@@ -75,10 +75,11 @@ inventariados en `MAX_VENTANAS_DOM_DIRECTO` y **solo pueden decrecer**:
   `engineModals.ts`) y el localizador OTDR (`PopOtdrModalIsland` + puente `openPopOtdr`).
 - `lib/diagrama/**` — pickers de cables/aparatos del diagrama lógico (`diagramaCablesModals.ts`).
   Ya migrado: el OTDR del diagrama (`DiagramaOtdrModalIsland` + puente `openDiagramaOtdr`).
-- `lib/popPapel/**` — Caja/Manga: `#oz-v7-main-win`, pickers (splitter/cable/equipo/switch) y
-  diálogo de conexiones. Ya migrado al shell React: el modal de información/OTDR
-  (`mostrarModalInformacionV7` → `dialogs.content` → `ModalShell`); el cuerpo de esas tablas
-  sigue siendo DOM del motor y se migrará a JSX por contenido.
+- `lib/popPapel/**` — Caja/Manga: `#oz-v7-main-win` y pickers (splitter/cable/equipo/switch).
+  Ya migrados al shell React: el modal de información/OTDR (`mostrarModalInformacionV7` →
+  `dialogs.content` → `ModalShell`) y el diálogo de propiedades de la conexión/fusión
+  (`ConexionFusionModalIsland` + puente `openConexionFusion`). El cuerpo de las tablas de
+  información sigue siendo DOM del motor y se migrará a JSX por contenido.
 - `lib/trazabilidad/luzGlobal.ts` — `#torchWin`.
 - `lib/app/pwa.ts` ya no pinta DOM: el aviso sin conexión es la isla
   `PwaOfflineBannerIsland` (token `Z_CLASS.offlineBanner`); en `pwa.ts` solo

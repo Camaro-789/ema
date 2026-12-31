@@ -913,26 +913,6 @@
 
 
 
-/* Modal de propiedades de fusión */
-
-.pop-fusion-dialog {
-
-    animation: popFadeIn 0.15s ease-out;
-
-}
-
-
-
-@keyframes popFadeIn {
-
-    from { opacity: 0; transform: translate(-50%, -48%); }
-
-    to { opacity: 1; transform: translate(-50%, -50%); }
-
-}
-
-
-
 /* ==========================================================================
    Trazabilidad global, Linterna y Ventana Emergente (#torchWin)
    ========================================================================== */
