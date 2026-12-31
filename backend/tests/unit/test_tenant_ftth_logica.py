@@ -133,3 +133,38 @@ def test_nodo_dto_aislamiento_tenant(monkeypatch):
         assert _peticion("GET", f"/api/elementos/{ctx['caja2'].id}/nodo", headers=h2).status_code == 200
     finally:
         _limpiar_escenario(db, ctx)
+
+
+def test_bandejas_dispositivos_aislamiento_tenant():
+    from app.api.ftth_logica_mod.bandejas_dispositivos import DispositivoCreate, crear_dispositivo
+
+    db, ctx = _crear_escenario_dos_tenants()
+    try:
+        # Llamador interno Python (usado por elementos_crud.py) conserva firma de 3 args
+        interno = crear_dispositivo(
+            ctx["caja2"].id,
+            DispositivoCreate(tipo="splitter", division="1x4"),
+            db,
+        )
+        assert interno["puertos_out"] == 4
+
+        # Propio (tenant 1) -> 200; cruzado (tenant 2) -> 404
+        assert _peticion(
+            "POST", f"/api/elementos/{ctx['caja1'].id}/bandejas", json={"tipo": "empalme", "slots": 12}
+        ).status_code == 200
+        assert _peticion(
+            "POST", f"/api/elementos/{ctx['caja2'].id}/bandejas", json={"tipo": "empalme", "slots": 12}
+        ).status_code == 404
+
+        assert _peticion(
+            "POST", f"/api/elementos/{ctx['caja1'].id}/dispositivos", json={"tipo": "splitter", "division": "1x4"}
+        ).status_code == 200
+        assert _peticion(
+            "POST", f"/api/elementos/{ctx['caja2'].id}/dispositivos", json={"tipo": "splitter", "division": "1x4"}
+        ).status_code == 404
+
+        assert _peticion("GET", f"/api/elementos/{ctx['caja1'].id}/puertos").status_code == 200
+        assert _peticion("GET", f"/api/elementos/{ctx['caja2'].id}/puertos").status_code == 404
+    finally:
+        _limpiar_escenario(db, ctx)
+

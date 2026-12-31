@@ -43,6 +43,7 @@ from app.api.ftth_logica_mod.comunes import (
     _to_float,
     _to_int,
     _validar_parametros,
+    exigir_elemento_tenant,
 )
 from app.api.ftth_logica_mod.cables_hilos import (
     _conteos_logicos,
@@ -128,7 +129,11 @@ def _nodo_para_conmutar(elem_id: int, db: Session):
     return elemento
 
 
-@router.post("/elementos/{elem_id}/bandejas", summary="Crear una bandeja dentro de un nodo")
+@router.post(
+    "/elementos/{elem_id}/bandejas",
+    summary="Crear una bandeja dentro de un nodo",
+    dependencies=[Depends(exigir_elemento_tenant)],
+)
 def crear_bandeja(elem_id: int, payload: BandejaCreate, db: Session = Depends(get_db)) -> Dict[str, Any]:
     elemento = _nodo_para_conmutar(elem_id, db)
 
@@ -183,7 +188,11 @@ def crear_bandeja(elem_id: int, payload: BandejaCreate, db: Session = Depends(ge
     }
 
 
-@router.post("/elementos/{elem_id}/dispositivos", summary="Instalar un dispositivo y generar sus puertos")
+@router.post(
+    "/elementos/{elem_id}/dispositivos",
+    summary="Instalar un dispositivo y generar sus puertos",
+    dependencies=[Depends(exigir_elemento_tenant)],
+)
 def crear_dispositivo(elem_id: int, payload: DispositivoCreate, db: Session = Depends(get_db)) -> Dict[str, Any]:
     elemento = _nodo_para_conmutar(elem_id, db)
 
@@ -429,7 +438,11 @@ def _persistir_dispositivo(elemento, elem_id, tipo, division, entradas, salidas,
     }
 
 
-@router.get("/elementos/{elem_id}/puertos", summary="Listar los puertos de un nodo")
+@router.get(
+    "/elementos/{elem_id}/puertos",
+    summary="Listar los puertos de un nodo",
+    dependencies=[Depends(exigir_elemento_tenant)],
+)
 def listar_puertos(
     elem_id: int,
     estado: Optional[str] = None,
