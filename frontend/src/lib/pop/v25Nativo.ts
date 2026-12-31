@@ -208,7 +208,7 @@ export async function sincronizarConexionesServidor(
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ propiedades_instancia: { diagrama_lienzo: payload.lienzo } }),
-    }).catch(() => {})
+    }).catch((err: unknown) => console.warn('[v25Nativo] error guardando lienzo:', err))
   }
   return data
 }
@@ -222,7 +222,7 @@ export async function guardarLienzoServidor(
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ propiedades_instancia: { diagrama_lienzo: lienzo } }),
-  }).catch(() => {})
+  }).catch((err: unknown) => console.warn('[v25Nativo] error guardando lienzo:', err))
 }
 
 function actualizarCabeceraArmario(datos: PopNodoArmarioDatos | null | undefined): void {
@@ -572,7 +572,7 @@ export function abrirArmarioNativo(
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(cuerpo),
-          }).catch(() => {})
+          }).catch((err: unknown) => console.warn('[v25Nativo] error actualizando elemento:', err))
           armarioDataCache.delete(String(aid))
           const datos = await cargarDatosNodo(aid)
           const applyFn = getApplyFn(pop)

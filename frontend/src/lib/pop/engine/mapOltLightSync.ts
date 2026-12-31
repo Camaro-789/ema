@@ -356,7 +356,7 @@ export function createMapOltLightSyncController(
               })
             }
           )
-          .catch(() => {})
+          .catch((err: unknown) => console.warn('[mapOltLightSync] error consultando traza:', err))
       }
     } catch (e) {
       console.warn('Error en puente torchSetLock:', e)

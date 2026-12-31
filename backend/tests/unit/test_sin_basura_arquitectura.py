@@ -248,4 +248,4 @@ def test_ui_any_y_casts_inseguros_solo_pueden_decrecer():
         )
         if n:
             actual[rel] = n
-    _verificar_trinquete(actual, maximos, "any/as unknown as en ui/src")
+    _verificar_trinquete(actual, maximos, "any/as unknown as en frontend/src")

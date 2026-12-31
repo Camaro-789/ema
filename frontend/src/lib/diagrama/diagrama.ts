@@ -908,7 +908,10 @@ function crearFTTHDiagrama() {
     _mueble = null
     el.classList.remove('diag-nodo-dispositivo--moviendo')
     cuerpo()?.classList.remove('diag-body--arrastrando')
-    if (movido) document.addEventListener('click', tragarClic, { capture: true, once: true })
+    if (movido) {
+      document.addEventListener('click', tragarClic, { capture: true, once: true })
+      requestAnimationFrame(() => document.removeEventListener('click', tragarClic, { capture: true }))
+    }
   }
 
   function posiciones(): Record<string, Pos2D> {
@@ -1020,6 +1023,7 @@ function crearFTTHDiagrama() {
     document.addEventListener('mouseup', () => {
       if (_arrastre && _arrastre.movido) {
         document.addEventListener('click', tragarClic, { capture: true, once: true })
+        requestAnimationFrame(() => document.removeEventListener('click', tragarClic, { capture: true }))
       }
       _arrastre = null
     })
