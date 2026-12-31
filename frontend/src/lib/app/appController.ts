@@ -31,6 +31,7 @@ import type { DiagramaSplitterPickerPayload } from "@/lib/diagrama/splitterPicke
 import type { DiagramaCablePickerPayload } from "@/lib/diagrama/cablePickerTypes"
 import type { DynModalPayload } from "@/lib/pop/dynModalTypes"
 import type { EquipoEditModalPayload } from "@/lib/pop/equipoEditModalTypes"
+import type { MapOltCableModalPayload } from "@/lib/pop/mapOltCableTypes"
 import type { ConexionFusionPayload } from "@/lib/popPapel/conexionFusionTypes"
 import type { SplitterPickerPayload } from "@/lib/popPapel/splitterPickerTypes"
 import type { CablePickerPayload } from "@/lib/popPapel/cablePickerTypes"
@@ -79,6 +80,7 @@ export interface AppState {
   diagramaCablePickerPayload: DiagramaCablePickerPayload | null
   dynModalPayload: DynModalPayload | null
   equipoEditPayload: EquipoEditModalPayload | null
+  mapOltCablePayload: MapOltCableModalPayload | null
   conexionFusionPayload: ConexionFusionPayload | null
   splitterPickerPayload: SplitterPickerPayload | null
   cablePickerPayload: CablePickerPayload | null
@@ -121,6 +123,7 @@ const INITIAL_STATE: AppState = {
   diagramaCablePickerPayload: null,
   dynModalPayload: null,
   equipoEditPayload: null,
+  mapOltCablePayload: null,
   conexionFusionPayload: null,
   splitterPickerPayload: null,
   cablePickerPayload: null,
@@ -361,12 +364,15 @@ const actions = {
   closeDiagramaCablePicker: () => setState({ diagramaCablePickerPayload: null }),
 
   openDynModal: (payload: DynModalPayload) =>
-    setState({ dynModalPayload: payload, equipoEditPayload: null }),
+    setState({ dynModalPayload: payload, equipoEditPayload: null, mapOltCablePayload: null }),
   closeDynModal: () =>
-    setState({ dynModalPayload: null, equipoEditPayload: null }),
+    setState({ dynModalPayload: null, equipoEditPayload: null, mapOltCablePayload: null }),
   openEquipoEditModal: (payload: EquipoEditModalPayload) =>
-    setState({ equipoEditPayload: payload }),
+    setState({ equipoEditPayload: payload, dynModalPayload: null, mapOltCablePayload: null }),
   closeEquipoEditModal: () => setState({ equipoEditPayload: null }),
+  openMapOltCableModal: (payload: MapOltCableModalPayload) =>
+    setState({ mapOltCablePayload: payload, dynModalPayload: null, equipoEditPayload: null }),
+  closeMapOltCableModal: () => setState({ mapOltCablePayload: null }),
 
   openConexionFusion: (payload: ConexionFusionPayload) =>
     setState({ conexionFusionPayload: payload }),

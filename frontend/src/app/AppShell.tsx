@@ -38,6 +38,7 @@ import { DiagramaSplitterPickerIsland } from "@/islands/DiagramaSplitterPickerIs
 import { DiagramaCablePickerIsland } from "@/islands/DiagramaCablePickerIsland"
 import { DynModalIsland } from "@/islands/DynModalIsland"
 import { EquipoEditModalIsland } from "@/islands/EquipoEditModalIsland"
+import { MapOltCableModalIsland } from "@/islands/MapOltCableModalIsland"
 import { PwaOfflineBannerIsland } from "@/islands/PwaOfflineBannerIsland"
 import { ConexionFusionModalIsland } from "@/islands/ConexionFusionModalIsland"
 import { SplitterPickerModalIsland } from "@/islands/SplitterPickerModalIsland"
@@ -263,6 +264,10 @@ export const AppShell: React.FC = () => {
       <DynModalIsland payload={state.dynModalPayload} onClose={appController.closeDynModal} />
       <EquipoEditModalIsland
         payload={state.equipoEditPayload}
+        onClose={appController.closeDynModal}
+      />
+      <MapOltCableModalIsland
+        payload={state.mapOltCablePayload}
         onClose={appController.closeDynModal}
       />
       <ConexionFusionModalIsland

@@ -5,6 +5,9 @@
  * serialización de conexiones (`listaDeConexiones`), persistencia del lienzo y
  * botón/flujo de guardado (`pedirGuardado`, `ensureSaveButton`, `openCableModal`).
  */
+import { flushSync } from 'react-dom'
+import { legacyContext } from '@/lib/legacy/registry'
+import type { MapOltCableModalPayload } from '../mapOltCableTypes'
 import {
   construirIndicesPuertosFibras,
   deviceType,
@@ -16,7 +19,7 @@ import {
   type FiberDtoLike,
   type PortDtoLike,
 } from '../engineAdapterPure'
-import { domEl, v25eFijarBoton, v25eOpcion } from '../engineDom'
+import { domEl, v25eFijarBoton } from '../engineDom'
 import { portInfo, type OltSlotDef } from '../enginePure'
 import type { DynCableLike, DynState } from './dynView'
 import type { OpticalConnection, OpticalDomain, OpticalEndpoint } from './opticalModel'
@@ -911,54 +914,22 @@ export function createMapOltAdapterController(deps: MapOltAdapterDeps): MapOltAd
     }
 
     const unadded = Array.from(porId.values()).filter((c) => !idsEnDiagrama.has(Number(c.id)))
-    const optNodes = unadded.length
-      ? unadded.map((c) => v25eOpcion(c.id, `${c.nombre} · ${c.hilos} hilos`, false))
-      : [domEl('option', { disabled: true, selected: true, text: '(Todos los cables ya están en el diagrama)' })]
-
-    deps.openDynModal(
-      domEl(
-        'div',
-        { class: 'modal', style: 'width:450px' },
-        domEl(
-          'h2',
-          null,
-          domEl('span', { text: 'Cable real de Map OLT' }),
-          domEl('span', {
-            style: 'cursor:pointer',
-            attrs: { 'data-v25e-click': 'close-dyn-modal' },
-            text: '✕',
-          })
-        ),
-        domEl(
-          'div',
-          { class: 'bd' },
-          domEl(
-            'div',
-            null,
-            domEl('label', { text: 'Seleccione un cable ya existente' }),
-            domEl('select', { id: 'mapoltCableSelect' }, ...optNodes)
-          ),
-          domEl('div', {
-            style: 'font-size:10px;color:#555',
-            text: unadded.length
-              ? 'Selecciona un cable para incorporarlo al diagrama.'
-              : 'No hay cables pendientes: todos los cables existentes ya forman parte del diagrama.',
-          })
-        ),
-        domEl(
-          'div',
-          { class: 'ft' },
-          domEl('button', { class: 'btn', id: 'kNo', text: 'CANCELAR' }),
-          domEl('button', {
-            class: 'btn dark',
-            id: 'kOk',
-            disabled: !unadded.length,
-            style: unadded.length ? '' : 'opacity:0.5;cursor:not-allowed;',
-            text: 'USAR CABLE',
-          })
-        )
-      )
-    )
+    const ui = legacyContext.services.ui as {
+      openMapOltCableModal?: (payload: MapOltCableModalPayload) => void
+    }
+    if (typeof ui.openMapOltCableModal !== 'function') return
+    deps.closeDynModal()
+    const payload: MapOltCableModalPayload = {
+      cables: unadded.map((c) => ({
+        id: c.id,
+        nombre: c.nombre,
+        hilos: c.hilos,
+      })),
+    }
+    // Síncrono: el motor engancha kNo/kOk y lee #mapoltCableSelect justo después.
+    flushSync(() => {
+      ui.openMapOltCableModal?.(payload)
+    })
 
     const kNo = $('kNo')
     if (kNo) kNo.onclick = deps.closeDynModal

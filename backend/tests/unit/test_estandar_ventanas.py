@@ -338,6 +338,30 @@ def test_equip_edit_modal_usa_isla_react():
     assert "<EquipoEditModalIsland" in app_shell
 
 
+def test_map_olt_cable_modal_usa_isla_react():
+    src = _leer(LIB / "pop" / "engine" / "mapOltAdapter.ts")
+    assert "openMapOltCableModal" in src
+    assert "openDynModal(" not in src
+    assert "id: 'mapoltCableSelect'" not in src
+    assert "domEl('select'" not in src
+    assert "Cable real de Map OLT" not in src
+    assert "kNo" in src and "kOk" in src
+
+    island = _leer(SRC / "islands" / "MapOltCableModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    for ident in ("mapoltCableSelect", "kNo", "kOk"):
+        assert f'id="{ident}"' in island, f"la isla del formulario OLT no conserva #{ident}"
+    assert "(Todos los cables ya están en el diagrama)" in island
+    assert "CANCELAR" in island and "USAR CABLE" in island
+    assert "disabled={!hasCables}" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openMapOltCableModal: appController.openMapOltCableModal" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<MapOltCableModalIsland" in app_shell
+
+
 def test_luz_global_torch_usa_isla_react():
     luz = _leer(LIB / "trazabilidad" / "luzGlobal.ts")
     assert "torchWin" not in luz

@@ -117,6 +117,8 @@ function buildIslandsBridge() {
     closeDynModal: appController.closeDynModal,
     openEquipoEditModal: appController.openEquipoEditModal,
     closeEquipoEditModal: appController.closeEquipoEditModal,
+    openMapOltCableModal: appController.openMapOltCableModal,
+    closeMapOltCableModal: appController.closeMapOltCableModal,
     openConexionFusion: appController.openConexionFusion,
     closeConexionFusion: appController.closeConexionFusion,
     openSplitterPicker: appController.openSplitterPicker,
