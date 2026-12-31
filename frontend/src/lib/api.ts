@@ -3,6 +3,9 @@
  * Contrato sincronizado automáticamente con openapi.json (63 rutas).
  */
 export type { paths as OpenApiPaths, components as OpenApiComponents } from "./openapi-types"
+import { apiCache } from "./apiCache"
+
+export { apiCache }
 
 export interface FtthColorItem {
   id: number
@@ -141,15 +144,19 @@ export const api = {
   },
 
   async getFlags(): Promise<SystemFlags> {
-    const res = await fetch('/api/config/flags')
-    if (!res.ok) throw new Error(`Flags error: ${res.statusText}`)
-    return res.json()
+    return apiCache.getOrLoad('flags', async () => {
+      const res = await fetch('/api/config/flags')
+      if (!res.ok) throw new Error(`Flags error: ${res.statusText}`)
+      return res.json() as Promise<SystemFlags>
+    })
   },
 
   async getProjects(): Promise<MapProject[]> {
-    const res = await fetch('/api/v1/maps/projects')
-    if (!res.ok) throw new Error(`Projects error: ${res.statusText}`)
-    return res.json()
+    return apiCache.getOrLoad('projects', async () => {
+      const res = await fetch('/api/v1/maps/projects')
+      if (!res.ok) throw new Error(`Projects error: ${res.statusText}`)
+      return res.json() as Promise<MapProject[]>
+    })
   },
 
   async createProject(name: string, description: string = ''): Promise<MapProject> {
@@ -159,6 +166,7 @@ export const api = {
       body: JSON.stringify({ name, description }),
     })
     if (!res.ok) throw new Error(`Create project error: ${res.statusText}`)
+    apiCache.invalidatePrefix('projects')
     return res.json()
   },
 
@@ -224,9 +232,11 @@ export const api = {
   },
 
   async getTipos(categoria: string, proyectoId: number): Promise<FtthTipoItem[]> {
-    const res = await fetch(`/api/tipos/${categoria}?proyecto_id=${proyectoId}`)
-    if (!res.ok) throw new Error(`Tipos error: ${res.statusText}`)
-    return res.json()
+    return apiCache.getOrLoad(`tipos:${proyectoId}:${categoria}`, async () => {
+      const res = await fetch(`/api/tipos/${categoria}?proyecto_id=${proyectoId}`)
+      if (!res.ok) throw new Error(`Tipos error: ${res.statusText}`)
+      return res.json() as Promise<FtthTipoItem[]>
+    })
   },
 
   async createTipo(payload: {
@@ -247,6 +257,7 @@ export const api = {
       const err = await res.json().catch(() => ({}))
       throw new Error(err.detail || `Error al crear tipo: ${res.statusText}`)
     }
+    apiCache.invalidatePrefix('tipos:')
     return res.json()
   },
 
@@ -271,6 +282,7 @@ export const api = {
       const err = await res.json().catch(() => ({}))
       throw new Error(err.detail || `Error al actualizar tipo: ${res.statusText}`)
     }
+    apiCache.invalidatePrefix('tipos:')
     return res.json()
   },
 
@@ -280,6 +292,7 @@ export const api = {
       const err = await res.json().catch(() => ({}))
       throw new Error(err.detail || `Error al eliminar tipo: ${res.statusText}`)
     }
+    apiCache.invalidatePrefix('tipos:')
     return res.json()
   },
 
@@ -340,9 +353,11 @@ export const api = {
 
   // --- Colores (/api/colores) ---
   async getColores(proyectoId: number): Promise<FtthColorItem[]> {
-    const res = await fetch(`/api/colores?proyecto_id=${proyectoId}`)
-    if (!res.ok) throw new Error(`Error cargando colores: ${res.statusText}`)
-    return res.json()
+    return apiCache.getOrLoad(`colores:${proyectoId}`, async () => {
+      const res = await fetch(`/api/colores?proyecto_id=${proyectoId}`)
+      if (!res.ok) throw new Error(`Error cargando colores: ${res.statusText}`)
+      return res.json() as Promise<FtthColorItem[]>
+    })
   },
 
   async createColor(payload: { nombre: string; hex: string; proyecto_id: number }): Promise<FtthColorItem> {
@@ -355,6 +370,7 @@ export const api = {
       const err = await res.json().catch(() => ({}))
       throw new Error(err.detail || `Error al crear color: ${res.statusText}`)
     }
+    apiCache.invalidatePrefix('colores:')
     return res.json()
   },
 
@@ -368,22 +384,27 @@ export const api = {
       const err = await res.json().catch(() => ({}))
       throw new Error(err.detail || `Error al actualizar color: ${res.statusText}`)
     }
+    apiCache.invalidatePrefix('colores:')
     return res.json()
   },
 
   async deleteColor(colorId: number): Promise<Record<string, unknown>> {
     const res = await fetch(`/api/colores/${colorId}`, { method: 'DELETE' })
     if (!res.ok) throw new Error(`Error al eliminar color: ${res.statusText}`)
+    apiCache.invalidatePrefix('colores:')
     return res.json()
   },
 
   // --- Etiquetas (/api/etiquetas) ---
   async getEtiquetas(proyectoId: number, grupo?: string): Promise<FtthEtiquetaItem[]> {
-    const qs = new URLSearchParams({ proyecto_id: String(proyectoId) })
-    if (grupo && grupo !== 'todas') qs.set('grupo', grupo)
-    const res = await fetch(`/api/etiquetas?${qs.toString()}`)
-    if (!res.ok) throw new Error(`Error cargando etiquetas: ${res.statusText}`)
-    return res.json()
+    const grupoKey = grupo || 'todas'
+    return apiCache.getOrLoad(`etiquetas:${proyectoId}:${grupoKey}`, async () => {
+      const qs = new URLSearchParams({ proyecto_id: String(proyectoId) })
+      if (grupo && grupo !== 'todas') qs.set('grupo', grupo)
+      const res = await fetch(`/api/etiquetas?${qs.toString()}`)
+      if (!res.ok) throw new Error(`Error cargando etiquetas: ${res.statusText}`)
+      return res.json() as Promise<FtthEtiquetaItem[]>
+    })
   },
 
   async createEtiqueta(payload: {
@@ -401,6 +422,7 @@ export const api = {
       const err = await res.json().catch(() => ({}))
       throw new Error(err.detail || `Error al crear etiqueta: ${res.statusText}`)
     }
+    apiCache.invalidatePrefix('etiquetas:')
     return res.json()
   },
 
@@ -417,12 +439,14 @@ export const api = {
       const err = await res.json().catch(() => ({}))
       throw new Error(err.detail || `Error al actualizar etiqueta: ${res.statusText}`)
     }
+    apiCache.invalidatePrefix('etiquetas:')
     return res.json()
   },
 
   async deleteEtiqueta(etiquetaId: number): Promise<Record<string, unknown>> {
     const res = await fetch(`/api/etiquetas/${etiquetaId}`, { method: 'DELETE' })
     if (!res.ok) throw new Error(`Error al eliminar etiqueta: ${res.statusText}`)
+    apiCache.invalidatePrefix('etiquetas:')
     return res.json()
   },
 }
