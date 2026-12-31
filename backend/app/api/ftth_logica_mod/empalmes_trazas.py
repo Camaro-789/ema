@@ -29,6 +29,7 @@ from app.api.ftth_logica_mod.comunes import (
     _propiedades_tipo,
     _to_float,
     _to_int,
+    exigir_elemento_tenant,
 )
 from app.api.ftth_logica_mod.dispositivos_nodo import (
     _nodo_para_conmutar,
@@ -104,7 +105,11 @@ def _puerto_esta_bloqueado(puerto) -> bool:
     return bool(props.get("bloqueado", False))
 
 
-@router.post("/elementos/{elem_id}/empalmes", summary="Crear un empalme manual (hilo↔hilo o hilo↔puerto)")
+@router.post(
+    "/elementos/{elem_id}/empalmes",
+    summary="Crear un empalme manual (hilo↔hilo o hilo↔puerto)",
+    dependencies=[Depends(exigir_elemento_tenant)],
+)
 def crear_empalme_manual(
     elem_id: int, payload: EmpalmeCreate, db: Session = Depends(get_db)
 ) -> Dict[str, Any]:
@@ -286,7 +291,11 @@ def crear_empalme_manual(
     }
 
 
-@router.put("/elementos/{elem_id}/empalmes/{empalme_id}", summary="Modificar o reubicar slot de un empalme")
+@router.put(
+    "/elementos/{elem_id}/empalmes/{empalme_id}",
+    summary="Modificar o reubicar slot de un empalme",
+    dependencies=[Depends(exigir_elemento_tenant)],
+)
 def actualizar_empalme(
     elem_id: int, empalme_id: int, payload: EmpalmeUpdate, db: Session = Depends(get_db)
 ) -> Dict[str, Any]:
@@ -358,7 +367,11 @@ def actualizar_empalme(
     }
 
 
-@router.delete("/elementos/{elem_id}/empalmes/{empalme_id}", summary="Eliminar un empalme y liberar sus hilos/puerto")
+@router.delete(
+    "/elementos/{elem_id}/empalmes/{empalme_id}",
+    summary="Eliminar un empalme y liberar sus hilos/puerto",
+    dependencies=[Depends(exigir_elemento_tenant)],
+)
 def eliminar_empalme(
     elem_id: int, empalme_id: int, db: Session = Depends(get_db)
 ) -> Dict[str, Any]:
@@ -399,7 +412,11 @@ def eliminar_empalme(
     }
 
 
-@router.put("/elementos/{elem_id}/empalmes/fusiones", summary="Sincronizar masivamente las fusiones del diagrama (con waypoints)")
+@router.put(
+    "/elementos/{elem_id}/empalmes/fusiones",
+    summary="Sincronizar masivamente las fusiones del diagrama (con waypoints)",
+    dependencies=[Depends(exigir_elemento_tenant)],
+)
 def sincronizar_fusiones_diagrama(
     elem_id: int, payload: FusionesSync, db: Session = Depends(get_db)
 ) -> Dict[str, Any]:
@@ -500,7 +517,11 @@ from app.api.ftth_logica_mod.trazas_opticas import (  # noqa: F401
 # Trazabilidad Óptica (Iluminar) — rutas movidas a trazas_opticas.py
 # ═════════════════════════════════════════════════════════════════════════════
 
-@router.post("/elementos/{elem_id}/conexiones-sincronizar", summary="Sincronizar en bloque todas las conexiones de un contenedor/armario")
+@router.post(
+    "/elementos/{elem_id}/conexiones-sincronizar",
+    summary="Sincronizar en bloque todas las conexiones de un contenedor/armario",
+    dependencies=[Depends(exigir_elemento_tenant)],
+)
 def sincronizar_conexiones_nodo(elem_id: int, payload: Dict[str, Any], db: Session = Depends(get_db)):
     from app.config import POP_V25_ENABLED
     if not POP_V25_ENABLED:

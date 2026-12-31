@@ -255,4 +255,85 @@ def test_division_cables_aislamiento_tenant():
         _limpiar_escenario(db, ctx)
 
 
+def test_empalmes_trazas_aislamiento_tenant(monkeypatch):
+    from app import config
+    from app.api.ftth_logica_mod.cables_hilos import materializar_hilos
+    from app.api.ftth_logica_mod.empalmes_trazas import FusionesSync, sincronizar_fusiones_diagrama
+
+    db, ctx = _crear_escenario_dos_tenants()
+    try:
+        materializar_hilos(ctx["cable1"].id, False, db)
+        materializar_hilos(ctx["cable2"].id, False, db)
+        f1_a, f1_b = db.query(logica.FtthCableFibra).filter(
+            logica.FtthCableFibra.elemento_id == ctx["cable1"].id
+        ).all()[:2]
+        f2_a, f2_b = db.query(logica.FtthCableFibra).filter(
+            logica.FtthCableFibra.elemento_id == ctx["cable2"].id
+        ).all()[:2]
+
+        emp2 = logica.FtthEmpalme(
+            proyecto_id=ctx["proy2"].id,
+            nodo_id=ctx["caja2"].id,
+            fibra_a_id=f2_a.id,
+            fibra_b_id=f2_b.id,
+            tipo="paso",
+        )
+        db.add(emp2)
+        db.commit()
+        db.refresh(emp2)
+
+        # Llamador interno Python conserva su firma de 3 args
+        assert sincronizar_fusiones_diagrama(ctx["caja1"].id, FusionesSync(fusiones=[]), db)["status"] == "ok"
+
+        # Propio (tenant 1) crear / actualizar / conexiones-sincronizar / eliminar -> 200
+        res_cr = _peticion(
+            "POST",
+            f"/api/elementos/{ctx['caja1'].id}/empalmes",
+            json={"fibra_a_id": f1_a.id, "fibra_b_id": f1_b.id},
+        )
+        assert res_cr.status_code == 200, res_cr.text
+        emp1_id = res_cr.json()["id"]
+
+        assert _peticion(
+            "PUT",
+            f"/api/elementos/{ctx['caja1'].id}/empalmes/{emp1_id}",
+            json={"etiqueta": "OK-T1"},
+        ).status_code == 200
+        assert _peticion(
+            "DELETE",
+            f"/api/elementos/{ctx['caja1'].id}/empalmes/{emp1_id}",
+        ).status_code == 200
+
+        monkeypatch.setattr(config, "POP_V25_ENABLED", True)
+        assert _peticion(
+            "POST",
+            f"/api/elementos/{ctx['caja1'].id}/conexiones-sincronizar",
+            json={"conexiones": []},
+        ).status_code == 200
+
+        # Cruzado (tenant 2 desde dev tenant 1) -> 404
+        assert _peticion(
+            "POST",
+            f"/api/elementos/{ctx['caja2'].id}/empalmes",
+            json={"fibra_a_id": f2_a.id, "fibra_b_id": f2_b.id},
+        ).status_code == 404
+        assert _peticion(
+            "PUT",
+            f"/api/elementos/{ctx['caja2'].id}/empalmes/{emp2.id}",
+            json={"etiqueta": "MAL"},
+        ).status_code == 404
+        assert _peticion(
+            "DELETE",
+            f"/api/elementos/{ctx['caja2'].id}/empalmes/{emp2.id}",
+        ).status_code == 404
+        assert _peticion(
+            "POST",
+            f"/api/elementos/{ctx['caja2'].id}/conexiones-sincronizar",
+            json={"conexiones": []},
+        ).status_code == 404
+    finally:
+        _limpiar_escenario(db, ctx)
+
+
+
 
