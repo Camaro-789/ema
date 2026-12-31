@@ -80,7 +80,9 @@ inventariados en `MAX_VENTANAS_DOM_DIRECTO` y **solo pueden decrecer**:
   (`mostrarModalInformacionV7` → `dialogs.content` → `ModalShell`); el cuerpo de esas tablas
   sigue siendo DOM del motor y se migrará a JSX por contenido.
 - `lib/trazabilidad/luzGlobal.ts` — `#torchWin`.
-- `lib/app/pwa.ts` y utilidades menores.
+- `lib/app/pwa.ts` ya no pinta DOM: el aviso sin conexión es la isla
+  `PwaOfflineBannerIsland` (token `Z_CLASS.offlineBanner`); en `pwa.ts` solo
+  queda el registro del service worker y la emisión por `appEvents`.
 
 `dialogs.content({ eyebrow, title, content })` es el puente intermedio: el shell
 (cabecera, foco, Escape, z-index) es React y el cuerpo es el nodo DOM que arma el

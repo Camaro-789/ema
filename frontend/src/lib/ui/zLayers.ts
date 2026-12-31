@@ -36,6 +36,8 @@ export const Z_LAYER = {
   confirm: 565000,
   /** Selects/desplegables abiertos dentro de una confirmación o submodal. */
   confirmPopover: 566000,
+  /** Aviso de estado sin conexión (PwaOfflineBannerIsland). */
+  offlineBanner: 270000,
   /** Pantalla de acceso. */
   auth: 900000,
   armarioPropsBackdrop: 2000000,
@@ -64,4 +66,5 @@ export const Z_CLASS = {
   confirmOverlay: "z-[564999]",
   confirm: "z-[565000]",
   confirmPopover: "z-[566000]",
+  offlineBanner: "z-[270000]",
 } as const satisfies Record<string, `z-[${number}]`>

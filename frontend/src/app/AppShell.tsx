@@ -34,6 +34,7 @@ import { CoordinateSearchIsland } from "@/islands/CoordinateSearchIsland"
 import { MapBasemapIsland } from "@/islands/MapBasemapIsland"
 import { PopOtdrModalIsland } from "@/islands/PopOtdrModalIsland"
 import { DiagramaOtdrModalIsland } from "@/islands/DiagramaOtdrModalIsland"
+import { PwaOfflineBannerIsland } from "@/islands/PwaOfflineBannerIsland"
 import { appController } from "@/lib/app/appController"
 import { useAppState } from "@/lib/app/useAppState"
 import { useCurrentProject } from "@/lib/project/useCurrentProject"
@@ -80,6 +81,7 @@ export const AppShell: React.FC = () => {
     <>
       <AuthIsland />
       <GlobalDialogHost />
+      <PwaOfflineBannerIsland />
       <PortalTo id="project-manager-mount">
         <ProjectManagerIsland
           currentProjectId={project.id}

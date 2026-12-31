@@ -16,7 +16,6 @@ LIB = SRC / "lib"
 # Marcadores de ventana/emergente fabricada con DOM directo y z-index literal
 # (motores congelados). Solo pueden decrecer: no agregues archivos nuevos aquí.
 MAX_VENTANAS_DOM_DIRECTO: dict[str, int] = {
-    "lib/app/pwa.ts": 1,
     "lib/diagrama/diagramaCablesModals.ts": 2,
     "lib/diagrama/fusiones.ts": 1,
     "lib/pop/engine/matrixView.ts": 1,
@@ -197,6 +196,25 @@ def test_diagrama_otdr_usa_isla_react():
     assert "openDiagramaOtdr: appController.openDiagramaOtdr" in adapters
     app_shell = _leer(SRC / "app" / "AppShell.tsx")
     assert "<DiagramaOtdrModalIsland" in app_shell
+
+
+def test_pwa_banner_usa_isla_react():
+    pwa = _leer(LIB / "app" / "pwa.ts")
+    assert "createElement" not in pwa
+    assert "pwa-offline-banner" not in pwa
+    assert "z-index" not in pwa
+    assert "appEvents" in pwa
+
+    island = _leer(SRC / "islands" / "PwaOfflineBannerIsland.tsx")
+    assert "Z_CLASS.offlineBanner" in island
+    assert 'id="pwa-offline-banner"' in island
+    assert 'window.addEventListener("online"' in island
+
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<PwaOfflineBannerIsland" in app_shell
+
+    zlayers = _leer(LIB / "ui" / "zLayers.ts")
+    assert re.search(r"offlineBanner:\s*270000", zlayers)
 
 
 def test_informe_usa_window_shell():
