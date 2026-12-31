@@ -322,6 +322,42 @@ def test_empalmes_trazas_aislamiento_tenant(monkeypatch):
             f"/api/elementos/{ctx['caja2'].id}/empalmes",
             json={"fibra_a_id": f2_a.id, "fibra_b_id": f2_b.id},
         ).status_code == 404
+        # IDs secundarios de otro proyecto/tenant en nodo propio -> 404
+        d1 = logica.FtthDispositivo(proyecto_id=ctx["proy1"].id, elemento_id=ctx["caja1"].id, tipo="splitter", division="1x2")
+        d2 = logica.FtthDispositivo(proyecto_id=ctx["proy2"].id, elemento_id=ctx["caja2"].id, tipo="splitter", division="1x2")
+        db.add_all([d1, d2])
+        db.flush()
+        p1_in = logica.FtthPuerto(proyecto_id=ctx["proy1"].id, elemento_id=ctx["caja1"].id, dispositivo_id=d1.id, puerto_no=1, direccion="IN", estado="libre")
+        p1_out = logica.FtthPuerto(proyecto_id=ctx["proy1"].id, elemento_id=ctx["caja1"].id, dispositivo_id=d1.id, puerto_no=1, direccion="OUT", estado="libre")
+        p2_out = logica.FtthPuerto(proyecto_id=ctx["proy2"].id, elemento_id=ctx["caja2"].id, dispositivo_id=d2.id, puerto_no=1, direccion="OUT", estado="libre")
+        db.add_all([p1_in, p1_out, p2_out])
+        db.commit()
+
+        assert _peticion(
+            "POST",
+            f"/api/elementos/{ctx['caja1'].id}/empalmes",
+            json={"fibra_a_id": f2_a.id, "fibra_b_id": f1_b.id},
+        ).status_code == 404
+        assert _peticion(
+            "POST",
+            f"/api/elementos/{ctx['caja1'].id}/empalmes",
+            json={"fibra_a_id": f1_a.id, "fibra_b_id": f2_b.id},
+        ).status_code == 404
+        assert _peticion(
+            "POST",
+            f"/api/elementos/{ctx['caja1'].id}/empalmes",
+            json={"puerto_origen_id": p2_out.id, "puerto_id": p1_out.id},
+        ).status_code == 404
+        assert _peticion(
+            "POST",
+            f"/api/elementos/{ctx['caja1'].id}/empalmes",
+            json={"puerto_origen_id": p1_in.id, "puerto_id": p2_out.id},
+        ).status_code == 404
+        assert _peticion(
+            "POST",
+            f"/api/elementos/{ctx['caja1'].id}/empalmes",
+            json={"puerto_origen_id": p1_in.id, "puerto_id": p1_out.id},
+        ).status_code == 200
         assert _peticion(
             "PUT",
             f"/api/elementos/{ctx['caja2'].id}/empalmes/fusiones",

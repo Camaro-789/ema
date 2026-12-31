@@ -105,6 +105,24 @@ def _puerto_esta_bloqueado(puerto) -> bool:
     return bool(props.get("bloqueado", False))
 
 
+def _recurso_del_proyecto(
+    db: Session,
+    modelo: Any,
+    obj_id: int,
+    proyecto_id: int,
+    mensaje_404: str,
+):
+    """Obtiene un recurso secundario validando que pertenece al proyecto del nodo."""
+    fila = (
+        db.query(modelo)
+        .filter(modelo.id == obj_id, modelo.proyecto_id == proyecto_id)
+        .first()
+    )
+    if not fila:
+        raise HTTPException(404, mensaje_404)
+    return fila
+
+
 @router.post(
     "/elementos/{elem_id}/empalmes",
     summary="Crear un empalme manual (hilo↔hilo o hilo↔puerto)",
@@ -119,26 +137,31 @@ def crear_empalme_manual(
     if payload.puerto_origen_id and payload.puerto_id:
         p_origen = int(payload.puerto_origen_id)
         p_destino = int(payload.puerto_id)
-        p1 = db.query(logica.FtthPuerto).filter(logica.FtthPuerto.id == p_origen).first()
-        p2 = db.query(logica.FtthPuerto).filter(logica.FtthPuerto.id == p_destino).first()
+        p1 = _recurso_del_proyecto(
+            db, logica.FtthPuerto, p_origen, caja.proyecto_id,
+            f"El puerto de origen #{p_origen} no pertenece al proyecto del nodo #{elem_id}.",
+        )
+        p2 = _recurso_del_proyecto(
+            db, logica.FtthPuerto, p_destino, caja.proyecto_id,
+            f"El puerto destino #{p_destino} no pertenece al proyecto del nodo #{elem_id}.",
+        )
         if _puerto_esta_bloqueado(p1) or _puerto_esta_bloqueado(p2):
             raise HTTPException(400, "No se puede conectar un puerto que está marcado como Bloqueado.")
-        if p1 and p2:
-            d1 = db.query(logica.FtthDispositivo).filter(logica.FtthDispositivo.id == p1.dispositivo_id).first()
-            d2 = db.query(logica.FtthDispositivo).filter(logica.FtthDispositivo.id == p2.dispositivo_id).first()
-            if d1 and d2 and str(d1.tipo or "").lower() == "splitter" and str(d2.tipo or "").lower() == "splitter":
-                dir1 = str(p1.direccion or "").upper()
-                dir2 = str(p2.direccion or "").upper()
-                if dir1 == dir2:
-                    raise HTTPException(400, "Entre splitters solo se puede conectar una salida (OUT) con una entrada (IN).")
-                p_out = p1 if dir1 == "OUT" else p2
-                d_out = d1 if dir1 == "OUT" else d2
-                if _es_splitter_ac(d_out, db):
-                    raise HTTPException(
-                        400,
-                        "No se puede conectar la salida (OUT) de un Splitter de Cliente (AC) hacia otro splitter. "
-                        "De un Splitter AC solo se conectan acometidas de clientes; usa un Splitter AF para alimentar otro splitter."
-                    )
+        d1 = db.query(logica.FtthDispositivo).filter(logica.FtthDispositivo.id == p1.dispositivo_id).first()
+        d2 = db.query(logica.FtthDispositivo).filter(logica.FtthDispositivo.id == p2.dispositivo_id).first()
+        if d1 and d2 and str(d1.tipo or "").lower() == "splitter" and str(d2.tipo or "").lower() == "splitter":
+            dir1 = str(p1.direccion or "").upper()
+            dir2 = str(p2.direccion or "").upper()
+            if dir1 == dir2:
+                raise HTTPException(400, "Entre splitters solo se puede conectar una salida (OUT) con una entrada (IN).")
+            p_out = p1 if dir1 == "OUT" else p2
+            d_out = d1 if dir1 == "OUT" else d2
+            if _es_splitter_ac(d_out, db):
+                raise HTTPException(
+                    400,
+                    "No se puede conectar la salida (OUT) de un Splitter de Cliente (AC) hacia otro splitter. "
+                    "De un Splitter AC solo se conectan acometidas de clientes; usa un Splitter AF para alimentar otro splitter."
+                )
         nuevo_jumper = logica.FtthEmpalme(
             proyecto_id=caja.proyecto_id,
             nodo_id=elem_id,
@@ -159,9 +182,10 @@ def crear_empalme_manual(
     if payload.fibra_a_id is None:
         raise HTTPException(400, "Se requiere `fibra_a_id` o `puerto_origen_id` para crear la conexión.")
 
-    fibra_a = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == payload.fibra_a_id).first()
-    if not fibra_a:
-        raise HTTPException(404, f"La fibra #{payload.fibra_a_id} no existe.")
+    fibra_a = _recurso_del_proyecto(
+        db, logica.FtthCableFibra, payload.fibra_a_id, caja.proyecto_id,
+        f"La fibra #{payload.fibra_a_id} no existe en el proyecto del nodo #{elem_id}.",
+    )
 
     extremo_a = (payload.extremo_a or "entrada").strip().lower()
     extremo_b = (payload.extremo_b or "salida").strip().lower() if payload.fibra_b_id else None
@@ -173,9 +197,10 @@ def crear_empalme_manual(
 
     fibra_b = None
     if payload.fibra_b_id:
-        fibra_b = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == payload.fibra_b_id).first()
-        if not fibra_b:
-            raise HTTPException(404, f"La fibra B #{payload.fibra_b_id} no existe.")
+        fibra_b = _recurso_del_proyecto(
+            db, logica.FtthCableFibra, payload.fibra_b_id, caja.proyecto_id,
+            f"La fibra B #{payload.fibra_b_id} no existe en el proyecto del nodo #{elem_id}.",
+        )
 
     puerto = None
     if payload.puerto_id:
