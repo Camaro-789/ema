@@ -132,7 +132,7 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
           winEl.style.height = ''
           winEl.style.transform = ''
         }
-        setTimeout(() => conexiones.dibujarConexiones(), 30)
+        requestAnimationFrame(() => conexiones.dibujarConexiones())
       })
     })
 

@@ -302,6 +302,10 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
     m.className = 'hidden'
     document.body.appendChild(m)
     document.addEventListener('keydown', (event) => {
+      // Con un diálogo React abierto (ModalShell), Escape lo cierra a él y no a la caja.
+      if (event.target instanceof Element && event.target.closest('#shadcn-portal-root [role="dialog"]')) {
+        return
+      }
       if (event.key === 'Escape' && state.modal && !state.modal.classList.contains('hidden')) {
         cerrar()
       }
@@ -453,7 +457,7 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
     state.catalogTypes = cats || {}
     render()
     conexiones.sincronizarLuzGlobal()
-    setTimeout(centrarLienzo, 60)
+    requestAnimationFrame(() => centrarLienzo())
   }
 
   async function ejecutarUndo(): Promise<void> {
@@ -1296,6 +1300,8 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
   })
 
   window.addEventListener('keydown', (e) => {
+    // Mientras un diálogo React tiene el foco, sus atajos no disparan Deshacer/Rehacer.
+    if (e.target instanceof Element && e.target.closest('#shadcn-portal-root [role="dialog"]')) return
     const isUndo = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey
     const isRedo =
       (e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.key.toLowerCase() === 'z' && e.shiftKey))

@@ -1208,8 +1208,10 @@ export function initV25Engine(): void {
     torchCtrl.applyTorchMarks()
     torchCtrl.renderTorchWin()
     pulseCtrl.renderCommLegend()
-    requestAnimationFrame(() => requestAnimationFrame(redraw))
-    setTimeout(doCleanup, 50)
+    requestAnimationFrame(() => {
+      redraw()
+      doCleanup()
+    })
   }
 
   switchView = (vIn: string) => {
@@ -1241,9 +1243,11 @@ export function initV25Engine(): void {
     traceSession.renderEditBar()
     traceSession.renderDock()
     traceSession.applySessionMarks()
-    setTimeout(redraw, 60)
     armarioState.guardarEstadoArmario()
-    setTimeout(doCleanup, 80)
+    requestAnimationFrame(() => {
+      redraw()
+      doCleanup()
+    })
   }
 
   // ---- Undo / Redo ----
@@ -1453,8 +1457,10 @@ export function initV25Engine(): void {
         pop.currentArmarioId = currentArmarioId
       }
       adapter.applyMapOltData(payload)
-      setTimeout(adapter.ensureSaveButton, 100)
-      setTimeout(() => lightSync.sincronizarLuzDesdePadre(), 250)
+      requestAnimationFrame(() => {
+        adapter.ensureSaveButton()
+        lightSync.sincronizarLuzDesdePadre()
+      })
       return
     }
     if (message.type === 'save-result') {
@@ -1586,7 +1592,9 @@ export function initV25Engine(): void {
   }
 
   inyectarEstilosScrollbar()
-  setTimeout(doCleanup, 200)
-  setTimeout(makeModalsDraggable, 500)
+  requestAnimationFrame(() => {
+    doCleanup()
+    makeModalsDraggable()
+  })
   post('ready')
 }

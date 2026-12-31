@@ -5,6 +5,8 @@
  */
 import { FTTHPlantillas } from '@/lib/catalogo/plantillas'
 import { FTTHMapa } from '@/lib/map/mapa'
+import { legacyContext } from '@/lib/legacy/registry'
+import type { DiagramaOtdrPayload } from './otdrTypes'
 import { dialogs } from '@/lib/ui/dialogs'
 import { showToast } from '@/lib/ui/toast'
 import {
@@ -121,7 +123,16 @@ function crearFTTHDiagrama() {
     return document.querySelector<HTMLElement>('#ftth-diagrama-modal .app-card')
   }
 
-  function cerrar(): void {
+  async function cerrar(): Promise<void> {
+    if (_posSucias) {
+      const ok = await confirmar('Hay cambios sin guardar en el diagrama. ¿Cerrar de todos modos?', {
+        title: 'Cambios sin guardar',
+        confirmLabel: 'Cerrar sin guardar',
+      })
+      if (!ok) return
+      _posSucias = false
+      marcarPendiente(false)
+    }
     const m = modal()
     if (m) m.classList.add('hidden')
     _sel = null
@@ -1183,12 +1194,14 @@ function crearFTTHDiagrama() {
     if (_uiLista) return
     const m = modal()
     if (!m) return
-    document.getElementById('diag-btn-close')?.addEventListener('click', cerrar)
+    document.getElementById('diag-btn-close')?.addEventListener('click', () => void cerrar())
     document.getElementById('diag-btn-reload')?.addEventListener('click', () => {
       void cargar()
     })
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && !m.classList.contains('hidden')) cerrar()
+      // Con un diálogo React abierto (p. ej. OTDR) el Escape lo gestiona el diálogo.
+      if (e.target instanceof Element && e.target.closest('#shadcn-portal-root [role="dialog"]')) return
+      if (e.key === 'Escape' && !m.classList.contains('hidden')) void cerrar()
     })
 
     const buttons = document.querySelectorAll('.sidebar-btn')
@@ -1339,7 +1352,7 @@ function crearFTTHDiagrama() {
       })
     }
 
-    document.getElementById('diag-btn-back')?.addEventListener('click', cerrar)
+    document.getElementById('diag-btn-back')?.addEventListener('click', () => void cerrar())
     document.getElementById('diag-btn-save')?.addEventListener('click', () => {
       void guardar()
     })
@@ -1401,199 +1414,28 @@ function crearFTTHDiagrama() {
       preId = cableLado ? cableLado.id : listaCables[0].id
     }
 
-    document.getElementById('oz-diag-otdr-dialog')?.remove()
-
-    const dlg = document.createElement('div')
-    dlg.id = 'oz-diag-otdr-dialog'
-    dlg.style.cssText =
-      'position:fixed; inset:0; z-index:100050; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,0.65); backdrop-filter:blur(2px);'
-    const svgIco = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-    svgIco.setAttribute('viewBox', '0 0 28 24')
-    svgIco.setAttribute('width', '18')
-    svgIco.setAttribute('height', '15')
-    svgIco.setAttribute('fill', 'none')
-    svgIco.setAttribute('stroke', '#38bdf8')
-    svgIco.setAttribute('stroke-width', '1.8')
-    svgIco.setAttribute('stroke-linecap', 'round')
-    svgIco.setAttribute('stroke-linejoin', 'round')
-    const svgAttr = (tag: string, attrs: Record<string, string>) => {
-      const el = document.createElementNS('http://www.w3.org/2000/svg', tag)
-      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v)
-      return el
-    }
-    svgIco.append(
-      svgAttr('rect', { x: '1.5', y: '2', width: '25', height: '20', 'stroke-width': '1.8' }),
-      svgAttr('polyline', { points: '5,5 5,18 23,18', 'stroke-width': '1.1', opacity: '0.5' }),
-      svgAttr('path', {
-        d: isLeft ? 'M13 6H7M7 6L9.5 4M7 6L9.5 8' : 'M7 6h6M13 6l-2.5-2M13 6l-2.5 2',
-        'stroke-width': '1.6',
-      })
-    )
-    const selOtdr = crearEl(
-      'select',
-      {
-        id: 'oz-diag-otdr-sel',
-        style:
-          'width:100%; padding:7px 10px; font-size:12px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:600; color:#0f172a;',
-      },
-      ...listaCables.map((c) => {
-        const op = crearEl('option', { value: c.id, text: `${c.nombre} [Lado ${c.lado || 'entrada'}]` })
-        if (preId && c.id === preId) op.selected = true
-        return op
-      })
-    )
-    dlg.replaceChildren(
-      crearEl(
-        'div',
-        {
-          style:
-            'background:#ffffff; border:1px solid #cbd5e1; box-shadow:0 20px 25px -5px rgba(0,0,0,0.3); width:90%; max-width:540px; border-radius:0; overflow:hidden; font-family:Inter,system-ui,sans-serif;',
-        },
-        crearEl(
-          'div',
-          {
-            style:
-              'background:#09192d; color:#ffffff; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; border-bottom:2px solid #0085c8;',
-          },
-          crearEl(
-            'div',
-            {
-              style:
-                'font-weight:800; font-size:12px; display:flex; align-items:center; gap:8px; text-transform:uppercase; letter-spacing:0.5px;',
-            },
-            svgIco,
-            crearEl('span', {
-              text: `OTDR — ${isLeft ? 'Sentido Izquierda (Hacia Origen/OLT)' : 'Sentido Derecha (Hacia Clientes/Red)'}`,
-            })
-          ),
-          crearEl('button', {
-            type: 'button',
-            id: 'oz-diag-otdr-close',
-            style: 'background:none; border:none; color:#94a3b8; font-size:16px; cursor:pointer; line-height:1; font-weight:700;',
-            text: '✕',
-          })
-        ),
-        crearEl(
-          'div',
-          { style: 'padding:14px;' },
-          crearEl(
-            'div',
-            { style: 'background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; margin-bottom:12px; border-radius:0;' },
-            crearEl('div', {
-              style: 'font-size:11.5px; color:#991b1b; font-weight:700; margin-bottom:3px;',
-              text: 'Localizador Geográfico de Fallas en Red Óptica (OTDR)',
-            }),
-            crearEl('div', {
-              style: 'font-size:11px; color:#7f1d1d;',
-              text: 'Ingresa los metros de distancia medidos desde el nodo para proyectar con precisión el punto sobre el cable en el mapa exterior.',
-            })
-          ),
-          crearEl(
-            'div',
-            { style: 'margin-bottom:12px;' },
-            crearEl('label', {
-              style: 'display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;',
-              text: '1. Selecciona el Cable:',
-            }),
-            selOtdr
-          ),
-          crearEl(
-            'div',
-            { style: 'margin-bottom:12px;' },
-            crearEl('label', {
-              style: 'display:block; font-size:11px; font-weight:700; color:#334155; margin-bottom:4px;',
-              text: '2. Distancia OTDR (metros):',
-            }),
-            crearEl('input', {
-              type: 'number',
-              id: 'oz-diag-otdr-dist',
-              placeholder: 'Ej: 350',
-              min: '0',
-              step: '1',
-              style:
-                'width:100%; padding:7px 10px; font-size:13px; border:1px solid #cbd5e1; border-radius:0; background:#ffffff; font-weight:800; color:#0f172a; box-sizing:border-box;',
-            })
-          ),
-          crearEl('div', {
-            id: 'oz-diag-otdr-prev',
-            style:
-              'background:#f0f9ff; border:1px solid #bae6fd; padding:8px 10px; font-size:11px; color:#0369a1; border-radius:0; margin-bottom:14px;',
-            text: '💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.',
-          }),
-          crearEl(
-            'div',
-            { style: 'display:flex; justify-content:flex-end; gap:8px;' },
-            crearEl('button', {
-              type: 'button',
-              id: 'oz-diag-otdr-cancel',
-              style:
-                'padding:6px 14px; background:#f1f5f9; color:#475569; border:1px solid #cbd5e1; font-size:11px; font-weight:700; cursor:pointer; border-radius:0; text-transform:uppercase;',
-              text: 'Cancelar',
-            }),
-            crearEl('button', {
-              type: 'button',
-              id: 'oz-diag-otdr-submit',
-              style:
-                'padding:6px 16px; background:#dc2626; color:#ffffff; border:none; font-size:11px; font-weight:800; cursor:pointer; border-radius:0; text-transform:uppercase; display:inline-flex; align-items:center; gap:6px; box-shadow:0 1px 3px rgba(0,0,0,0.2);',
-              text: '🎯 Localizar en Mapa',
-            })
-          )
-        )
-      )
-    )
-
-    document.body.appendChild(dlg)
-
-    const sel = dlg.querySelector<HTMLSelectElement>('#oz-diag-otdr-sel')
-    const inp = dlg.querySelector<HTMLInputElement>('#oz-diag-otdr-dist')
-    const prev = dlg.querySelector<HTMLElement>('#oz-diag-otdr-prev')
-    const btnClose = dlg.querySelector<HTMLButtonElement>('#oz-diag-otdr-close')
-    const btnCancel = dlg.querySelector<HTMLButtonElement>('#oz-diag-otdr-cancel')
-    const btnSubmit = dlg.querySelector<HTMLButtonElement>('#oz-diag-otdr-submit')
-
-    const closeDlg = () => dlg.remove()
-    if (btnClose) btnClose.onclick = closeDlg
-    if (btnCancel) btnCancel.onclick = closeDlg
-
-    const updatePreview = () => {
-      if (!prev) return
-      const cId = parseInt(sel?.value || '', 10)
-      const d = parseFloat(inp?.value || '')
-      if (!cId || Number.isNaN(d) || d <= 0) {
-        prev.textContent = '💡 Ingresa la distancia en metros para calcular el vano y poste más cercano.'
-        return
-      }
-      const calc = FTTHMapa.calcularEventoOTDR(cId, d, nodoId, dirNorm)
-      if (calc) {
-        const vano = calc.postePrev ? `Cerca de Poste #${String(calc.postePrev.numero)}` : 'Sobre el tendido del cable'
-        const negrita = document.createElement('b')
-        negrita.textContent = `Punto a ${d.toFixed(1)} m`
-        prev.replaceChildren(
-          '📍 ',
-          negrita,
-          ` (Total cable: ${calc.totalM.toFixed(1)} m) · ${vano} · Pérdida est.: -${calc.atenuacionEstimadaDb} dB`
-        )
-      }
+    const ui = legacyContext.services.ui as
+      | { openDiagramaOtdr?: (payload: DiagramaOtdrPayload) => void }
+      | undefined
+    if (!ui || typeof ui.openDiagramaOtdr !== 'function') {
+      aviso('No se pudo abrir el localizador OTDR del diagrama.', 'error')
+      return
     }
 
-    inp?.addEventListener('input', updatePreview)
-    sel?.addEventListener('change', updatePreview)
-
-    if (btnSubmit) {
-      btnSubmit.onclick = () => {
-        const cId = parseInt(sel?.value || '', 10)
-        const dist = parseFloat(inp?.value || '')
-        if (!cId || Number.isNaN(dist) || dist <= 0) {
-          aviso('Ingresa una distancia válida en metros.', 'error')
-          return
-        }
-        closeDlg()
+    ui.openDiagramaOtdr({
+      nodoId,
+      dir: dirNorm,
+      cables: listaCables.map((c) => ({
+        id: Number(c.id),
+        nombre: c.nombre,
+        lado: String(c.lado || 'entrada'),
+      })),
+      initialCableId: preId != null && Number.isFinite(Number(preId)) ? Number(preId) : null,
+      onSubmit: (cId: number, dist: number) => {
         cerrar()
         FTTHMapa.localizarEventoOTDR(cId, dist, nodoId, dirNorm)
-      }
-    }
-
-    inp?.focus()
+      },
+    })
   }
 
   return {
