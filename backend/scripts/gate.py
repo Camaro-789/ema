@@ -5,7 +5,11 @@ suite E2E smoke (opcional con --sin-e2e) y verificación de que la BD real
 `backend/tachira_maps.db` permanece intacta.
 
 Uso:
-    python backend/scripts/gate.py
+    python backend/scripts/gate.py --fast
+    python backend/scripts/gate.py --fast --modulo src/lib/ui/dialogs.test.ts
+    python backend/scripts/gate.py --fast --pytest backend/tests/unit/test_estandar_ventanas.py
+    python backend/scripts/gate.py --fast --py backend/scripts/gate.py
+    python backend/scripts/gate.py --full
     python backend/scripts/gate.py --sin-e2e
     python backend/scripts/gate.py --solo smoke_armario_funcional.py
 """
@@ -96,6 +100,34 @@ def _verificar_bd_real() -> tuple[bool, float, str]:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Gate único de verificación MapOLT / FiberMap.")
+    modo = ap.add_mutually_exclusive_group()
+    modo.add_argument(
+        "--fast",
+        action="store_true",
+        help="Modo rápido: build, lint, tests unitarios frontend y py_compile (sin pytest completo, E2E ni BD real).",
+    )
+    modo.add_argument(
+        "--full",
+        action="store_true",
+        help="Modo completo (por defecto): build, lint, tests unitarios, pytest, E2E smoke y BD real intacta.",
+    )
+    ap.add_argument(
+        "--modulo",
+        default=None,
+        help="En --fast, ruta opcional de test unitario frontend (ej. src/lib/diagrama/diagramaPure.test.ts).",
+    )
+    ap.add_argument(
+        "--pytest",
+        nargs="+",
+        default=None,
+        help="En --fast, archivos de pytest a ejecutar (ej. backend/tests/unit/test_estandar_ventanas.py).",
+    )
+    ap.add_argument(
+        "--py",
+        nargs="+",
+        default=None,
+        help="En --fast, archivos Python a validar con py_compile (ej. backend/app/main.py backend/scripts/gate.py).",
+    )
     ap.add_argument(
         "--sin-e2e",
         action="store_true",
@@ -144,11 +176,38 @@ def main() -> int:
         return 1
 
     # 2b. Tests unitarios TypeScript (Node 24 nativo)
-    ok, dur, _ = _correr_paso("frontend test", [NPM, "--prefix", "frontend", "run", "test"])
+    if args.fast and args.modulo:
+        ok, dur, _ = _correr_paso("frontend test", ["node", "--test", f"frontend/{args.modulo}"])
+    else:
+        ok, dur, _ = _correr_paso("frontend test", [NPM, "--prefix", "frontend", "run", "test"])
     registrar("frontend test", ok, dur)
     if not ok:
         imprimir_resumen()
         return 1
+
+    if args.fast:
+        # --fast: solo tests del módulo tocado y py_compile de lo tocado.
+        # No corre la suite pytest completa, ni E2E, ni verificacion de BD real.
+        if args.pytest:
+            ok, dur, _ = _correr_paso(
+                "pytest (módulo)",
+                [sys.executable, "-m", "pytest", *args.pytest, "-q"],
+            )
+            registrar("pytest (módulo)", ok, dur)
+            if not ok:
+                imprimir_resumen()
+                return 1
+        if args.py:
+            ok, dur, _ = _correr_paso(
+                "py_compile",
+                [sys.executable, "-m", "py_compile", *args.py],
+            )
+            registrar("py_compile", ok, dur)
+            if not ok:
+                imprimir_resumen()
+                return 1
+        imprimir_resumen()
+        return 0
 
     # 3. Suite pytest backend + guardias arquitectura
     ok, dur, _ = _correr_paso(

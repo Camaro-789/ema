@@ -46,6 +46,8 @@ Detalle en [`.agents/skills/agent-discipline/SKILL.md`](.agents/skills/agent-dis
    - Toda ventana, panel, modal, menú o confirmación nueva se pide al motor React con `WindowShell`, `PanelShell`, `ModalShell` o `PopupShell` (y `useDialogs()` para confirmar/capturar); prohibido fabricar ventanas con DOM directo o con `z-index` propios.
    - Los z-index salen de `frontend/src/lib/ui/zLayers.ts` (`Z_LAYER` / `Z_CLASS`); `Escape` se coordina con `useShellLayer` (`frontend/src/lib/ui/shellStack.ts`).
    - `backend/tests/unit/test_estandar_ventanas.py` mantiene el trinquete de ventanas DOM directo y de clases `z-[...]` escritas a mano: solo pueden decrecer.
+7. **Deuda congelada (ver [`docs/arquitectura/DEUDA_CONGELADA.md`](docs/arquitectura/DEUDA_CONGELADA.md)):**
+   NO modificar, migrar ni refactorizar ninguno de los módulos listados en docs/arquitectura/DEUDA_CONGELADA.md salvo que el usuario lo pida explícitamente en el mensaje. Si una tarea los toca indirectamente, detenerse y preguntar antes de editar.
 
 ---
 
@@ -68,3 +70,5 @@ Comando único obligatorio: `python backend/scripts/gate.py` (ejecuta los 4 prim
    `python -m pytest backend/tests -q` $\rightarrow$ **100% en verde (799 tests colectados: 795 passed, 4 skipped, exit 0)**.
 5. **Suite E2E Smoke:** `python backend/scripts/run_e2e_smoke.py` $\rightarrow$ 22/22 scripts en verde sobre copia sintética.
 6. **Verificación de No-Regresión en Proyecto `sasa`:** Confirmar que no se rompieron cables, diagramas de Armario/Caja/Manga, lámparas/potencias ni inspectores.
+
+> Durante migraciones usar `gate.py --fast`. `gate.py` completo solo antes de commit final.
