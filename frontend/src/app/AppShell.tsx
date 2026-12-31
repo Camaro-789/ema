@@ -1,16 +1,16 @@
-import React, { useEffect } from "react"
+import React, { Suspense, lazy, useEffect } from "react"
 import { createPortal } from "react-dom"
 import { AuthIsland } from "@/islands/AuthIsland"
 import { GlobalDialogHost } from "@/components/ui/confirm-dialog"
 import { AuthUserIsland } from "@/islands/AuthUserIsland"
-import { DashboardIsland } from "@/islands/DashboardIsland"
-import { ClientesIsland } from "@/islands/ClientesIsland"
-import { ReportesIsland } from "@/islands/ReportesIsland"
-import { ImportarRedIsland } from "@/islands/ImportarRedIsland"
-import { OperacionesIsland } from "@/islands/OperacionesIsland"
-import { OltIsland } from "@/islands/OltIsland"
-import { PersonalizacionIsland } from "@/islands/PersonalizacionIsland"
-import { TiposCatalogIsland } from "@/islands/TiposCatalogIsland"
+const DashboardIsland = lazy(() => import("@/islands/DashboardIsland").then((m) => ({ default: m.DashboardIsland })))
+const ClientesIsland = lazy(() => import("@/islands/ClientesIsland").then((m) => ({ default: m.ClientesIsland })))
+const ReportesIsland = lazy(() => import("@/islands/ReportesIsland").then((m) => ({ default: m.ReportesIsland })))
+const ImportarRedIsland = lazy(() => import("@/islands/ImportarRedIsland").then((m) => ({ default: m.ImportarRedIsland })))
+const OperacionesIsland = lazy(() => import("@/islands/OperacionesIsland").then((m) => ({ default: m.OperacionesIsland })))
+const OltIsland = lazy(() => import("@/islands/OltIsland").then((m) => ({ default: m.OltIsland })))
+const PersonalizacionIsland = lazy(() => import("@/islands/PersonalizacionIsland").then((m) => ({ default: m.PersonalizacionIsland })))
+const TiposCatalogIsland = lazy(() => import("@/islands/TiposCatalogIsland").then((m) => ({ default: m.TiposCatalogIsland })))
 import { ElementPropertiesIsland } from "@/islands/ElementPropertiesIsland"
 import { MapContextMenuIsland } from "@/islands/MapContextMenuIsland"
 import { TraceInspectorIsland } from "@/islands/TraceInspectorIsland"
@@ -125,59 +125,76 @@ export const AppShell: React.FC = () => {
         <HerramientasRedIsland />
       </PortalTo>
 
-      <DashboardIsland
-        open={state.dashboardOpen}
-        onOpenChange={(open) => {
-          if (open) appController.openDashboard()
-          else appController.closeDashboard()
-        }}
-        projectId={project.id}
-        projectName={project.name}
-      />
-      <ClientesIsland
-        open={state.clientesOpen}
-        onClose={appController.closeClientes}
-        projectId={project.id}
-        projectName={project.name}
-        initialClientId={state.clienteInicialId}
-      />
-      <ReportesIsland
-        open={state.reportesOpen}
-        onClose={appController.closeReportes}
-        projectId={project.id}
-        projectName={project.name}
-      />
-      <ImportarRedIsland
-        open={state.importarOpen}
-        onClose={appController.closeImportarRed}
-        projectId={project.id}
-        projectName={project.name}
-      />
-      <OperacionesIsland
-        open={state.opsOpen}
-        onClose={appController.closeOperaciones}
-        projectId={project.id}
-        projectName={project.name}
-      />
-      <OltIsland
-        open={state.oltOpen}
-        onClose={appController.closeOlt}
-        projectId={project.id}
-        projectName={project.name}
-      />
-      <PersonalizacionIsland
-        open={state.persOpen}
-        onOpenChange={(open) => {
-          if (!open) appController.closePersonalizacion()
-        }}
-        initialTab={state.persTab}
-        projectId={project.id}
-        projectName={project.name}
-      />
-      {Object.entries(state.tiposWindows).map(([categoria, windowState], index) =>
-        windowState.open ? (
-          <TiposCatalogIsland
-            key={`${categoria}-${windowState.instance}`}
+      <Suspense fallback={null}>
+        {state.dashboardOpen && (
+          <DashboardIsland
+            open={state.dashboardOpen}
+            onOpenChange={(open) => {
+              if (open) appController.openDashboard()
+              else appController.closeDashboard()
+            }}
+            projectId={project.id}
+            projectName={project.name}
+          />
+        )}
+        {state.clientesOpen && (
+          <ClientesIsland
+            open={state.clientesOpen}
+            onClose={appController.closeClientes}
+            projectId={project.id}
+            projectName={project.name}
+            initialClientId={state.clienteInicialId}
+          />
+        )}
+        {state.reportesOpen && (
+          <ReportesIsland
+            open={state.reportesOpen}
+            onClose={appController.closeReportes}
+            projectId={project.id}
+            projectName={project.name}
+          />
+        )}
+        {state.importarOpen && (
+          <ImportarRedIsland
+            open={state.importarOpen}
+            onClose={appController.closeImportarRed}
+            projectId={project.id}
+            projectName={project.name}
+          />
+        )}
+        {state.opsOpen && (
+          <OperacionesIsland
+            open={state.opsOpen}
+            onClose={appController.closeOperaciones}
+            projectId={project.id}
+            projectName={project.name}
+          />
+        )}
+        {state.oltOpen && (
+          <OltIsland
+            open={state.oltOpen}
+            onClose={appController.closeOlt}
+            projectId={project.id}
+            projectName={project.name}
+          />
+        )}
+        {state.persOpen && (
+          <PersonalizacionIsland
+            open={state.persOpen}
+            onOpenChange={(open) => {
+              if (!open) appController.closePersonalizacion()
+            }}
+            initialTab={state.persTab}
+            projectId={project.id}
+            projectName={project.name}
+          />
+        )}
+      </Suspense>
+      <Suspense fallback={null}>
+        {Object.entries(state.tiposWindows).map(([categoria, windowState], index) =>
+          windowState.open ? (
+            <TiposCatalogIsland
+              key={`${categoria}-${windowState.instance}`}
             open
             onOpenChange={(open) => {
               if (!open) appController.closeTiposWindow(categoria)
@@ -189,6 +206,7 @@ export const AppShell: React.FC = () => {
           />
         ) : null
       )}
+      </Suspense>
       <ElementPropertiesIsland
         open={state.propOpen}
         onClose={appController.closeElementProperties}
