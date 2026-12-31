@@ -25,6 +25,8 @@ import type {
   CableReservaPromptPayload,
 } from "@/islands/CableExtremosModalIsland"
 import type { TypePickerPayload } from "@/islands/TypePickerIsland"
+import type { PopOtdrPayload } from "@/lib/pop/otdrArmarioTypes"
+import type { DiagramaOtdrPayload } from "@/lib/diagrama/otdrTypes"
 
 export type PersTab = "colores" | "etiquetas" | "plantillas" | "perfiles"
 
@@ -62,6 +64,8 @@ export interface AppState {
   cableExtremosPayload: CableExtremosPayload | null
   reservaPromptPayload: CableReservaPromptPayload | null
   typePickerPayload: TypePickerPayload | null
+  popOtdrPayload: PopOtdrPayload | null
+  diagramaOtdrPayload: DiagramaOtdrPayload | null
 }
 
 const INITIAL_STATE: AppState = {
@@ -93,6 +97,8 @@ const INITIAL_STATE: AppState = {
   cableExtremosPayload: null,
   reservaPromptPayload: null,
   typePickerPayload: null,
+  popOtdrPayload: null,
+  diagramaOtdrPayload: null,
 }
 
 let state: AppState = INITIAL_STATE
@@ -311,6 +317,13 @@ const actions = {
 
   openTypePicker: (payload: TypePickerPayload) => setState({ typePickerPayload: payload }),
   closeTypePicker: () => setState({ typePickerPayload: null }),
+
+  openPopOtdr: (payload: PopOtdrPayload) => setState({ popOtdrPayload: payload }),
+  closePopOtdr: () => setState({ popOtdrPayload: null }),
+
+  openDiagramaOtdr: (payload: DiagramaOtdrPayload) =>
+    setState({ diagramaOtdrPayload: payload }),
+  closeDiagramaOtdr: () => setState({ diagramaOtdrPayload: null }),
 
   openInforme: (payload?: { poligono?: InformePolygon | null; demo?: boolean }) => {
     appEvents.emit("ftth:informe-abrir", payload || {})

@@ -3,7 +3,26 @@
  * Controladores de modales dinámicos (#dynModal, confirm/select) y tooltips (.oz-dyn-tooltip)
  * para el motor nativo de Armario (POP v25).
  */
-import { domEl, makeModalsDraggable, v25eOpcion, type EngineChild } from './engineDom'
+import { dialogs } from '@/lib/ui/dialogs'
+import { makeModalsDraggable, type EngineChild } from './engineDom'
+
+/**
+ * Convierte contenido del motor (nodos/textos con formato) al texto plano que
+ * muestran los diálogos React de la aplicación. Los `<br>` se vuelven saltos de
+ * línea; el resto conserva su texto.
+ */
+function engineChildToText(child: EngineChild): string {
+  if (child == null || typeof child === 'boolean') return ''
+  if (typeof child === 'string' || typeof child === 'number') return String(child)
+  if (Array.isArray(child)) return child.map(engineChildToText).join('')
+  if (typeof Node !== 'undefined' && child instanceof Node) {
+    if (typeof HTMLElement !== 'undefined' && child instanceof HTMLElement && child.tagName === 'BR') {
+      return '\n'
+    }
+    return child.textContent ?? ''
+  }
+  return ''
+}
 
 export interface SelectOptionItem {
   v: string | number
@@ -61,31 +80,21 @@ export function createDynModalController(
     return m
   }
 
+  // Confirmaciones y selects del POP salen por el host React de diálogos
+  // (ModalShell + shadcn Select), igual que el resto de la aplicación. El
+  // `#dynModal` queda solo para formularios complejos que arma el motor.
   function askConfirm(title: string, content: EngineChild, okLabel: string, cb: () => void): void {
-    const bodyNodes = Array.isArray(content) ? content : [content]
-    openDynModal(
-      domEl(
-        'div',
-        { class: 'modal', style: 'width:430px' },
-        domEl('div', { class: 'sh', text: title }),
-        domEl('div', { style: 'padding:14px;font-size:11.5px;line-height:1.6' }, ...bodyNodes),
-        domEl(
-          'div',
-          { class: 'ft' },
-          domEl('button', { class: 'btn', id: 'dmNo', text: 'CANCELAR' }),
-          domEl('button', { class: 'btn red', id: 'dmOk', text: okLabel })
-        )
-      )
-    )
-    const noBtn = getById('dmNo')
-    const okBtn = getById('dmOk')
-    if (noBtn) noBtn.onclick = closeDynModal
-    if (okBtn) {
-      okBtn.onclick = () => {
-        closeDynModal()
-        cb()
-      }
-    }
+    void dialogs
+      .confirm({
+        title,
+        message: engineChildToText(content),
+        confirmLabel: okLabel,
+        cancelLabel: 'Cancelar',
+        danger: true,
+      })
+      .then((ok) => {
+        if (ok) cb()
+      })
   }
 
   function askSelect(
@@ -96,50 +105,18 @@ export function createDynModalController(
     okLabel: string,
     cb: (val: string) => void
   ): void {
-    const sel = domEl(
-      'select',
-      { id: 'dmSel', style: 'border:1px solid #000;padding:7px' },
-      ...opts.map((o) => v25eOpcion(o.v, o.t, false))
-    ) as HTMLSelectElement
-    openDynModal(
-      domEl(
-        'div',
-        { class: 'modal', style: 'width:450px' },
-        domEl('div', { class: 'sh', text: title }),
-        domEl(
-          'div',
-          {
-            style: 'padding:14px;font-size:11.5px;display:flex;flex-direction:column;gap:8px',
-          },
-          domEl('label', null, domEl('b', { text: label })),
-          sel,
-          domEl('div', { id: 'dmNote', style: 'min-height:30px;font-size:10.5px;line-height:1.5' })
-        ),
-        domEl(
-          'div',
-          { class: 'ft' },
-          domEl('button', { class: 'btn', id: 'dmNo', text: 'CANCELAR' }),
-          domEl('button', { class: 'btn dark', id: 'dmOk', text: okLabel })
-        )
-      )
-    )
-    const selEl = getById('dmSel') as HTMLSelectElement | null
-    const upd = () => {
-      const n = getById('dmNote')
-      if (n && selEl) n.textContent = noteFn ? String(noteFn(selEl.value) ?? '') : ''
-    }
-    if (selEl) selEl.onchange = upd
-    upd()
-    const noBtn = getById('dmNo')
-    const okBtn = getById('dmOk')
-    if (noBtn) noBtn.onclick = closeDynModal
-    if (okBtn) {
-      okBtn.onclick = () => {
-        const v = selEl ? selEl.value : ''
-        closeDynModal()
-        cb(v)
-      }
-    }
+    void dialogs
+      .select({
+        title,
+        label,
+        options: opts.map((o) => ({ value: String(o.v), label: o.t })),
+        note: noteFn ? (val) => String(noteFn(val) ?? '') : undefined,
+        confirmLabel: okLabel,
+        cancelLabel: 'Cancelar',
+      })
+      .then((val) => {
+        if (val != null) cb(val)
+      })
   }
 
   return { closeDynModal, openDynModal, askConfirm, askSelect }

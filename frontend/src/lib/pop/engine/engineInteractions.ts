@@ -285,6 +285,11 @@ export function installEngineInteractions(deps: EngineInteractionsDeps): void {
   })
 
   document.addEventListener('keydown', (e) => {
+    // Mientras un diálogo React (confirmación, select, OTDR) tiene el foco, el
+    // motor no interpreta Escape/Enter/Ctrl+Z: los gestiona el propio diálogo.
+    if (e.target instanceof Element && e.target.closest('#shadcn-portal-root [role="dialog"]')) {
+      return
+    }
     const session = deps.getSession()
     const tag = e.target instanceof Element ? e.target.tagName : ''
     const typing = /INPUT|TEXTAREA|SELECT|BUTTON/.test(tag)

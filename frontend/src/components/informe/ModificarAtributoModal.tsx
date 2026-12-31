@@ -302,6 +302,25 @@ export const ModificarAtributoModal: React.FC<ModificarAtributoModalProps> = ({
       compactControls
       width={360}
       height="auto"
+      footer={
+        <>
+          <span className="text-[10px] text-[#64748b] leading-tight">
+            {elementos.length} elemento(s)
+            {clientesOmitidos ? ` · ${clientesOmitidos} cliente(s) omitido(s)` : ""}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            onClick={aplicar}
+            disabled={aplicando || !atributo || !puedeEscribir}
+            className="h-7 px-2.5 text-[11px] gap-1"
+            title={puedeEscribir ? "Aplicar a los elementos seleccionados" : "Tu rol es de sólo lectura"}
+          >
+            {aplicando ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}
+            Aplicar
+          </Button>
+        </>
+      }
     >
       <div className="p-3 flex flex-col gap-2.5 bg-white">
         <Select
@@ -488,35 +507,6 @@ export const ModificarAtributoModal: React.FC<ModificarAtributoModalProps> = ({
           </div>
         )}
 
-        <div className="flex items-center justify-between gap-2 pt-0.5">
-          <span className="text-[10px] text-[#64748b] leading-tight">
-            {elementos.length} elemento(s)
-            {clientesOmitidos ? ` · ${clientesOmitidos} cliente(s) omitido(s)` : ""}
-          </span>
-          <div className="flex gap-1.5 shrink-0">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={onClose}
-              disabled={aplicando}
-              className="h-7 px-2.5 text-[11px]"
-            >
-              Cerrar
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              onClick={aplicar}
-              disabled={aplicando || !atributo || !puedeEscribir}
-              className="h-7 px-2.5 text-[11px] gap-1"
-              title={puedeEscribir ? "Aplicar a los elementos seleccionados" : "Tu rol es de sólo lectura"}
-            >
-              {aplicando ? <Loader2 className="size-3 animate-spin" /> : <Check className="size-3" />}
-              Aplicar
-            </Button>
-          </div>
-        </div>
       </div>
     </InformeWindow>
   )

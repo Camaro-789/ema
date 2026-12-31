@@ -32,6 +32,8 @@ import { DiagramaModalIsland } from "@/islands/DiagramaModalIsland"
 import { LayersIsland } from "@/islands/LayersIsland"
 import { CoordinateSearchIsland } from "@/islands/CoordinateSearchIsland"
 import { MapBasemapIsland } from "@/islands/MapBasemapIsland"
+import { PopOtdrModalIsland } from "@/islands/PopOtdrModalIsland"
+import { DiagramaOtdrModalIsland } from "@/islands/DiagramaOtdrModalIsland"
 import { appController } from "@/lib/app/appController"
 import { useAppState } from "@/lib/app/useAppState"
 import { useCurrentProject } from "@/lib/project/useCurrentProject"
@@ -230,6 +232,14 @@ export const AppShell: React.FC = () => {
       <TypePickerIsland
         payload={state.typePickerPayload}
         onClose={appController.closeTypePicker}
+      />
+      <PopOtdrModalIsland
+        payload={state.popOtdrPayload}
+        onClose={appController.closePopOtdr}
+      />
+      <DiagramaOtdrModalIsland
+        payload={state.diagramaOtdrPayload}
+        onClose={appController.closeDiagramaOtdr}
       />
       <LayersIsland />
       {typeof document !== "undefined"

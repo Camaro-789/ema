@@ -7,6 +7,7 @@
 import { legacyContext } from '@/lib/legacy/registry'
 import { FTTHMapa } from '@/lib/map/mapa'
 import { currentProject } from '@/lib/project/currentProject'
+import { dialogs } from '@/lib/ui/dialogs'
 import { apiUrl, popEl, popOpt } from './domHelpers'
 import { agruparCablesDeNodo, tituloCategoria } from './popPapelPure'
 import type {
@@ -522,56 +523,17 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
       })
   }
 
+  /**
+   * Abre un modal de información de Caja/Manga con el shell React estándar
+   * (ModalShell vía `dialogs.content`). El cuerpo sigue siendo el nodo/fragmento
+   * DOM que arma este motor hasta que cada contenido se migre a JSX.
+   */
   function mostrarModalInformacionV7(titulo: string, subtitulo: string, contenido: Node): void {
-    const shell = state.modal?.querySelector('.pop-paper-shell')
-    if (!shell) return
-    shell.querySelector('#oz-v7-info-dialog')?.remove()
-    const dlg = document.createElement('div')
-    dlg.id = 'oz-v7-info-dialog'
-    dlg.style.cssText =
-      'position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:540px; max-width:92%; max-height:80%; background:#ffffff; border:2px solid #0f172a; box-shadow:0 20px 50px rgba(0,0,0,0.35); z-index:260000; display:flex; flex-direction:column; font-family:inherit;'
-    dlg.replaceChildren(
-      popEl(
-        'div',
-        {
-          style:
-            'background:linear-gradient(135deg,#0284c7,#0f172a); color:#fff; padding:9px 14px; display:flex; justify-content:space-between; align-items:center;',
-        },
-        popEl(
-          'div',
-          null,
-          popEl('div', {
-            style: 'font-size:9.5px; font-weight:800; text-transform:uppercase; color:#bae6fd; letter-spacing:0.6px;',
-            text: subtitulo,
-          }),
-          popEl('div', { style: 'font-size:13px; font-weight:800;', text: titulo })
-        ),
-        popEl('button', {
-          type: 'button',
-          attrs: { 'data-v7-dlg-close': '' },
-          style: 'background:none; border:none; color:#fff; font-size:18px; font-weight:800; cursor:pointer; line-height:1;',
-          text: '×',
-        })
-      ),
-      popEl('div', { style: 'padding:14px; overflow-y:auto; font-size:11.5px; color:#1e293b; flex:1;' }, contenido),
-      popEl(
-        'div',
-        {
-          style:
-            'padding:8px 14px; background:#f8fafc; border-top:1px solid #cbd5e1; display:flex; justify-content:flex-end;',
-        },
-        popEl('button', {
-          type: 'button',
-          attrs: { 'data-v7-dlg-close': '' },
-          style:
-            'padding:5px 14px; background:#0f172a; color:#fff; border:none; font-size:11px; font-weight:800; cursor:pointer; text-transform:uppercase;',
-          text: 'Cerrar',
-        })
-      )
-    )
-    shell.appendChild(dlg)
-    dlg.querySelectorAll<HTMLButtonElement>('[data-v7-dlg-close]').forEach((b) => {
-      b.onclick = () => dlg.remove()
+    if (!state.modal) return
+    void dialogs.content({
+      eyebrow: subtitulo,
+      title: titulo,
+      content: contenido,
     })
   }
 
@@ -795,55 +757,52 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
         text: `💡 También puedes hacer clic directamente sobre cualquier hilo o puerto del diagrama para proyectar el pulso óptico en dirección ${isLeft ? 'izquierda' : 'derecha'}.`,
       })
     )
+    const selCab = contenido.querySelector<HTMLSelectElement>('#v7-otdr-cable-sel')
+    const inpDist = contenido.querySelector<HTMLInputElement>('#v7-otdr-distancia')
+    const prevBox = contenido.querySelector<HTMLElement>('#v7-otdr-preview-box')
+    const btnLoc = contenido.querySelector<HTMLButtonElement>('#v7-otdr-btn-localizar')
+    const nodoActualId = state.current.id
+
     mostrarModalInformacionV7(
       `Reflectometría OTDR (${isLeft ? 'Izquierda' : 'Derecha'})`,
       'DIAGNÓSTICO ÓPTICO OTDR',
       contenido
     )
 
-    const dlg = state.modal.querySelector('#oz-v7-info-dialog')
-    if (dlg) {
-      const inpDist = dlg.querySelector<HTMLInputElement>('#v7-otdr-distancia')
-      const selCab = dlg.querySelector<HTMLSelectElement>('#v7-otdr-cable-sel')
-      const prevBox = dlg.querySelector('#v7-otdr-preview-box')
-      const nodoActualId = state.current.id
+    const updateBox = () => {
+      if (!prevBox) return
+      const cId = parseInt(selCab?.value || '', 10)
+      const d = parseFloat(inpDist?.value || '')
+      if (!cId || Number.isNaN(d) || d <= 0) {
+        prevBox.textContent =
+          '💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.'
+        return
+      }
+      const calc = FTTHMapa.calcularEventoOTDR(cId, d, nodoActualId, dir)
+      if (calc) {
+        const vano = calc.postePrev ? `Cerca de Poste #${String(calc.postePrev.numero)}` : 'Sobre el cable'
+        prevBox.replaceChildren(
+          '📍 ',
+          popEl('b', { text: `Punto a ${d.toFixed(1)} m` }),
+          ` (Total cable: ${calc.totalM.toFixed(1)} m) · ${vano} · Pérdida est.: -${calc.atenuacionEstimadaDb} dB`
+        )
+      }
+    }
 
-      const updateBox = () => {
-        if (!prevBox) return
+    inpDist?.addEventListener('input', updateBox)
+    selCab?.addEventListener('change', updateBox)
+
+    if (btnLoc) {
+      btnLoc.onclick = () => {
         const cId = parseInt(selCab?.value || '', 10)
-        const d = parseFloat(inpDist?.value || '')
-        if (!cId || Number.isNaN(d) || d <= 0) {
-          prevBox.textContent =
-            '💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.'
+        const dist = parseFloat(inpDist?.value || '')
+        if (!cId || Number.isNaN(dist) || dist <= 0) {
+          hooks.mostrarAviso('Selecciona un cable e ingresa una distancia válida en metros.', 'error')
           return
         }
-        const calc = FTTHMapa.calcularEventoOTDR(cId, d, nodoActualId, dir)
-        if (calc) {
-          const vano = calc.postePrev ? `Cerca de Poste #${String(calc.postePrev.numero)}` : 'Sobre el cable'
-          prevBox.replaceChildren(
-            '📍 ',
-            popEl('b', { text: `Punto a ${d.toFixed(1)} m` }),
-            ` (Total cable: ${calc.totalM.toFixed(1)} m) · ${vano} · Pérdida est.: -${calc.atenuacionEstimadaDb} dB`
-          )
-        }
-      }
-
-      inpDist?.addEventListener('input', updateBox)
-      selCab?.addEventListener('change', updateBox)
-
-      const btnLoc = dlg.querySelector<HTMLButtonElement>('#v7-otdr-btn-localizar')
-      if (btnLoc) {
-        btnLoc.onclick = () => {
-          const cId = parseInt(selCab?.value || '', 10)
-          const dist = parseFloat(inpDist?.value || '')
-          if (!cId || Number.isNaN(dist) || dist <= 0) {
-            hooks.mostrarAviso('Selecciona un cable e ingresa una distancia válida en metros.', 'error')
-            return
-          }
-          dlg.remove()
-          hooks.cerrar()
-          FTTHMapa.localizarEventoOTDR(cId, dist, nodoActualId, dir)
-        }
+        dialogs.close()
+        hooks.cerrar()
+        FTTHMapa.localizarEventoOTDR(cId, dist, nodoActualId, dir)
       }
     }
   }
@@ -941,7 +900,7 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
         popEl('span', { style: 'font-size:10.5px; color:#0284c7;', text: `vía ${v.cableNombre} ➔` })
       )
       btn.addEventListener('click', () => {
-        state.modal?.querySelector('#oz-v7-info-dialog')?.remove()
+        dialogs.close()
         const nid = Number(btn.dataset.openNeighbor)
         const ncat = btn.dataset.neighborCat || 'cajanap'
         const nname = btn.dataset.neighborName || `Nodo #${nid}`
