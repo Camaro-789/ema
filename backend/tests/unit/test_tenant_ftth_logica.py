@@ -335,5 +335,51 @@ def test_empalmes_trazas_aislamiento_tenant(monkeypatch):
         _limpiar_escenario(db, ctx)
 
 
+def test_mutaciones_nodo_aislamiento_tenant():
+    from app.api.ftth_logica_mod.cables_hilos import materializar_hilos
+
+    db, ctx = _crear_escenario_dos_tenants()
+    try:
+        materializar_hilos(ctx["cable1"].id, False, db)
+        b1 = logica.FtthBandeja(proyecto_id=ctx["proy1"].id, elemento_id=ctx["caja1"].id, bandeja_no=1, slots=12)
+        b2 = logica.FtthBandeja(proyecto_id=ctx["proy2"].id, elemento_id=ctx["caja2"].id, bandeja_no=1, slots=12)
+        db.add_all([b1, b2])
+        db.flush()
+
+        d1 = logica.FtthDispositivo(proyecto_id=ctx["proy1"].id, elemento_id=ctx["caja1"].id, tipo="splitter", division="1x2", bandeja_id=b1.id)
+        d2 = logica.FtthDispositivo(proyecto_id=ctx["proy2"].id, elemento_id=ctx["caja2"].id, tipo="splitter", division="1x2", bandeja_id=b2.id)
+        db.add_all([d1, d2])
+        db.flush()
+
+        p1 = logica.FtthPuerto(proyecto_id=ctx["proy1"].id, elemento_id=ctx["caja1"].id, dispositivo_id=d1.id, puerto_no=1, direccion="OUT", estado="libre")
+        p2 = logica.FtthPuerto(proyecto_id=ctx["proy2"].id, elemento_id=ctx["caja2"].id, dispositivo_id=d2.id, puerto_no=1, direccion="OUT", estado="libre")
+        db.add_all([p1, p2])
+        ctx["cable1"].extremo_A_id = ctx["caja1"].id
+        ctx["cable2"].extremo_A_id = ctx["caja2"].id
+        db.commit()
+
+        # Cruzados -> 404 en los 7 endpoints
+        assert _peticion("PUT", f"/api/elementos/{ctx['caja2'].id}/diagrama/posiciones", json={"posiciones": []}).status_code == 404
+        assert _peticion("DELETE", f"/api/elementos/{ctx['caja2'].id}/diagrama/posiciones").status_code == 404
+        assert _peticion("PATCH", f"/api/elementos/{ctx['caja2'].id}/dispositivos/{d2.id}", json={"etiqueta": "X"}).status_code == 404
+        assert _peticion("PATCH", f"/api/elementos/{ctx['caja2'].id}/puertos/{p2.id}", json={"bloqueado": True}).status_code == 404
+        assert _peticion("DELETE", f"/api/elementos/{ctx['caja2'].id}/dispositivos/{d2.id}").status_code == 404
+        assert _peticion("DELETE", f"/api/elementos/{ctx['caja2'].id}/cables/{ctx['cable2'].id}").status_code == 404
+        assert _peticion("DELETE", f"/api/elementos/{ctx['caja1'].id}/cables/{ctx['cable2'].id}").status_code == 404
+        assert _peticion("DELETE", f"/api/elementos/{ctx['caja2'].id}/bandejas/{b2.id}").status_code == 404
+
+        # Propio (tenant 1) -> 200
+        assert _peticion("PUT", f"/api/elementos/{ctx['caja1'].id}/diagrama/posiciones", json={"posiciones": [{"dispositivo_id": d1.id, "x": 10, "y": 20}]}).status_code == 200
+        assert _peticion("DELETE", f"/api/elementos/{ctx['caja1'].id}/diagrama/posiciones").status_code == 200
+        assert _peticion("PATCH", f"/api/elementos/{ctx['caja1'].id}/dispositivos/{d1.id}", json={"etiqueta": "SP-1"}).status_code == 200
+        assert _peticion("PATCH", f"/api/elementos/{ctx['caja1'].id}/puertos/{p1.id}", json={"bloqueado": True}).status_code == 200
+        assert _peticion("DELETE", f"/api/elementos/{ctx['caja1'].id}/dispositivos/{d1.id}").status_code == 200
+        assert _peticion("DELETE", f"/api/elementos/{ctx['caja1'].id}/cables/{ctx['cable1'].id}").status_code == 200
+        assert _peticion("DELETE", f"/api/elementos/{ctx['caja1'].id}/bandejas/{b1.id}").status_code == 200
+    finally:
+        _limpiar_escenario(db, ctx)
+
+
+
 
 

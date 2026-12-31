@@ -43,6 +43,8 @@ from app.api.ftth_logica_mod.comunes import (
     _to_float,
     _to_int,
     _validar_parametros,
+    exigir_elemento_tenant,
+    exigir_elemento_y_cable_tenant,
 )
 from app.api.ftth_logica_mod.cables_hilos import (
     _conteos_logicos,
@@ -97,6 +99,7 @@ def _coordenada(valor: float, campo: str, dispositivo_id: int) -> float:
 @router.put(
     "/elementos/{elem_id}/diagrama/posiciones",
     summary="Guardar el orden de los aparatos en el diagrama del nodo",
+    dependencies=[Depends(exigir_elemento_tenant)],
 )
 def guardar_posiciones_diagrama(
     elem_id: int, payload: PosicionesDiagrama, db: Session = Depends(get_db)
@@ -155,6 +158,7 @@ def guardar_posiciones_diagrama(
 @router.delete(
     "/elementos/{elem_id}/diagrama/posiciones",
     summary="Restablecer el orden del diagrama (borra las posiciones guardadas)",
+    dependencies=[Depends(exigir_elemento_tenant)],
 )
 def restablecer_posiciones_diagrama(elem_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
     elemento = _nodo_para_conmutar(elem_id, db)
@@ -177,6 +181,7 @@ def restablecer_posiciones_diagrama(elem_id: int, db: Session = Depends(get_db))
 @router.patch(
     "/elementos/{elem_id}/dispositivos/{dispositivo_id}",
     summary="Actualizar propiedades, plantilla, etiqueta o anotación de un dispositivo",
+    dependencies=[Depends(exigir_elemento_tenant)],
 )
 def actualizar_dispositivo(
     elem_id: int,
@@ -394,6 +399,7 @@ def _validar_potencia_actual_puerto(elem_id: int, puerto, valor: float, db: Sess
 @router.patch(
     "/elementos/{elem_id}/puertos/{puerto_id}",
     summary="Actualizar configuración individual de un puerto de splitter o dispositivo",
+    dependencies=[Depends(exigir_elemento_tenant)],
 )
 def actualizar_puerto_dispositivo(
     elem_id: int,
@@ -476,6 +482,7 @@ def actualizar_puerto_dispositivo(
 @router.delete(
     "/elementos/{elem_id}/dispositivos/{dispositivo_id}",
     summary="Quitar un dispositivo del nodo (y sus puertos)",
+    dependencies=[Depends(exigir_elemento_tenant)],
 )
 def eliminar_dispositivo(
     elem_id: int, dispositivo_id: int, db: Session = Depends(get_db)
@@ -583,6 +590,7 @@ def eliminar_dispositivo(
 @router.delete(
     "/elementos/{elem_id}/cables/{cable_id}",
     summary="Quitar una fibra (cable) del nodo: desancla aquí sus hilos",
+    dependencies=[Depends(exigir_elemento_y_cable_tenant)],
 )
 def quitar_cable_del_nodo(
     elem_id: int, cable_id: int, db: Session = Depends(get_db)
@@ -678,6 +686,7 @@ def quitar_cable_del_nodo(
 @router.delete(
     "/elementos/{elem_id}/bandejas/{bandeja_id}",
     summary="Quitar una bandeja del nodo (sus aparatos quedan sin bandeja)",
+    dependencies=[Depends(exigir_elemento_tenant)],
 )
 def eliminar_bandeja(
     elem_id: int, bandeja_id: int, db: Session = Depends(get_db)
