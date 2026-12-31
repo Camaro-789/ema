@@ -34,12 +34,17 @@ export default defineConfig({
         entryFileNames: 'islands.js',
         chunkFileNames: 'chunks/[name].js',
         manualChunks(id: string) {
-          if (id.includes('node_modules/react') || id.includes('node_modules/scheduler')) {
+          const norm = id.replace(/\\/g, '/')
+          if (norm.includes('node_modules/react') || norm.includes('node_modules/scheduler')) {
             return 'vendor-react'
           }
-          if (id.includes('node_modules/@radix-ui')) return 'vendor-radix'
-          if (id.includes('node_modules/lucide-react')) return 'vendor-icons'
-          if (id.includes('node_modules')) return 'vendor'
+          if (norm.includes('node_modules/@radix-ui')) return 'vendor-radix'
+          if (norm.includes('node_modules/lucide-react')) return 'vendor-icons'
+          if (norm.includes('node_modules')) return 'vendor'
+          if (norm.includes('/src/lib/pop/')) return 'engine-pop'
+          if (norm.includes('/src/lib/popPapel/')) return 'engine-pop-papel'
+          if (norm.includes('/src/lib/diagrama/')) return 'engine-diagrama'
+          if (norm.includes('/src/lib/map/')) return 'engine-map'
           return undefined
         },
         assetFileNames: (assetInfo) => {

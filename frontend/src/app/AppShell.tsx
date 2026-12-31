@@ -11,19 +11,11 @@ const OperacionesIsland = lazy(() => import("@/islands/OperacionesIsland").then(
 const OltIsland = lazy(() => import("@/islands/OltIsland").then((m) => ({ default: m.OltIsland })))
 const PersonalizacionIsland = lazy(() => import("@/islands/PersonalizacionIsland").then((m) => ({ default: m.PersonalizacionIsland })))
 const TiposCatalogIsland = lazy(() => import("@/islands/TiposCatalogIsland").then((m) => ({ default: m.TiposCatalogIsland })))
-import { ElementPropertiesIsland } from "@/islands/ElementPropertiesIsland"
 import { MapContextMenuIsland } from "@/islands/MapContextMenuIsland"
 import { TraceInspectorIsland } from "@/islands/TraceInspectorIsland"
-import { PopDialogsIsland } from "@/islands/PopDialogsIsland"
-import { FiberInspectorIsland } from "@/islands/FiberInspectorIsland"
 import { MapPropertiesPopupIsland } from "@/islands/MapPropertiesPopupIsland"
 import { CablePosteMenuIsland } from "@/islands/CablePosteMenuIsland"
-import { OtdrModalIsland } from "@/islands/OtdrModalIsland"
 import { OtdrResultPopupIsland } from "@/islands/OtdrResultPopupIsland"
-import { SplitterInspectorIsland } from "@/islands/SplitterInspectorIsland"
-import { ArmarioPropsIsland } from "@/islands/ArmarioPropsIsland"
-import { CableExtremosModalIsland } from "@/islands/CableExtremosModalIsland"
-import { TypePickerIsland } from "@/islands/TypePickerIsland"
 import { ProjectManagerIsland } from "@/islands/ProjectManagerIsland"
 import { HerramientasRedIsland } from "@/islands/HerramientasRedIsland"
 import { LeftRailIsland } from "@/islands/LeftRailIsland"
@@ -32,31 +24,40 @@ import { DiagramaModalIsland } from "@/islands/DiagramaModalIsland"
 import { LayersIsland } from "@/islands/LayersIsland"
 import { CoordinateSearchIsland } from "@/islands/CoordinateSearchIsland"
 import { MapBasemapIsland } from "@/islands/MapBasemapIsland"
-import { PopOtdrModalIsland } from "@/islands/PopOtdrModalIsland"
-import { DiagramaOtdrModalIsland } from "@/islands/DiagramaOtdrModalIsland"
-import { DiagramaSplitterPickerIsland } from "@/islands/DiagramaSplitterPickerIsland"
-import { DiagramaCablePickerIsland } from "@/islands/DiagramaCablePickerIsland"
-import { DynModalIsland } from "@/islands/DynModalIsland"
-import { EquipoEditModalIsland } from "@/islands/EquipoEditModalIsland"
-import { MapOltCableModalIsland } from "@/islands/MapOltCableModalIsland"
-import { DynViewCablePropsModalIsland } from "@/islands/DynViewCablePropsModalIsland"
-import { GabineteModalIsland } from "@/islands/GabineteModalIsland"
-import { CableEntradaModalIsland } from "@/islands/CableEntradaModalIsland"
-import { MoveEquipmentModalIsland } from "@/islands/MoveEquipmentModalIsland"
-import { VecinosModalIsland } from "@/islands/VecinosModalIsland"
-import { InicioFinFibraModalIsland } from "@/islands/InicioFinFibraModalIsland"
-import { ResumenPotenciaModalIsland } from "@/islands/ResumenPotenciaModalIsland"
-import { OtdrCajaModalIsland } from "@/islands/OtdrCajaModalIsland"
 import { PwaOfflineBannerIsland } from "@/islands/PwaOfflineBannerIsland"
-import { ConexionFusionModalIsland } from "@/islands/ConexionFusionModalIsland"
-import { SplitterPickerModalIsland } from "@/islands/SplitterPickerModalIsland"
-import { CablePickerModalIsland } from "@/islands/CablePickerModalIsland"
-import { EquipoPickerModalIsland } from "@/islands/EquipoPickerModalIsland"
-import { SwitchPickerModalIsland } from "@/islands/SwitchPickerModalIsland"
 import { appController } from "@/lib/app/appController"
 import { useAppState } from "@/lib/app/useAppState"
 import { useCurrentProject } from "@/lib/project/useCurrentProject"
 import { railController } from "@/lib/rail/railController"
+
+const ElementPropertiesIsland = lazy(() => import("@/islands/ElementPropertiesIsland").then((m) => ({ default: m.ElementPropertiesIsland })))
+const PopDialogsIsland = lazy(() => import("@/islands/PopDialogsIsland").then((m) => ({ default: m.PopDialogsIsland })))
+const FiberInspectorIsland = lazy(() => import("@/islands/FiberInspectorIsland").then((m) => ({ default: m.FiberInspectorIsland })))
+const OtdrModalIsland = lazy(() => import("@/islands/OtdrModalIsland").then((m) => ({ default: m.OtdrModalIsland })))
+const SplitterInspectorIsland = lazy(() => import("@/islands/SplitterInspectorIsland").then((m) => ({ default: m.SplitterInspectorIsland })))
+const ArmarioPropsIsland = lazy(() => import("@/islands/ArmarioPropsIsland").then((m) => ({ default: m.ArmarioPropsIsland })))
+const CableExtremosModalIsland = lazy(() => import("@/islands/CableExtremosModalIsland").then((m) => ({ default: m.CableExtremosModalIsland })))
+const TypePickerIsland = lazy(() => import("@/islands/TypePickerIsland").then((m) => ({ default: m.TypePickerIsland })))
+const PopOtdrModalIsland = lazy(() => import("@/islands/PopOtdrModalIsland").then((m) => ({ default: m.PopOtdrModalIsland })))
+const DiagramaOtdrModalIsland = lazy(() => import("@/islands/DiagramaOtdrModalIsland").then((m) => ({ default: m.DiagramaOtdrModalIsland })))
+const DiagramaSplitterPickerIsland = lazy(() => import("@/islands/DiagramaSplitterPickerIsland").then((m) => ({ default: m.DiagramaSplitterPickerIsland })))
+const DiagramaCablePickerIsland = lazy(() => import("@/islands/DiagramaCablePickerIsland").then((m) => ({ default: m.DiagramaCablePickerIsland })))
+const DynModalIsland = lazy(() => import("@/islands/DynModalIsland").then((m) => ({ default: m.DynModalIsland })))
+const EquipoEditModalIsland = lazy(() => import("@/islands/EquipoEditModalIsland").then((m) => ({ default: m.EquipoEditModalIsland })))
+const MapOltCableModalIsland = lazy(() => import("@/islands/MapOltCableModalIsland").then((m) => ({ default: m.MapOltCableModalIsland })))
+const DynViewCablePropsModalIsland = lazy(() => import("@/islands/DynViewCablePropsModalIsland").then((m) => ({ default: m.DynViewCablePropsModalIsland })))
+const GabineteModalIsland = lazy(() => import("@/islands/GabineteModalIsland").then((m) => ({ default: m.GabineteModalIsland })))
+const CableEntradaModalIsland = lazy(() => import("@/islands/CableEntradaModalIsland").then((m) => ({ default: m.CableEntradaModalIsland })))
+const MoveEquipmentModalIsland = lazy(() => import("@/islands/MoveEquipmentModalIsland").then((m) => ({ default: m.MoveEquipmentModalIsland })))
+const VecinosModalIsland = lazy(() => import("@/islands/VecinosModalIsland").then((m) => ({ default: m.VecinosModalIsland })))
+const InicioFinFibraModalIsland = lazy(() => import("@/islands/InicioFinFibraModalIsland").then((m) => ({ default: m.InicioFinFibraModalIsland })))
+const ResumenPotenciaModalIsland = lazy(() => import("@/islands/ResumenPotenciaModalIsland").then((m) => ({ default: m.ResumenPotenciaModalIsland })))
+const OtdrCajaModalIsland = lazy(() => import("@/islands/OtdrCajaModalIsland").then((m) => ({ default: m.OtdrCajaModalIsland })))
+const ConexionFusionModalIsland = lazy(() => import("@/islands/ConexionFusionModalIsland").then((m) => ({ default: m.ConexionFusionModalIsland })))
+const SplitterPickerModalIsland = lazy(() => import("@/islands/SplitterPickerModalIsland").then((m) => ({ default: m.SplitterPickerModalIsland })))
+const CablePickerModalIsland = lazy(() => import("@/islands/CablePickerModalIsland").then((m) => ({ default: m.CablePickerModalIsland })))
+const EquipoPickerModalIsland = lazy(() => import("@/islands/EquipoPickerModalIsland").then((m) => ({ default: m.EquipoPickerModalIsland })))
+const SwitchPickerModalIsland = lazy(() => import("@/islands/SwitchPickerModalIsland").then((m) => ({ default: m.SwitchPickerModalIsland })))
 
 function PortalTo({ id, children }: { id: string; children: React.ReactNode }) {
   if (typeof document === "undefined") return null
@@ -207,13 +208,17 @@ export const AppShell: React.FC = () => {
         ) : null
       )}
       </Suspense>
-      <ElementPropertiesIsland
-        open={state.propOpen}
-        onClose={appController.closeElementProperties}
-        elementProps={state.propData.props}
-        elementGeometry={state.propData.geometry}
-        projectId={project.id}
-      />
+      <Suspense fallback={null}>
+        {state.propOpen && (
+          <ElementPropertiesIsland
+            open={state.propOpen}
+            onClose={appController.closeElementProperties}
+            elementProps={state.propData.props}
+            elementGeometry={state.propData.geometry}
+            projectId={project.id}
+          />
+        )}
+      </Suspense>
       <MapContextMenuIsland
         payload={state.ctxMenuPayload}
         onClose={appController.closeMapContextMenu}
@@ -226,7 +231,11 @@ export const AppShell: React.FC = () => {
         payload={state.cablePosteMenu}
         onClose={appController.closeCablePosteMenu}
       />
-      <OtdrModalIsland payload={state.otdrModal} onClose={appController.closeOtdrModal} />
+      <Suspense fallback={null}>
+        {state.otdrModal && (
+          <OtdrModalIsland payload={state.otdrModal} onClose={appController.closeOtdrModal} />
+        )}
+      </Suspense>
       <OtdrResultPopupIsland
         payload={state.otdrResult}
         onClose={appController.closeOtdrResult}
@@ -237,117 +246,171 @@ export const AppShell: React.FC = () => {
         onStopTrace={appController.stopTrace}
         onCloseComm={appController.closeComm}
       />
-      <PopDialogsIsland
-        slotPayload={state.slotPayload}
-        onCloseSlot={appController.closeSlotConfig}
-        signalPayload={state.signalPayload}
-        onCloseSignal={appController.closeSignalConfig}
-        linePayload={state.linePayload}
-        onCloseLine={appController.closeLineMenu}
-      />
-      <FiberInspectorIsland
-        cableId={state.fiberInspectorId}
-        open={Boolean(state.fiberInspectorId)}
-        onClose={appController.closeFiberInspector}
-      />
-      <SplitterInspectorIsland
-        deviceId={state.splitterPayload?.deviceId ?? null}
-        opts={state.splitterPayload?.opts ?? null}
-        open={Boolean(state.splitterPayload)}
-        onClose={appController.closeSplitterInspector}
-      />
-      <ArmarioPropsIsland
-        armarioId={state.armarioPropsId}
-        open={Boolean(state.armarioPropsId)}
-        onClose={appController.closeArmarioProps}
-      />
-      <CableExtremosModalIsland
-        extremosPayload={state.cableExtremosPayload}
-        reservaPromptPayload={state.reservaPromptPayload}
-        onCloseExtremos={appController.closeCableExtremos}
-        onCloseReservaPrompt={appController.closeReservaPrompt}
-      />
-      <TypePickerIsland
-        payload={state.typePickerPayload}
-        onClose={appController.closeTypePicker}
-      />
-      <PopOtdrModalIsland
-        payload={state.popOtdrPayload}
-        onClose={appController.closePopOtdr}
-      />
-      <DiagramaOtdrModalIsland
-        payload={state.diagramaOtdrPayload}
-        onClose={appController.closeDiagramaOtdr}
-      />
-      <DiagramaSplitterPickerIsland
-        payload={state.diagramaSplitterPickerPayload}
-        onClose={appController.closeDiagramaSplitterPicker}
-      />
-      <DiagramaCablePickerIsland
-        payload={state.diagramaCablePickerPayload}
-        onClose={appController.closeDiagramaCablePicker}
-      />
-      <DynModalIsland payload={state.dynModalPayload} onClose={appController.closeDynModal} />
-      <EquipoEditModalIsland
-        payload={state.equipoEditPayload}
-        onClose={appController.closeDynModal}
-      />
-      <MapOltCableModalIsland
-        payload={state.mapOltCablePayload}
-        onClose={appController.closeDynModal}
-      />
-      <DynViewCablePropsModalIsland
-        payload={state.dynViewCablePropsPayload}
-        onClose={appController.closeDynModal}
-      />
-      <GabineteModalIsland
-        payload={state.gabineteModalPayload}
-        onClose={appController.closeDynModal}
-      />
-      <CableEntradaModalIsland
-        payload={state.cableEntradaPayload}
-        onClose={appController.closeDynModal}
-      />
-      <MoveEquipmentModalIsland
-        payload={state.moveEquipmentPayload}
-        onClose={appController.closeDynModal}
-      />
-      <VecinosModalIsland
-        payload={state.vecinosModalPayload}
-        onClose={appController.closeVecinosModal}
-      />
-      <InicioFinFibraModalIsland
-        payload={state.inicioFinFibraPayload}
-        onClose={appController.closeInicioFinFibraModal}
-      />
-      <ResumenPotenciaModalIsland
-        payload={state.resumenPotenciaPayload}
-        onClose={appController.closeResumenPotenciaModal}
-      />
-      <OtdrCajaModalIsland
-        payload={state.otdrCajaPayload}
-        onClose={appController.closeOtdrCajaModal}
-      />
-      <ConexionFusionModalIsland
-        payload={state.conexionFusionPayload}
-        onClose={appController.closeConexionFusion}
-      />
-      <SplitterPickerModalIsland
-        payload={state.splitterPickerPayload}
-        onClose={appController.closeSplitterPicker}
-      />
-      <CablePickerModalIsland
-        payload={state.cablePickerPayload}
-        onClose={appController.closeCablePicker}
-      />
-      <EquipoPickerModalIsland
-        payload={state.equipoPickerPayload}
-        onClose={appController.closeEquipoPicker}
-      />
-      <SwitchPickerModalIsland
-        payload={state.switchPickerPayload}
-        onClose={appController.closeSwitchPicker}
-      />
+      <Suspense fallback={null}>
+        {(state.slotPayload || state.signalPayload || state.linePayload) && (
+          <PopDialogsIsland
+            slotPayload={state.slotPayload}
+            onCloseSlot={appController.closeSlotConfig}
+            signalPayload={state.signalPayload}
+            onCloseSignal={appController.closeSignalConfig}
+            linePayload={state.linePayload}
+            onCloseLine={appController.closeLineMenu}
+          />
+        )}
+        {Boolean(state.fiberInspectorId) && (
+          <FiberInspectorIsland
+            cableId={state.fiberInspectorId}
+            open={Boolean(state.fiberInspectorId)}
+            onClose={appController.closeFiberInspector}
+          />
+        )}
+        {Boolean(state.splitterPayload) && (
+          <SplitterInspectorIsland
+            deviceId={state.splitterPayload?.deviceId ?? null}
+            opts={state.splitterPayload?.opts ?? null}
+            open={Boolean(state.splitterPayload)}
+            onClose={appController.closeSplitterInspector}
+          />
+        )}
+        {Boolean(state.armarioPropsId) && (
+          <ArmarioPropsIsland
+            armarioId={state.armarioPropsId}
+            open={Boolean(state.armarioPropsId)}
+            onClose={appController.closeArmarioProps}
+          />
+        )}
+        {(state.cableExtremosPayload || state.reservaPromptPayload) && (
+          <CableExtremosModalIsland
+            extremosPayload={state.cableExtremosPayload}
+            reservaPromptPayload={state.reservaPromptPayload}
+            onCloseExtremos={appController.closeCableExtremos}
+            onCloseReservaPrompt={appController.closeReservaPrompt}
+          />
+        )}
+        {state.typePickerPayload && (
+          <TypePickerIsland
+            payload={state.typePickerPayload}
+            onClose={appController.closeTypePicker}
+          />
+        )}
+        {state.popOtdrPayload && (
+          <PopOtdrModalIsland
+            payload={state.popOtdrPayload}
+            onClose={appController.closePopOtdr}
+          />
+        )}
+        {state.diagramaOtdrPayload && (
+          <DiagramaOtdrModalIsland
+            payload={state.diagramaOtdrPayload}
+            onClose={appController.closeDiagramaOtdr}
+          />
+        )}
+        {state.diagramaSplitterPickerPayload && (
+          <DiagramaSplitterPickerIsland
+            payload={state.diagramaSplitterPickerPayload}
+            onClose={appController.closeDiagramaSplitterPicker}
+          />
+        )}
+        {state.diagramaCablePickerPayload && (
+          <DiagramaCablePickerIsland
+            payload={state.diagramaCablePickerPayload}
+            onClose={appController.closeDiagramaCablePicker}
+          />
+        )}
+        {state.dynModalPayload && (
+          <DynModalIsland payload={state.dynModalPayload} onClose={appController.closeDynModal} />
+        )}
+        {state.equipoEditPayload && (
+          <EquipoEditModalIsland
+            payload={state.equipoEditPayload}
+            onClose={appController.closeDynModal}
+          />
+        )}
+        {state.mapOltCablePayload && (
+          <MapOltCableModalIsland
+            payload={state.mapOltCablePayload}
+            onClose={appController.closeDynModal}
+          />
+        )}
+        {state.dynViewCablePropsPayload && (
+          <DynViewCablePropsModalIsland
+            payload={state.dynViewCablePropsPayload}
+            onClose={appController.closeDynModal}
+          />
+        )}
+        {state.gabineteModalPayload && (
+          <GabineteModalIsland
+            payload={state.gabineteModalPayload}
+            onClose={appController.closeDynModal}
+          />
+        )}
+        {state.cableEntradaPayload && (
+          <CableEntradaModalIsland
+            payload={state.cableEntradaPayload}
+            onClose={appController.closeDynModal}
+          />
+        )}
+        {state.moveEquipmentPayload && (
+          <MoveEquipmentModalIsland
+            payload={state.moveEquipmentPayload}
+            onClose={appController.closeDynModal}
+          />
+        )}
+        {state.vecinosModalPayload && (
+          <VecinosModalIsland
+            payload={state.vecinosModalPayload}
+            onClose={appController.closeVecinosModal}
+          />
+        )}
+        {state.inicioFinFibraPayload && (
+          <InicioFinFibraModalIsland
+            payload={state.inicioFinFibraPayload}
+            onClose={appController.closeInicioFinFibraModal}
+          />
+        )}
+        {state.resumenPotenciaPayload && (
+          <ResumenPotenciaModalIsland
+            payload={state.resumenPotenciaPayload}
+            onClose={appController.closeResumenPotenciaModal}
+          />
+        )}
+        {state.otdrCajaPayload && (
+          <OtdrCajaModalIsland
+            payload={state.otdrCajaPayload}
+            onClose={appController.closeOtdrCajaModal}
+          />
+        )}
+        {state.conexionFusionPayload && (
+          <ConexionFusionModalIsland
+            payload={state.conexionFusionPayload}
+            onClose={appController.closeConexionFusion}
+          />
+        )}
+        {state.splitterPickerPayload && (
+          <SplitterPickerModalIsland
+            payload={state.splitterPickerPayload}
+            onClose={appController.closeSplitterPicker}
+          />
+        )}
+        {state.cablePickerPayload && (
+          <CablePickerModalIsland
+            payload={state.cablePickerPayload}
+            onClose={appController.closeCablePicker}
+          />
+        )}
+        {state.equipoPickerPayload && (
+          <EquipoPickerModalIsland
+            payload={state.equipoPickerPayload}
+            onClose={appController.closeEquipoPicker}
+          />
+        )}
+        {state.switchPickerPayload && (
+          <SwitchPickerModalIsland
+            payload={state.switchPickerPayload}
+            onClose={appController.closeSwitchPicker}
+          />
+        )}
+      </Suspense>
       <LayersIsland />
       {typeof document !== "undefined"
         ? createPortal(<DiagramaModalIsland />, document.body)
