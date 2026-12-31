@@ -409,14 +409,8 @@ export const InformeModal: React.FC<InformeModalProps> = ({
       onCambiarProyecto()
       return
     }
-    // Delega en el selector de proyecto existente de la barra superior.
-    const trigger = document.querySelector('#project-manager-mount [role="combobox"]') as HTMLElement | null
-    if (trigger) {
-      trigger.click()
-      return
-    }
-    notificar("err", "Usa el selector de proyecto de la barra superior")
-  }, [onCambiarProyecto, notificar])
+    appEvents.emit("project-selector:open")
+  }, [onCambiarProyecto])
 
   const abrirSoporte = useCallback(() => {
     if (soporteHref) {
