@@ -578,7 +578,7 @@ def actualizar_elemento(elem_id: int, payload: Dict[str, Any], db: Session = Dep
     )
     return {
         "status": "ok",
-        "revision": int(el.revision or 0),
+        "revision": int(getattr(el, "revision", 0) or 0),
         "cables_recalculados": recalculados,
         "elementos_recalculados": elementos_recalculados,
         "coords": el.coords_json if es_lineal else None,
@@ -650,7 +650,7 @@ def feature_from_elemento(el: models.FtthElemento, tipo: models.FtthTipo = None)
         "proyecto_id": el.proyecto_id,
         "categoria": el.categoria,
         "tipo_id": el.tipo_id,
-        "revision": int(el.revision or 0),
+        "revision": int(getattr(el, "revision", 0) or 0),
         "tipo_nombre": getattr(tipo, "nombre_id", None) or "Sin plantilla",
         "color": color_final,
         "estado_color": color_final,
