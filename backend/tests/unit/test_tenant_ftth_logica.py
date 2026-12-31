@@ -412,14 +412,15 @@ def test_trazas_opticas_aislamiento_tenant(monkeypatch):
 
         e1 = logica.FtthEmpalme(proyecto_id=ctx["proy1"].id, nodo_id=ctx["caja1"].id, fibra_a_id=f1.id, puerto_id=p1.id, tipo="conector")
         e2 = logica.FtthEmpalme(proyecto_id=ctx["proy2"].id, nodo_id=ctx["caja2"].id, fibra_a_id=f2.id, puerto_id=p2.id, tipo="conector")
-        # Fibras sin cable fisico para probar traza_fibra propio 200 sin disparar el bug preexistente cable.nombre en L80
-        f1_sin_cable = logica.FtthCableFibra(proyecto_id=ctx["proy1"].id, elemento_id=0, tubo_id=0, hilo_no_en_tubo=9901, hilo_global_no=9901, estado="libre")
-        f2_sin_cable = logica.FtthCableFibra(proyecto_id=ctx["proy2"].id, elemento_id=0, tubo_id=0, hilo_no_en_tubo=9902, hilo_global_no=9902, estado="libre")
-        db.add_all([e1, e2, f1_sin_cable, f2_sin_cable])
+        ctx["cable1"].propiedades_instancia = {"nombre": "CABLE TRAZA T1"}
+        db.add_all([e1, e2])
         db.commit()
 
-        # Propio (tenant 1) -> 200
-        assert _peticion("GET", f"/api/fibras/{f1_sin_cable.id}/traza").status_code == 200
+        # Propio (tenant 1) con cable real -> 200 y cable_nombre correcto
+        res_traza = _peticion("GET", f"/api/fibras/{f1.id}/traza")
+        assert res_traza.status_code == 200, res_traza.text
+        assert res_traza.json()["cable_id"] == ctx["cable1"].id
+        assert res_traza.json()["cable_nombre"] == "CABLE TRAZA T1"
         assert _peticion("GET", f"/api/continuidad-hilo?cable_id={ctx['cable1'].id}&hilo_num=1").status_code == 200
         assert _peticion("GET", f"/api/traza-luz?fibra_id={f1.id}").status_code == 200
         assert _peticion("GET", f"/api/traza-luz?puerto_id={p1.id}").status_code == 200
@@ -427,18 +428,19 @@ def test_trazas_opticas_aislamiento_tenant(monkeypatch):
 
         # Cruzado (tenant 2 desde dev tenant 1) -> 404
         assert _peticion("GET", f"/api/fibras/{f2.id}/traza").status_code == 404
-        assert _peticion("GET", f"/api/fibras/{f2_sin_cable.id}/traza").status_code == 404
         assert _peticion("GET", f"/api/continuidad-hilo?cable_id={ctx['cable2'].id}&hilo_num=1").status_code == 404
         assert _peticion("GET", f"/api/continuidad-hilo?cable_id={ctx['cable1'].id}&hilo_num=1&nodo_origen_id={ctx['caja2'].id}").status_code == 404
         assert _peticion("GET", f"/api/traza-luz?fibra_id={f2.id}").status_code == 404
         assert _peticion("GET", f"/api/traza-luz?puerto_id={p2.id}").status_code == 404
         assert _peticion("GET", f"/api/traza-luz?empalme_id={e2.id}").status_code == 404
 
-        # Verificación con AUTH_ENABLED=True para tenant 2
+        # Verificación con AUTH_ENABLED=True para tenant 2 (respaldo de plantilla CAB-T2)
         monkeypatch.setattr(config, "AUTH_ENABLED", True)
         monkeypatch.setattr(config, "AUDITORIA_ENABLED", False)
         h2 = _headers_tenant(db, ctx, 2)
-        assert _peticion("GET", f"/api/fibras/{f2_sin_cable.id}/traza", headers=h2).status_code == 200
+        res_traza_t2 = _peticion("GET", f"/api/fibras/{f2.id}/traza", headers=h2)
+        assert res_traza_t2.status_code == 200, res_traza_t2.text
+        assert res_traza_t2.json()["cable_nombre"] == "CAB-T2"
         assert _peticion("GET", f"/api/continuidad-hilo?cable_id={ctx['cable2'].id}&hilo_num=1", headers=h2).status_code == 200
         assert _peticion("GET", f"/api/traza-luz?empalme_id={e2.id}", headers=h2).status_code == 200
     finally:

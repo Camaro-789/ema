@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 import app.models.ftth_logica as logica
 import app.models.ftth_models as fisicos
-from app.api.ftth_logica_mod.comunes import exigir_fibra_tenant
+from app.api.ftth_logica_mod.comunes import _nombre_elemento, exigir_fibra_tenant
 from app.auth import usuario_actual
 from app.database import get_db
 from app.tenant import elemento_del_tenant, proyecto_del_tenant
@@ -57,6 +57,11 @@ def traza_fibra(fibra_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
         raise HTTPException(404, f"La fibra #{fibra_id} no existe.")
 
     cable = db.query(fisicos.FtthElemento).filter(fisicos.FtthElemento.id == fibra.elemento_id).first()
+    tipo_cable = (
+        db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.id == cable.tipo_id).first()
+        if cable and cable.tipo_id
+        else None
+    )
 
     empalmes = db.query(logica.FtthEmpalme).filter(
         or_(
@@ -115,7 +120,7 @@ def traza_fibra(fibra_id: int, db: Session = Depends(get_db)) -> Dict[str, Any]:
     return {
         "fibra_id": fibra.id,
         "cable_id": cable.id if cable else None,
-        "cable_nombre": cable.nombre if cable else None,
+        "cable_nombre": _nombre_elemento(cable, tipo_cable) if cable else None,
         "hilo_global_no": fibra.hilo_global_no,
         "hilo_no_en_tubo": fibra.hilo_no_en_tubo,
         "color": fibra.color,
