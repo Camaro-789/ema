@@ -73,8 +73,9 @@ inventariados en `MAX_VENTANAS_DOM_DIRECTO` y **solo pueden decrecer**:
 - `lib/pop/**` — POP nativo v25: ventana, formularios complejos dentro de `#dynModal`
   (contenedor `DynModalIsland`, edición de equipos `EquipoEditModalIsland`,
   cable real `MapOltCableModalIsland`, propiedades de cable de la vista
-  dinámica `DynViewCablePropsModalIsland` y gabinete `GabineteModalIsland` ya
-  React; quedan 2 formularios del motor), matriz, pulso.
+  dinámica `DynViewCablePropsModalIsland`, gabinete `GabineteModalIsland` y
+  nuevo cable de entrada `CableEntradaModalIsland` ya React; queda 1 formulario
+  del motor: `moveEquipment`), matriz, pulso.
   Ya migrados al motor React: confirmaciones/selects (`dialogs.confirm`/`dialogs.select` vía
   `engineModals.ts`) y el localizador OTDR (`PopOtdrModalIsland` + puente `openPopOtdr`).
 - `lib/diagrama/**` ya sin pickers DOM: el OTDR del diagrama (`DiagramaOtdrModalIsland` +

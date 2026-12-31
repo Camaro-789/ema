@@ -408,6 +408,30 @@ def test_gabinete_modal_usa_isla_react():
     assert "<GabineteModalIsland" in app_shell
 
 
+def test_cable_entrada_modal_usa_isla_react():
+    src = _leer(LIB / "pop" / "engine" / "cabCableModals.ts")
+    assert "openCableEntradaModal" in src
+    assert "id: 'kNombre'" not in src
+    assert "id: 'kOk'" not in src
+    assert "domEl('select', { id: 'kHilos' }" not in src
+    assert "Nuevo cable de entrada" not in src
+    assert "kOk" in src
+
+    island = _leer(SRC / "islands" / "CableEntradaModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    for ident in ("kNombre", "kHilos", "kCab", "kNo", "kOk"):
+        assert f'id="{ident}"' in island, f"la isla del modal de cable de entrada no conserva #{ident}"
+    assert 'data-v25e-click="close-dyn-modal"' in island
+    assert "CANCELAR" in island and "CREAR CABLE" in island
+    assert "CABLE_SIZES" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openCableEntradaModal: appController.openCableEntradaModal" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<CableEntradaModalIsland" in app_shell
+
+
 def test_luz_global_torch_usa_isla_react():
     luz = _leer(LIB / "trazabilidad" / "luzGlobal.ts")
     assert "torchWin" not in luz

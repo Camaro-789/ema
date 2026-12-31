@@ -6,8 +6,9 @@
 import { flushSync } from 'react-dom'
 import { legacyContext } from '@/lib/legacy/registry'
 import type { GabineteModalPayload } from '../gabineteModalTypes'
+import type { CableEntradaModalPayload } from '../cableEntradaModalTypes'
 import { domEl, v25eOpcion } from '../engineDom'
-import { CAB_CATALOG, CABLE_SIZES } from '../enginePure'
+import { CAB_CATALOG } from '../enginePure'
 import type { DynCableLike } from './dynView'
 import type { OpticalConnection, OpticalEndpoint } from './opticalModel'
 import type { RackCabinetLike, RackEquipmentLike } from './rackView'
@@ -224,45 +225,23 @@ export function createCabCableModalsController(
     const cables = deps.getCables()
     const cabinets = deps.getCabinets()
 
-    deps.openDynModal(
-      domEl(
-        'div',
-        { class: 'modal', style: 'width:450px' },
-        domEl(
-          'h2',
-          null,
-          domEl('span', { text: 'Nuevo cable de entrada' }),
-          domEl('span', {
-            style: 'cursor:pointer',
-            attrs: { 'data-v25e-click': 'close-dyn-modal' },
-            text: '✕',
-          })
-        ),
-        domEl(
-          'div',
-          { class: 'bd' },
-          domEl('div', null, domEl('label', { text: 'Nombre' }), domEl('input', { id: 'kNombre', value: `Cable ${cables.length + 1}` })),
-          domEl(
-            'div',
-            null,
-            domEl('label', { text: 'Número de hilos' }),
-            domEl('select', { id: 'kHilos' }, ...CABLE_SIZES.map((n) => v25eOpcion(n, `${n} hilos`, n === 12)))
-          ),
-          domEl(
-            'div',
-            null,
-            domEl('label', { text: 'Gabinete al que llega' }),
-            domEl('select', { id: 'kCab' }, ...cabinets.map((c) => v25eOpcion(c.id, c.nombre, c.id === selCab)))
-          )
-        ),
-        domEl(
-          'div',
-          { class: 'ft' },
-          domEl('button', { class: 'btn', id: 'kNo', text: 'CANCELAR' }),
-          domEl('button', { class: 'btn dark', id: 'kOk', text: 'CREAR CABLE' })
-        )
-      )
-    )
+    const ui = legacyContext.services.ui as {
+      openCableEntradaModal?: (payload: CableEntradaModalPayload) => void
+    }
+    if (typeof ui.openCableEntradaModal !== 'function') return
+    deps.closeDynModal()
+    const payload: CableEntradaModalPayload = {
+      nombreInicial: `Cable ${cables.length + 1}`,
+      gabinetes: cabinets.map((c) => ({
+        id: String(c.id),
+        nombre: c.nombre,
+        selected: c.id === selCab,
+      })),
+    }
+    // Síncrono: el motor engancha kNo/kOk y lee los controles justo después.
+    flushSync(() => {
+      ui.openCableEntradaModal?.(payload)
+    })
 
     const kNo = $('kNo')
     if (kNo) kNo.onclick = deps.closeDynModal

@@ -123,6 +123,8 @@ function buildIslandsBridge() {
     closeDynViewCablePropsModal: appController.closeDynViewCablePropsModal,
     openGabineteModal: appController.openGabineteModal,
     closeGabineteModal: appController.closeGabineteModal,
+    openCableEntradaModal: appController.openCableEntradaModal,
+    closeCableEntradaModal: appController.closeCableEntradaModal,
     openConexionFusion: appController.openConexionFusion,
     closeConexionFusion: appController.closeConexionFusion,
     openSplitterPicker: appController.openSplitterPicker,
