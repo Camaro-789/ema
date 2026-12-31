@@ -122,3 +122,18 @@ export function boundsIntersectViewport(
   const [[minLon, minLat], [maxLon, maxLat]] = featuresBounds
   return maxLon >= west && minLon <= east && maxLat >= south && minLat <= north
 }
+
+export function boundsContainedInViewport(
+  featuresBounds: LngLatBoundsPair,
+  viewport: BoundsLike | null | undefined
+): boolean {
+  if (!viewport) return false
+  const west = Number(viewport.getWest())
+  const south = Number(viewport.getSouth())
+  const east = Number(viewport.getEast())
+  const north = Number(viewport.getNorth())
+  if (![west, south, east, north].every(Number.isFinite)) return false
+
+  const [[minLon, minLat], [maxLon, maxLat]] = featuresBounds
+  return minLon >= west && maxLon <= east && minLat >= south && maxLat <= north
+}

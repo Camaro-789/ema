@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  boundsContainedInViewport,
   boundsIntersectViewport,
   computeFeaturesBounds,
   formatExpandedBbox,
@@ -95,5 +96,12 @@ describe('viewportBbox — carga espacial para proyectos grandes', () => {
     }
     assert.equal(boundsIntersectViewport(sasaBounds, sasaViewport), true)
     assert.equal(boundsIntersectViewport(sasaBounds, null), false)
+
+    const sanCristobalParcial: [[number, number], [number, number]] = [
+      [-72.23218, 7.76632],
+      [-72.22748, 7.76759],
+    ]
+    assert.equal(boundsContainedInViewport(sanCristobalParcial, defaultViewport), false)
+    assert.equal(boundsContainedInViewport(sasaBounds, sasaViewport), true)
   })
 })

@@ -15,7 +15,7 @@ import { FTTHCategoriasMapa } from './categorias'
 import { FTTHClustersMapa } from './clusters'
 import { FTTHColocacionMapa, type EstadoColocacion, type MapClickEvent } from './colocacion'
 import {
-  boundsIntersectViewport,
+  boundsContainedInViewport,
   computeFeaturesBounds,
   formatExpandedBbox,
   mergeViewportFeatures,
@@ -415,7 +415,7 @@ function crearFTTHMapa() {
         _proyectoEncuadradoId = projectId
         const fb = computeFeaturesBounds(featuresServidor)
         const viewport = typeof map.getBounds === 'function' ? map.getBounds() : null
-        if (fb && !boundsIntersectViewport(fb, viewport)) {
+        if (fb && !boundsContainedInViewport(fb, viewport)) {
           if (fb[0][0] === fb[1][0] && fb[0][1] === fb[1][1]) {
             map.jumpTo?.({
               center: fb[0],
