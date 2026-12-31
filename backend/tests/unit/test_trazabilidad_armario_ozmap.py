@@ -331,9 +331,9 @@ def test_contrato_z_index_linterna_y_leyenda_sobre_armario():
             "quedaría oculto detrás del Armario"
         )
 
-    m_floating = re.search(r"#torchWin\.torch-win-floating\s*\{[^}]*z-index:\s*(\d+)", css_papel)
-    assert m_floating is not None
-    assert int(m_floating.group(1)) > 500000, "#torchWin.torch-win-floating debe superar z-index 500000"
+    # El DOM legacy #torchWin.torch-win-floating de luzGlobal.ts ya no existe:
+    # la ventana de trazabilidad es TraceInspectorIsland (Z_CLASS.trace = 560000).
+    assert "#torchWin.torch-win-floating" not in css_papel
     assert "body:not(.pop-armario-open) #commLegend" in css_pop, (
         "#commLegend debe ocultarse automáticamente fuera del Armario para no quedar sobre el mapa"
     )

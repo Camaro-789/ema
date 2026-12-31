@@ -914,43 +914,8 @@
 
 
 /* ==========================================================================
-   Trazabilidad global, Linterna y Ventana Emergente (#torchWin)
+   Trazabilidad global, Linterna (la ventana es TraceInspectorIsland)
    ========================================================================== */
-
-#torchWin.torch-win-floating {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  width: 320px;
-  min-width: 270px;
-  max-width: 95vw;
-  min-height: 220px;
-  max-height: 90vh;
-  resize: both;
-  overflow: hidden;
-  z-index: 560000 !important;
-  background: #ffffff;
-  border: 1px solid #000000;
-  border-top: 4px solid #f59e0b;
-  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.85);
-  font: 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  color: #0f172a;
-  border-radius: 4px;
-  display: flex;
-  flex-direction: column;
-  animation: torchWinPop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-#torchWin.torch-win-floating.hidden {
-  display: none !important;
-}
-
-@keyframes torchWinPop {
-  from { opacity: 0; transform: translateY(14px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
-}
 
 #torchWin .tw-h {
   display: flex;
@@ -983,24 +948,6 @@
   font-size: 10px;
 }
 
-#torchWin .tw-close-btn {
-  border: 1px solid #475569;
-  background: #1e293b;
-  color: #f8fafc;
-  font-weight: 800;
-  font-size: 11px;
-  padding: 2px 7px;
-  cursor: pointer;
-  border-radius: 3px;
-  transition: all 0.15s;
-}
-
-#torchWin .tw-close-btn:hover {
-  background: #dc2626;
-  border-color: #dc2626;
-  color: #fff;
-}
-
 #torchWin .tw-b {
   padding: 10px 12px;
   display: flex;
@@ -1009,150 +956,6 @@
   flex: 1;
   min-height: 0;
   overflow: hidden;
-}
-
-#torchWin .tw-row-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-#torchWin .tw-row-head small {
-  color: #64748b;
-  font-size: 9px;
-  text-transform: uppercase;
-  font-weight: 700;
-  letter-spacing: .05em;
-}
-
-#torchWin .tw-badge {
-  font-size: 8.5px;
-  font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 2px;
-}
-
-#torchWin .tw-badge.pon {
-  background: #0f766e;
-  color: #fff;
-}
-
-#torchWin .tw-badge.opt {
-  background: #3b82f6;
-  color: #fff;
-}
-
-#torchWin .tw-origin-title {
-  font-size: 12px;
-  font-weight: 800;
-  word-break: break-word;
-}
-
-#torchWin .tw-meta-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 2px;
-}
-
-#torchWin .tw-meta-line em {
-  font-style: normal;
-  color: #475569;
-  font-size: 10.5px;
-}
-
-#torchWin .tw-meta-line strong {
-  color: #0f172a;
-}
-
-#torchWin .tw-color-pill {
-  width: 14px;
-  height: 14px;
-  border-radius: 3px;
-  border: 1px solid #000;
-  display: inline-block;
-}
-
-#torchWin .tw-trajectory {
-  margin-top: 6px;
-  border-top: 1px dashed #cbd5e1;
-  padding-top: 6px;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-#torchWin .tw-trajectory small {
-  color: #64748b;
-  font-size: 9px;
-  font-weight: 700;
-  display: block;
-  margin-bottom: 4px;
-}
-
-#torchWin .tw-steps-list {
-  flex: 1;
-  min-height: 80px;
-  max-height: none;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  padding-right: 2px;
-}
-
-#torchWin .tw-resize-grip {
-  position: absolute;
-  right: 2px;
-  bottom: 2px;
-  width: 10px;
-  height: 10px;
-  pointer-events: none;
-  opacity: 0.45;
-  font-size: 9px;
-  line-height: 10px;
-  text-align: right;
-  color: #000;
-}
-#torchWin .tw-steps-list::-webkit-scrollbar {
-  width: 5px;
-}
-#torchWin .tw-steps-list::-webkit-scrollbar-thumb {
-  background: #94a3b8;
-  border-radius: 4px;
-}
-
-#torchWin .tw-step-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  background: #f1f5f9;
-  padding: 3px 6px;
-  border-radius: 3px;
-  font-size: 9.5px;
-  font-weight: 600;
-}
-
-#torchWin .tw-step-num {
-  background: #0f172a;
-  color: #fff;
-  border-radius: 50%;
-  width: 14px;
-  height: 14px;
-  font-size: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  flex-shrink: 0;
-}
-
-#torchWin .tw-step-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* Punteros de linterna en el diagrama */

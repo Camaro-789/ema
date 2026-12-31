@@ -80,7 +80,8 @@ inventariados en `MAX_VENTANAS_DOM_DIRECTO` y **solo pueden decrecer**:
   `dialogs.content` → `ModalShell`) y el diálogo de propiedades de la conexión/fusión
   (`ConexionFusionModalIsland` + puente `openConexionFusion`). El cuerpo de las tablas de
   información sigue siendo DOM del motor y se migrará a JSX por contenido.
-- `lib/trazabilidad/luzGlobal.ts` — `#torchWin`.
+- `lib/trazabilidad/luzGlobal.ts` ya no pinta `#torchWin`: delega en
+  `TraceInspectorIsland` (`openTrace`/`closeTrace` del puente UI).
 - `lib/app/pwa.ts` ya no pinta DOM: el aviso sin conexión es la isla
   `PwaOfflineBannerIsland` (token `Z_CLASS.offlineBanner`); en `pwa.ts` solo
   queda el registro del service worker y la emisión por `appEvents`.

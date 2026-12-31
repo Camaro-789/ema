@@ -5,7 +5,6 @@ modificar, migrar ni refactorizar** salvo que el usuario lo pida explícitamente
 su mensaje. Si una tarea los toca de forma indirecta, detenerse y preguntar antes
 de editar.
 
-- `#torchWin` en `frontend/src/lib/trazabilidad/luzGlobal.ts`
 - Pickers de Caja/Manga: splitter, cable, equipo, switch
 - Pickers del Diagrama: `frontend/src/lib/diagrama/diagramaCablesModals.ts`
 - `#dynModal` de formularios complejos del POP

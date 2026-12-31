@@ -198,6 +198,20 @@ def test_diagrama_otdr_usa_isla_react():
     assert "<DiagramaOtdrModalIsland" in app_shell
 
 
+def test_luz_global_torch_usa_isla_react():
+    luz = _leer(LIB / "trazabilidad" / "luzGlobal.ts")
+    assert "torchWin" not in luz
+    assert "createElement" not in luz
+    assert "openTrace" in luz and "closeTrace" in luz
+
+    island = _leer(SRC / "islands" / "TraceInspectorIsland.tsx")
+    assert "TraceInspectorIsland" in island
+    assert "Z_LAYER.trace" in island or "z-[560000]" in island
+
+    css = _leer(FRONTEND / "public" / "css" / "pop-papel-dinamico.css")
+    assert ".torch-win-floating" not in css
+
+
 def test_pwa_banner_usa_isla_react():
     pwa = _leer(LIB / "app" / "pwa.ts")
     assert "createElement" not in pwa
