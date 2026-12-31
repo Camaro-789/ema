@@ -268,6 +268,33 @@ def test_caja_manga_info_usa_modal_shell_react():
             assert viejo not in css, f"{rel} conserva el override obsoleto {viejo}"
 
 
+def test_switch_picker_usa_modal_shell_react():
+    panel = _leer(LIB / "popPapel" / "panelDerecho.ts")
+    assert "openSwitchPicker" in panel
+    for viejo in (
+        "data-switch-type",
+        "data-switch-add",
+        "data-switch-cancel",
+        "pop-paper-switch-picker",
+        "pop-paper-splitter-picker",
+    ):
+        assert viejo not in panel, f"panelDerecho.ts conserva el picker switch DOM ({viejo})"
+
+    island = _leer(SRC / "islands" / "SwitchPickerModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    assert "<Select" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openSwitchPicker: appController.openSwitchPicker" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<SwitchPickerModalIsland" in app_shell
+
+    css = _leer(FRONTEND / "public" / "css" / "pop-papel-dinamico.css")
+    assert ".pop-paper-splitter-picker" not in css
+    assert ".pop-paper-picker-actions" not in css
+
+
 def test_equipo_picker_usa_modal_shell_react():
     pop_papel = _leer(LIB / "popPapel" / "popPapel.ts")
     assert "openEquipoPicker" in pop_papel

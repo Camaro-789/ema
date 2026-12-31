@@ -39,6 +39,7 @@ import { ConexionFusionModalIsland } from "@/islands/ConexionFusionModalIsland"
 import { SplitterPickerModalIsland } from "@/islands/SplitterPickerModalIsland"
 import { CablePickerModalIsland } from "@/islands/CablePickerModalIsland"
 import { EquipoPickerModalIsland } from "@/islands/EquipoPickerModalIsland"
+import { SwitchPickerModalIsland } from "@/islands/SwitchPickerModalIsland"
 import { appController } from "@/lib/app/appController"
 import { useAppState } from "@/lib/app/useAppState"
 import { useCurrentProject } from "@/lib/project/useCurrentProject"
@@ -262,6 +263,10 @@ export const AppShell: React.FC = () => {
       <EquipoPickerModalIsland
         payload={state.equipoPickerPayload}
         onClose={appController.closeEquipoPicker}
+      />
+      <SwitchPickerModalIsland
+        payload={state.switchPickerPayload}
+        onClose={appController.closeSwitchPicker}
       />
       <LayersIsland />
       {typeof document !== "undefined"

@@ -466,56 +466,43 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
         : Promise.resolve(state.catalogTypes.switches || [])
     getSwitches
       .then((tipos) => {
-        const shell = state.modal?.querySelector('.pop-paper-shell')
-        if (!shell) return
         const disponibles = Array.isArray(tipos) ? tipos : []
-        shell.querySelector('.pop-paper-switch-picker')?.remove()
-        const picker = document.createElement('div')
-        picker.className = 'pop-paper-splitter-picker pop-paper-switch-picker'
-        shell.appendChild(picker)
-        const opcionesSwitch = disponibles.length
-          ? disponibles.map((t) => popOpt(t.id, t.nombre_id || t.nombre || `Switch #${t.id}`, false))
-          : [popOpt('0', 'Switch Óptico / Ethernet 8 Puertos (Estándar)', false)]
-        picker.replaceChildren(
-          popEl('b', { text: 'Agregar Switch al diagrama' }),
-          popEl('label', { text: 'Modelo de Switch' }),
-          popEl('select', { attrs: { 'data-switch-type': '' } }, ...opcionesSwitch),
-          popEl(
-            'div',
-            { class: 'pop-paper-picker-actions' },
-            popEl('button', { type: 'button', attrs: { 'data-switch-cancel': '' }, text: 'Cancelar' }),
-            popEl('button', { type: 'button', class: 'is-dark', attrs: { 'data-switch-add': '' }, text: 'Añadir' })
-          )
-        )
-        const btnCancel = picker.querySelector<HTMLButtonElement>('[data-switch-cancel]')
-        const btnAdd = picker.querySelector<HTMLButtonElement>('[data-switch-add]')
-        if (btnCancel) btnCancel.onclick = () => picker.remove()
-        if (btnAdd) {
-          btnAdd.onclick = async () => {
-            if (!state.current) return
-            const sel = picker.querySelector<HTMLSelectElement>('[data-switch-type]')
-            const tipoId = Number(sel?.value || 0)
-            try {
-              const body =
-                tipoId > 0
-                  ? { tipo: 'switch', tipo_id: tipoId }
-                  : { tipo: 'switch', puertos_in: 1, puertos_out: 8 }
-              const response = await fetch(apiUrl(`/api/elementos/${state.current.id}/dispositivos`), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body),
-              })
-              const data = (await response.json().catch(() => ({}))) as { detail?: string }
-              if (!response.ok) throw new Error(data.detail || 'No se pudo agregar el switch.')
-              picker.remove()
-              await hooks.cargarNodo()
-              hooks.mostrarAviso('Switch agregado y guardado en la base de datos.', 'success')
-            } catch (error) {
-              const msg = error instanceof Error ? error.message : String(error)
-              hooks.mostrarAviso(msg, 'error')
-            }
-          }
+        const options = disponibles.length
+          ? disponibles.map((t) => ({
+              id: Number(t.id),
+              label: t.nombre_id || t.nombre || `Switch #${t.id}`,
+            }))
+          : [{ id: 0, label: 'Switch Óptico / Ethernet 8 Puertos (Estándar)' }]
+        const ui = legacyContext.services.ui as {
+          openSwitchPicker?: (payload: import('./switchPickerTypes').SwitchPickerPayload) => void
         }
+        if (typeof ui.openSwitchPicker !== 'function') return
+        ui.openSwitchPicker({
+          options,
+          onSubmit: (tipoId) => {
+            void (async () => {
+              if (!state.current) return
+              try {
+                const body =
+                  tipoId > 0
+                    ? { tipo: 'switch', tipo_id: tipoId }
+                    : { tipo: 'switch', puertos_in: 1, puertos_out: 8 }
+                const response = await fetch(apiUrl(`/api/elementos/${state.current.id}/dispositivos`), {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(body),
+                })
+                const data = (await response.json().catch(() => ({}))) as { detail?: string }
+                if (!response.ok) throw new Error(data.detail || 'No se pudo agregar el switch.')
+                await hooks.cargarNodo()
+                hooks.mostrarAviso('Switch agregado y guardado en la base de datos.', 'success')
+              } catch (error) {
+                const msg = error instanceof Error ? error.message : String(error)
+                hooks.mostrarAviso(msg, 'error')
+              }
+            })()
+          },
+        })
       })
       .catch((err: unknown) => {
         const msg = err instanceof Error ? err.message : String(err)

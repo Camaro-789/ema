@@ -31,6 +31,7 @@ import type { ConexionFusionPayload } from "@/lib/popPapel/conexionFusionTypes"
 import type { SplitterPickerPayload } from "@/lib/popPapel/splitterPickerTypes"
 import type { CablePickerPayload } from "@/lib/popPapel/cablePickerTypes"
 import type { EquipoPickerPayload } from "@/lib/popPapel/equipoPickerTypes"
+import type { SwitchPickerPayload } from "@/lib/popPapel/switchPickerTypes"
 
 export type PersTab = "colores" | "etiquetas" | "plantillas" | "perfiles"
 
@@ -74,6 +75,7 @@ export interface AppState {
   splitterPickerPayload: SplitterPickerPayload | null
   cablePickerPayload: CablePickerPayload | null
   equipoPickerPayload: EquipoPickerPayload | null
+  switchPickerPayload: SwitchPickerPayload | null
 }
 
 const INITIAL_STATE: AppState = {
@@ -111,6 +113,7 @@ const INITIAL_STATE: AppState = {
   splitterPickerPayload: null,
   cablePickerPayload: null,
   equipoPickerPayload: null,
+  switchPickerPayload: null,
 }
 
 let state: AppState = INITIAL_STATE
@@ -350,6 +353,9 @@ const actions = {
 
   openEquipoPicker: (payload: EquipoPickerPayload) => setState({ equipoPickerPayload: payload }),
   closeEquipoPicker: () => setState({ equipoPickerPayload: null }),
+
+  openSwitchPicker: (payload: SwitchPickerPayload) => setState({ switchPickerPayload: payload }),
+  closeSwitchPicker: () => setState({ switchPickerPayload: null }),
 
   openInforme: (payload?: { poligono?: InformePolygon | null; demo?: boolean }) => {
     appEvents.emit("ftth:informe-abrir", payload || {})

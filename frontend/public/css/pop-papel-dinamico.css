@@ -554,27 +554,6 @@
 
 #pop-papel-modal .pop-paper-port-empty { color: #94a3b8; font-size: 9px; }
 
-/* Base compartida por los pickers de cable/equipo/switch (aún congelados). */
-#pop-papel-modal .pop-paper-splitter-picker {
-
-    position: absolute; top: 50%; left: 50%; z-index: 50; width: 340px;
-
-    transform: translate(-50%, -50%); padding: 18px; border: 1px solid #000;
-
-    background: #fff; box-shadow: 6px 6px 0 #000; display: flex; flex-direction: column; gap: 9px;
-
-}
-
-#pop-papel-modal .pop-paper-splitter-picker label { color: #475569; font-size: 10px; }
-
-#pop-papel-modal .pop-paper-splitter-picker select { padding: 8px; border: 1px solid #94a3b8; }
-
-#pop-papel-modal .pop-paper-picker-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-
-#pop-papel-modal .pop-paper-picker-actions button { padding: 7px 12px; border: 1px solid #000; background: #fff; cursor: pointer; }
-
-#pop-papel-modal .pop-paper-picker-actions button.is-dark { background: #000; color: #fff; }
-
 #pop-papel-modal .pop-paper-note-picker {
 
     position: absolute; top: 72px; right: 18px; z-index: 50; width: 260px;
