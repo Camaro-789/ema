@@ -67,7 +67,7 @@ export const PopDialogsIsland: React.FC<PopDialogsIslandProps> = ({
   const [potencia, setPotencia] = useState(6)
   const [slotSaving, setSlotSaving] = useState(false)
 
-  const [prevSlot, setPrevSlot] = useState(slotPayload)
+  const [prevSlot, setPrevSlot] = useState<typeof slotPayload>(null)
   if (prevSlot !== slotPayload) {
     setPrevSlot(slotPayload)
     if (slotPayload) {
@@ -97,7 +97,7 @@ export const PopDialogsIsland: React.FC<PopDialogsIslandProps> = ({
   const [signalType, setSignalType] = useState<"ENLACE" | "ACCESO">("ENLACE")
   const [signalTx, setSignalTx] = useState(-2)
 
-  const [prevSignal, setPrevSignal] = useState(signalPayload)
+  const [prevSignal, setPrevSignal] = useState<typeof signalPayload>(null)
   if (prevSignal !== signalPayload) {
     setPrevSignal(signalPayload)
     if (signalPayload) {

@@ -63,7 +63,7 @@ function textoPreview(metros: string, calc: PopOtdrCalc | null): string {
 export const PopOtdrModalIsland: React.FC<PopOtdrModalIslandProps> = ({ payload, onClose }) => {
   const [cableId, setCableId] = useState("")
   const [metros, setMetros] = useState("")
-  const [prevPayload, setPrevPayload] = useState(payload)
+  const [prevPayload, setPrevPayload] = useState<typeof payload>(null)
 
   if (prevPayload !== payload) {
     setPrevPayload(payload)

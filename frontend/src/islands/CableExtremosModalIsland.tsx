@@ -40,7 +40,7 @@ export const CableExtremosModalIsland: React.FC<CableExtremosModalIslandProps> =
   // Quick Reserva Prompt State
   const [promptReserva, setPromptReserva] = useState<string>("")
 
-  const [prevExtremos, setPrevExtremos] = useState(extremosPayload)
+  const [prevExtremos, setPrevExtremos] = useState<typeof extremosPayload>(null)
   if (prevExtremos !== extremosPayload) {
     setPrevExtremos(extremosPayload)
     if (extremosPayload) {
@@ -52,7 +52,7 @@ export const CableExtremosModalIsland: React.FC<CableExtremosModalIslandProps> =
     }
   }
 
-  const [prevReserva, setPrevReserva] = useState(reservaPromptPayload)
+  const [prevReserva, setPrevReserva] = useState<typeof reservaPromptPayload>(null)
   if (prevReserva !== reservaPromptPayload) {
     setPrevReserva(reservaPromptPayload)
     if (reservaPromptPayload) {

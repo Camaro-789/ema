@@ -66,7 +66,7 @@ export const DiagramaOtdrModalIsland: React.FC<DiagramaOtdrModalIslandProps> = (
 }) => {
   const [cableId, setCableId] = useState("")
   const [metros, setMetros] = useState("")
-  const [prevPayload, setPrevPayload] = useState(payload)
+  const [prevPayload, setPrevPayload] = useState<typeof payload>(null)
 
   if (prevPayload !== payload) {
     setPrevPayload(payload)

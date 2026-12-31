@@ -50,7 +50,7 @@ export const OtdrModalIsland: React.FC<OtdrModalIslandProps> = ({ payload, onClo
   const [dir, setDir] = useState<"right" | "left">("right")
   const [metros, setMetros] = useState("")
 
-  const [prevPayload, setPrevPayload] = useState(payload)
+  const [prevPayload, setPrevPayload] = useState<typeof payload>(null)
   if (prevPayload !== payload) {
     setPrevPayload(payload)
     if (payload) {

@@ -168,8 +168,8 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
   }
 
   // Inicializar formulario al abrir o cambiar elemento (estado ajustado en render)
-  const [prevOpen, setPrevOpen] = useState(open)
-  const [prevElementProps, setPrevElementProps] = useState(elementProps)
+  const [prevOpen, setPrevOpen] = useState(false)
+  const [prevElementProps, setPrevElementProps] = useState<Record<string, unknown> | null>(null)
   if (prevOpen !== open || prevElementProps !== elementProps) {
     setPrevOpen(open)
     setPrevElementProps(elementProps)
