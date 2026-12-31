@@ -687,16 +687,24 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
     assert "triggerOtdrArmario" in init_engine_ts
     assert "export function triggerOtdrArmario" in engine_otdr_ts
 
-    # El diálogo OTDR del armario (v25 lo crea en body con z-index inline 100050)
-    # debe quedar por encima del modal nativo (500000) mediante el override CSS.
+    # Los OTDR del armario (POP) y del diagrama lógico ya no los crea el motor con
+    # DOM directo: son islas React (ModalShell con Z_LAYER.modal = 550000), por
+    # encima del modal nativo v25 (500000). Caja/Manga usa el mismo ModalShell
+    # vía dialogs.content. Ya no hacen falta overrides CSS por id.
+    assert "openPopOtdr" in engine_otdr_ts
+    assert "oz-pop-otdr-dialog" not in engine_otdr_ts
+    for island_rel in (
+        "frontend/src/islands/PopOtdrModalIsland.tsx",
+        "frontend/src/islands/DiagramaOtdrModalIsland.tsx",
+    ):
+        island_otdr = (raiz / island_rel).read_text(encoding="utf-8")
+        assert "<ModalShell" in island_otdr, f"{island_rel} debe usar ModalShell"
+    zlayers_ts = (raiz / "frontend" / "src" / "lib" / "ui" / "zLayers.ts").read_text(encoding="utf-8")
+    assert re.search(r"modal:\s*550000", zlayers_ts)
     for css_rel in ("frontend/public/css/pop-diagrama.css", "frontend/public/css/pop-papel-dinamico.css"):
         css_txt = (raiz / css_rel).read_text(encoding="utf-8")
-        m_z = re.search(
-            r"#oz-pop-otdr-dialog[^{]*\{[^}]*z-index:\s*(\d+)\s*!important", css_txt
-        )
-        assert m_z is not None and int(m_z.group(1)) > 500000, (
-            f"El diálogo OTDR del armario quedaría oculto tras el modal v25 en {css_rel}"
-        )
+        for viejo in ("#oz-pop-otdr-dialog", "#oz-diag-otdr-dialog", "#oz-v7-info-dialog"):
+            assert viejo not in css_txt, f"{css_rel} conserva el override obsoleto {viejo}"
 
     diag_ts = (raiz / "frontend" / "src" / "lib" / "diagrama" / "diagrama.ts").read_text(encoding="utf-8")
     assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-diagrama.js").exists()

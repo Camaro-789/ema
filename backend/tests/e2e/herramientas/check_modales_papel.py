@@ -111,40 +111,48 @@ def main() -> int:
             if not tip.strip():
                 fallos.append("tooltip vacio")
 
-            # 2) modal Inicio y Fin de Fibra
+            # Los modales React (ModalShell) se portan a #shadcn-portal-root; la
+            # ventana principal de Caja/Manga también es role="dialog" pero vive
+            # en #pop-papel-modal, así que se excluye.
+            modal_info = '#shadcn-portal-root [role="dialog"]:not([data-shell])'
+
+            # 2) modal Inicio y Fin de Fibra (ahora ModalShell React)
             page.click('#oz-v7-main-win [data-action="v7-fiber-ends"]')
-            page.wait_for_selector("#oz-v7-info-dialog", timeout=5000)
-            txt = page.locator("#oz-v7-info-dialog").inner_text()
-            filas = page.locator("#oz-v7-info-dialog table tbody tr").count()
+            page.wait_for_selector(modal_info, timeout=5000)
+            dlg = page.locator(modal_info).last
+            txt = dlg.inner_text()
+            filas = dlg.locator("table tbody tr").count()
             notas.append(f"fiber-ends: filas={filas} texto_inicio={txt[:90]!r}")
             if "<table" in txt or "&lt;" in txt:
                 fallos.append("modal Inicio/Fin muestra HTML crudo")
             if filas == 0:
                 fallos.append("modal Inicio/Fin sin filas")
-            page.locator("#oz-v7-info-dialog [data-v7-dlg-close]").first.click()
-            page.wait_for_timeout(200)
+            dlg.get_by_role("button", name="Cerrar", exact=True).click()
+            page.wait_for_timeout(250)
 
-            # 3) modal Cálculo de Potencia
+            # 3) modal Cálculo de Potencia (ahora ModalShell React)
             page.click('#oz-v7-main-win [data-action="v7-calc-power"]')
-            page.wait_for_selector("#oz-v7-info-dialog", timeout=15000)
+            page.wait_for_selector(modal_info, timeout=15000)
             page.wait_for_timeout(800)
-            txt = page.locator("#oz-v7-info-dialog").inner_text()
-            filas = page.locator("#oz-v7-info-dialog table tbody tr").count()
+            dlg = page.locator(modal_info).last
+            txt = dlg.inner_text()
+            filas = dlg.locator("table tbody tr").count()
             notas.append(f"power: filas={filas} texto_inicio={txt[:90]!r}")
             if "<div" in txt or "<table" in txt or "&lt;" in txt:
                 fallos.append("modal Potencia muestra HTML crudo")
             if filas == 0:
                 fallos.append("modal Potencia sin filas")
-            page.locator("#oz-v7-info-dialog [data-v7-dlg-close]").first.click()
-            page.wait_for_timeout(200)
+            dlg.get_by_role("button", name="Cerrar", exact=True).click()
+            page.wait_for_timeout(250)
 
             # 4) vecinos del nodo (diag-izquierda)
             page.on("dialog", lambda d: d.dismiss())
             page.click('#oz-v7-main-win [data-action="v7-diag-left"]')
             page.wait_for_timeout(2500)
-            if page.locator("#oz-v7-info-dialog").count():
-                txt = page.locator("#oz-v7-info-dialog").inner_text()
-                btns = page.locator("#oz-v7-info-dialog [data-open-neighbor]").count()
+            if page.locator(modal_info).count():
+                dlg = page.locator(modal_info).last
+                txt = dlg.inner_text()
+                btns = dlg.locator("[data-open-neighbor]").count()
                 notas.append(f"diag-left: modal botones={btns} texto={txt[:80]!r}")
                 if "<button" in txt or "&lt;" in txt:
                     fallos.append("modal navegacion muestra HTML crudo")

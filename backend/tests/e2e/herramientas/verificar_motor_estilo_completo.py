@@ -17,6 +17,10 @@ try:
 except Exception:
     pass
 
+# Los shells WindowShell/PanelShell/PopupShell también son role="dialog" (con
+# data-shell). Este selector apunta solo a los modales Radix (ModalShell).
+MODAL = '[role="dialog"]:not([data-shell])'
+
 
 def _login(pagina, url: str, usuario: str, password: str) -> None:
     pagina.goto(url, wait_until="domcontentloaded")
@@ -233,9 +237,9 @@ def main() -> int:
             pagina.get_by_role("button", name="Configuraciones de los puertos").click()
             pagina.wait_for_timeout(400)
             pagina.get_by_role("button", name="Historial de cambios").click()
-            pagina.wait_for_selector('[role="dialog"]', timeout=5000)
+            pagina.wait_for_selector(MODAL, timeout=5000)
             pagina.wait_for_timeout(500)
-            dlg = pagina.locator('[role="dialog"]').last.inner_text()
+            dlg = pagina.locator(MODAL).last.inner_text()
             if "HISTORIAL DE CAMBIOS" not in dlg.upper():
                 fallos.append(f"Submodal historial sin ModalShell: {dlg[:100]}")
             _shot(pagina, salida, "11_splitter_historial.jpg")
@@ -257,8 +261,8 @@ def main() -> int:
                   instProps: { extremo_A_id: 1, extremo_B_id: 2, reserva_A_m: 5, reserva_B_m: 3 }
                 })"""
             )
-            pagina.wait_for_selector('[role="dialog"]', timeout=5000)
-            dlg = pagina.locator('[role="dialog"]').last.inner_text()
+            pagina.wait_for_selector(MODAL, timeout=5000)
+            dlg = pagina.locator(MODAL).last.inner_text()
             if "EXTREMOS Y RESERVAS" not in dlg.upper():
                 fallos.append(f"Extremos sin ModalShell: {dlg[:100]}")
             pagina.keyboard.press("Escape")
@@ -269,8 +273,8 @@ def main() -> int:
                   window.__e2eApp.ui.openReservaPrompt({ onConfirm: (v) => { window.__reservaVal = v; } });
                 }"""
             )
-            pagina.wait_for_selector('[role="dialog"]', timeout=5000)
-            pagina.locator('[role="dialog"]').get_by_role(
+            pagina.wait_for_selector(MODAL, timeout=5000)
+            pagina.locator(MODAL).get_by_role(
                 "button", name="Sin reserva", exact=True
             ).click()
             pagina.wait_for_timeout(300)
@@ -293,8 +297,8 @@ def main() -> int:
                   });
                 }"""
             )
-            pagina.wait_for_selector('[role="dialog"]', timeout=5000)
-            pagina.locator('[role="dialog"]').get_by_role("button", name="Guardar Slot").click()
+            pagina.wait_for_selector(MODAL, timeout=5000)
+            pagina.locator(MODAL).get_by_role("button", name="Guardar Slot").click()
             pagina.wait_for_timeout(350)
             if pagina.evaluate("window.__slot") is None:
                 fallos.append("Slot config no guardó")
@@ -308,8 +312,8 @@ def main() -> int:
                   });
                 }"""
             )
-            pagina.wait_for_selector('[role="dialog"]', timeout=5000)
-            pagina.locator('[role="dialog"]').get_by_role("button", name="Empezar").click()
+            pagina.wait_for_selector(MODAL, timeout=5000)
+            pagina.locator(MODAL).get_by_role("button", name="Empezar").click()
             pagina.wait_for_timeout(300)
             if pagina.evaluate("window.__sig") is None:
                 fallos.append("Signal config no confirmó")
@@ -340,10 +344,10 @@ def main() -> int:
                   mode: 'global', cables: [{ id: 7, nombre: 'Cable 96 hilos', distanciaAprox: 120 }], cableId: 7
                 })"""
             )
-            pagina.wait_for_selector('[role="dialog"]', timeout=5000)
-            pagina.locator('[role="dialog"] input[type="number"]').fill("30")
+            pagina.wait_for_selector(MODAL, timeout=5000)
+            pagina.locator(f'{MODAL} input[type="number"]').fill("30")
             pagina.wait_for_timeout(350)
-            dlg = pagina.locator('[role="dialog"]').last.inner_text()
+            dlg = pagina.locator(MODAL).last.inner_text()
             if "LOCALIZADOR DE FALLAS OTDR" not in dlg.upper():
                 fallos.append(f"OTDR sin ModalShell: {dlg[:100]}")
             if "GEOMETRÍA NO DISPONIBLE" not in dlg.upper():
@@ -381,11 +385,11 @@ def main() -> int:
         # 10. Proyecto (ModalShell)
         try:
             pagina.locator('button[title="Crear nuevo proyecto"]').click()
-            pagina.wait_for_selector('[role="dialog"]', timeout=5000)
-            dlg = pagina.locator('[role="dialog"]').last.inner_text()
+            pagina.wait_for_selector(MODAL, timeout=5000)
+            dlg = pagina.locator(MODAL).last.inner_text()
             if "CREAR NUEVO PROYECTO FTTH" not in dlg.upper():
                 fallos.append(f"Modal de proyecto incorrecto: {dlg[:100]}")
-            pagina.locator('[role="dialog"]').last.get_by_role("button", name="Cancelar").click()
+            pagina.locator(MODAL).last.get_by_role("button", name="Cancelar").click()
             pagina.wait_for_timeout(300)
             notas.append("ProjectManager ModalShell OK")
         except Exception as e:
@@ -397,8 +401,8 @@ def main() -> int:
             pagina.locator("#auth-user-mount button").first.click()
             pagina.wait_for_timeout(300)
             pagina.get_by_role("menuitem", name="Cambiar contraseña").click()
-            pagina.wait_for_selector('[role="dialog"]', timeout=5000)
-            dlg = pagina.locator('[role="dialog"]').last.inner_text()
+            pagina.wait_for_selector(MODAL, timeout=5000)
+            dlg = pagina.locator(MODAL).last.inner_text()
             if "CAMBIAR CONTRASEÑA" not in dlg.upper():
                 fallos.append(f"Modal de contraseña incorrecto: {dlg[:100]}")
             pagina.keyboard.press("Escape")

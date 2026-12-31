@@ -87,22 +87,23 @@
   Se retiró el marcador DOM legado `.ftth-radar-beacon` cuyas clases
   `.radar-wave`/`.radar-core` no tenían CSS (por eso no se veía el pulso).
 
-## 4. OTDR del armario sobre el papel dinámico
+## 4. OTDR del armario, del diagrama y de Caja/Manga
 
-El motor nativo v25 crea `#oz-pop-otdr-dialog` en `document.body` con
-`z-index: 100050` inline, mientras el modal del armario `.pop-modal-v25-native`
-tiene `z-index: 500000`: el diálogo quedaba oculto detrás. Sin reescribir el
-motor congelado, se añadió override CSS en `pop-diagrama.css` y
-`pop-papel-dinamico.css`:
+Los tres localizadores OTDR que antes armaban DOM directo ya salen por el motor
+React y usan `ModalShell` (`Z_LAYER.modal = 550000`), por encima del modal
+nativo del armario `.pop-modal-v25-native` (`z-index: 500000`):
 
-```css
-#oz-pop-otdr-dialog,
-#oz-diag-otdr-dialog,
-#pop-papel-modal #oz-v7-info-dialog { z-index: 560000 !important; }
-```
+- **POP / armario:** `engineOtdr.ts` resuelve los cables y llama a
+  `openPopOtdr` → isla `PopOtdrModalIsland` (`Select` shadcn).
+- **Diagrama lógico:** `diagrama.ts` resuelve los cables y llama a
+  `openDiagramaOtdr` → isla `DiagramaOtdrModalIsland` (`Select` shadcn).
+- **Caja/Manga:** `panelDerecho.ts` abre el modal de información/OTDR con
+  `dialogs.content(...)`; el shell y el foco son de `ModalShell` (`ContentDialog`)
+  y el cuerpo sigue siendo el que arma el motor (tablas e inputs propios).
 
-Así el técnico puede ingresar el metraje y localizar la falla sin cerrar el
-armario/papel dinámico.
+El motor POP, el diagrama y Caja/Manga ignoran `Escape`, `Enter` y `Ctrl+Z`
+mientras el foco está dentro de un diálogo React. Ya no existen overrides CSS
+por id (`#oz-pop-otdr-dialog`, `#oz-diag-otdr-dialog`, `#oz-v7-info-dialog`).
 
 ## 5. Pruebas
 

@@ -392,7 +392,7 @@ def main() -> int:
                       coords_json: [[-72.2201, 7.7701], [-72.2209, 7.7709]],
                       propiedades_instancia: {
                         nombre: 'CABLE OTDR ARMARIO E2E', extremo_A_id: 3, extremo_B_id: 3,
-                        postes_intermedios: [1],
+                        postes_intermedios: [1], hilos: 12,
                       },
                     }),
                   });
@@ -409,18 +409,20 @@ def main() -> int:
                 fallos.append("El armario nativo no mostró el botón OTDR izquierdo (#popOtdrL)")
             else:
                 pagina.locator("#popOtdrL").click()
-                pagina.wait_for_selector("#oz-pop-otdr-dialog", timeout=6000)
+                pagina.wait_for_selector('#shadcn-portal-root [role="dialog"]', timeout=6000)
                 pagina.wait_for_timeout(300)
                 info = pagina.evaluate(
                     """() => {
-                      const d = document.getElementById('oz-pop-otdr-dialog');
+                      const ds = document.querySelectorAll('#shadcn-portal-root [role="dialog"]');
+                      const d = ds[ds.length - 1];
+                      if (!d) return { visible: false };
                       const m = document.querySelector('.pop-modal-v25-native');
                       const r = d.getBoundingClientRect();
                       const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
                       return {
                         zDialog: Number(getComputedStyle(d).zIndex),
                         zArmario: m ? Number(getComputedStyle(m).zIndex) : null,
-                        topDentro: !!(top && top.closest('#oz-pop-otdr-dialog')),
+                        topDentro: !!(top && top.closest('[role="dialog"]')),
                         visible: getComputedStyle(d).display !== 'none',
                       };
                     }"""
@@ -430,14 +432,31 @@ def main() -> int:
                 if not (info.get("zDialog") or 0) > (info.get("zArmario") or 0):
                     fallos.append(f"z-index OTDR insuficiente frente al armario: {info}")
                 # Debe poder escribirse el metraje sin cerrar el papel dinámico.
-                pagina.select_option("#oz-pop-otdr-sel", str(cable_id))
-                pagina.fill("#oz-pop-otdr-dist", "20")
+                # El selector de cable es un Select shadcn (Radix), no un <select> nativo.
+                dlg = pagina.locator('#shadcn-portal-root [role="dialog"]').last
+                dlg.get_by_role("combobox").click()
+                opciones = pagina.get_by_role("option")
+                objetivo = opciones.filter(has_text="CABLE OTDR ARMARIO E2E")
+                if not objetivo.count():
+                    objetivo = opciones.filter(has_text=f"#{cable_id}")
+                if objetivo.count():
+                    objetivo.first.click()
+                else:
+                    # El cable recién creado se agrega al final de la lista del motor.
+                    opciones.last.click()
+                pagina.wait_for_timeout(200)
+                dlg.locator('input[type="number"]').fill("20")
                 pagina.wait_for_timeout(350)
-                prev = pagina.locator("#oz-pop-otdr-prev").inner_text()
+                prev = dlg.inner_text()
                 if "20.0 m" not in prev:
-                    fallos.append(f"La previsualización OTDR del armario no calculó 20 m: {prev}")
+                    diag = {
+                        "prev": prev[-400:],
+                        "trigger": dlg.get_by_role("combobox").inner_text(),
+                        "input": dlg.locator('input[type="number"]').input_value(),
+                    }
+                    fallos.append(f"La previsualización OTDR del armario no calculó 20 m: {diag}")
                 pagina.screenshot(path=str(salida / "03_otdr_armario_encima.jpg"), type="jpeg", quality=86)
-                pagina.locator("#oz-pop-otdr-submit").click()
+                dlg.get_by_role("button", name="Localizar en Mapa").click()
                 pagina.wait_for_selector('[data-shell="otdr-window"]', timeout=8000)
                 pagina.wait_for_timeout(500)
                 if "POSIBLE FALLA" not in pagina.locator('[data-shell="otdr-window"]').first.inner_text().upper():
@@ -449,7 +468,8 @@ def main() -> int:
             fallos.append(f"OTDR armario: {exc}")
         finally:
             try:
-                pagina.evaluate("() => { const d = document.getElementById('oz-pop-otdr-dialog'); if (d) d.remove(); if (window.cerrarArmarioNativo) window.cerrarArmarioNativo(); }")
+                pagina.keyboard.press("Escape")
+                pagina.evaluate("() => { if (window.cerrarArmarioNativo) window.cerrarArmarioNativo(); }")
             except Exception:
                 pass
             if cable_id:

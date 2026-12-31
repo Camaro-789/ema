@@ -144,11 +144,22 @@ def test_pulso_azul_en_ruta_de_fibra_desde_propiedades():
 
 
 def test_dialogo_otdr_armario_por_encima_del_modal_nativo():
+    # Los OTDR del armario (POP) y del diagrama lógico ya son islas React
+    # (ModalShell, Z_LAYER.modal = 550000) por encima del modal nativo v25
+    # (500000); el modal de información de Caja/Manga también usa ModalShell.
+    # Ya no hacen falta overrides CSS por id.
     for rel in ("frontend/public/css/pop-diagrama.css", "frontend/public/css/pop-papel-dinamico.css"):
         css = _texto(rel)
-        m = re.search(r"#oz-pop-otdr-dialog[^{]*\{[^}]*z-index:\s*(\d+)\s*!important", css)
-        assert m is not None, f"Falta regla z-index del diálogo OTDR en {rel}"
-        assert int(m.group(1)) > 500000
-    css_pop = _texto("frontend/public/css/pop-diagrama.css")
-    m_diag = re.search(r"#oz-diag-otdr-dialog[^{]*\{[^}]*z-index:\s*(\d+)\s*!important", css_pop)
-    assert m_diag is not None and int(m_diag.group(1)) > 500000
+        for viejo in ("#oz-pop-otdr-dialog", "#oz-diag-otdr-dialog", "#oz-v7-info-dialog"):
+            assert viejo not in css, f"{rel} conserva el override obsoleto {viejo}"
+    for rel, marca in (
+        ("frontend/src/lib/pop/engineOtdr.ts", "openPopOtdr"),
+        ("frontend/src/lib/diagrama/diagrama.ts", "openDiagramaOtdr"),
+        ("frontend/src/lib/popPapel/panelDerecho.ts", "dialogs.content("),
+    ):
+        assert marca in _texto(rel), f"{rel} no delega su emergente en el motor React"
+    assert "<ModalShell" in _texto("frontend/src/islands/PopOtdrModalIsland.tsx")
+    assert "<ModalShell" in _texto("frontend/src/islands/DiagramaOtdrModalIsland.tsx")
+    assert "const ContentDialog" in _texto("frontend/src/components/ui/confirm-dialog.tsx")
+    zlayers = _texto("frontend/src/lib/ui/zLayers.ts")
+    assert re.search(r"modal:\s*550000", zlayers)

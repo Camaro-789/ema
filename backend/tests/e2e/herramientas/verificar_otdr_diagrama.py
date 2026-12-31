@@ -99,7 +99,7 @@ def main() -> int:
                 pagina.wait_for_selector("#pop-papel-modal:not(.hidden)", timeout=15000)
                 pagina.wait_for_timeout(1200)
                 pagina.locator('#pop-papel-modal [data-action="v7-otdr-left"]').click()
-                pagina.wait_for_selector("#oz-v7-info-dialog", timeout=5000)
+                pagina.wait_for_selector('#shadcn-portal-root [role="dialog"]', timeout=5000)
                 pagina.select_option("#v7-otdr-cable-sel", str(cable_id))
                 pagina.fill("#v7-otdr-distancia", "30")
                 pagina.wait_for_timeout(300)

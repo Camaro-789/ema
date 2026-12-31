@@ -22,7 +22,9 @@ def test_shells_compartidos_existen_y_se_usan():
     assert "export const PanelShell" in panel_shell
     assert "ShellHeader" in panel_shell
     assert 'data-shell="panel"' in panel_shell
-    assert "data-radix-popper-content-wrapper" in panel_shell
+    assert "useShellLayer(" in panel_shell
+    shell_stack = _leer("lib/ui/shellStack.ts")
+    assert "data-radix-popper-content-wrapper" in shell_stack
 
     popup_shell = _leer("components/ui/popup-shell.tsx")
     assert "export const PopupShell" in popup_shell
