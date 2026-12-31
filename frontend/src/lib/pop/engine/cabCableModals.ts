@@ -3,6 +3,9 @@
  * Modales y operaciones CRUD de Gabinetes, Cables de entrada y Mover/Eliminar Equipos
  * para el motor de Armario (POP v25).
  */
+import { flushSync } from 'react-dom'
+import { legacyContext } from '@/lib/legacy/registry'
+import type { GabineteModalPayload } from '../gabineteModalTypes'
 import { domEl, v25eOpcion } from '../engineDom'
 import { CAB_CATALOG, CABLE_SIZES } from '../enginePure'
 import type { DynCableLike } from './dynView'
@@ -83,67 +86,19 @@ export function createCabCableModalsController(
   const openCabModal = (id?: string): void => {
     const ed = id ? deps.cabById(id) : null
     const cabinets = deps.getCabinets()
-    deps.openDynModal(
-      domEl(
-        'div',
-        { class: 'modal', style: 'width:450px' },
-        domEl(
-          'h2',
-          null,
-          domEl('span', { text: ed ? 'Editar gabinete' : 'Nuevo gabinete' }),
-          domEl('span', {
-            style: 'cursor:pointer',
-            attrs: { 'data-v25e-click': 'close-dyn-modal' },
-            text: '✕',
-          })
-        ),
-        domEl(
-          'div',
-          { class: 'bd' },
-          domEl(
-            'div',
-            null,
-            domEl('label', { text: 'Nombre' }),
-            domEl('input', { id: 'cbNombre', value: ed ? ed.nombre : `Gabinete ${cabinets.length + 1}` })
-          ),
-          domEl(
-            'div',
-            null,
-            domEl('label', { text: 'Tipo de gabinete' }),
-            domEl(
-              'select',
-              { id: 'cbTipo' },
-              ...CAB_CATALOG.map((t) => v25eOpcion(t.tipo, t.tipo, false)),
-              v25eOpcion('__c', 'Personalizado…', false)
-            ),
-            domEl('input', {
-              id: 'cbTipoC',
-              placeholder: 'Nombre del tipo',
-              style: 'display:none;margin-top:6px',
-            })
-          ),
-          domEl(
-            'div',
-            null,
-            domEl('label', { text: 'Tamaño (U)' }),
-            domEl('select', { id: 'cbU' }),
-            domEl('input', {
-              id: 'cbUC',
-              type: 'number',
-              attrs: { min: '1', max: '60' },
-              placeholder: 'Número de U',
-              style: 'display:none;margin-top:6px',
-            })
-          )
-        ),
-        domEl(
-          'div',
-          { class: 'ft' },
-          domEl('button', { class: 'btn', id: 'cbNo', text: 'CANCELAR' }),
-          domEl('button', { class: 'btn dark', id: 'cbOk', text: 'GUARDAR' })
-        )
-      )
-    )
+    const ui = legacyContext.services.ui as {
+      openGabineteModal?: (payload: GabineteModalPayload) => void
+    }
+    if (typeof ui.openGabineteModal !== 'function') return
+    deps.closeDynModal()
+    const payload: GabineteModalPayload = {
+      titulo: ed ? 'Editar gabinete' : 'Nuevo gabinete',
+      nombreInicial: ed ? ed.nombre : `Gabinete ${cabinets.length + 1}`,
+    }
+    // Síncrono: el motor llena cbU, engancha cbNo/cbOk y lee los controles justo después.
+    flushSync(() => {
+      ui.openGabineteModal?.(payload)
+    })
 
     const cbTipo = $('cbTipo')
     const cbTipoC = $('cbTipoC')

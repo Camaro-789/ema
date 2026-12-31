@@ -386,6 +386,28 @@ def test_dyn_view_cable_props_modal_usa_isla_react():
     assert "<DynViewCablePropsModalIsland" in app_shell
 
 
+def test_gabinete_modal_usa_isla_react():
+    src = _leer(LIB / "pop" / "engine" / "cabCableModals.ts")
+    assert "openGabineteModal" in src
+    assert "id: 'cbNombre'" not in src
+    assert "id: 'cbOk'" not in src
+    assert "domEl('select', { id: 'cbTipo' }" not in src
+
+    island = _leer(SRC / "islands" / "GabineteModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    for ident in ("cbNombre", "cbTipo", "cbTipoC", "cbU", "cbUC", "cbNo", "cbOk"):
+        assert f'id="{ident}"' in island, f"la isla del modal de gabinete no conserva #{ident}"
+    assert 'data-v25e-click="close-dyn-modal"' in island
+    assert "Personalizado…" in island
+    assert "CANCELAR" in island and "GUARDAR" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openGabineteModal: appController.openGabineteModal" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<GabineteModalIsland" in app_shell
+
+
 def test_luz_global_torch_usa_isla_react():
     luz = _leer(LIB / "trazabilidad" / "luzGlobal.ts")
     assert "torchWin" not in luz

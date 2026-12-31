@@ -40,6 +40,7 @@ import { DynModalIsland } from "@/islands/DynModalIsland"
 import { EquipoEditModalIsland } from "@/islands/EquipoEditModalIsland"
 import { MapOltCableModalIsland } from "@/islands/MapOltCableModalIsland"
 import { DynViewCablePropsModalIsland } from "@/islands/DynViewCablePropsModalIsland"
+import { GabineteModalIsland } from "@/islands/GabineteModalIsland"
 import { PwaOfflineBannerIsland } from "@/islands/PwaOfflineBannerIsland"
 import { ConexionFusionModalIsland } from "@/islands/ConexionFusionModalIsland"
 import { SplitterPickerModalIsland } from "@/islands/SplitterPickerModalIsland"
@@ -273,6 +274,10 @@ export const AppShell: React.FC = () => {
       />
       <DynViewCablePropsModalIsland
         payload={state.dynViewCablePropsPayload}
+        onClose={appController.closeDynModal}
+      />
+      <GabineteModalIsland
+        payload={state.gabineteModalPayload}
         onClose={appController.closeDynModal}
       />
       <ConexionFusionModalIsland
