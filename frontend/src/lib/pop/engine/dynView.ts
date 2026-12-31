@@ -4,7 +4,10 @@
  * renderizado de nodos (Cable, Splitter, ODF, OLT, Switch), layout/auto-layout,
  * zoom/scroll persistente, modo cortar, menú contextual de nodo y ruteo ortogonal SVG.
  */
-import { clearSvg, domEl, instalarPanScroll } from '../engineDom'
+import { flushSync } from 'react-dom'
+import { legacyContext } from '@/lib/legacy/registry'
+import type { DynViewCablePropsModalPayload } from '../dynViewCablePropsTypes'
+import { clearSvg, instalarPanScroll } from '../engineDom'
 import { createDynEquipmentRenderer } from './dynEquipmentRender'
 import type { OzTipBuilder } from '../engineModals'
 import type { TaggedEntityLike } from '../engineTags'
@@ -818,39 +821,19 @@ export function createDynViewController(deps: DynViewDeps): DynViewController {
       return
     }
     const curTags = deps.getEqTags(k)
-    deps.openDynModal(
-      domEl(
-        'div',
-        { class: 'modal', style: 'width:410px' },
-        domEl(
-          'h2',
-          null,
-          domEl('span', { text: `Propiedades · ${k.nombre}` }),
-          domEl('span', {
-            style: 'cursor:pointer',
-            attrs: { 'data-v25e-click': 'close-dyn-modal' },
-            text: '✕',
-          })
-        ),
-        domEl(
-          'div',
-          { class: 'bd' },
-          domEl('div', null, domEl('label', { text: 'Nombre del Cable' }), domEl('input', { id: 'edCabNombre', value: k.nombre })),
-          domEl(
-            'div',
-            null,
-            domEl('label', { text: 'Etiquetas (separadas por coma)' }),
-            domEl('input', { id: 'edCabTags', value: curTags.join(', '), placeholder: 'Ej. TRONCAL, NORTE' })
-          )
-        ),
-        domEl(
-          'div',
-          { class: 'ft' },
-          domEl('button', { class: 'btn', attrs: { 'data-v25e-click': 'close-dyn-modal' }, text: 'CANCELAR' }),
-          domEl('button', { class: 'btn dark', id: 'edCabOk', text: 'GUARDAR' })
-        )
-      )
-    )
+    const ui = legacyContext.services.ui as {
+      openDynViewCablePropsModal?: (payload: DynViewCablePropsModalPayload) => void
+    }
+    if (typeof ui.openDynViewCablePropsModal !== 'function') return
+    deps.closeDynModal()
+    const payload: DynViewCablePropsModalPayload = {
+      nombre: k.nombre,
+      tags: curTags.join(', '),
+    }
+    // Síncrono: el motor engancha #edCabOk y lee los inputs justo después.
+    flushSync(() => {
+      ui.openDynViewCablePropsModal?.(payload)
+    })
     const okBtn = $('edCabOk')
     if (okBtn) {
       okBtn.onclick = async () => {

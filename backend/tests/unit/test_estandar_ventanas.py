@@ -362,6 +362,30 @@ def test_map_olt_cable_modal_usa_isla_react():
     assert "<MapOltCableModalIsland" in app_shell
 
 
+def test_dyn_view_cable_props_modal_usa_isla_react():
+    src = _leer(LIB / "pop" / "engine" / "dynView.ts")
+    assert "openDynViewCablePropsModal" in src
+    assert "openDynModal(" not in src
+    assert "domEl" not in src
+    assert "id: 'edCabNombre'" not in src
+    assert "Propiedades ·" not in src
+    assert "edCabOk" in src
+
+    island = _leer(SRC / "islands" / "DynViewCablePropsModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    for ident in ("edCabNombre", "edCabTags", "edCabOk"):
+        assert f'id="{ident}"' in island, f"la isla de propiedades del cable no conserva #{ident}"
+    assert "Ej. TRONCAL, NORTE" in island
+    assert "CANCELAR" in island and "GUARDAR" in island
+    assert 'data-v25e-click="close-dyn-modal"' in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openDynViewCablePropsModal: appController.openDynViewCablePropsModal" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<DynViewCablePropsModalIsland" in app_shell
+
+
 def test_luz_global_torch_usa_isla_react():
     luz = _leer(LIB / "trazabilidad" / "luzGlobal.ts")
     assert "torchWin" not in luz
