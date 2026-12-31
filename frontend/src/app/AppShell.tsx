@@ -35,6 +35,7 @@ import { MapBasemapIsland } from "@/islands/MapBasemapIsland"
 import { PopOtdrModalIsland } from "@/islands/PopOtdrModalIsland"
 import { DiagramaOtdrModalIsland } from "@/islands/DiagramaOtdrModalIsland"
 import { DiagramaSplitterPickerIsland } from "@/islands/DiagramaSplitterPickerIsland"
+import { DiagramaCablePickerIsland } from "@/islands/DiagramaCablePickerIsland"
 import { PwaOfflineBannerIsland } from "@/islands/PwaOfflineBannerIsland"
 import { ConexionFusionModalIsland } from "@/islands/ConexionFusionModalIsland"
 import { SplitterPickerModalIsland } from "@/islands/SplitterPickerModalIsland"
@@ -252,6 +253,10 @@ export const AppShell: React.FC = () => {
       <DiagramaSplitterPickerIsland
         payload={state.diagramaSplitterPickerPayload}
         onClose={appController.closeDiagramaSplitterPicker}
+      />
+      <DiagramaCablePickerIsland
+        payload={state.diagramaCablePickerPayload}
+        onClose={appController.closeDiagramaCablePicker}
       />
       <ConexionFusionModalIsland
         payload={state.conexionFusionPayload}

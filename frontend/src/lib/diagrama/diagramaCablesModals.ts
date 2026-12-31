@@ -6,7 +6,6 @@
 import { legacyContext } from '@/lib/legacy/registry'
 import { CATEGORIAS_APARATO, etiquetaAparato, sufijoTipo } from './diagramaPure'
 import {
-  crearEl,
   getTiposService,
   type CableDivisibleDto,
   type NodoDiagramaDto,
@@ -191,11 +190,6 @@ export function createDiagramaCablesModals(deps: DiagramaModalsDeps) {
     return divs.filter((x) => x && x.accion)
   }
 
-  const ESTILO_CAND =
-    'width:100%;display:flex;flex-direction:column;gap:2px;margin-bottom:8px;' +
-    'padding:9px 12px;background:#f5f5f7;border:1px solid #d1d1d6;border-radius:8px;' +
-    'text-align:left;font:inherit;'
-
   function leerModo(cableId: number | string): string {
     const marcado = document.querySelector<HTMLInputElement>(`input[name="modo-${cableId}"]:checked`)
     if (marcado && marcado.value) return marcado.value
@@ -207,194 +201,46 @@ export function createDiagramaCablesModals(deps: DiagramaModalsDeps) {
     const esEntrada = String(lado).toLowerCase() !== 'salida'
     const ladoTxt = esEntrada ? 'ENTRADA' : 'SALIDA'
     const cand = candidatosDeLado()
-
-    let picker = document.getElementById('diag-cable-picker')
-    if (!picker) {
-      picker = document.createElement('div')
-      picker.id = 'diag-cable-picker'
-      picker.style.cssText =
-        'position:fixed; top:50%; left:50%; transform:translate(-50%, -50%);' +
-        ' background:white; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,0.5); z-index:120000;' +
-        ' border-radius:10px; width:340px; max-height:70vh; overflow:auto;' +
-        ' font-family: Inter, -apple-system, sans-serif;'
-      picker.addEventListener('click', (e) => e.stopPropagation())
-      picker.addEventListener('mousedown', (e) => e.stopPropagation())
-      document.body.appendChild(picker)
-    }
-
-    const buildCard = (x: CableDivisibleDto): HTMLElement => {
-      const et = x.extremo ? String(x.extremo).toUpperCase() : ''
-      const id = `diag-cable-cand-${x.cable_id}`
-      const cab = crearEl(
-        'span',
-        { style: 'font-size:12.5px;font-weight:600;color:#1d1d1f;' },
-        '🔌 ',
-        x.nombre || `Cable #${x.cable_id}`
-      )
-      if (x.accion !== 'dividir') {
-        return crearEl(
-          'button',
-          {
-            type: 'button',
-            class: 'btn-cable-cand',
-            id,
-            'data-cable-id': x.cable_id,
-            'data-accion': 'asignar',
-            'data-extremo': et,
-            style: `${ESTILO_CAND}cursor:pointer;`,
-          },
-          cab,
-          crearEl('span', {
-            style: 'font-size:11px;color:#86868b;',
-            text: `termina aquí${et ? ' · extremo ' + et : ''} · entra como ${ladoTxt.toLowerCase()}`,
-          })
-        )
-      }
-      const fibras = (x.fibras || []).map((f) =>
-        crearEl(
-          'label',
-          { style: 'display:flex;align-items:center;gap:6px;font-size:11px;color:#1d1d1f;margin-bottom:3px;' },
-          crearEl('input', {
-            type: 'checkbox',
-            id: `chk-${f.id}`,
-            'data-cable-id': x.cable_id,
-            'data-fibra-id': f.id,
-            value: f.id,
-          }),
-          crearEl('span', {
-            style: `width:10px;height:10px;border-radius:2px;background:${f.color_hex || '#888'};border:1px solid #d1d1d6;`,
-          }),
-          f.nombre
-        )
-      )
-      const radio = (valor: string, texto: string, marcado: boolean) =>
-        crearEl(
-          'label',
-          {},
-          crearEl('input', { type: 'radio', name: `modo-${x.cable_id}`, value: valor, checked: marcado }),
-          ` ${texto}`
-        )
-      return crearEl(
-        'div',
-        {
-          class: 'diag-cable-corte',
-          id,
-          'data-cable-id': x.cable_id,
-          'data-accion': 'dividir',
-          style: `${ESTILO_CAND}cursor:default;`,
-        },
-        cab,
-        crearEl('span', { style: 'font-size:11px;color:#86868b;', text: 'pasa por aquí · corte o sangrado' }),
-        crearEl(
-          'div',
-          { style: 'display:flex;gap:12px;margin-top:6px;font-size:12px;color:#1d1d1f;' },
-          radio('corte', 'Corte', true),
-          radio('sangrado', 'Sangrado', false)
-        ),
-        crearEl(
-          'div',
-          {
-            id: `fibras-${x.cable_id}`,
-            style: 'display:none;margin-top:6px;max-height:130px;overflow:auto;border-top:1px dashed #d1d1d6;padding-top:6px;',
-          },
-          crearEl('div', {
-            style: 'font-size:10.5px;color:#86868b;margin-bottom:4px;',
-            text: 'Fibras que se PICAN (las demás siguen de paso)',
-          }),
-          ...(fibras.length
-            ? fibras
-            : [crearEl('div', { style: 'font-size:11px;color:#86868b;', text: '(el cable no declara hilos)' })])
-        ),
-        crearEl(
-          'div',
-          { style: 'display:flex;gap:6px;margin-top:8px;' },
-          crearEl('button', {
-            type: 'button',
-            class: 'btn-cable-sangrar-continuo',
-            id: `sangrar-${x.cable_id}`,
-            'data-cable-id': x.cable_id,
-            style: 'padding:6px 10px;background:#10b981;color:white;border:none;border-radius:6px;cursor:pointer;font-size:11.5px;flex:1;',
-            text: 'Sangrar cable',
-          }),
-          crearEl('button', {
-            type: 'button',
-            class: 'btn-cable-aplicar',
-            id: `aplicar-${x.cable_id}`,
-            'data-cable-id': x.cable_id,
-            style: 'padding:6px 10px;background:#1d68bd;color:white;border:none;border-radius:6px;cursor:pointer;font-size:11.5px;flex:1;',
-            text: 'Dividir cable',
-          })
-        )
-      )
-    }
-
     const totalCablesProyecto = Number(deps.getDatos()?.cables_proyecto_total || 0)
     const mensajeVacio =
       totalCablesProyecto === 0
         ? 'El proyecto no tiene ningún cable todavía. Créalo primero en el mapa con la herramienta de cable y luego vuelve a este diagrama.'
         : 'Hay cables en el proyecto, pero ninguno pasa por el poste de esta caja. Colócala sobre un poste por el que pase o termine un cable.'
-    const listaNodos = cand.length
-      ? cand.map(buildCard)
-      : [crearEl('div', { style: 'font-size:12.5px;color:#86868b;', text: mensajeVacio })]
-
-    picker.replaceChildren(
-      crearEl('h4', { style: 'margin:0 0 12px;color:#1e293b;font-size:14px;', text: `Agregar cable de ${ladoTxt}` }),
-      ...listaNodos,
-      crearEl(
-        'div',
-        { style: 'display:flex;justify-content:flex-end;margin-top:6px;' },
-        crearEl('button', {
-          type: 'button',
-          id: 'diag-cable-cancel',
-          style: 'padding:6px 12px;border:1px solid #ccc;background:white;border-radius:6px;cursor:pointer;',
-          text: 'Cerrar',
-        })
-      )
-    )
-    picker.style.display = 'block'
-
-    const pickerRef = picker
-    cand.forEach((x) => {
-      const nodo = document.getElementById(`diag-cable-cand-${x.cable_id}`)
-      if (!nodo) return
-      if (x.accion !== 'dividir') {
-        nodo.onclick = async () => {
-          pickerRef.style.display = 'none'
-          await anclarExtremoAqui(Number(x.cable_id), x.extremo, lado)
-        }
-        return
-      }
-      const btnSangrar = document.getElementById(`sangrar-${x.cable_id}`)
-      if (btnSangrar) {
-        btnSangrar.onclick = async () => {
-          pickerRef.style.display = 'none'
-          await sangrarCableAqui(Number(x.cable_id))
-        }
-      }
-      const btn = document.getElementById(`aplicar-${x.cable_id}`)
-      if (btn) {
-        btn.onclick = async () => {
-          const modo = String(leerModo(x.cable_id)).toLowerCase() === 'sangrado' ? 'sangrado' : 'corte'
-          const ids: Array<number | string> = []
-          ;(x.fibras || []).forEach((f) => {
-            const cb = document.getElementById(`chk-${f.id}`) as HTMLInputElement | null
-            if (cb && cb.checked) ids.push(f.id)
-          })
-          if (modo === 'sangrado' && !ids.length) {
-            aviso('Marca al menos una fibra para sangrar (o elige CORTE)', 'error')
-            return
-          }
-          pickerRef.style.display = 'none'
-          await dividirCableAqui(Number(x.cable_id), { modo, fibras: ids, lado })
-        }
-      }
-    })
-    const cancel = document.getElementById('diag-cable-cancel')
-    if (cancel) {
-      cancel.onclick = () => {
-        pickerRef.style.display = 'none'
-      }
+    const ui = legacyContext.services.ui as {
+      openDiagramaCablePicker?: (
+        payload: import('./cablePickerTypes').DiagramaCablePickerPayload
+      ) => void
     }
+    if (typeof ui.openDiagramaCablePicker !== 'function') return
+    ui.openDiagramaCablePicker({
+      ladoTxt,
+      mensajeVacio,
+      candidatos: cand.map((x) => ({
+        cableId: Number(x.cable_id),
+        nombre: x.nombre || `Cable #${x.cable_id}`,
+        extremo: x.extremo ? String(x.extremo).toUpperCase() : '',
+        accion: x.accion === 'dividir' ? 'dividir' : 'asignar',
+        fibras: (x.fibras || []).map((f) => ({
+          id: f.id,
+          nombre: f.nombre || '',
+          colorHex: f.color_hex || '#888',
+        })),
+      })),
+      onAsignar: (cableId, extremo) => {
+        void anclarExtremoAqui(Number(cableId), extremo, lado)
+      },
+      onSangrar: (cableId) => {
+        void sangrarCableAqui(Number(cableId))
+      },
+      onDividir: (cableId, modo, fibras) => {
+        if (modo === 'sangrado' && !fibras.length) {
+          aviso('Marca al menos una fibra para sangrar (o elige CORTE)', 'error')
+          return false
+        }
+        void dividirCableAqui(Number(cableId), { modo, fibras, lado })
+        return true
+      },
+    })
   }
 
 

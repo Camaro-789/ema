@@ -16,7 +16,6 @@ LIB = SRC / "lib"
 # Marcadores de ventana/emergente fabricada con DOM directo y z-index literal
 # (motores congelados). Solo pueden decrecer: no agregues archivos nuevos aquí.
 MAX_VENTANAS_DOM_DIRECTO: dict[str, int] = {
-    "lib/diagrama/diagramaCablesModals.ts": 1,
     "lib/diagrama/fusiones.ts": 1,
     "lib/pop/engine/matrixView.ts": 1,
     "lib/pop/engine/pulseComm.ts": 1,
@@ -223,6 +222,48 @@ def test_diagrama_splitter_picker_usa_modal_shell_react():
     assert "openDiagramaSplitterPicker: appController.openDiagramaSplitterPicker" in adapters
     app_shell = _leer(SRC / "app" / "AppShell.tsx")
     assert "<DiagramaSplitterPickerIsland" in app_shell
+
+
+def test_diagrama_cable_picker_usa_modal_shell_react():
+    modals = _leer(LIB / "diagrama" / "diagramaCablesModals.ts")
+    assert "openDiagramaCablePicker" in modals
+    for viejo in (
+        "diag-cable-picker",
+        "diag-cable-cancel",
+        "diag-cable-cand-",
+        "btn-cable-cand",
+        "btn-cable-sangrar-continuo",
+        "btn-cable-aplicar",
+        "diag-cable-corte",
+        "data-cable-id",
+        "data-fibra-id",
+    ):
+        assert viejo not in modals, f"diagramaCablesModals.ts conserva DOM del picker cable ({viejo})"
+
+    island = _leer(SRC / "islands" / "DiagramaCablePickerIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    assert "<Button" in island
+    for selector in (
+        "diag-cable-picker",
+        "diag-cable-cancel",
+        "data-cable-id",
+        "data-accion",
+        "data-extremo",
+        "data-fibra-id",
+        "btn-cable-cand",
+        "btn-cable-sangrar-continuo",
+        "btn-cable-aplicar",
+        "diag-cable-corte",
+    ):
+        assert selector in island, f"la isla del picker cable no conserva {selector}"
+    assert "modo-${cand.cableId}" in island
+    assert "chk-${f.id}" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openDiagramaCablePicker: appController.openDiagramaCablePicker" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<DiagramaCablePickerIsland" in app_shell
 
 
 def test_luz_global_torch_usa_isla_react():
