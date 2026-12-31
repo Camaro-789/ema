@@ -7,6 +7,7 @@ import { flushSync } from 'react-dom'
 import { legacyContext } from '@/lib/legacy/registry'
 import type { GabineteModalPayload } from '../gabineteModalTypes'
 import type { CableEntradaModalPayload } from '../cableEntradaModalTypes'
+import type { MoveEquipmentModalPayload } from '../moveEquipmentModalTypes'
 import { domEl, v25eOpcion } from '../engineDom'
 import { CAB_CATALOG } from '../enginePure'
 import type { DynCableLike } from './dynView'
@@ -391,74 +392,25 @@ export function createCabCableModalsController(
     const cabEqs = equipmentData.filter((e) => e.cabId === eq.cabId)
     const idxEnCab = cabEqs.indexOf(eq)
 
-    const reorderNode = domEl(
-      'div',
-      { style: 'border-top:1px solid #ddd;padding-top:10px;margin-top:10px;' },
-      domEl('label', null, domEl('b', { text: `Posición en el Rack 19" (${deps.cabNameOf(eq.cabId)})` })),
-      domEl(
-        'div',
-        { style: 'display:flex;gap:8px;margin-top:6px;' },
-        domEl('button', {
-          type: 'button',
-          class: 'btn sm',
-          id: 'btnSubirRack',
-          disabled: idxEnCab <= 0,
-          style: idxEnCab <= 0 ? 'opacity:0.5' : '',
-          text: '▲ Subir Posición',
-        }),
-        domEl('button', {
-          type: 'button',
-          class: 'btn sm',
-          id: 'btnBajarRack',
-          disabled: idxEnCab >= cabEqs.length - 1,
-          style: idxEnCab >= cabEqs.length - 1 ? 'opacity:0.5' : '',
-          text: '▼ Bajar Posición',
-        })
-      )
-    )
-
-    const destOptionsNode = dests.length
-      ? domEl(
-          'div',
-          null,
-          domEl('label', null, domEl('b', { text: 'Gabinete destino' })),
-          domEl(
-            'select',
-            { id: 'dmSel', style: 'border:1px solid #000;padding:7px;width:100%;margin-top:4px;' },
-            ...dests.map((c) => v25eOpcion(c.id, `${c.nombre} · ${deps.cabUsed(c.id)}/${c.u}U`, false))
-          ),
-          domEl('div', { id: 'dmNote', style: 'min-height:24px;font-size:10.5px;line-height:1.4;margin-top:4px;color:#555;' })
-        )
-      : domEl(
-          'div',
-          null,
-          domEl('p', {
-            style: 'font-size:11px;color:#666;line-height:1.5;',
-            text: 'Actualmente hay un solo gabinete en este armario. Puedes reordenar este equipo en el rack o crear un nuevo gabinete.',
-          }),
-          domEl('button', {
-            type: 'button',
-            class: 'btn sm dark',
-            id: 'btnCrearGabMover',
-            style: 'margin-top:6px;',
-            text: '+ Crear Gabinete y Mover',
-          })
-        )
-
-    deps.openDynModal(
-      domEl(
-        'div',
-        { class: 'modal', style: 'width:460px' },
-        domEl('div', { class: 'sh', text: `Mover ${eq.nombre}` }),
-        domEl('div', { style: 'padding:14px;font-size:11.5px;display:flex;flex-direction:column;gap:10px;' }, destOptionsNode, reorderNode),
-        domEl(
-          'div',
-          { class: 'ft' },
-          domEl('button', { class: 'btn', id: 'dmNo', text: 'CERRAR' }),
-          dests.length ? domEl('button', { class: 'btn dark', id: 'dmOk', text: 'MOVER DE GABINETE' }) : null
-        )
-      )
-    )
+    const ui = legacyContext.services.ui as {
+      openMoveEquipmentModal?: (payload: MoveEquipmentModalPayload) => void
+    }
+    if (typeof ui.openMoveEquipmentModal !== 'function') return
+    deps.closeDynModal()
+    const payload: MoveEquipmentModalPayload = {
+      titulo: `Mover ${eq.nombre}`,
+      rackLabel: `Posición en el Rack 19" (${deps.cabNameOf(eq.cabId)})`,
+      destinos: dests.map((c) => ({
+        id: String(c.id),
+        label: `${c.nombre} · ${deps.cabUsed(c.id)}/${c.u}U`,
+      })),
+      puedeSubir: idxEnCab > 0,
+      puedeBajar: idxEnCab < cabEqs.length - 1,
+    }
+    // Síncrono: el motor engancha dmNo/dmOk/rack/destino y llena dmNote justo después.
+    flushSync(() => {
+      ui.openMoveEquipmentModal?.(payload)
+    })
 
     const dmNo = $('dmNo')
     if (dmNo) dmNo.onclick = deps.closeDynModal

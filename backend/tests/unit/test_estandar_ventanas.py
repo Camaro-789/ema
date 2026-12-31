@@ -432,6 +432,41 @@ def test_cable_entrada_modal_usa_isla_react():
     assert "<CableEntradaModalIsland" in app_shell
 
 
+def test_move_equipment_modal_usa_isla_react():
+    src = _leer(LIB / "pop" / "engine" / "cabCableModals.ts")
+    assert "openMoveEquipmentModal" in src
+    assert "openDynModal(" not in src
+    assert "id: 'dmSel'" not in src
+    assert "id: 'dmOk'" not in src
+    assert "id: 'btnSubirRack'" not in src
+    for selector in ("dmNo", "dmSel", "btnSubirRack", "btnBajarRack", "btnCrearGabMover"):
+        assert selector in src, f"el motor de moveEquipment no conserva {selector}"
+
+    island = _leer(SRC / "islands" / "MoveEquipmentModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    for ident in (
+        "dmSel",
+        "dmNote",
+        "dmOk",
+        "dmNo",
+        "btnSubirRack",
+        "btnBajarRack",
+        "btnCrearGabMover",
+    ):
+        assert f'id="{ident}"' in island, f"la isla de mover equipo no conserva #{ident}"
+    assert "▲ Subir Posición" in island and "▼ Bajar Posición" in island
+    assert "+ Crear Gabinete y Mover" in island
+    assert "CERRAR" in island and "MOVER DE GABINETE" in island
+    assert "disabled={!payload.puedeSubir}" in island
+    assert "disabled={!payload.puedeBajar}" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openMoveEquipmentModal: appController.openMoveEquipmentModal" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<MoveEquipmentModalIsland" in app_shell
+
+
 def test_luz_global_torch_usa_isla_react():
     luz = _leer(LIB / "trazabilidad" / "luzGlobal.ts")
     assert "torchWin" not in luz

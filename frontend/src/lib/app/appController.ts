@@ -35,6 +35,7 @@ import type { MapOltCableModalPayload } from "@/lib/pop/mapOltCableTypes"
 import type { DynViewCablePropsModalPayload } from "@/lib/pop/dynViewCablePropsTypes"
 import type { GabineteModalPayload } from "@/lib/pop/gabineteModalTypes"
 import type { CableEntradaModalPayload } from "@/lib/pop/cableEntradaModalTypes"
+import type { MoveEquipmentModalPayload } from "@/lib/pop/moveEquipmentModalTypes"
 import type { ConexionFusionPayload } from "@/lib/popPapel/conexionFusionTypes"
 import type { SplitterPickerPayload } from "@/lib/popPapel/splitterPickerTypes"
 import type { CablePickerPayload } from "@/lib/popPapel/cablePickerTypes"
@@ -87,6 +88,7 @@ export interface AppState {
   dynViewCablePropsPayload: DynViewCablePropsModalPayload | null
   gabineteModalPayload: GabineteModalPayload | null
   cableEntradaPayload: CableEntradaModalPayload | null
+  moveEquipmentPayload: MoveEquipmentModalPayload | null
   conexionFusionPayload: ConexionFusionPayload | null
   splitterPickerPayload: SplitterPickerPayload | null
   cablePickerPayload: CablePickerPayload | null
@@ -133,6 +135,7 @@ const INITIAL_STATE: AppState = {
   dynViewCablePropsPayload: null,
   gabineteModalPayload: null,
   cableEntradaPayload: null,
+  moveEquipmentPayload: null,
   conexionFusionPayload: null,
   splitterPickerPayload: null,
   cablePickerPayload: null,
@@ -380,6 +383,7 @@ const actions = {
       dynViewCablePropsPayload: null,
       gabineteModalPayload: null,
       cableEntradaPayload: null,
+      moveEquipmentPayload: null,
     }),
   closeDynModal: () =>
     setState({
@@ -389,6 +393,7 @@ const actions = {
       dynViewCablePropsPayload: null,
       gabineteModalPayload: null,
       cableEntradaPayload: null,
+      moveEquipmentPayload: null,
     }),
   openEquipoEditModal: (payload: EquipoEditModalPayload) =>
     setState({
@@ -398,6 +403,7 @@ const actions = {
       dynViewCablePropsPayload: null,
       gabineteModalPayload: null,
       cableEntradaPayload: null,
+      moveEquipmentPayload: null,
     }),
   closeEquipoEditModal: () => setState({ equipoEditPayload: null }),
   openMapOltCableModal: (payload: MapOltCableModalPayload) =>
@@ -408,6 +414,7 @@ const actions = {
       dynViewCablePropsPayload: null,
       gabineteModalPayload: null,
       cableEntradaPayload: null,
+      moveEquipmentPayload: null,
     }),
   closeMapOltCableModal: () => setState({ mapOltCablePayload: null }),
   openDynViewCablePropsModal: (payload: DynViewCablePropsModalPayload) =>
@@ -418,6 +425,7 @@ const actions = {
       mapOltCablePayload: null,
       gabineteModalPayload: null,
       cableEntradaPayload: null,
+      moveEquipmentPayload: null,
     }),
   closeDynViewCablePropsModal: () => setState({ dynViewCablePropsPayload: null }),
   openGabineteModal: (payload: GabineteModalPayload) =>
@@ -428,6 +436,7 @@ const actions = {
       mapOltCablePayload: null,
       dynViewCablePropsPayload: null,
       cableEntradaPayload: null,
+      moveEquipmentPayload: null,
     }),
   closeGabineteModal: () => setState({ gabineteModalPayload: null }),
   openCableEntradaModal: (payload: CableEntradaModalPayload) =>
@@ -438,8 +447,20 @@ const actions = {
       mapOltCablePayload: null,
       dynViewCablePropsPayload: null,
       gabineteModalPayload: null,
+      moveEquipmentPayload: null,
     }),
   closeCableEntradaModal: () => setState({ cableEntradaPayload: null }),
+  openMoveEquipmentModal: (payload: MoveEquipmentModalPayload) =>
+    setState({
+      moveEquipmentPayload: payload,
+      dynModalPayload: null,
+      equipoEditPayload: null,
+      mapOltCablePayload: null,
+      dynViewCablePropsPayload: null,
+      gabineteModalPayload: null,
+      cableEntradaPayload: null,
+    }),
+  closeMoveEquipmentModal: () => setState({ moveEquipmentPayload: null }),
 
   openConexionFusion: (payload: ConexionFusionPayload) =>
     setState({ conexionFusionPayload: payload }),
