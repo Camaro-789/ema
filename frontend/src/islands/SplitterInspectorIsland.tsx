@@ -1,5 +1,6 @@
 import { legacy } from "@/lib/legacy/contracts"
 import { showToast } from "@/lib/ui/toast"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 import React, { useState, useEffect } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { ModalShell } from "@/components/ui/modal-shell"
@@ -706,7 +707,7 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
         icon={<GitFork className="w-4 h-4" />}
         iconVariant="tile"
         defaultWidth="572px"
-        zIndexClassName="z-[550000]"
+        zIndexClassName={Z_CLASS.modal}
         statusBadge={implantado ? "Implantado" : "No implantado"}
         closeLabel="Cerrar"
         saveLabel="Guardar cambios"
@@ -953,7 +954,7 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
                           <SelectTrigger className="flex-1 h-8 text-xs">
                             <SelectValue placeholder="+ Seleccionar etiqueta de splitter..." />
                           </SelectTrigger>
-                          <SelectContent className="z-[560000]">
+                          <SelectContent className={Z_CLASS.popoverElevated}>
                             {tagCatalog
                               .filter((t) => !selectedTags.includes(t.nombre))
                               .map((t) => (
@@ -1135,8 +1136,8 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
           title={serie || tipoNombre || "Puerto de splitter"}
           icon={<Pencil className="w-3.5 h-3.5" />}
           widthClassName="w-[400px] max-w-[95vw]"
-          contentClassName="z-[565000]"
-          overlayClassName="z-[564999]"
+          contentClassName={Z_CLASS.submodal}
+          overlayClassName={Z_CLASS.submodalOverlay}
           closeTitle="Cerrar edición de puerto"
           footer={
             <>
@@ -1214,7 +1215,7 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
                   <SelectTrigger className="w-36 h-7 text-xs">
                     <SelectValue placeholder="(Sin etiquetas)" />
                   </SelectTrigger>
-                  <SelectContent className="z-[566000]">
+                  <SelectContent className={Z_CLASS.confirmPopover}>
                     <SelectItem value="none">(Sin etiquetas)</SelectItem>
                     {tagCatalog.map((t) => (
                       <SelectItem key={t.nombre} value={t.nombre}>
@@ -1249,8 +1250,8 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
           title={serie || tipoNombre}
           icon={<History className="w-3.5 h-3.5" />}
           widthClassName="w-[780px] max-w-[96vw]"
-          contentClassName="z-[565000]"
-          overlayClassName="z-[564999]"
+          contentClassName={Z_CLASS.submodal}
+          overlayClassName={Z_CLASS.submodalOverlay}
           closeTitle="Cerrar historial"
           footerClassName="justify-between"
           footer={
@@ -1356,8 +1357,8 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
           title="Detalle completo de la solicitud"
           icon={<FileCode className="w-3.5 h-3.5" />}
           widthClassName="w-[520px] max-w-[95vw]"
-          contentClassName="z-[565000]"
-          overlayClassName="z-[564999]"
+          contentClassName={Z_CLASS.submodal}
+          overlayClassName={Z_CLASS.submodalOverlay}
           closeTitle="Cerrar detalle"
           footer={
             <Button

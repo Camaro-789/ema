@@ -1,5 +1,6 @@
 import React from "react"
 import { PopupShell } from "@/components/ui/popup-shell"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 import { Anchor, CircleDot } from "lucide-react"
 
 export interface CablePosteMenuPayload {
@@ -35,7 +36,7 @@ export const CablePosteMenuIsland: React.FC<CablePosteMenuIslandProps> = ({
       x={payload.x}
       y={payload.y}
       width={240}
-      zIndexClassName="z-[255000]"
+      zIndexClassName={Z_CLASS.popup}
       eyebrow="Trazado de cable"
       title={payload.nombre}
       icon={<Anchor className="w-3.5 h-3.5" />}

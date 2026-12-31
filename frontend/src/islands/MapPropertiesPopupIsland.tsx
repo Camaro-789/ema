@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react"
 import { PopupShell } from "@/components/ui/popup-shell"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { GitBranch, MapPin, Pencil } from "lucide-react"
@@ -114,7 +115,7 @@ export const MapPropertiesPopupIsland: React.FC<MapPropertiesPopupIslandProps> =
       y={activePos.y}
       anchor="bottom-center"
       width={250}
-      zIndexClassName="z-[255000]"
+      zIndexClassName={Z_CLASS.popup}
       eyebrow={`${payload.cat} · #${payload.numero}`}
       title={payload.nombre}
       icon={

@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label"
 import { Loader2, Lock, LogIn, ShieldCheck } from "lucide-react"
 import { authSession } from "@/lib/auth/session"
 import { useAuthState } from "@/lib/auth/useAuthState"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 
 export const AuthIsland: React.FC = () => {
   const { checking, required, authEnabled: enabled } = useAuthState()
@@ -41,7 +42,7 @@ export const AuthIsland: React.FC = () => {
 
   return (
     <div
-      className="fixed inset-0 z-[900000] flex items-center justify-center p-4"
+      className={`fixed inset-0 ${Z_CLASS.auth} flex items-center justify-center p-4`}
       style={{
         background:
           "radial-gradient(circle at 20% 0%, #123a63 0%, #09192d 45%, #050d18 100%)",

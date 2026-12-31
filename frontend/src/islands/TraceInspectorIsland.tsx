@@ -2,6 +2,7 @@ import React, { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ShellHeader } from "@/components/ui/shell-header"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 import {
   Zap,
   Radio,
@@ -155,7 +156,7 @@ export const TraceInspectorIsland: React.FC<TraceInspectorIslandProps> = ({
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-[560000] flex flex-col gap-2.5 max-w-[380px] w-[calc(100vw-32px)] sm:w-[380px] pointer-events-auto select-none"
+      className={`fixed bottom-4 right-4 ${Z_CLASS.trace} flex flex-col gap-2.5 max-w-[380px] w-[calc(100vw-32px)] sm:w-[380px] pointer-events-auto select-none`}
       style={{ fontFamily: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif" }}
     >
       {/* 1. MÓDULO DE LINTERNA Y TRAZABILIDAD ÓPTICA */}

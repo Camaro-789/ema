@@ -1,6 +1,7 @@
 import { legacy } from "@/lib/legacy/contracts"
 import { currentProject } from "@/lib/project/currentProject"
 import { showToast } from "@/lib/ui/toast"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 import React, { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -426,7 +427,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
       eyebrow="Propiedades de Fibra"
       title={loading ? "Cargando..." : nombre || `Cable #${cableId}`}
       icon={<Cable className="w-4 h-4" />}
-      zIndexClassName="z-[550000]"
+      zIndexClassName={Z_CLASS.modal}
       statusBadge={implantado ? "Implantado" : "No implantado"}
       closeTitle="Cerrar inspector"
       subHeader={
@@ -514,7 +515,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue placeholder="Seleccionar tipo..." />
                     </SelectTrigger>
-                    <SelectContent className="z-[560000]">
+                    <SelectContent className={Z_CLASS.popoverElevated}>
                       <SelectItem value="none">Seleccionar tipo...</SelectItem>
                       {tiposList.map((t) => (
                         <SelectItem key={t.id} value={String(t.id)}>
@@ -531,7 +532,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue placeholder="Nivel" />
                     </SelectTrigger>
-                    <SelectContent className="z-[560000]">
+                    <SelectContent className={Z_CLASS.popoverElevated}>
                       <SelectItem value="Distribución">Distribución</SelectItem>
                       <SelectItem value="Alimentación">Alimentación</SelectItem>
                       <SelectItem value="Acceso (Drop)">Acceso (Drop)</SelectItem>
@@ -579,7 +580,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
                     <SelectTrigger className="h-7 text-xs flex-1">
                       <SelectValue placeholder="+ Seleccionar etiqueta existente..." />
                     </SelectTrigger>
-                    <SelectContent className="z-[560000]">
+                    <SelectContent className={Z_CLASS.popoverElevated}>
                       {etiquetasCatalogo
                         .filter((catTag) => !etiquetas.includes(catTag.nombre))
                         .map((catTag) => (
@@ -654,7 +655,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
                     <SelectTrigger className="h-8 text-xs">
                       <SelectValue placeholder="Estilo de línea" />
                     </SelectTrigger>
-                    <SelectContent className="z-[560000]">
+                    <SelectContent className={Z_CLASS.popoverElevated}>
                       <SelectItem value="solido">Línea sólida</SelectItem>
                       <SelectItem value="rayado">Línea rayada (Troncal)</SelectItem>
                     </SelectContent>

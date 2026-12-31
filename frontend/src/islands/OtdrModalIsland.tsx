@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react"
 import { ModalShell } from "@/components/ui/modal-shell"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -152,7 +153,7 @@ export const OtdrModalIsland: React.FC<OtdrModalIslandProps> = ({ payload, onClo
               <SelectTrigger className="h-8 text-xs font-semibold">
                 <SelectValue placeholder="Selecciona un cable..." />
               </SelectTrigger>
-              <SelectContent className="z-[560000]">
+              <SelectContent className={Z_CLASS.popoverElevated}>
                 {(payload.cables || []).map((c) => (
                   <SelectItem key={c.id} value={String(c.id)}>
                     {c.nombre} ({c.distanciaAprox.toFixed(0)} m)
@@ -181,7 +182,7 @@ export const OtdrModalIsland: React.FC<OtdrModalIslandProps> = ({ payload, onClo
             <SelectTrigger className="h-8 text-xs">
               <SelectValue placeholder="Dirección" />
             </SelectTrigger>
-            <SelectContent className="z-[560000]">
+            <SelectContent className={Z_CLASS.popoverElevated}>
               <SelectItem value="right">
                 {isGlobal
                   ? "Desde el Inicio (Extremo A) hacia el Fin"

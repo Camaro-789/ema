@@ -24,6 +24,10 @@ export const Z_LAYER = {
   popover: 260000,
   /** DialogContent base de shadcn/ui. */
   dialogContent: 260001,
+  /** Diálogos internos del Armario POP (PopDialogsIsland). */
+  popDialogOverlay: 509999,
+  popDialog: 510000,
+  popDialogPopup: 530000,
   /** Overlay del ModalShell (Radix Dialog). */
   modalOverlay: 549999,
   /** ModalShell y PanelShell. */
@@ -75,6 +79,10 @@ export const Z_CLASS = {
   confirm: "z-[565000]",
   confirmPopover: "z-[566000]",
   offlineBanner: "z-[270000]",
+  popDialogOverlay: "z-[509999]",
+  popDialog: "z-[510000]",
+  popDialogPopup: "z-[530000]",
+  auth: "z-[900000]",
   armarioPropsBackdrop: "z-[2000000]",
   armarioProps: "z-[2000001]",
   armarioPropsPopover: "z-[2000010]",

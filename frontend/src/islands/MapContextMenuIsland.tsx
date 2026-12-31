@@ -3,6 +3,7 @@ import React, { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PopupShell } from "@/components/ui/popup-shell"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 import { Separator } from "@/components/ui/separator"
 import { normalizeTags } from "@/lib/utils"
 import {
@@ -171,7 +172,7 @@ export const MapContextMenuIsland: React.FC<MapContextMenuIslandProps> = ({
       x={payload.x}
       y={payload.y}
       width={264}
-      zIndexClassName="z-[255000]"
+      zIndexClassName={Z_CLASS.popup}
       eyebrow={relatedFeature && relProps ? `${relCat} · #${relNum}` : `${cat} · #${numero}`}
       title={String(displayName)}
       icon={

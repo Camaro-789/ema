@@ -596,7 +596,7 @@ def test_luz_global_torch_usa_isla_react():
 
     island = _leer(SRC / "islands" / "TraceInspectorIsland.tsx")
     assert "TraceInspectorIsland" in island
-    assert "Z_LAYER.trace" in island or "z-[560000]" in island
+    assert "Z_CLASS.trace" in island or "Z_LAYER.trace" in island or "z-[560000]" in island
 
     css = _leer(FRONTEND / "public" / "css" / "pop-papel-dinamico.css")
     assert ".torch-win-floating" not in css

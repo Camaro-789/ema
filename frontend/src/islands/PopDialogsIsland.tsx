@@ -1,6 +1,7 @@
 import React, { useState } from "react"
 import { ModalShell } from "@/components/ui/modal-shell"
 import { PopupShell } from "@/components/ui/popup-shell"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -121,8 +122,8 @@ export const PopDialogsIsland: React.FC<PopDialogsIslandProps> = ({
         title={`Configurar Slot #${slotPayload?.sNum ?? ""}`}
         icon={<Server className="w-3.5 h-3.5" />}
         widthClassName="w-[460px] max-w-[95vw]"
-        contentClassName="z-[510000]"
-        overlayClassName="z-[509999] bg-black/60"
+        contentClassName={Z_CLASS.popDialog}
+        overlayClassName={`${Z_CLASS.popDialogOverlay} bg-black/60`}
         footer={
           <>
             <Button
@@ -197,8 +198,8 @@ export const PopDialogsIsland: React.FC<PopDialogsIslandProps> = ({
         title={signalPayload?.epLabel || "Hilo seleccionado"}
         icon={<Zap className="w-3.5 h-3.5" />}
         widthClassName="w-[460px] max-w-[95vw]"
-        contentClassName="z-[510000]"
-        overlayClassName="z-[509999] bg-black/60"
+        contentClassName={Z_CLASS.popDialog}
+        overlayClassName={`${Z_CLASS.popDialogOverlay} bg-black/60`}
         footer={
           <>
             <Button type="button" variant="outline" size="sm" onClick={onCloseSignal}>
@@ -300,7 +301,7 @@ export const PopDialogsIsland: React.FC<PopDialogsIslandProps> = ({
           x={linePayload.x}
           y={linePayload.y}
           width={280}
-          zIndexClassName="z-[530000]"
+          zIndexClassName={Z_CLASS.popDialogPopup}
           eyebrow="Conexión Óptica"
           title="Acciones de conexión"
           closeTitle="Cerrar menú"
