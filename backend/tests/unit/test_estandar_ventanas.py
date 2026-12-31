@@ -515,6 +515,37 @@ def test_inicio_fin_fibra_modal_usa_isla_react():
     assert "<InicioFinFibraModalIsland" in app_shell
 
 
+def test_resumen_potencia_modal_usa_isla_react():
+    src = _leer(LIB / "popPapel" / "panelDerecho.ts")
+    assert "openResumenPotenciaModal" in src
+    assert "mostrarResumenPotenciaV7" in src
+    assert "Cálculo de Potencia Óptica PON" not in src
+    assert "contenidoPotencia" not in src
+    assert "const statCard = (" not in src
+
+    island = _leer(SRC / "islands" / "ResumenPotenciaModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    assert "<table" in island and "<tbody>" in island
+    assert 'title="Cálculo de Potencia Óptica PON"' in island
+    assert 'eyebrow="PRESUPUESTO DE POTENCIA (dBm)"' in island
+    assert "Cerrar" in island
+    for texto in (
+        "Equipo / Splitter",
+        "Puerto",
+        "Potencia Calculada",
+        "Origen PON",
+        "No hay puertos de splitter o equipo en esta caja.",
+    ):
+        assert texto in island
+    assert "stats.map" in island and "filas.map" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openResumenPotenciaModal: appController.openResumenPotenciaModal" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<ResumenPotenciaModalIsland" in app_shell
+
+
 def test_luz_global_torch_usa_isla_react():
     luz = _leer(LIB / "trazabilidad" / "luzGlobal.ts")
     assert "torchWin" not in luz

@@ -20,6 +20,7 @@ import type {
 import type { PopPapelHooks, PopPapelState } from './domTypes'
 import type { VecinosModalPayload } from './vecinosModalTypes'
 import type { InicioFinFibraModalPayload } from './inicioFinFibraTypes'
+import type { ResumenPotenciaModalPayload } from './resumenPotenciaModalTypes'
 
 interface HistorialItem {
   usuario?: string
@@ -910,94 +911,61 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
     const puertosConLuz = puertos.filter((p) => p.potencia_dbm != null)
     const hilosConLuz = hilos.filter((h) => h.potencia_dbm != null)
 
-    const rowsPuertos = puertos.length
-      ? puertos.map((p) => {
-          const dev = devMap.get(Number(p.dispositivo_id))
-          const devNom = dev
-            ? String(dev.serie || dev.tipo_nombre || `Splitter #${String(dev.id ?? '')}`)
-            : 'Equipo'
-          const pot =
-            p.potencia_dbm != null
-              ? `${Number(p.potencia_dbm) > 0 ? '+' : ''}${Number(p.potencia_dbm).toFixed(2)} dBm`
-              : 'Sin señal (— dBm)'
-          const orig = p.origen || p.trazabilidad?.origen_resumen || '—'
-          return popEl(
-            'tr',
-            { style: 'border-bottom:1px solid #e2e8f0;' },
-            popEl('td', { style: 'padding:5px 6px; font-weight:700;', text: devNom }),
-            popEl('td', {
-              style: 'padding:5px 6px;',
-              text: String(p.etiqueta || `${String(p.direccion ?? '')} ${String(p.puerto_no ?? '')}`),
-            }),
-            popEl('td', {
-              style: `padding:5px 6px; font-weight:800; color:${p.potencia_dbm != null ? '#15803d' : '#94a3b8'};`,
-              text: pot,
-            }),
-            popEl('td', { style: 'padding:5px 6px; font-size:10.5px;', text: orig })
-          )
-        })
-      : [
-          popEl(
-            'tr',
-            null,
-            popEl('td', {
-              colspan: '4',
-              style: 'padding:10px; text-align:center; color:#64748b;',
-              text: 'No hay puertos de splitter o equipo en esta caja.',
-            })
-          ),
-        ]
+    const filas = puertos.map((p) => {
+      const dev = devMap.get(Number(p.dispositivo_id))
+      const devNom = dev
+        ? String(dev.serie || dev.tipo_nombre || `Splitter #${String(dev.id ?? '')}`)
+        : 'Equipo'
+      const pot =
+        p.potencia_dbm != null
+          ? `${Number(p.potencia_dbm) > 0 ? '+' : ''}${Number(p.potencia_dbm).toFixed(2)} dBm`
+          : 'Sin señal (— dBm)'
+      const orig = p.origen || p.trazabilidad?.origen_resumen || '—'
+      return {
+        equipo: devNom,
+        puerto: String(p.etiqueta || `${String(p.direccion ?? '')} ${String(p.puerto_no ?? '')}`),
+        potencia: pot,
+        conSenal: p.potencia_dbm != null,
+        origen: String(orig),
+      }
+    })
 
-    const statCard = (
-      bg: string,
-      borde: string,
-      colorLabel: string,
-      label: string,
-      colorVal: string,
-      valor: string
-    ) =>
-      popEl(
-        'div',
-        { style: `background:${bg}; border:1px solid ${borde}; padding:8px; text-align:center;` },
-        popEl('div', {
-          style: `font-size:10px; color:${colorLabel}; font-weight:800; text-transform:uppercase;`,
-          text: label,
-        }),
-        popEl('div', { style: `font-size:16px; font-weight:800; color:${colorVal};`, text: valor })
-      )
+    const stats: ResumenPotenciaModalPayload['stats'] = [
+      {
+        fondo: '#f0fdf4',
+        borde: '#86efac',
+        colorLabel: '#166534',
+        etiqueta: 'Hilos Iluminados',
+        colorValor: '#15803d',
+        valor: `${hilosConLuz.length} / ${hilos.length}`,
+      },
+      {
+        fondo: '#e0f2fe',
+        borde: '#7dd3fc',
+        colorLabel: '#0369a1',
+        etiqueta: 'Puertos con Potencia',
+        colorValor: '#0284c7',
+        valor: `${puertosConLuz.length} / ${puertos.length}`,
+      },
+      {
+        fondo: '#f8fafc',
+        borde: '#cbd5e1',
+        colorLabel: '#475569',
+        etiqueta: 'Equipos / Splitters',
+        colorValor: '#0f172a',
+        valor: String(dispositivos.length),
+      },
+    ]
 
-    const contenidoPotencia = document.createDocumentFragment()
-    contenidoPotencia.append(
-      popEl(
-        'div',
-        { style: 'display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:10px;' },
-        statCard('#f0fdf4', '#86efac', '#166534', 'Hilos Iluminados', '#15803d', `${hilosConLuz.length} / ${hilos.length}`),
-        statCard('#e0f2fe', '#7dd3fc', '#0369a1', 'Puertos con Potencia', '#0284c7', `${puertosConLuz.length} / ${puertos.length}`),
-        statCard('#f8fafc', '#cbd5e1', '#475569', 'Equipos / Splitters', '#0f172a', String(dispositivos.length))
-      ),
-      popEl(
-        'div',
-        { style: 'max-height:240px; overflow-y:auto; border:1px solid #cbd5e1;' },
-        popEl(
-          'table',
-          { style: 'width:100%; border-collapse:collapse; font-size:11px;' },
-          popEl(
-            'thead',
-            null,
-            popEl(
-              'tr',
-              { style: 'background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;' },
-              popEl('th', { style: 'padding:6px;', text: 'Equipo / Splitter' }),
-              popEl('th', { style: 'padding:6px;', text: 'Puerto' }),
-              popEl('th', { style: 'padding:6px;', text: 'Potencia Calculada' }),
-              popEl('th', { style: 'padding:6px;', text: 'Origen PON' })
-            )
-          ),
-          popEl('tbody', null, ...rowsPuertos)
-        )
-      )
-    )
-    mostrarModalInformacionV7('Cálculo de Potencia Óptica PON', 'PRESUPUESTO DE POTENCIA (dBm)', contenidoPotencia)
+    const ui = legacyContext.services.ui as {
+      openResumenPotenciaModal?: (payload: ResumenPotenciaModalPayload) => void
+    }
+    if (typeof ui.openResumenPotenciaModal !== 'function') return
+    dialogs.close()
+    const payload: ResumenPotenciaModalPayload = { stats, filas }
+    flushSync(() => {
+      ui.openResumenPotenciaModal?.(payload)
+    })
   }
 
   function mostrarInicioFinFibraV7(): void {

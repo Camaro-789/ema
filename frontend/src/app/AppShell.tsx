@@ -45,6 +45,7 @@ import { CableEntradaModalIsland } from "@/islands/CableEntradaModalIsland"
 import { MoveEquipmentModalIsland } from "@/islands/MoveEquipmentModalIsland"
 import { VecinosModalIsland } from "@/islands/VecinosModalIsland"
 import { InicioFinFibraModalIsland } from "@/islands/InicioFinFibraModalIsland"
+import { ResumenPotenciaModalIsland } from "@/islands/ResumenPotenciaModalIsland"
 import { PwaOfflineBannerIsland } from "@/islands/PwaOfflineBannerIsland"
 import { ConexionFusionModalIsland } from "@/islands/ConexionFusionModalIsland"
 import { SplitterPickerModalIsland } from "@/islands/SplitterPickerModalIsland"
@@ -299,6 +300,10 @@ export const AppShell: React.FC = () => {
       <InicioFinFibraModalIsland
         payload={state.inicioFinFibraPayload}
         onClose={appController.closeInicioFinFibraModal}
+      />
+      <ResumenPotenciaModalIsland
+        payload={state.resumenPotenciaPayload}
+        onClose={appController.closeResumenPotenciaModal}
       />
       <ConexionFusionModalIsland
         payload={state.conexionFusionPayload}
