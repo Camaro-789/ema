@@ -71,7 +71,8 @@ Los motores de dominio aún fabrican sus propios emergentes con DOM directo. Est
 inventariados en `MAX_VENTANAS_DOM_DIRECTO` y **solo pueden decrecer**:
 
 - `lib/pop/**` — POP nativo v25: ventana, formularios complejos dentro de `#dynModal`
-  (contenedor `DynModalIsland` ya React), matriz, pulso.
+  (contenedor `DynModalIsland` y formulario de edición de equipos
+  `EquipoEditModalIsland` ya React; quedan 3 formularios del motor), matriz, pulso.
   Ya migrados al motor React: confirmaciones/selects (`dialogs.confirm`/`dialogs.select` vía
   `engineModals.ts`) y el localizador OTDR (`PopOtdrModalIsland` + puente `openPopOtdr`).
 - `lib/diagrama/**` ya sin pickers DOM: el OTDR del diagrama (`DiagramaOtdrModalIsland` +

@@ -4,10 +4,11 @@
  * plantillas de catálogo, etiquetas/tags y potencias TX por puerto
  * para el motor de Armario (POP v25).
  */
-import { domEl, v25eOpcion } from '../engineDom'
+import { flushSync } from 'react-dom'
+import { legacyContext } from '@/lib/legacy/registry'
+import { v25eOpcion } from '../engineDom'
 import {
   ESTADOS,
-  SPLIT_CLASS,
   SPLIT_LOSS,
   SPLIT_MODELS,
   portInfo,
@@ -344,302 +345,38 @@ export function createEquipModalsController(deps: EquipModalsDeps): EquipModalsC
     const sp = eq.tipo === 'SPLITTER'
     const isOlt = eq.tipo === 'OLT'
 
-    const splitNode = sp
-      ? domEl(
-          'div',
-          { class: 'ed-sec' },
-          domEl('b', { text: 'Splitter' }),
-          domEl(
-            'div',
-            null,
-            domEl('label', { text: 'Clase' }),
-            domEl(
-              'select',
-              { id: 'edClase' },
-              ...Object.entries(SPLIT_CLASS).map(([k, v]) => v25eOpcion(k, v, eq.clase === k))
-            )
-          ),
-          domEl(
-            'div',
-            null,
-            domEl('label', { text: 'Modelo (balanceado)' }),
-            domEl(
-              'select',
-              { id: 'edRatio' },
-              ...SPLIT_MODELS.map((n) =>
-                v25eOpcion(n, `1:${n} · ${SPLIT_LOSS[n].toFixed(1)} dB predefinidos`, eq.ratio === n)
-              )
-            )
-          ),
-          domEl(
-            'div',
-            null,
-            domEl('label', null, 'Atenuación / pérdida (dB) ', domEl('small', { id: 'edLossHint' })),
-            domEl(
-              'div',
-              { style: 'display:flex;gap:6px' },
-              domEl('input', {
-                id: 'edLoss',
-                type: 'number',
-                attrs: { step: '0.1', min: '0', max: '40' },
-                value: String(deps.splitLoss(eq.id)),
-                style: 'flex:1',
-              }),
-              domEl('button', { type: 'button', class: 'btn sm', id: 'edLossReset', text: 'RESTAURAR' })
-            )
-          ),
-          domEl(
-            'div',
-            null,
-            domEl('label', { text: 'Nota / observaciones' }),
-            domEl('textarea', {
-              id: 'edNota',
-              rows: 2,
-              style: 'border:1px solid #000;padding:6px;font:inherit',
-              value: String(eq.nota || ''),
-            })
-          )
-        )
-      : null
-
-    const oltNode = isOlt
-      ? domEl(
-          'div',
-          { class: 'ed-sec' },
-          domEl('b', { text: 'Plantilla / Tipo de OLT' }),
-          domEl(
-            'div',
-            null,
-            domEl('label', { text: 'Tipo de OLT (Tipos de Objetos)' }),
-            domEl(
-              'select',
-              { id: 'edOltTipo', style: 'width:100%;border:1px solid #000;padding:6px;font-size:11px;' },
-              v25eOpcion('', '(Cargando tipos de OLT...)', false)
-            )
-          )
-        )
-      : null
-
     const hasPortsTab = ports.length > 0
-    const tabsNavNode = hasPortsTab
-      ? domEl(
-          'div',
-          { class: 'ed-tabs', style: 'display:flex;background:#f8fafc;border-bottom:1px solid #e2e8f0;padding:0 12px;gap:6px;' },
-          domEl('button', {
-            type: 'button',
-            id: 'edTabGenBtn',
-            attrs: { 'data-v25e-click': 'set-ed-tab', 'data-v25e-arg': 'gen' },
-            style:
-              'padding:9px 14px;border:none;background:transparent;border-bottom:3px solid #0284c7;color:#0284c7;font-weight:700;font-size:12px;cursor:pointer;',
-            text: '⚙️ Propiedades Generales',
-          }),
-          domEl('button', {
-            type: 'button',
-            id: 'edTabPortsBtn',
-            attrs: { 'data-v25e-click': 'set-ed-tab', 'data-v25e-arg': 'ports' },
-            style:
-              'padding:9px 14px;border:none;background:transparent;border-bottom:3px solid transparent;color:#64748b;font-weight:600;font-size:12px;cursor:pointer;',
-            text: `🔌 Puertos y Potencias (${ports.length})`,
-          })
-        )
-      : null
-
-    const pwNode = ports.length
-      ? domEl(
-          'div',
-          { class: 'ed-sec', style: 'border-top:none;padding-top:0' },
-          domEl('b', { style: 'font-size:12px;', text: 'Potencia de salida (dBm)' }),
-          domEl('small', {
-            style: 'color:#64748b;font-size:10.5px;',
-            text: 'TX con la que cada puerto inicia una trazabilidad (−40 a +10 dBm).',
-          }),
-          domEl(
-            'div',
-            { style: 'display:flex;flex-direction:column;gap:6px;margin-top:6px;' },
-            ...ports.map((ep) =>
-              domEl(
-                'label',
-                {
-                  class: 'pwr-row',
-                  style:
-                    'display:flex;align-items:center;justify-content:space-between;padding:4px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:4px;',
-                },
-                domEl('b', { text: String(ep.port) }),
-                domEl('span', {
-                  style: 'font-size:11px;color:#64748b;',
-                  text: portInfo(ep).kind === 'PON' ? 'PON · acceso' : 'SFP · enlace',
-                }),
-                domEl(
-                  'div',
-                  { style: 'display:flex;align-items:center;gap:4px;' },
-                  domEl('input', {
-                    type: 'number',
-                    attrs: { step: '0.1', min: '-40', max: '10', 'data-k': ep.key },
-                    value: String(deps.getTx(ep)),
-                    style:
-                      'width:65px;padding:3px 5px;font-size:11px;text-align:right;border:1px solid #cbd5e1;border-radius:3px;',
-                  }),
-                  domEl('i', { style: 'font-size:10px;color:#64748b;', text: 'dBm' })
-                )
-              )
-            )
-          )
-        )
-      : null
-
-    deps.openDynModal(
-      domEl(
-        'div',
-        {
-          class: 'modal',
-          style:
-            'width:480px;max-height:85vh;display:flex;flex-direction:column;box-shadow:0 12px 28px rgba(0,0,0,0.25);border-radius:8px;overflow:hidden;background:#fff;',
-        },
-        domEl(
-          'h2',
-          {
-            style:
-              'margin:0;padding:12px 16px;background:#1e293b;color:#fff;display:flex;justify-content:space-between;align-items:center;font-size:13.5px;',
-          },
-          domEl('span', { text: `✎ Editar · ${eq.nombre}` }),
-          domEl('span', {
-            style: 'cursor:pointer;font-size:16px;line-height:1;opacity:0.8;',
-            title: 'Cerrar',
-            attrs: { 'data-v25e-click': 'close-dyn-modal' },
-            text: '✕',
-          })
-        ),
-        tabsNavNode,
-        domEl(
-          'div',
-          {
-            class: 'bd',
-            style: 'flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;max-height:55vh;',
-          },
-          domEl(
-            'div',
-            { id: 'edPaneGen', style: 'display:flex;flex-direction:column;gap:10px;' },
-            domEl(
-              'div',
-              null,
-              domEl('label', { style: 'display:block;font-weight:600;font-size:11.5px;margin-bottom:3px;', text: 'Nombre' }),
-              domEl('input', {
-                id: 'edNombre',
-                value: eq.nombre,
-                style: 'width:100%;box-sizing:border-box;padding:6px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;',
-              })
-            ),
-            domEl(
-              'div',
-              null,
-              domEl(
-                'label',
-                {
-                  style: 'display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;font-weight:600;font-size:11.5px;',
-                },
-                domEl('span', { text: 'Etiquetas / Tags' }),
-                domEl('button', {
-                  type: 'button',
-                  class: 'btn sm',
-                  id: 'edTagToggleNew',
-                  style: 'padding:2px 8px;font-size:10px;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:4px;cursor:pointer;',
-                  text: '+ Nueva',
-                })
-              ),
-              domEl('div', {
-                id: 'edTagBadges',
-                style: 'display:flex;flex-wrap:wrap;gap:4px;min-height:22px;margin-bottom:6px;align-items:center;',
-              }),
-              domEl(
-                'div',
-                { style: 'display:flex;gap:6px;align-items:center;' },
-                domEl(
-                  'select',
-                  {
-                    id: 'edTagSelect',
-                    style: 'flex:1;padding:5px 8px;font-size:11px;border:1px solid #cbd5e1;border-radius:4px;background:#fff;',
-                  },
-                  v25eOpcion('', '-- Seleccionar etiqueta existente --', false)
-                ),
-                domEl('button', {
-                  type: 'button',
-                  class: 'btn sm',
-                  id: 'edTagAddBtn',
-                  style:
-                    'padding:5px 10px;font-size:11px;background:#0284c7;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:600;',
-                  text: 'Añadir',
-                })
-              ),
-              domEl(
-                'div',
-                {
-                  id: 'edTagNewBox',
-                  style: 'display:none;margin-top:6px;padding:8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px;',
-                },
-                domEl(
-                  'div',
-                  { style: 'display:flex;gap:6px;align-items:center;' },
-                  domEl('input', {
-                    id: 'edTagNewName',
-                    placeholder: 'Nombre de etiqueta',
-                    style: 'flex:1;padding:5px 8px;font-size:11px;border:1px solid #cbd5e1;border-radius:4px;',
-                  }),
-                  domEl('input', {
-                    id: 'edTagNewColor',
-                    type: 'color',
-                    value: '#0ea5e9',
-                    style: 'width:32px;height:26px;border:none;cursor:pointer;background:none;',
-                  }),
-                  domEl('button', {
-                    type: 'button',
-                    class: 'btn sm dark',
-                    id: 'edTagCreateBtn',
-                    style: 'padding:5px 10px;font-size:11px;background:#1e293b;color:#fff;border:none;border-radius:4px;cursor:pointer;',
-                    text: 'Crear',
-                  })
-                )
-              )
-            ),
-            domEl(
-              'div',
-              null,
-              domEl('label', { style: 'display:block;font-weight:600;font-size:11.5px;margin-bottom:3px;', text: 'Estado' }),
-              domEl(
-                'select',
-                {
-                  id: 'edEstado',
-                  style: 'width:100%;box-sizing:border-box;padding:6px;border:1px solid #cbd5e1;border-radius:4px;font-size:12px;',
-                },
-                ...ESTADOS.map((x) => v25eOpcion(x, x, eq.estado === x))
-              )
-            ),
-            oltNode,
-            splitNode
-          ),
-          hasPortsTab ? domEl('div', { id: 'edPanePorts', style: 'display:none;flex-direction:column;gap:10px;' }, pwNode) : null
-        ),
-        domEl(
-          'div',
-          {
-            class: 'ft',
-            style:
-              'margin:0;padding:10px 16px;background:#f8fafc;border-top:1px solid #cbd5e1;display:flex;justify-content:flex-end;gap:8px;align-items:center;',
-          },
-          domEl('button', {
-            class: 'btn',
-            id: 'edNo',
-            style: 'padding:6px 14px;border:1px solid #cbd5e1;background:#fff;border-radius:4px;cursor:pointer;',
-            text: 'CANCELAR',
-          }),
-          domEl('button', {
-            class: 'btn dark',
-            id: 'edOk',
-            style: 'padding:6px 16px;background:#0284c7;color:#fff;border:none;border-radius:4px;cursor:pointer;font-weight:700;',
-            text: 'GUARDAR',
-          })
-        )
-      )
-    )
+    const ui = legacyContext.services.ui as {
+      openEquipoEditModal?: (payload: import('../equipoEditModalTypes').EquipoEditModalPayload) => void
+    }
+    if (typeof ui.openEquipoEditModal !== 'function') return
+    deps.closeDynModal()
+    const payload: import('../equipoEditModalTypes').EquipoEditModalPayload = {
+      eqNombre: eq.nombre,
+      eqTipo: eq.tipo,
+      eqEstado: String(eq.estado || ESTADOS[0]),
+      isOlt,
+      isSplitter: sp,
+      hasPortsTab,
+      splitter: sp
+        ? {
+            clase: String(eq.clase || 'AF'),
+            ratio: String(eq.ratio || 8),
+            loss: String(deps.splitLoss(eq.id)),
+            nota: String(eq.nota || ''),
+          }
+        : null,
+      ports: ports.map((ep) => ({
+        key: ep.key,
+        port: String(ep.port),
+        label: portInfo(ep).kind === 'PON' ? 'PON · acceso' : 'SFP · enlace',
+        tx: String(deps.getTx(ep)),
+      })),
+    }
+    // Síncrono: el motor consulta los controles por id justo después de abrir.
+    flushSync(() => {
+      ui.openEquipoEditModal?.(payload)
+    })
 
     deps.setEdTabHook((tab: string) => {
       const pGen = $('edPaneGen')

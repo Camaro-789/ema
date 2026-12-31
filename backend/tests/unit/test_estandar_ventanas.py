@@ -294,6 +294,50 @@ def test_dyn_modal_contenedor_usa_modal_shell_react():
         assert "openDynModal" in src and "closeDynModal" in src
 
 
+def test_equip_edit_modal_usa_isla_react():
+    src = _leer(LIB / "pop" / "engine" / "equipModals.ts")
+    assert "openEquipoEditModal" in src
+    assert "openDynModal(" not in src
+    assert "domEl(" not in src
+    assert "#dynModal input[data-k]" in src
+
+    island = _leer(SRC / "islands" / "EquipoEditModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    for ident in (
+        "edNombre",
+        "edTagToggleNew",
+        "edTagBadges",
+        "edTagSelect",
+        "edTagAddBtn",
+        "edTagNewBox",
+        "edTagNewName",
+        "edTagNewColor",
+        "edTagCreateBtn",
+        "edEstado",
+        "edOltTipo",
+        "edClase",
+        "edRatio",
+        "edLossHint",
+        "edLoss",
+        "edLossReset",
+        "edNota",
+        "edPaneGen",
+        "edPanePorts",
+        "edTabGenBtn",
+        "edTabPortsBtn",
+        "edNo",
+        "edOk",
+    ):
+        assert ident in island, f"la isla de edición de equipos no conserva #{ident}"
+    assert "data-k={ep.key}" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openEquipoEditModal: appController.openEquipoEditModal" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<EquipoEditModalIsland" in app_shell
+
+
 def test_luz_global_torch_usa_isla_react():
     luz = _leer(LIB / "trazabilidad" / "luzGlobal.ts")
     assert "torchWin" not in luz

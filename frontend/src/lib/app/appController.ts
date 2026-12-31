@@ -30,6 +30,7 @@ import type { DiagramaOtdrPayload } from "@/lib/diagrama/otdrTypes"
 import type { DiagramaSplitterPickerPayload } from "@/lib/diagrama/splitterPickerTypes"
 import type { DiagramaCablePickerPayload } from "@/lib/diagrama/cablePickerTypes"
 import type { DynModalPayload } from "@/lib/pop/dynModalTypes"
+import type { EquipoEditModalPayload } from "@/lib/pop/equipoEditModalTypes"
 import type { ConexionFusionPayload } from "@/lib/popPapel/conexionFusionTypes"
 import type { SplitterPickerPayload } from "@/lib/popPapel/splitterPickerTypes"
 import type { CablePickerPayload } from "@/lib/popPapel/cablePickerTypes"
@@ -77,6 +78,7 @@ export interface AppState {
   diagramaSplitterPickerPayload: DiagramaSplitterPickerPayload | null
   diagramaCablePickerPayload: DiagramaCablePickerPayload | null
   dynModalPayload: DynModalPayload | null
+  equipoEditPayload: EquipoEditModalPayload | null
   conexionFusionPayload: ConexionFusionPayload | null
   splitterPickerPayload: SplitterPickerPayload | null
   cablePickerPayload: CablePickerPayload | null
@@ -118,6 +120,7 @@ const INITIAL_STATE: AppState = {
   diagramaSplitterPickerPayload: null,
   diagramaCablePickerPayload: null,
   dynModalPayload: null,
+  equipoEditPayload: null,
   conexionFusionPayload: null,
   splitterPickerPayload: null,
   cablePickerPayload: null,
@@ -357,8 +360,13 @@ const actions = {
     setState({ diagramaCablePickerPayload: payload }),
   closeDiagramaCablePicker: () => setState({ diagramaCablePickerPayload: null }),
 
-  openDynModal: (payload: DynModalPayload) => setState({ dynModalPayload: payload }),
-  closeDynModal: () => setState({ dynModalPayload: null }),
+  openDynModal: (payload: DynModalPayload) =>
+    setState({ dynModalPayload: payload, equipoEditPayload: null }),
+  closeDynModal: () =>
+    setState({ dynModalPayload: null, equipoEditPayload: null }),
+  openEquipoEditModal: (payload: EquipoEditModalPayload) =>
+    setState({ equipoEditPayload: payload }),
+  closeEquipoEditModal: () => setState({ equipoEditPayload: null }),
 
   openConexionFusion: (payload: ConexionFusionPayload) =>
     setState({ conexionFusionPayload: payload }),
