@@ -3,6 +3,7 @@
  * Gestor de Armario 100% Nativo con paridad total v25.
  * Migrado desde `frontend/js/pop/v25-nativo.js` a TypeScript estricto.
  */
+import { appEvents } from '@/lib/events/appEvents'
 import { legacyContext } from '@/lib/legacy/registry'
 import { initV25Engine } from './engine/initEngine'
 import { asegurarCssV25, crearV25BodyDom } from './v25BodyTree'
@@ -235,6 +236,12 @@ function actualizarCabeceraArmario(datos: PopNodoArmarioDatos | null | undefined
     brandInfo.replaceChildren(brandTitle, brandSub)
   }
 }
+
+appEvents.on<{ armarioId?: number; nombre?: string }>('pop:armario-updated', (detail) => {
+  if (!detail?.nombre) return
+  if (detail.armarioId != null && String(currentArmarioId ?? '') !== String(detail.armarioId)) return
+  actualizarCabeceraArmario({ armario_nombre: detail.nombre })
+})
 
 function sincronizarLuzAlAbrir(): void {
   const luz = getLuzGlobal()

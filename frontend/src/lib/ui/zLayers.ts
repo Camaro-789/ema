@@ -74,4 +74,7 @@ export const Z_CLASS = {
   confirm: "z-[565000]",
   confirmPopover: "z-[566000]",
   offlineBanner: "z-[270000]",
+  armarioPropsBackdrop: "z-[2000000]",
+  armarioProps: "z-[2000001]",
+  armarioPropsPopover: "z-[2000010]",
 } as const satisfies Record<string, `z-[${number}]`>

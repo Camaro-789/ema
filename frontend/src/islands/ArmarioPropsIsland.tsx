@@ -1,6 +1,8 @@
+import { appEvents } from "@/lib/events/appEvents"
 import { legacy } from "@/lib/legacy/contracts"
 import { currentProject } from "@/lib/project/currentProject"
 import { showToast } from "@/lib/ui/toast"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 import React, { useState, useEffect } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { Button } from "@/components/ui/button"
@@ -323,15 +325,8 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
 
       showToast("✓ Propiedades del armario actualizadas con éxito", "success")
 
-      // Actualizar cabecera del POP si está abierto
-      const brandInfo = document.getElementById("popBrandInfo")
-      if (brandInfo) {
-        const title = document.createElement("b")
-        title.textContent = `POP · ${nombre.trim()}`
-        const subtitle = document.createElement("small")
-        subtitle.textContent = `Central Office Principal · Armario #${armarioId}`
-        brandInfo.replaceChildren(title, subtitle)
-      }
+      // Notificar al armario POP (v25Nativo) para actualizar la cabecera
+      appEvents.emit("pop:armario-updated", { armarioId, nombre: nombre.trim() })
 
       // Actualizar mapa GIS
       const mapaRef = legacy.FTTHMapa
@@ -355,8 +350,8 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
       onClose={onClose}
       backdrop
       defaultWidth="572px"
-      zIndexClassName="z-[2000001]"
-      backdropClassName="z-[2000000]"
+      zIndexClassName={Z_CLASS.armarioProps}
+      backdropClassName={Z_CLASS.armarioPropsBackdrop}
       eyebrow="POP / ARMARIO · PROPIEDADES"
       icon={<Server className="w-3.5 h-3.5" />}
       iconVariant="tile"
@@ -438,7 +433,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
                       <SelectTrigger className="h-8 text-xs">
                         <SelectValue placeholder="Tipo de armario" />
                       </SelectTrigger>
-                      <SelectContent className="z-[2000010]">
+                      <SelectContent className={Z_CLASS.armarioPropsPopover}>
                         {tiposList.length > 0 ? (
                           tiposList.map((t) => (
                             <SelectItem key={t.id} value={String(t.id)}>
@@ -457,7 +452,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
                       <SelectTrigger className="h-8 text-xs">
                         <SelectValue placeholder="Tipo de Hub" />
                       </SelectTrigger>
-                      <SelectContent className="z-[2000010]">
+                      <SelectContent className={Z_CLASS.armarioPropsPopover}>
                         <SelectItem value="OLT HUB">OLT HUB</SelectItem>
                         <SelectItem value="DISTRIBUCION">DISTRIBUCIÓN</SelectItem>
                         <SelectItem value="ACCESO">ACCESO</SelectItem>
@@ -610,7 +605,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
                   <SelectTrigger className="h-8 text-xs">
                     <SelectValue placeholder="+ Seleccionar etiqueta existente..." />
                   </SelectTrigger>
-                  <SelectContent className="z-[2000010]">
+                  <SelectContent className={Z_CLASS.armarioPropsPopover}>
                     {tagCatalog
                       .filter((t) => !selectedTags.includes(t.nombre))
                       .map((t) => (
