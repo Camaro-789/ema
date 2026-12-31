@@ -42,7 +42,22 @@ def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return radio * 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
 
 
-def _longitud_cable_m(coords) -> float:
+def _to_nonneg_float(val: Any) -> float:
+    try:
+        return max(0.0, float(val)) if val is not None and val != "" else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _reserva_cable_m(cable_elem: Any, tipos_cables: dict[int, dict[str, Any]], campo: str) -> float:
+    tprops = tipos_cables.get(getattr(cable_elem, "tipo_id", None), {})
+    raw = getattr(cable_elem, campo, None)
+    if not raw:
+        raw = tprops.get(campo)
+    return _to_nonneg_float(raw)
+
+
+def _longitud_cable_m(coords, reserva_a_m: float = 0.0, reserva_b_m: float = 0.0) -> float:
     if not isinstance(coords, list) or len(coords) < 2:
         return 0.0
     total = 0.0
@@ -53,7 +68,7 @@ def _longitud_cable_m(coords) -> float:
             total += _haversine_m(lat1, lon1, lat2, lon2)
         except (TypeError, ValueError, IndexError):
             continue
-    return total
+    return total + _to_nonneg_float(reserva_a_m) + _to_nonneg_float(reserva_b_m)
 
 
 def _nombre_elemento(el: FtthElemento, tipo: Optional[FtthTipo] = None) -> str:
@@ -131,7 +146,21 @@ def resumen(proyecto_id: int, db: Session = Depends(get_db),
         FtthElemento.proyecto_id == proyecto_id,
         FtthElemento.categoria == "cables",
     ).all()
-    metros = sum(_longitud_cable_m(c.coords_json) for c in cables)
+    tipos_cables = {
+        t.id: (t.propiedades if isinstance(t.propiedades, dict) else {})
+        for t in db.query(FtthTipo).filter(
+            FtthTipo.proyecto_id == proyecto_id,
+            FtthTipo.categoria == "cables",
+        ).all()
+    }
+    metros = sum(
+        _longitud_cable_m(
+            c.coords_json,
+            reserva_a_m=_reserva_cable_m(c, tipos_cables, "reserva_A_m"),
+            reserva_b_m=_reserva_cable_m(c, tipos_cables, "reserva_B_m"),
+        )
+        for c in cables
+    )
 
     salud = _validacion_red(proyecto_id, db)
 

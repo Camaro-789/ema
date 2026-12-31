@@ -126,3 +126,67 @@ def test_exportacion_excel_xlsx():
     res = peticion("GET", "/api/reportes/export/ocupacion?proyecto_id=1&formato=xlsx")
     assert res.status_code == 200, res.text
     assert res.content[:2] == b"PK"
+
+
+def test_metricas_longitud_cable_incluye_reservas_como_calculos():
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from app.database import Base
+    from app.models.spatial import MapProject
+    import app.models.ftth_models as models
+    import app.models.ftth_logica as logica
+    from app.api.reportes_mod.metricas import _longitud_cable_m, resumen
+    from app.domain.trazabilidad_optica_mod.calculos import _calcular_perdida_cable_real
+
+    engine = create_engine("sqlite:///:memory:", connect_args={"check_same_thread": False})
+    Base.metadata.create_all(bind=engine)
+    Session = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+    db = Session()
+    try:
+        proy = MapProject(name="Test Metricas Reservas")
+        db.add(proy)
+        db.flush()
+
+        tipo_cab = models.FtthTipo(
+            proyecto_id=proy.id,
+            nombre_id="ADSS-RES",
+            categoria="cables",
+            propiedades={"estructura": "con_buffer", "fibras": 2, "looses": 1, "fibrasLoose": 2, "atenuacion": 1.0},
+        )
+        db.add(tipo_cab)
+        db.flush()
+
+        coords = [[-72.23500, 7.77200], [-72.23500, 7.78200]]  # ~1111.95 m
+        cable = logica.crear_elemento_en_db(
+            db,
+            proyecto_id=proy.id,
+            tipo_id=tipo_cab.id,
+            categoria="cables",
+            coords_json=coords,
+            propiedades_instancia={"nombre": "CABLE RESERVAS"},
+            commit=False,
+        )
+        cable.reserva_A_m = 200.0
+        cable.reserva_B_m = 150.0
+        db.flush()
+
+        hilo = (
+            db.query(logica.FtthCableFibra)
+            .filter(logica.FtthCableFibra.elemento_id == cable.id, logica.FtthCableFibra.hilo_global_no == 1)
+            .first()
+        )
+        assert hilo is not None
+
+        metros_sin_reserva = _longitud_cable_m(coords)
+        metros_con_reserva = _longitud_cable_m(coords, reserva_a_m=200.0, reserva_b_m=150.0)
+        assert round(metros_con_reserva - metros_sin_reserva, 2) == 350.0
+
+        rep = resumen(proyecto_id=proy.id, db=db, _proyecto=proy)
+        assert rep["cables"]["metros"] == round(metros_con_reserva, 1)
+
+        # Con atenuacion=1.0 dB/km, perdida_db en calculos.py coincide con longitud total de metricas.py
+        perdida_calculos = _calcular_perdida_cable_real(hilo.id, db)
+        assert perdida_calculos == round(max(0.01, (metros_con_reserva / 1000.0) * 1.0), 2)
+    finally:
+        db.close()
+
