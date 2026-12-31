@@ -220,9 +220,25 @@ _HIJOS_POR_PROYECTO = (
 # Tablas de enlace sin `proyecto_id`: se borran por el elemento.
 _ENLACES_POR_ELEMENTO = ("ftth_carpeta_elementos", "carpeta_elementos")
 
+# Columnas FK nullable que deben quedar en NULL al borrar un elemento (conservar historial/cables).
+_NULL_COLS_POR_ELEMENTO = (
+    # Un poste borrado no debe dejar referencias colgando.
+    ("ftth_elementos", "poste_ref_id"),
+    ("ftth_fibra_extremos", "nodo_id"),
+    # Un CABLE apunta a sus dos nodos por estas columnas. Si el nodo desaparece y
+    # no se limpian, el cable queda apuntando a un id inexistente y DESAPARECE de
+    # todos los diagramas (la consulta es `extremo_A_id == nodo`), además de dejar
+    # sus hilos sin nodo.
+    ("ftth_elementos", "extremo_A_id"),
+    ("ftth_elementos", "extremo_B_id"),
+    ("ftth_eventos_otdr", "cable_id"),
+    ("ftth_eventos_otdr", "poste_prev_id"),
+    ("ftth_eventos_otdr", "poste_next_id"),
+)
+
 
 def _ejecutar(db, sql, **params):
-    """DELETE guardado: si la tabla/columna no existe, avisa y sigue (no rompe)."""
+    """Sentencia SQL guardada: si la tabla/columna no existe, avisa y sigue (no rompe)."""
     try:
         db.execute(text(sql), params)
         return True
@@ -231,41 +247,49 @@ def _ejecutar(db, sql, **params):
         return False
 
 
+def _liberar_cliente_puertos(db, condicion, **params):
+    """Pone a NULL elemento_id/puerto_id y libera asignaciones activas o reservadas conservando historial."""
+    return _ejecutar(
+        db,
+        f"UPDATE ftth_cliente_puertos "
+        f"SET elemento_id = NULL, "
+        f"    puerto_id = NULL, "
+        f"    fecha_liberacion = CASE "
+        f"        WHEN estado IN ('activa', 'reservada') AND fecha_liberacion IS NULL "
+        f"        THEN CURRENT_TIMESTAMP ELSE fecha_liberacion END, "
+        f"    estado = CASE WHEN estado IN ('activa', 'reservada') THEN 'liberada' ELSE estado END "
+        f"WHERE {condicion}",
+        **params,
+    )
+
+
+def liberar_referencias_del_puerto(db, puerto_id):
+    """Desvincula y libera filas de ftth_cliente_puertos que apunten al puerto eliminado."""
+    return _liberar_cliente_puertos(db, "puerto_id = :p", p=int(puerto_id))
+
+
 def borrar_hijos_del_elemento(db, elemento_id):
-    """Borra las filas que cuelgan de un elemento (tubos, hilos, extremos, puertos...)."""
+    """Borra las filas que cuelgan de un elemento (tubos, hilos, extremos, puertos...) y limpia FKs."""
+    k = int(elemento_id)
+    # Conservar historial de asignaciones de clientes antes de eliminar ftth_puertos.
+    _liberar_cliente_puertos(
+        db,
+        "elemento_id = :k OR puerto_id IN (SELECT id FROM ftth_puertos WHERE elemento_id = :k)",
+        k=k,
+    )
+
     n = 0
     for tabla, condicion in _HIJOS_POR_ELEMENTO:
         try:
             filas = db.execute(
-                text(f"DELETE FROM {tabla} WHERE {condicion}"), {"k": int(elemento_id)}
+                text(f"DELETE FROM {tabla} WHERE {condicion}"), {"k": k}
             ).rowcount or 0
             n += filas
         except Exception as e:  # pragma: no cover - defensivo
             print(f"[limpieza] no se pudo limpiar {tabla}: {e}", flush=True)
-    # Un poste borrado no debe dejar referencias colgando
-    try:
-        db.execute(
-            text("UPDATE ftth_elementos SET poste_ref_id = NULL WHERE poste_ref_id = :k"),
-            {"k": int(elemento_id)},
-        )
-        db.execute(
-            text("UPDATE ftth_fibra_extremos SET nodo_id = NULL WHERE nodo_id = :k"),
-            {"k": int(elemento_id)},
-        )
-        # Un CABLE apunta a sus dos nodos por estas columnas. Si el nodo desaparece y
-        # no se limpian, el cable queda apuntando a un id inexistente y DESAPARECE de
-        # todos los diagramas (la consulta es `extremo_A_id == nodo`), además de dejar
-        # sus hilos sin nodo. Se limpia igual que el poste de referencia.
-        db.execute(
-            text("UPDATE ftth_elementos SET extremo_A_id = NULL WHERE extremo_A_id = :k"),
-            {"k": int(elemento_id)},
-        )
-        db.execute(
-            text("UPDATE ftth_elementos SET extremo_B_id = NULL WHERE extremo_B_id = :k"),
-            {"k": int(elemento_id)},
-        )
-    except Exception as e:  # pragma: no cover - defensivo
-        print(f"[limpieza] no se pudieron desanclar referencias: {e}", flush=True)
+
+    for tabla, columna in _NULL_COLS_POR_ELEMENTO:
+        _ejecutar(db, f"UPDATE {tabla} SET {columna} = NULL WHERE {columna} = :k", k=k)
     return n
 
 
@@ -277,6 +301,23 @@ def borrar_datos_del_proyecto(db, proyecto_id):
     en SQLite sin `PRAGMA foreign_keys=ON`).
     """
     k = int(proyecto_id)
+    _liberar_cliente_puertos(
+        db,
+        "elemento_id IN (SELECT id FROM ftth_elementos WHERE proyecto_id = :k) "
+        "OR puerto_id IN (SELECT id FROM ftth_puertos WHERE proyecto_id = :k)",
+        k=k,
+    )
+    for tabla, columna in (
+        ("ftth_eventos_otdr", "cable_id"),
+        ("ftth_eventos_otdr", "poste_prev_id"),
+        ("ftth_eventos_otdr", "poste_next_id"),
+    ):
+        _ejecutar(
+            db,
+            f"UPDATE {tabla} SET {columna} = NULL "
+            f"WHERE {columna} IN (SELECT id FROM ftth_elementos WHERE proyecto_id = :k)",
+            k=k,
+        )
     for tabla in _HIJOS_POR_PROYECTO:
         _ejecutar(db, f"DELETE FROM {tabla} WHERE proyecto_id = :k", k=k)
     for tabla in _ENLACES_POR_ELEMENTO:

@@ -94,6 +94,7 @@ from app.models.ftth_logica_mod.elementos_crud import (
     _HIJOS_POR_PROYECTO,
     _ENLACES_POR_ELEMENTO,
     _ejecutar,
+    liberar_referencias_del_puerto,
     borrar_hijos_del_elemento,
     borrar_datos_del_proyecto,
 )
