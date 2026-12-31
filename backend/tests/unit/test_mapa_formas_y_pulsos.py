@@ -155,7 +155,7 @@ def test_dialogo_otdr_armario_por_encima_del_modal_nativo():
     for rel, marca in (
         ("frontend/src/lib/pop/engineOtdr.ts", "openPopOtdr"),
         ("frontend/src/lib/diagrama/diagrama.ts", "openDiagramaOtdr"),
-        ("frontend/src/lib/popPapel/panelDerecho.ts", "dialogs.content("),
+        ("frontend/src/lib/popPapel/panelDerecho.ts", "openOtdrCajaModal"),
     ):
         assert marca in _texto(rel), f"{rel} no delega su emergente en el motor React"
     assert "<ModalShell" in _texto("frontend/src/islands/PopOtdrModalIsland.tsx")

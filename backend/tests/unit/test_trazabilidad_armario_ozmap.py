@@ -662,9 +662,10 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
     assert not (raiz / "frontend" / "js" / "ftth-pop-papel.js").exists()
     dom_helpers_ts = (raiz / "frontend" / "src" / "lib" / "popPapel" / "domHelpers.ts").read_text(encoding="utf-8")
     panel_derecho_ts = (raiz / "frontend" / "src" / "lib" / "popPapel" / "panelDerecho.ts").read_text(encoding="utf-8")
+    otdr_caja_island_ts = (raiz / "frontend" / "src" / "islands" / "OtdrCajaModalIsland.tsx").read_text(encoding="utf-8")
     assert "'v7-otdr-left'" in dom_helpers_ts
     assert "'v7-otdr-right'" in dom_helpers_ts
-    assert "v7-otdr-btn-localizar" in panel_derecho_ts
+    assert "v7-otdr-btn-localizar" in otdr_caja_island_ts
     assert "FTTHMapa.localizarEventoOTDR" in panel_derecho_ts
 
     # Contrato Integrado de OTDR en Diagramas (sin botón flotante en mapa exterior)
