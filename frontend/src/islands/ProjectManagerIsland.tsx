@@ -12,10 +12,12 @@ import {
 } from "@/components/ui/select"
 import { FolderGit2, Plus, Globe, Save } from "lucide-react"
 import { useCanWrite } from "./useCanWrite"
+import { appEvents } from "@/lib/events/appEvents"
 import { currentProject } from "@/lib/project/currentProject"
 import { layersBridge } from "@/lib/layers/layersBridge"
 import { legacy } from "@/lib/legacy/contracts"
 import { showToast } from "@/lib/ui/toast"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 
 export interface ProjectItem {
   id: number
@@ -38,6 +40,7 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
   const [projects, setProjects] = useState<ProjectItem[]>([])
   const [activeId, setActiveId] = useState<number | null>(currentProjectId)
   const [loading, setLoading] = useState(true)
+  const [selectOpen, setSelectOpen] = useState(false)
   const onProjectChangeRef = useRef(onProjectChange)
   const currentProjectIdRef = useRef(currentProjectId)
 
@@ -45,6 +48,8 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
     onProjectChangeRef.current = onProjectChange
     currentProjectIdRef.current = currentProjectId
   }, [onProjectChange, currentProjectId])
+
+  useEffect(() => appEvents.on("project-selector:open", () => setSelectOpen(true)), [])
 
   // Create Project Modal
   const [createOpen, setCreateOpen] = useState(false)
@@ -174,6 +179,8 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
 
         <div className="flex items-center gap-1">
           <Select
+            open={selectOpen}
+            onOpenChange={setSelectOpen}
             value={activeId != null ? String(activeId) : undefined}
             onValueChange={handleSelectValue}
           >
@@ -188,7 +195,7 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
                 }
               />
             </SelectTrigger>
-            <SelectContent className="z-[260000]">
+            <SelectContent className={Z_CLASS.popover}>
               {projects.map((p) => (
                 <SelectItem key={p.id} value={String(p.id)}>
                   {p.name}

@@ -297,9 +297,7 @@ export const HerramientasRedIsland: React.FC = () => {
   }, [cargarInforme])
 
   const cambiarProyecto = useCallback(() => {
-    const trigger = document.querySelector('#project-manager-mount [role="combobox"]') as HTMLElement | null
-    if (trigger) trigger.click()
-    else avisar("Usa el selector de proyecto de la barra superior", "info")
+    appEvents.emit("project-selector:open")
   }, [])
 
   const portalDestino =
