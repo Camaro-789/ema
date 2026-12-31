@@ -29,6 +29,7 @@ import type { PopOtdrPayload } from "@/lib/pop/otdrArmarioTypes"
 import type { DiagramaOtdrPayload } from "@/lib/diagrama/otdrTypes"
 import type { ConexionFusionPayload } from "@/lib/popPapel/conexionFusionTypes"
 import type { SplitterPickerPayload } from "@/lib/popPapel/splitterPickerTypes"
+import type { CablePickerPayload } from "@/lib/popPapel/cablePickerTypes"
 
 export type PersTab = "colores" | "etiquetas" | "plantillas" | "perfiles"
 
@@ -70,6 +71,7 @@ export interface AppState {
   diagramaOtdrPayload: DiagramaOtdrPayload | null
   conexionFusionPayload: ConexionFusionPayload | null
   splitterPickerPayload: SplitterPickerPayload | null
+  cablePickerPayload: CablePickerPayload | null
 }
 
 const INITIAL_STATE: AppState = {
@@ -105,6 +107,7 @@ const INITIAL_STATE: AppState = {
   diagramaOtdrPayload: null,
   conexionFusionPayload: null,
   splitterPickerPayload: null,
+  cablePickerPayload: null,
 }
 
 let state: AppState = INITIAL_STATE
@@ -338,6 +341,9 @@ const actions = {
   openSplitterPicker: (payload: SplitterPickerPayload) =>
     setState({ splitterPickerPayload: payload }),
   closeSplitterPicker: () => setState({ splitterPickerPayload: null }),
+
+  openCablePicker: (payload: CablePickerPayload) => setState({ cablePickerPayload: payload }),
+  closeCablePicker: () => setState({ cablePickerPayload: null }),
 
   openInforme: (payload?: { poligono?: InformePolygon | null; demo?: boolean }) => {
     appEvents.emit("ftth:informe-abrir", payload || {})

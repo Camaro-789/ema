@@ -113,6 +113,8 @@ function buildIslandsBridge() {
     closeConexionFusion: appController.closeConexionFusion,
     openSplitterPicker: appController.openSplitterPicker,
     closeSplitterPicker: appController.closeSplitterPicker,
+    openCablePicker: appController.openCablePicker,
+    closeCablePicker: appController.closeCablePicker,
     openInforme: appController.openInforme,
     openInformeDemo: appController.openInformeDemo,
     closeInforme: appController.closeInforme,

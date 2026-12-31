@@ -911,10 +911,6 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
   }
 
   async function mostrarSelectorCable(lado: string): Promise<void> {
-    state.modal?.querySelector('.pop-paper-cable-picker')?.remove()
-    const shell = state.modal?.querySelector('.pop-paper-shell')
-    if (!shell) return
-
     const hilosNodo = state.nodeData?.hilos || []
     const empalmesNodo = state.nodeData?.empalmes || []
     const fibrasConEmpalme = new Set<number>()
@@ -994,69 +990,52 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
       totalCablesProyecto === 0
         ? '(El proyecto no tiene cables. Créalos primero en el mapa)'
         : '(No hay cables disponibles para este nodo)'
-    const selector = document.createElement('div')
-    selector.className = 'pop-paper-splitter-picker pop-paper-cable-picker'
-    const opcionesCable = candidatos.length
-      ? candidatos.map((item) => popOpt(item.cable_id, item.nombre || `Cable #${item.cable_id}`, false))
-      : [Object.assign(popOpt('', mensajeVacio, true), { disabled: true })]
-    const btnAddCable = popEl('button', {
-      type: 'button',
-      class: 'is-dark',
-      attrs: { 'data-cable-add': '' },
-      text: 'Añadir',
-    })
-    if (!candidatos.length) {
-      btnAddCable.disabled = true
-      btnAddCable.style.cssText = 'opacity:0.5;cursor:not-allowed;'
+    const ui = legacyContext.services.ui as {
+      openCablePicker?: (payload: import('./cablePickerTypes').CablePickerPayload) => void
     }
-    selector.replaceChildren(
-      popEl('b', { text: `Agregar cable de ${lado.toUpperCase()}` }),
-      popEl('label', { text: 'Seleccione un cable real existente' }),
-      popEl('select', { attrs: { 'data-cable-id': '' } }, ...opcionesCable),
-      popEl(
-        'div',
-        { class: 'pop-paper-picker-actions' },
-        popEl('button', { type: 'button', attrs: { 'data-cable-cancel': '' }, text: 'Cancelar' }),
-        btnAddCable
-      )
-    )
-    shell.appendChild(selector)
-    const btnCancel = selector.querySelector<HTMLButtonElement>('[data-cable-cancel]')
-    if (btnCancel) btnCancel.onclick = () => selector.remove()
-    btnAddCable.onclick = async () => {
-      if (!state.current?.id) return
-      const sel = selector.querySelector<HTMLSelectElement>('[data-cable-id]')
-      const id = Number(sel?.value || 0)
-      const item = candidatos.find((candidate) => Number(candidate.cable_id) === id)
-      if (!item) return
-      selector.remove()
-      try {
-        if (item.accion === 'asignar_extremo') {
-          const extremo = String(item.extremo || 'A').toUpperCase()
-          const props: Record<string, unknown> = {
-            [`lado_${extremo}`]: lado,
-            [`extremo_${extremo}_id`]: state.current.id,
+    if (typeof ui.openCablePicker !== 'function') return
+    ui.openCablePicker({
+      lado,
+      emptyMessage: mensajeVacio,
+      options: candidatos.map((item) => ({
+        id: Number(item.cable_id),
+        label: item.nombre || `Cable #${item.cable_id}`,
+      })),
+      onSubmit: (cableId) => {
+        void (async () => {
+          if (!state.current?.id) return
+          const id = cableId
+          const item = candidatos.find((candidate) => Number(candidate.cable_id) === id)
+          if (!item) return
+          try {
+            if (item.accion === 'asignar_extremo') {
+              const extremo = String(item.extremo || 'A').toUpperCase()
+              const props: Record<string, unknown> = {
+                [`lado_${extremo}`]: lado,
+                [`extremo_${extremo}_id`]: state.current.id,
+              }
+              await actualizarCable(
+                id,
+                extremo === 'A'
+                  ? { extremo_A_id: state.current.id, propiedades_instancia: props }
+                  : { extremo_B_id: state.current.id, propiedades_instancia: props }
+              )
+              delete state.cablePositions[String(id)]
+              delete state.cablePositions[`${id}_entrada`]
+              delete state.cablePositions[`${id}_salida`]
+              guardarEstadoCaja()
+            } else {
+              await dividirCable(id, item, lado)
+            }
+            state.nodeCache.delete(state.current.id)
+            await cargarNodo()
+            mostrarAviso(`Cable real agregado como ${lado}.`, 'success')
+          } catch (error) {
+            mostrarAviso(error instanceof Error ? error.message : String(error), 'error')
           }
-          await actualizarCable(
-            id,
-            extremo === 'A'
-              ? { extremo_A_id: state.current.id, propiedades_instancia: props }
-              : { extremo_B_id: state.current.id, propiedades_instancia: props }
-          )
-          delete state.cablePositions[String(id)]
-          delete state.cablePositions[`${id}_entrada`]
-          delete state.cablePositions[`${id}_salida`]
-          guardarEstadoCaja()
-        } else {
-          await dividirCable(id, item, lado)
-        }
-        state.nodeCache.delete(state.current.id)
-        await cargarNodo()
-        mostrarAviso(`Cable real agregado como ${lado}.`, 'success')
-      } catch (error) {
-        mostrarAviso(error instanceof Error ? error.message : String(error), 'error')
-      }
-    }
+        })()
+      },
+    })
   }
 
   function mostrarSelectorEquipo(): void {

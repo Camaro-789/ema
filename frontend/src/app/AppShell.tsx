@@ -37,6 +37,7 @@ import { DiagramaOtdrModalIsland } from "@/islands/DiagramaOtdrModalIsland"
 import { PwaOfflineBannerIsland } from "@/islands/PwaOfflineBannerIsland"
 import { ConexionFusionModalIsland } from "@/islands/ConexionFusionModalIsland"
 import { SplitterPickerModalIsland } from "@/islands/SplitterPickerModalIsland"
+import { CablePickerModalIsland } from "@/islands/CablePickerModalIsland"
 import { appController } from "@/lib/app/appController"
 import { useAppState } from "@/lib/app/useAppState"
 import { useCurrentProject } from "@/lib/project/useCurrentProject"
@@ -252,6 +253,10 @@ export const AppShell: React.FC = () => {
       <SplitterPickerModalIsland
         payload={state.splitterPickerPayload}
         onClose={appController.closeSplitterPicker}
+      />
+      <CablePickerModalIsland
+        payload={state.cablePickerPayload}
+        onClose={appController.closeCablePicker}
       />
       <LayersIsland />
       {typeof document !== "undefined"

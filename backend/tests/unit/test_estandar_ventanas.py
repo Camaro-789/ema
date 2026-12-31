@@ -268,6 +268,26 @@ def test_caja_manga_info_usa_modal_shell_react():
             assert viejo not in css, f"{rel} conserva el override obsoleto {viejo}"
 
 
+def test_cable_picker_usa_modal_shell_react():
+    pop_papel = _leer(LIB / "popPapel" / "popPapel.ts")
+    assert "openCablePicker" in pop_papel
+    for viejo in ("data-cable-id", "data-cable-add", "data-cable-cancel", "pop-paper-cable-picker"):
+        assert viejo not in pop_papel, f"popPapel.ts conserva el picker cable DOM ({viejo})"
+
+    island = _leer(SRC / "islands" / "CablePickerModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    assert "<Select" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openCablePicker: appController.openCablePicker" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<CablePickerModalIsland" in app_shell
+
+    css = _leer(FRONTEND / "public" / "css" / "pop-papel-dinamico.css")
+    assert ".pop-paper-cable-picker" not in css
+
+
 def test_splitter_picker_usa_modal_shell_react():
     pop_papel = _leer(LIB / "popPapel" / "popPapel.ts")
     assert "openSplitterPicker" in pop_papel
