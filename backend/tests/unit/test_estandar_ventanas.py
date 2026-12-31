@@ -492,6 +492,29 @@ def test_vecinos_modal_usa_isla_react():
     assert "<VecinosModalIsland" in app_shell
 
 
+def test_inicio_fin_fibra_modal_usa_isla_react():
+    src = _leer(LIB / "popPapel" / "panelDerecho.ts")
+    assert "openInicioFinFibraModal" in src
+    assert "mostrarModalInformacionV7('Inicio y Fin de Fibra'" not in src
+    assert "mostrarInicioFinFibraV7" in src
+    assert "Cable" in src
+
+    island = _leer(SRC / "islands" / "InicioFinFibraModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    assert "<table" in island and "<tbody>" in island
+    assert 'title="Inicio y Fin de Fibra"' in island
+    assert 'eyebrow="CONTINUIDAD DE CABLES Y FIBRAS"' in island
+    assert "Cerrar" in island
+    for texto in ("Cable", "Lado", "Capacidad", "Inicio de Fibra (Extremo A)", "Fin de Fibra (Extremo B)"):
+        assert texto in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openInicioFinFibraModal: appController.openInicioFinFibraModal" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<InicioFinFibraModalIsland" in app_shell
+
+
 def test_luz_global_torch_usa_isla_react():
     luz = _leer(LIB / "trazabilidad" / "luzGlobal.ts")
     assert "torchWin" not in luz

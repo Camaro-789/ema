@@ -19,6 +19,7 @@ import type {
 } from './types'
 import type { PopPapelHooks, PopPapelState } from './domTypes'
 import type { VecinosModalPayload } from './vecinosModalTypes'
+import type { InicioFinFibraModalPayload } from './inicioFinFibraTypes'
 
 interface HistorialItem {
   usuario?: string
@@ -1002,62 +1003,30 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
   function mostrarInicioFinFibraV7(): void {
     const cables = agruparCablesDeNodo(state.nodeData?.hilos)
     const currId = state.current?.id ?? ''
-    const rows = cables.length
-      ? cables.map((c) => {
-          const f0 = c.fibras[0] || {}
-          const orig =
-            f0.trazabilidad?.origen_resumen ||
-            f0.origen ||
-            (c.lado === 'entrada' ? 'Armario / Nodo Anterior' : `Esta Caja (#${currId})`)
-          const dest = c.lado === 'entrada' ? `Esta Caja (#${currId})` : 'Red de Distribución / Clientes'
-          return popEl(
-            'tr',
-            { style: 'border-bottom:1px solid #e2e8f0;' },
-            popEl('td', { style: 'padding:6px; font-weight:700;', text: c.nombreVisible || c.nombre }),
-            popEl(
-              'td',
-              { style: 'padding:6px;' },
-              popEl('span', {
-                style: `padding:2px 6px; font-size:10px; font-weight:800; background:${c.lado === 'entrada' ? '#e0f2fe' : '#dcfce7'}; color:${c.lado === 'entrada' ? '#0284c7' : '#15803d'};`,
-                text: c.lado.toUpperCase(),
-              })
-            ),
-            popEl('td', { style: 'padding:6px;', text: `${c.fibras.length} hilos` }),
-            popEl('td', { style: 'padding:6px;', text: orig }),
-            popEl('td', { style: 'padding:6px;', text: dest })
-          )
-        })
-      : [
-          popEl(
-            'tr',
-            null,
-            popEl('td', {
-              colspan: '5',
-              style: 'padding:12px; text-align:center; color:#64748b;',
-              text: 'No hay cables asociados a esta caja.',
-            })
-          ),
-        ]
-
-    const tabla = popEl(
-      'table',
-      { style: 'width:100%; border-collapse:collapse; font-size:11px; border:1px solid #cbd5e1;' },
-      popEl(
-        'thead',
-        null,
-        popEl(
-          'tr',
-          { style: 'background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;' },
-          popEl('th', { style: 'padding:6px;', text: 'Cable' }),
-          popEl('th', { style: 'padding:6px;', text: 'Lado' }),
-          popEl('th', { style: 'padding:6px;', text: 'Capacidad' }),
-          popEl('th', { style: 'padding:6px;', text: 'Inicio de Fibra (Extremo A)' }),
-          popEl('th', { style: 'padding:6px;', text: 'Fin de Fibra (Extremo B)' })
-        )
-      ),
-      popEl('tbody', null, ...rows)
-    )
-    mostrarModalInformacionV7('Inicio y Fin de Fibra', 'CONTINUIDAD DE CABLES Y FIBRAS', tabla)
+    const filas = cables.map((c) => {
+      const f0 = c.fibras[0] || {}
+      const orig =
+        f0.trazabilidad?.origen_resumen ||
+        f0.origen ||
+        (c.lado === 'entrada' ? 'Armario / Nodo Anterior' : `Esta Caja (#${currId})`)
+      const dest = c.lado === 'entrada' ? `Esta Caja (#${currId})` : 'Red de Distribución / Clientes'
+      return {
+        cable: String(c.nombreVisible || c.nombre || ''),
+        lado: String(c.lado || 'entrada'),
+        capacidad: `${c.fibras.length} hilos`,
+        inicio: String(orig),
+        fin: String(dest),
+      }
+    })
+    const ui = legacyContext.services.ui as {
+      openInicioFinFibraModal?: (payload: InicioFinFibraModalPayload) => void
+    }
+    if (typeof ui.openInicioFinFibraModal !== 'function') return
+    dialogs.close()
+    const payload: InicioFinFibraModalPayload = { filas }
+    flushSync(() => {
+      ui.openInicioFinFibraModal?.(payload)
+    })
   }
 
   function exportarDiagramaCajaV7(fmt: string): void {

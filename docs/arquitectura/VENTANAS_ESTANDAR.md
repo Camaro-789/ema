@@ -89,10 +89,11 @@ inventariados en `MAX_VENTANAS_DOM_DIRECTO` y **solo pueden decrecer**:
   (`SplitterPickerModalIsland` + puente `openSplitterPicker`), el picker de cable
   (`CablePickerModalIsland` + puente `openCablePicker`), el picker de equipo
   (`EquipoPickerModalIsland` + puente `openEquipoPicker`) y el picker de switch
-  (`SwitchPickerModalIsland` + puente `openSwitchPicker`) y el modal de selección de
-  vecinos (`VecinosModalIsland` + puente `openVecinosModal`). Los cuerpos de OTDR,
-  resumen de potencia e inicio/fin de fibra siguen siendo DOM del motor y se migrarán
-  a JSX por contenido.
+  (`SwitchPickerModalIsland` + puente `openSwitchPicker`), el modal de selección de
+  vecinos (`VecinosModalIsland` + puente `openVecinosModal`) y el modal de inicio/fin
+  de fibra (`InicioFinFibraModalIsland` + puente `openInicioFinFibraModal`). Los
+  cuerpos de OTDR y resumen de potencia siguen siendo DOM del motor y se migrarán a
+  JSX por contenido.
 - `lib/trazabilidad/luzGlobal.ts` ya no pinta `#torchWin`: delega en
   `TraceInspectorIsland` (`openTrace`/`closeTrace` del puente UI).
 - `lib/app/pwa.ts` ya no pinta DOM: el aviso sin conexión es la isla

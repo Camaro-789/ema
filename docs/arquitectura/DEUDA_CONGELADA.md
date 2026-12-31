@@ -6,7 +6,7 @@ su mensaje. Si una tarea los toca de forma indirecta, detenerse y preguntar ante
 de editar.
 
 - Cuerpos de los modales de información de Caja/Manga en
-  `lib/popPapel/panelDerecho.ts`: OTDR (`mostrarModalOtdrV7`), resumen de potencia
-  (`mostrarResumenPotenciaV7`) e inicio/fin de fibra (`mostrarInicioFinFibraV7`)
-  siguen siendo DOM del motor dentro de `ModalShell`. El modal de vecinos ya es
-  `VecinosModalIsland`.
+  `lib/popPapel/panelDerecho.ts`: OTDR (`mostrarModalOtdrV7`) y resumen de potencia
+  (`mostrarResumenPotenciaV7`) siguen siendo DOM del motor dentro de `ModalShell`.
+  Los modales de vecinos y de inicio/fin de fibra ya son `VecinosModalIsland` e
+  `InicioFinFibraModalIsland`.
