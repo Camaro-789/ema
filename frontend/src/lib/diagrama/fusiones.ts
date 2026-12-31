@@ -981,9 +981,11 @@ function crearFTTHFusiones() {
     window.addEventListener('keydown', (e) => {
       const isUndo = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z'
       if (!isUndo) return
+      const modal = document.getElementById('diag-modal')
+      if (!modal || modal.classList.contains('hidden')) return
       const target = e.target as HTMLElement | null
       const tag = (target?.tagName || '').toLowerCase()
-      if (tag === 'input' || tag === 'textarea') return
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) return
       e.preventDefault()
       undo()
     })
@@ -1238,6 +1240,7 @@ function crearFTTHFusiones() {
 
   function cargarFusiones(fusiones: readonly FusionRecord[] | null | undefined): FusionRecord[] {
     _fusions = Array.isArray(fusiones) ? cloneFusions(fusiones) : []
+    _history = [cloneFusions(_fusions)]
     renderFusions()
     return _fusions
   }
@@ -1248,6 +1251,7 @@ function crearFTTHFusiones() {
 
   function limpiarTodo(): void {
     _fusions = []
+    _history = []
     renderFusions()
   }
 

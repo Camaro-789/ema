@@ -407,6 +407,7 @@ def sincronizar_fusiones_diagrama(
 
     # Actualizar o insertar las fusiones recibidas
     procesadas = 0
+    ids_activos = set()
     for item in payload.fusiones:
         strand_id = item.strandId
         port_val = str(item.portId).strip()
@@ -447,6 +448,9 @@ def sincronizar_fusiones_diagrama(
                 propiedades=props,
             )
             db.add(emp)
+            db.flush()
+
+        ids_activos.add(emp.id)
 
         fibra = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == strand_id).first()
         if fibra:
@@ -458,6 +462,24 @@ def sincronizar_fusiones_diagrama(
                 puerto.estado = "ocupado"
 
         procesadas += 1
+
+    # Eliminar fusiones del nodo que ya no vienen en el payload
+    existentes = db.query(logica.FtthEmpalme).filter(logica.FtthEmpalme.nodo_id == elem_id).all()
+    for emp_old in existentes:
+        if emp_old.id not in ids_activos:
+            if emp_old.fibra_a_id:
+                f_a = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == emp_old.fibra_a_id).first()
+                if f_a:
+                    f_a.estado = "libre"
+            if emp_old.fibra_b_id:
+                f_b = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == emp_old.fibra_b_id).first()
+                if f_b:
+                    f_b.estado = "libre"
+            if emp_old.puerto_id:
+                p_old = db.query(logica.FtthPuerto).filter(logica.FtthPuerto.id == emp_old.puerto_id).first()
+                if p_old:
+                    p_old.estado = "libre"
+            db.delete(emp_old)
 
     db.commit()
     return {

@@ -467,9 +467,13 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
     try {
       if (act.type === 'crear_conexion') {
         if (act.empalmeId) {
-          await fetch(apiUrl(`/api/elementos/${state.current.id}/empalmes/${act.empalmeId}`), {
+          const res = await fetch(apiUrl(`/api/elementos/${state.current.id}/empalmes/${act.empalmeId}`), {
             method: 'DELETE',
           })
+          if (!res.ok) {
+            const err = (await res.json().catch(() => ({}))) as { detail?: string }
+            throw new Error(err.detail || 'No se pudo deshacer la conexión.')
+          }
         }
         state.redoStack.push(act)
         state.nodeCache.delete(state.current.id)
@@ -481,7 +485,10 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(act.payload),
         })
-        const rec = (await res.json().catch(() => ({}))) as { id?: number | string }
+        const rec = (await res.json().catch(() => ({}))) as { id?: number | string; detail?: string }
+        if (!res.ok) {
+          throw new Error(rec.detail || 'No se pudo restaurar la conexión.')
+        }
         act.nuevoEmpalmeId = rec.id
         state.redoStack.push(act)
         state.nodeCache.delete(state.current.id)
@@ -522,7 +529,10 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(act.payload),
         })
-        const rec = (await res.json().catch(() => ({}))) as { id?: number | string }
+        const rec = (await res.json().catch(() => ({}))) as { id?: number | string; detail?: string }
+        if (!res.ok) {
+          throw new Error(rec.detail || 'No se pudo rehacer la conexión.')
+        }
         act.empalmeId = rec.id
         state.undoStack.push(act)
         state.nodeCache.delete(state.current.id)
@@ -531,9 +541,13 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
       } else if (act.type === 'borrar_conexion') {
         const idABorrar = act.nuevoEmpalmeId || act.empalmeId
         if (idABorrar) {
-          await fetch(apiUrl(`/api/elementos/${state.current.id}/empalmes/${idABorrar}`), {
+          const res = await fetch(apiUrl(`/api/elementos/${state.current.id}/empalmes/${idABorrar}`), {
             method: 'DELETE',
           })
+          if (!res.ok) {
+            const err = (await res.json().catch(() => ({}))) as { detail?: string }
+            throw new Error(err.detail || 'No se pudo rehacer la eliminación.')
+          }
         }
         state.undoStack.push(act)
         state.nodeCache.delete(state.current.id)

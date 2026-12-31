@@ -944,11 +944,16 @@ function crearFTTHDiagrama() {
         return false
       }
       const fus = FTTHFusiones.obtenerFusiones()
-      await fetch(apiUrl(`/api/elementos/${_boxId}/empalmes/fusiones`), {
+      const resFus = await fetch(apiUrl(`/api/elementos/${_boxId}/empalmes/fusiones`), {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ fusiones: fus }),
-      }).catch((e: unknown) => console.warn('[diagrama] no se pudieron guardar las fusiones:', e))
+      })
+      if (!resFus.ok) {
+        const errFus = (await resFus.json().catch(() => ({}))) as { detail?: string }
+        aviso(errFus.detail || 'No se pudieron guardar las fusiones', 'error')
+        return false
+      }
       _posSucias = false
       marcarPendiente(false)
       aviso('Diagrama guardado correctamente', 'success')
