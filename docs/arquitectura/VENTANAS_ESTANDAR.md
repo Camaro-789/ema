@@ -70,7 +70,8 @@ Select, DropdownMenu) o una capa con `closeOnEscape={false}`, no cierra nada.
 Los motores de dominio aún fabrican sus propios emergentes con DOM directo. Están
 inventariados en `MAX_VENTANAS_DOM_DIRECTO` y **solo pueden decrecer**:
 
-- `lib/pop/**` — POP nativo v25: ventana, `#dynModal` (solo formularios complejos), matriz, pulso.
+- `lib/pop/**` — POP nativo v25: ventana, formularios complejos dentro de `#dynModal`
+  (contenedor `DynModalIsland` ya React), matriz, pulso.
   Ya migrados al motor React: confirmaciones/selects (`dialogs.confirm`/`dialogs.select` vía
   `engineModals.ts`) y el localizador OTDR (`PopOtdrModalIsland` + puente `openPopOtdr`).
 - `lib/diagrama/**` ya sin pickers DOM: el OTDR del diagrama (`DiagramaOtdrModalIsland` +

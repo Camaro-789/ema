@@ -3,8 +3,32 @@
  * Controladores de modales dinámicos (#dynModal, confirm/select) y tooltips (.oz-dyn-tooltip)
  * para el motor nativo de Armario (POP v25).
  */
+import { flushSync } from 'react-dom'
+import { legacyContext } from '@/lib/legacy/registry'
 import { dialogs } from '@/lib/ui/dialogs'
-import { makeModalsDraggable, type EngineChild } from './engineDom'
+import type { EngineChild } from './engineDom'
+import type { DynModalBridge, DynModalPayload } from './dynModalTypes'
+
+/** Nodos DOM del contenido del motor (textos sueltos → Text nodes). */
+function nodosDynModal(content: EngineChild): Node[] {
+  const nodos = Array.isArray(content) ? content : [content]
+  return nodos
+    .filter((n): n is Node | string | number => n != null && n !== false && !Array.isArray(n))
+    .map((n) => (n instanceof Node ? n : document.createTextNode(String(n))))
+}
+
+/** Título genérico del shell: primer encabezado del contenido si existe. */
+function tituloDynModal(nodos: Node[]): string {
+  for (const n of nodos) {
+    if (!(n instanceof Element)) continue
+    const heading = n.matches('h1,h2,h3,h4,.sh') ? n : n.querySelector('h1,h2,h3,h4,.sh')
+    if (heading) {
+      const txt = (heading.textContent || '').replace(/✕/g, '').trim()
+      if (txt) return txt
+    }
+  }
+  return 'Formulario del armario'
+}
 
 /**
  * Convierte contenido del motor (nodos/textos con formato) al texto plano que
@@ -44,40 +68,36 @@ export interface DynModalController {
 }
 
 export function createDynModalController(
-  getById: (id: string) => HTMLElement | null
+  _getById: (id: string) => HTMLElement | null
 ): DynModalController {
+  function bridge(): DynModalBridge {
+    return legacyContext.services.ui as DynModalBridge
+  }
+
   function closeDynModal(): void {
-    const m = getById('dynModal')
-    if (m) m.remove()
+    const ui = bridge()
+    if (typeof ui.closeDynModal === 'function') {
+      ui.closeDynModal()
+      return
+    }
+    document.getElementById('dynModal')?.remove()
   }
 
   function openDynModal(content: EngineChild): HTMLDivElement {
-    closeDynModal()
-    const m = document.createElement('div')
-    m.id = 'dynModal'
-    m.className = 'ov'
-    m.style.cssText =
-      'position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:510000 !important;display:flex;align-items:center;justify-content:center;'
-    const nodos = Array.isArray(content) ? content : [content]
-    m.replaceChildren(
-      ...nodos
-        .filter((n): n is Node | string | number => n != null && n !== false && !Array.isArray(n))
-        .map((n) => (n instanceof Node ? n : document.createTextNode(String(n))))
-    )
-    const parent = document.getElementById('popModalV25Native') || document.body
-    parent.appendChild(m)
-    makeModalsDraggable()
-    let mDown = false
-    const openTime = Date.now()
-    m.addEventListener('mousedown', (e) => {
-      mDown = e.target === m
+    const ui = bridge()
+    if (typeof ui.openDynModal !== 'function') return document.createElement('div')
+    const nodos = nodosDynModal(content)
+    const payload: DynModalPayload = {
+      title: tituloDynModal(nodos),
+      nodes: nodos,
+    }
+    // Síncrono: los formularios del motor consultan sus nodos por id justo
+    // después de openDynModal(), así que la isla debe estar montada ya.
+    flushSync(() => {
+      ui.openDynModal?.(payload)
     })
-    m.addEventListener('click', (e) => {
-      if (Date.now() - openTime < 350) return
-      if (e.target === m && mDown) closeDynModal()
-      mDown = false
-    })
-    return m
+    const el = document.getElementById('dynModal')
+    return el instanceof HTMLDivElement ? el : document.createElement('div')
   }
 
   // Confirmaciones y selects del POP salen por el host React de diálogos

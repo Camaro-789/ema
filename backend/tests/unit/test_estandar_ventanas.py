@@ -20,8 +20,6 @@ MAX_VENTANAS_DOM_DIRECTO: dict[str, int] = {
     "lib/pop/engine/matrixView.ts": 1,
     "lib/pop/engine/pulseComm.ts": 1,
     "lib/pop/engine/traceSession.ts": 1,
-    # openDynModal sigue para formularios complejos; confirm/select ya son React.
-    "lib/pop/engineModals.ts": 1,
     "lib/popPapel/domHelpers.ts": 3,
 }
 
@@ -264,6 +262,36 @@ def test_diagrama_cable_picker_usa_modal_shell_react():
     assert "openDiagramaCablePicker: appController.openDiagramaCablePicker" in adapters
     app_shell = _leer(SRC / "app" / "AppShell.tsx")
     assert "<DiagramaCablePickerIsland" in app_shell
+
+
+def test_dyn_modal_contenedor_usa_modal_shell_react():
+    engine_modals = _leer(LIB / "pop" / "engineModals.ts")
+    assert "openDynModal" in engine_modals and "closeDynModal" in engine_modals
+    assert "m.id = 'dynModal'" not in engine_modals
+    assert "z-index:510000" not in engine_modals
+    assert "makeModalsDraggable" not in engine_modals
+    assert "flushSync" in engine_modals
+
+    island = _leer(SRC / "islands" / "DynModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    assert 'id="dynModal"' in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openDynModal: appController.openDynModal" in adapters
+    assert "closeDynModal: appController.closeDynModal" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<DynModalIsland" in app_shell
+
+    # Los 4 formularios siguen congelados y usan el contrato openDynModal/closeDynModal.
+    for rel in (
+        "pop/engine/equipModals.ts",
+        "pop/engine/mapOltAdapter.ts",
+        "pop/engine/dynView.ts",
+        "pop/engine/cabCableModals.ts",
+    ):
+        src = _leer(LIB / rel)
+        assert "openDynModal" in src and "closeDynModal" in src
 
 
 def test_luz_global_torch_usa_isla_react():
