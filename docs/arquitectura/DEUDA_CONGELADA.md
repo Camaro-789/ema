@@ -5,7 +5,7 @@ modificar, migrar ni refactorizar** salvo que el usuario lo pida explícitamente
 su mensaje. Si una tarea los toca de forma indirecta, detenerse y preguntar antes
 de editar.
 
-- Pickers de Caja/Manga: equipo, switch
+- Pickers de Caja/Manga: switch
 - Pickers del Diagrama: `frontend/src/lib/diagrama/diagramaCablesModals.ts`
 - `#dynModal` de formularios complejos del POP
 - Cuerpo de tablas del modal de información de Caja/Manga (sigue siendo DOM del

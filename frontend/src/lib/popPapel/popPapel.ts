@@ -16,8 +16,6 @@ import {
   apiUrl,
   construirShellModal,
   createOzOverlayController,
-  popEl,
-  popOpt,
 } from './domHelpers'
 import type { PopPapelHooks, PopPapelState } from './domTypes'
 import { crearPanelDerechoV7 } from './panelDerecho'
@@ -1039,62 +1037,43 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
   }
 
   function mostrarSelectorEquipo(): void {
-    const shell = state.modal?.querySelector('.pop-paper-shell')
-    if (!shell) return
     const catalogos: Array<keyof CatalogosCaja> = ['olt', 'odf', 'switches', 'splitter']
-    const selector = document.createElement('div')
-    selector.className = 'pop-paper-splitter-picker pop-paper-equipment-picker'
-    const opciones = catalogos.flatMap((categoria) =>
-      (state.catalogTypes[categoria] || []).map((tipo) => {
-        const op = popOpt(tipo.id, tipo.nombre_id || tipo.nombre || categoria.toUpperCase(), false)
-        op.setAttribute('data-categoria', categoria)
-        return op
-      })
+    const options = catalogos.flatMap((categoria) =>
+      (state.catalogTypes[categoria] || []).map((tipo) => ({
+        id: Number(tipo.id),
+        categoria,
+        label: tipo.nombre_id || tipo.nombre || categoria.toUpperCase(),
+      }))
     )
-    if (!opciones.length) {
-      const vacio = popOpt('', '(cree primero tipos OLT, ODF o Switches)', false)
-      vacio.disabled = true
-      opciones.push(vacio)
+    const ui = legacyContext.services.ui as {
+      openEquipoPicker?: (payload: import('./equipoPickerTypes').EquipoPickerPayload) => void
     }
-    selector.replaceChildren(
-      popEl('b', { text: 'Agregar equipo al POP' }),
-      popEl('label', { text: 'Tipo de objeto' }),
-      popEl('select', { attrs: { 'data-equipment-type': '' } }, ...opciones),
-      popEl(
-        'div',
-        { class: 'pop-paper-picker-actions' },
-        popEl('button', { type: 'button', attrs: { 'data-equipment-cancel': '' }, text: 'Cancelar' }),
-        popEl('button', { type: 'button', class: 'is-dark', attrs: { 'data-equipment-add': '' }, text: 'Añadir' })
-      )
-    )
-    shell.appendChild(selector)
-    const btnCancel = selector.querySelector<HTMLButtonElement>('[data-equipment-cancel]')
-    const btnAdd = selector.querySelector<HTMLButtonElement>('[data-equipment-add]')
-    if (btnCancel) btnCancel.onclick = () => selector.remove()
-    if (btnAdd) {
-      btnAdd.onclick = async () => {
-        if (!state.current?.id) return
-        const option = selector.querySelector<HTMLOptionElement>('[data-equipment-type] option:checked')
-        if (!option || option.disabled) return
-        try {
-          const response = await fetch(apiUrl(`/api/elementos/${state.current.id}/dispositivos`), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              tipo: option.dataset.categoria === 'switches' ? 'switch' : option.dataset.categoria,
-              tipo_id: Number(option.value),
-            }),
-          })
-          const data = (await response.json().catch(() => ({}))) as { detail?: string }
-          if (!response.ok) throw new Error(data.detail || 'No se pudo agregar el equipo.')
-          selector.remove()
-          await cargarNodo()
-          mostrarAviso('Equipo agregado a la matriz y al rack.', 'success')
-        } catch (error) {
-          mostrarAviso(error instanceof Error ? error.message : String(error), 'error')
-        }
-      }
-    }
+    if (typeof ui.openEquipoPicker !== 'function') return
+    ui.openEquipoPicker({
+      options,
+      emptyMessage: '(cree primero tipos OLT, ODF o Switches)',
+      onSubmit: (option) => {
+        void (async () => {
+          if (!state.current?.id) return
+          try {
+            const response = await fetch(apiUrl(`/api/elementos/${state.current.id}/dispositivos`), {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                tipo: option.categoria === 'switches' ? 'switch' : option.categoria,
+                tipo_id: option.id,
+              }),
+            })
+            const data = (await response.json().catch(() => ({}))) as { detail?: string }
+            if (!response.ok) throw new Error(data.detail || 'No se pudo agregar el equipo.')
+            await cargarNodo()
+            mostrarAviso('Equipo agregado a la matriz y al rack.', 'success')
+          } catch (error) {
+            mostrarAviso(error instanceof Error ? error.message : String(error), 'error')
+          }
+        })()
+      },
+    })
   }
 
   const { bind } = createPopPapelEvents({

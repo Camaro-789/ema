@@ -268,6 +268,28 @@ def test_caja_manga_info_usa_modal_shell_react():
             assert viejo not in css, f"{rel} conserva el override obsoleto {viejo}"
 
 
+def test_equipo_picker_usa_modal_shell_react():
+    pop_papel = _leer(LIB / "popPapel" / "popPapel.ts")
+    assert "openEquipoPicker" in pop_papel
+    for viejo in (
+        "data-equipment-type",
+        "data-equipment-add",
+        "data-equipment-cancel",
+        "pop-paper-equipment-picker",
+    ):
+        assert viejo not in pop_papel, f"popPapel.ts conserva el picker equipo DOM ({viejo})"
+
+    island = _leer(SRC / "islands" / "EquipoPickerModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    assert "<Select" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openEquipoPicker: appController.openEquipoPicker" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<EquipoPickerModalIsland" in app_shell
+
+
 def test_cable_picker_usa_modal_shell_react():
     pop_papel = _leer(LIB / "popPapel" / "popPapel.ts")
     assert "openCablePicker" in pop_papel
