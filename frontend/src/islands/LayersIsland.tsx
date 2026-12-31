@@ -30,111 +30,23 @@ import { railController } from "@/lib/rail/railController"
 import type { FilterSpecification } from "maplibre-gl"
 import { showToast } from "@/lib/ui/toast"
 import { Z_CLASS } from "@/lib/ui/zLayers"
-
-function errorMessage(err: unknown, fallback = "Error inesperado"): string {
-  return err instanceof Error ? err.message : fallback
-}
-
-interface ElementData {
-  elemento_tipo: string
-  elemento_id: number
-  numero?: number | null
-  tipo_nombre?: string
-  propiedades_instancia?: Record<string, unknown> | string | null
-  orden?: number
-}
-
-interface FolderData {
-  id: number
-  nombre: string
-  visible: boolean
-  carpeta_padre_id?: number | null
-  orden?: number
-  subcarpetas: FolderData[]
-  elementos: ElementData[]
-}
-
-interface UnassignedData {
-  elemento_tipo: string
-  elemento_id: number
-  numero?: number | null
-  tipo_nombre?: string
-  propiedades_instancia?: Record<string, unknown> | string | null
-  orden?: number
-}
-
-interface Payload {
-  carpetas: FolderData[]
-  sinAsignar: UnassignedData[]
-}
-
-type DropTarget =
-  | { kind: "element"; key: string; folderId: number | null; side: "before" | "after" }
-  | { kind: "folder"; folderId: number; side: "before" | "after" | "inside" }
-  | { kind: "root" }
-
-interface CatalogCategory {
-  key: string
-  label: string
-}
-
-const OBJECT_LABELS: Record<string, string> = {
-  poste: "Poste",
-  post: "Poste",
-  cajanap: "Caja NAP",
-  caja: "Caja",
-  manga: "Manga",
-  armario: "Armario",
-  cables: "Cable de Fibra",
-  ducto: "Ducto",
-  luminaria: "Luminaria",
-  odf: "ODF",
-  olt: "OLT",
-  switches: "Switch",
-  splitter: "Splitter",
-  fusion: "Fusión",
-  cliente: "Cliente",
-}
-
-// Catálogo de respaldo (las claves del catálogo real "Tipos de objetos").
-const FALLBACK_CATEGORIES: CatalogCategory[] = [
-  { key: "poste", label: "Postes" },
-  { key: "cajanap", label: "Cajas NAP" },
-  { key: "manga", label: "Mangas de Empalme" },
-  { key: "armario", label: "Armario" },
-  { key: "cables", label: "Cables de Fibra" },
-  { key: "ducto", label: "Ductos / Canalización" },
-  { key: "luminaria", label: "Luminarias" },
-  { key: "odf", label: "ODF" },
-  { key: "olt", label: "OLT" },
-  { key: "switches", label: "Switches" },
-  { key: "splitter", label: "Splitters" },
-  { key: "fusion", label: "Fusión" },
-]
-
-const CATALOG_KEYS = new Set(FALLBACK_CATEGORIES.map((item) => item.key))
-
-const CATEGORY_ALIASES: Record<string, string> = {
-  postes: "poste",
-  post: "poste",
-  pole: "poste",
-  poles: "poste",
-  caja: "cajanap",
-  cajas: "cajanap",
-  nap: "cajanap",
-  "caja-nap": "cajanap",
-  caja_nap: "cajanap",
-  cto: "cajanap",
-  mangas: "manga",
-  switch: "switches",
-}
-
-const normalizeCategory = (raw: unknown): string => {
-  const key = String(raw || "").trim().toLowerCase()
-  if (!key) return ""
-  if (CATALOG_KEYS.has(key)) return key
-  return CATEGORY_ALIASES[key] || key
-}
+import {
+  collectDescendantIds,
+  elementLabel,
+  errorMessage,
+  FALLBACK_CATEGORIES,
+  findFolderInfoInTree,
+  normalizeCategory,
+  OBJECT_LABELS,
+  updateFolderVisible,
+  walkFolders,
+  type CatalogCategory,
+  type DropTarget,
+  type ElementData,
+  type FolderData,
+  type Payload,
+  type UnassignedData,
+} from "@/lib/layers/layersTree"
 
 const getCatalogCategories = (): CatalogCategory[] => {
   try {
@@ -155,45 +67,6 @@ const getCatalogCategories = (): CatalogCategory[] => {
   return FALLBACK_CATEGORIES
 }
 
-const walkFolders = (folders: FolderData[], visit: (folder: FolderData) => void) => {
-  folders.forEach((folder) => {
-    visit(folder)
-    if (folder.subcarpetas?.length) walkFolders(folder.subcarpetas, visit)
-  })
-}
-
-const findFolderInfoInTree = (
-  folders: FolderData[],
-  id: number,
-  parentId: number | null = null
-): { folder: FolderData; parentId: number | null; siblings: FolderData[] } | null => {
-  for (const folder of folders) {
-    if (folder.id === id) return { folder, parentId, siblings: folders }
-    const nested = findFolderInfoInTree(folder.subcarpetas || [], id, folder.id)
-    if (nested) return nested
-  }
-  return null
-}
-
-const collectDescendantIds = (folder: FolderData): Set<number> => {
-  const ids = new Set<number>()
-  const visit = (nodes: FolderData[]) => {
-    nodes.forEach((node) => {
-      ids.add(node.id)
-      visit(node.subcarpetas || [])
-    })
-  }
-  visit(folder.subcarpetas || [])
-  return ids
-}
-
-const updateFolderVisible = (folders: FolderData[], folderId: number, visible: boolean): FolderData[] =>
-  folders.map((folder) =>
-    folder.id === folderId
-      ? { ...folder, visible }
-      : { ...folder, subcarpetas: updateFolderVisible(folder.subcarpetas || [], folderId, visible) }
-  )
-
 const api = async (path: string, options: { method?: string; body?: Record<string, unknown> } = {}) => {
   const pid = currentProject.getId()
   const headers: Record<string, string> = { "Content-Type": "application/json" }
@@ -213,29 +86,6 @@ const api = async (path: string, options: { method?: string; body?: Record<strin
   const data = await res.json().catch(() => ({}))
   if (!res.ok) throw new Error(data.detail || `Error ${res.status}`)
   return data
-}
-
-const elementLabel = (element: ElementData) => {
-  let instRaw = element.propiedades_instancia
-  if (typeof instRaw === "string") {
-    try {
-      instRaw = JSON.parse(instRaw)
-    } catch {
-      instRaw = {}
-    }
-  }
-  const inst = (instRaw && typeof instRaw === "object" ? instRaw : {}) as Record<string, unknown>
-  const tipo = String(element.elemento_tipo || "").toLowerCase()
-  const label =
-    inst?.nombre ||
-    inst?.name ||
-    element.tipo_nombre ||
-    OBJECT_LABELS[tipo] ||
-    OBJECT_LABELS[normalizeCategory(tipo)] ||
-    element.elemento_tipo ||
-    "Elemento"
-  const numero = element.numero ?? inst?.numero ?? element.elemento_id
-  return `${label} #${numero}`
 }
 
 interface GeoFeatureLite {
