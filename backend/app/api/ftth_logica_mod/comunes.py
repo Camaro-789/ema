@@ -170,6 +170,16 @@ def exigir_elemento_tenant(
     elemento_del_tenant(db, elem_id, usuario)
 
 
+def exigir_elemento_y_cable_tenant(
+    elem_id: int,
+    cable_id: int,
+    db: Session = Depends(get_db),
+    usuario=Depends(usuario_actual),
+) -> None:
+    elemento_del_tenant(db, elem_id, usuario)
+    elemento_del_tenant(db, cable_id, usuario)
+
+
 def exigir_cable_tenant(
     cable_id: int,
     db: Session = Depends(get_db),

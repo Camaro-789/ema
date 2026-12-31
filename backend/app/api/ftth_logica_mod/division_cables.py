@@ -28,6 +28,7 @@ from app.api.ftth_logica_mod.comunes import (
     _propiedades_tipo,
     _to_float,
     _to_int,
+    exigir_elemento_y_cable_tenant,
 )
 from app.api.ftth_logica_mod.cables_hilos import (
     sincronizar_extremos_cable,
@@ -126,6 +127,7 @@ def _con_extremo(ruta, nodo_id, coord_libre, al_inicio):
 @router.post(
     "/elementos/{elem_id}/cables/{cable_id}/dividir",
     summary="Dividir un cable en el poste de esta caja (dos cables A→B)",
+    dependencies=[Depends(exigir_elemento_y_cable_tenant)],
 )
 def dividir_cable(
     elem_id: int,
@@ -402,6 +404,7 @@ class SangradoCreate(BaseModel):
 @router.post(
     "/elementos/{elem_id}/cables/{cable_id}/sangrar",
     summary="Sangrado de un cable pasante (acceso en mitad de tramo)",
+    dependencies=[Depends(exigir_elemento_y_cable_tenant)],
 )
 def sangrar_cable(
     elem_id: int,

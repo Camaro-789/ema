@@ -215,3 +215,44 @@ def test_cables_hilos_aislamiento_tenant():
         _limpiar_escenario(db, ctx)
 
 
+def test_division_cables_aislamiento_tenant():
+    db, ctx = _crear_escenario_dos_tenants()
+    try:
+        t1_pos = fisicos.FtthTipo(tenant_id=1, proyecto_id=ctx["proy1"].id, categoria="poste", nombre_id="POS-T1", propiedades={})
+        t1_cab = db.query(fisicos.FtthTipo).filter(fisicos.FtthTipo.proyecto_id == ctx["proy1"].id, fisicos.FtthTipo.categoria == "cables").first()
+        db.add(t1_pos)
+        db.commit()
+
+        p_a = fisicos.FtthElemento(tenant_id=1, proyecto_id=ctx["proy1"].id, tipo_id=t1_pos.id, categoria="poste", lat=7.000, lon=-72.000, propiedades_instancia={})
+        p_m = fisicos.FtthElemento(tenant_id=1, proyecto_id=ctx["proy1"].id, tipo_id=t1_pos.id, categoria="poste", lat=7.001, lon=-72.000, propiedades_instancia={})
+        p_b = fisicos.FtthElemento(tenant_id=1, proyecto_id=ctx["proy1"].id, tipo_id=t1_pos.id, categoria="poste", lat=7.002, lon=-72.000, propiedades_instancia={})
+        db.add_all([p_a, p_m, p_b])
+        db.commit()
+
+        ctx["caja1"].poste_ref_id = p_m.id
+        ctx["caja1"].lat = 7.001
+        ctx["caja1"].lon = -72.000
+        cable_div = logica.crear_elemento_en_db(
+            db,
+            proyecto_id=ctx["proy1"].id,
+            tipo_id=t1_cab.id,
+            categoria="cables",
+            coords_json=[[-72.000, 7.000], [-72.000, 7.001], [-72.000, 7.002]],
+            propiedades_instancia={"nombre": "CABLE DIV T1", "postes_intermedios": [p_a.id, p_m.id, p_b.id]},
+            commit=True,
+        )
+
+        # Cruzados -> 404 (tanto nodo/cable T2 como nodo T1 + cable T2)
+        assert _peticion("POST", f"/api/elementos/{ctx['caja2'].id}/cables/{ctx['cable2'].id}/dividir").status_code == 404
+        assert _peticion("POST", f"/api/elementos/{ctx['caja1'].id}/cables/{ctx['cable2'].id}/dividir").status_code == 404
+        assert _peticion("POST", f"/api/elementos/{ctx['caja2'].id}/cables/{ctx['cable2'].id}/sangrar").status_code == 404
+        assert _peticion("POST", f"/api/elementos/{ctx['caja1'].id}/cables/{ctx['cable2'].id}/sangrar").status_code == 404
+
+        # Propio (tenant 1) -> 200
+        assert _peticion("POST", f"/api/elementos/{ctx['caja1'].id}/cables/{cable_div.id}/sangrar").status_code == 200
+        assert _peticion("POST", f"/api/elementos/{ctx['caja1'].id}/cables/{cable_div.id}/dividir").status_code == 200
+    finally:
+        _limpiar_escenario(db, ctx)
+
+
+
