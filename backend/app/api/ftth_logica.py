@@ -11,6 +11,7 @@ from app.api.ftth_logica_mod import (
     dispositivos_nodo,
     division_cables,
     empalmes_trazas,
+    trazas_opticas,
 )
 from app.api.ftth_logica_mod.comunes import (
     ATENUACION_ADAPTADOR_DB,
@@ -35,6 +36,7 @@ router.include_router(cables_hilos.router)
 router.include_router(dispositivos_nodo.router)
 router.include_router(division_cables.router)
 router.include_router(empalmes_trazas.router)
+router.include_router(trazas_opticas.router)
 
 __all__ = [
     "router",
