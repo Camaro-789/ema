@@ -303,6 +303,11 @@ def test_empalmes_trazas_aislamiento_tenant(monkeypatch):
             "DELETE",
             f"/api/elementos/{ctx['caja1'].id}/empalmes/{emp1_id}",
         ).status_code == 200
+        assert _peticion(
+            "PUT",
+            f"/api/elementos/{ctx['caja1'].id}/empalmes/fusiones",
+            json={"fusiones": []},
+        ).status_code == 200
 
         monkeypatch.setattr(config, "POP_V25_ENABLED", True)
         assert _peticion(
@@ -316,6 +321,11 @@ def test_empalmes_trazas_aislamiento_tenant(monkeypatch):
             "POST",
             f"/api/elementos/{ctx['caja2'].id}/empalmes",
             json={"fibra_a_id": f2_a.id, "fibra_b_id": f2_b.id},
+        ).status_code == 404
+        assert _peticion(
+            "PUT",
+            f"/api/elementos/{ctx['caja2'].id}/empalmes/fusiones",
+            json={"fusiones": []},
         ).status_code == 404
         assert _peticion(
             "PUT",

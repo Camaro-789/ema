@@ -292,6 +292,100 @@ def crear_empalme_manual(
 
 
 @router.put(
+    "/elementos/{elem_id}/empalmes/fusiones",
+    summary="Sincronizar masivamente las fusiones del diagrama (con waypoints)",
+    dependencies=[Depends(exigir_elemento_tenant)],
+)
+def sincronizar_fusiones_diagrama(
+    elem_id: int, payload: FusionesSync, db: Session = Depends(get_db)
+) -> Dict[str, Any]:
+    caja = _nodo_para_conmutar(elem_id, db)
+
+    # Actualizar o insertar las fusiones recibidas
+    procesadas = 0
+    ids_activos = set()
+    for item in payload.fusiones:
+        strand_id = item.strandId
+        port_val = str(item.portId).strip()
+        port_num = int(port_val) if port_val.isdigit() else None
+
+        # Si el puerto viene como 'IN-1' o id
+        puerto_id = port_num
+        if puerto_id is None and port_val.upper() in ("IN", "IN-1"):
+            p_in = db.query(logica.FtthPuerto).filter(
+                logica.FtthPuerto.elemento_id == elem_id,
+                logica.FtthPuerto.direccion == "IN"
+            ).first()
+            if p_in:
+                puerto_id = p_in.id
+
+        emp = db.query(logica.FtthEmpalme).filter(
+            logica.FtthEmpalme.nodo_id == elem_id,
+            logica.FtthEmpalme.fibra_a_id == strand_id
+        ).first()
+
+        props = {"waypoints": item.waypoints or []}
+
+        if emp:
+            emp.puerto_id = puerto_id
+            emp.propiedades = props
+            emp.tipo = "conector" if puerto_id else emp.tipo
+        else:
+            bandeja, slot = _bandeja_para_empalmes(db, caja, 1)
+            emp = logica.FtthEmpalme(
+                proyecto_id=caja.proyecto_id,
+                nodo_id=elem_id,
+                bandeja_id=bandeja.id,
+                slot=slot,
+                fibra_a_id=strand_id,
+                extremo_a="entrada",
+                puerto_id=puerto_id,
+                tipo="conector" if puerto_id else "sangrado",
+                propiedades=props,
+            )
+            db.add(emp)
+            db.flush()
+
+        ids_activos.add(emp.id)
+
+        fibra = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == strand_id).first()
+        if fibra:
+            fibra.estado = "conectado" if puerto_id else "reservado"
+
+        if puerto_id:
+            puerto = db.query(logica.FtthPuerto).filter(logica.FtthPuerto.id == puerto_id).first()
+            if puerto:
+                puerto.estado = "ocupado"
+
+        procesadas += 1
+
+    # Eliminar fusiones del nodo que ya no vienen en el payload
+    existentes = db.query(logica.FtthEmpalme).filter(logica.FtthEmpalme.nodo_id == elem_id).all()
+    for emp_old in existentes:
+        if emp_old.id not in ids_activos:
+            if emp_old.fibra_a_id:
+                f_a = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == emp_old.fibra_a_id).first()
+                if f_a:
+                    f_a.estado = "libre"
+            if emp_old.fibra_b_id:
+                f_b = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == emp_old.fibra_b_id).first()
+                if f_b:
+                    f_b.estado = "libre"
+            if emp_old.puerto_id:
+                p_old = db.query(logica.FtthPuerto).filter(logica.FtthPuerto.id == emp_old.puerto_id).first()
+                if p_old:
+                    p_old.estado = "libre"
+            db.delete(emp_old)
+
+    db.commit()
+    return {
+        "status": "ok",
+        "nodo_id": elem_id,
+        "fusiones_sincronizadas": procesadas
+    }
+
+
+@router.put(
     "/elementos/{elem_id}/empalmes/{empalme_id}",
     summary="Modificar o reubicar slot de un empalme",
     dependencies=[Depends(exigir_elemento_tenant)],
@@ -409,100 +503,6 @@ def eliminar_empalme(
         "empalme_id": empalme_id,
         "nodo_id": elem_id,
         "mensaje": "Empalme eliminado y extremos liberados."
-    }
-
-
-@router.put(
-    "/elementos/{elem_id}/empalmes/fusiones",
-    summary="Sincronizar masivamente las fusiones del diagrama (con waypoints)",
-    dependencies=[Depends(exigir_elemento_tenant)],
-)
-def sincronizar_fusiones_diagrama(
-    elem_id: int, payload: FusionesSync, db: Session = Depends(get_db)
-) -> Dict[str, Any]:
-    caja = _nodo_para_conmutar(elem_id, db)
-
-    # Actualizar o insertar las fusiones recibidas
-    procesadas = 0
-    ids_activos = set()
-    for item in payload.fusiones:
-        strand_id = item.strandId
-        port_val = str(item.portId).strip()
-        port_num = int(port_val) if port_val.isdigit() else None
-
-        # Si el puerto viene como 'IN-1' o id
-        puerto_id = port_num
-        if puerto_id is None and port_val.upper() in ("IN", "IN-1"):
-            p_in = db.query(logica.FtthPuerto).filter(
-                logica.FtthPuerto.elemento_id == elem_id,
-                logica.FtthPuerto.direccion == "IN"
-            ).first()
-            if p_in:
-                puerto_id = p_in.id
-
-        emp = db.query(logica.FtthEmpalme).filter(
-            logica.FtthEmpalme.nodo_id == elem_id,
-            logica.FtthEmpalme.fibra_a_id == strand_id
-        ).first()
-
-        props = {"waypoints": item.waypoints or []}
-
-        if emp:
-            emp.puerto_id = puerto_id
-            emp.propiedades = props
-            emp.tipo = "conector" if puerto_id else emp.tipo
-        else:
-            bandeja, slot = _bandeja_para_empalmes(db, caja, 1)
-            emp = logica.FtthEmpalme(
-                proyecto_id=caja.proyecto_id,
-                nodo_id=elem_id,
-                bandeja_id=bandeja.id,
-                slot=slot,
-                fibra_a_id=strand_id,
-                extremo_a="entrada",
-                puerto_id=puerto_id,
-                tipo="conector" if puerto_id else "sangrado",
-                propiedades=props,
-            )
-            db.add(emp)
-            db.flush()
-
-        ids_activos.add(emp.id)
-
-        fibra = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == strand_id).first()
-        if fibra:
-            fibra.estado = "conectado" if puerto_id else "reservado"
-
-        if puerto_id:
-            puerto = db.query(logica.FtthPuerto).filter(logica.FtthPuerto.id == puerto_id).first()
-            if puerto:
-                puerto.estado = "ocupado"
-
-        procesadas += 1
-
-    # Eliminar fusiones del nodo que ya no vienen en el payload
-    existentes = db.query(logica.FtthEmpalme).filter(logica.FtthEmpalme.nodo_id == elem_id).all()
-    for emp_old in existentes:
-        if emp_old.id not in ids_activos:
-            if emp_old.fibra_a_id:
-                f_a = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == emp_old.fibra_a_id).first()
-                if f_a:
-                    f_a.estado = "libre"
-            if emp_old.fibra_b_id:
-                f_b = db.query(logica.FtthCableFibra).filter(logica.FtthCableFibra.id == emp_old.fibra_b_id).first()
-                if f_b:
-                    f_b.estado = "libre"
-            if emp_old.puerto_id:
-                p_old = db.query(logica.FtthPuerto).filter(logica.FtthPuerto.id == emp_old.puerto_id).first()
-                if p_old:
-                    p_old.estado = "libre"
-            db.delete(emp_old)
-
-    db.commit()
-    return {
-        "status": "ok",
-        "nodo_id": elem_id,
-        "fusiones_sincronizadas": procesadas
     }
 
 
