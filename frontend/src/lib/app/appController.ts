@@ -28,6 +28,7 @@ import type { TypePickerPayload } from "@/islands/TypePickerIsland"
 import type { PopOtdrPayload } from "@/lib/pop/otdrArmarioTypes"
 import type { DiagramaOtdrPayload } from "@/lib/diagrama/otdrTypes"
 import type { ConexionFusionPayload } from "@/lib/popPapel/conexionFusionTypes"
+import type { SplitterPickerPayload } from "@/lib/popPapel/splitterPickerTypes"
 
 export type PersTab = "colores" | "etiquetas" | "plantillas" | "perfiles"
 
@@ -68,6 +69,7 @@ export interface AppState {
   popOtdrPayload: PopOtdrPayload | null
   diagramaOtdrPayload: DiagramaOtdrPayload | null
   conexionFusionPayload: ConexionFusionPayload | null
+  splitterPickerPayload: SplitterPickerPayload | null
 }
 
 const INITIAL_STATE: AppState = {
@@ -102,6 +104,7 @@ const INITIAL_STATE: AppState = {
   popOtdrPayload: null,
   diagramaOtdrPayload: null,
   conexionFusionPayload: null,
+  splitterPickerPayload: null,
 }
 
 let state: AppState = INITIAL_STATE
@@ -331,6 +334,10 @@ const actions = {
   openConexionFusion: (payload: ConexionFusionPayload) =>
     setState({ conexionFusionPayload: payload }),
   closeConexionFusion: () => setState({ conexionFusionPayload: null }),
+
+  openSplitterPicker: (payload: SplitterPickerPayload) =>
+    setState({ splitterPickerPayload: payload }),
+  closeSplitterPicker: () => setState({ splitterPickerPayload: null }),
 
   openInforme: (payload?: { poligono?: InformePolygon | null; demo?: boolean }) => {
     appEvents.emit("ftth:informe-abrir", payload || {})

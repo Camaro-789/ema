@@ -555,6 +555,7 @@
 
 #pop-papel-modal .pop-paper-port-empty { color: #94a3b8; font-size: 9px; }
 
+/* Base compartida por los pickers de cable/equipo/switch (aún congelados). */
 #pop-papel-modal .pop-paper-splitter-picker {
 
     position: absolute; top: 50%; left: 50%; z-index: 50; width: 340px;

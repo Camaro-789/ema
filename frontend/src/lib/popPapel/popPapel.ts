@@ -865,62 +865,42 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
           mostrarAviso('No hay tipos de splitter. Créelos en Tipos de Objetos.', 'error')
           return
         }
-        const picker = document.createElement('div')
-        picker.className = 'pop-paper-splitter-picker'
-        shell.appendChild(picker)
-        const opciones = (grupo: CatalogoTipoItem[], titulo: string) => {
-          const hijos = grupo.length
-            ? grupo.map((tipo) =>
-                popOpt(
-                  tipo.id,
-                  `${tipo.nombre_id || ''}${divisionTipo(tipo) ? ` · ${divisionTipo(tipo)}` : ''}`,
-                  false
-                )
-              )
-            : [Object.assign(popOpt('', '(sin tipos configurados)', false), { disabled: true })]
-          return popEl('optgroup', { label: titulo }, ...hijos)
+        const etiquetaSplitter = (tipo: CatalogoTipoItem): string =>
+          `${tipo.nombre_id || ''}${divisionTipo(tipo) ? ` · ${divisionTipo(tipo)}` : ''}`
+        const ui = legacyContext.services.ui as {
+          openSplitterPicker?: (payload: import('./splitterPickerTypes').SplitterPickerPayload) => void
         }
-        picker.replaceChildren(
-          popEl('b', { text: 'Agregar splitter al diagrama' }),
-          popEl('label', { text: 'Modelo AC o AF' }),
-          popEl(
-            'select',
-            { attrs: { 'data-splitter-type': '' } },
-            opciones(af, 'SPLITTER AF · PRIMARIO'),
-            opciones(ac, 'SPLITTER AC · CLIENTES')
-          ),
-          popEl(
-            'div',
-            { class: 'pop-paper-picker-actions' },
-            popEl('button', { type: 'button', attrs: { 'data-splitter-cancel': '' }, text: 'Cancelar' }),
-            popEl('button', { type: 'button', class: 'is-dark', attrs: { 'data-splitter-add': '' }, text: 'Añadir' })
-          )
-        )
-        const btnCancel = picker.querySelector<HTMLButtonElement>('[data-splitter-cancel]')
-        const btnAdd = picker.querySelector<HTMLButtonElement>('[data-splitter-add]')
-        if (btnCancel) btnCancel.onclick = () => picker.remove()
-        if (btnAdd) {
-          btnAdd.onclick = async () => {
-            if (!state.current?.id) return
-            const sel = picker.querySelector<HTMLSelectElement>('[data-splitter-type]')
-            const tipoId = Number(sel?.value || 0)
-            if (!tipoId) return
-            try {
-              const response = await fetch(apiUrl(`/api/elementos/${state.current.id}/dispositivos`), {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ tipo: 'splitter', tipo_id: tipoId }),
-              })
-              const data = (await response.json().catch(() => ({}))) as { detail?: string }
-              if (!response.ok) throw new Error(data.detail || 'No se pudo agregar el splitter.')
-              picker.remove()
-              await cargarNodo()
-              mostrarAviso('Splitter agregado y guardado en la base de datos.', 'success')
-            } catch (error) {
-              mostrarAviso(error instanceof Error ? error.message : String(error), 'error')
-            }
-          }
-        }
+        if (typeof ui.openSplitterPicker !== 'function') return
+        ui.openSplitterPicker({
+          grupos: [
+            {
+              label: 'SPLITTER AF · PRIMARIO',
+              options: af.map((tipo) => ({ id: Number(tipo.id), label: etiquetaSplitter(tipo) })),
+            },
+            {
+              label: 'SPLITTER AC · CLIENTES',
+              options: ac.map((tipo) => ({ id: Number(tipo.id), label: etiquetaSplitter(tipo) })),
+            },
+          ],
+          onSubmit: (tipoId) => {
+            void (async () => {
+              if (!state.current?.id) return
+              try {
+                const response = await fetch(apiUrl(`/api/elementos/${state.current.id}/dispositivos`), {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ tipo: 'splitter', tipo_id: tipoId }),
+                })
+                const data = (await response.json().catch(() => ({}))) as { detail?: string }
+                if (!response.ok) throw new Error(data.detail || 'No se pudo agregar el splitter.')
+                await cargarNodo()
+                mostrarAviso('Splitter agregado y guardado en la base de datos.', 'success')
+              } catch (error) {
+                mostrarAviso(error instanceof Error ? error.message : String(error), 'error')
+              }
+            })()
+          },
+        })
       })
       .catch((error: unknown) => {
         mostrarAviso(
