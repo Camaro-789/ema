@@ -183,11 +183,7 @@ def formato_splitter_label(d: FtthDispositivo, db: Optional[Session] = None, tip
 
     nom = (d.serie or f"Splitter #{d.id}").strip()
     prefix = "" if nom.lower().startswith("splitter") else "Splitter: "
-    if prefix == "" and not nom.lower().startswith("splitter:"):
-        prefix = "Splitter: "
-        lbl = f"Splitter: {nom} · {ratio} · {str(clase).upper()}"
-    else:
-        lbl = f"{prefix}{nom} · {ratio} · {str(clase).upper()}"
+    lbl = f"{prefix}{nom} · {ratio} · {str(clase).upper()}"
 
     if etq:
         lbl += f" · {etq}"

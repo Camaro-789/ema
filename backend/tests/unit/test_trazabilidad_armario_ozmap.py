@@ -848,6 +848,27 @@ def test_calcular_perdida_cable_real_loguea_geometria_invalida(db_session, caplo
     )
 
 
+def test_formato_splitter_label_sin_prefijo_duplicado():
+    from types import SimpleNamespace
+    from app.domain.trazabilidad_optica_mod.calculos import formato_splitter_label
+
+    d_guion = SimpleNamespace(id=1, tipo_id=None, division="1x8", serie="splitter-123", propiedades={})
+    lbl_guion = formato_splitter_label(d_guion)
+    assert lbl_guion == "splitter-123 · 1x8 · AF"
+    assert "Splitter: splitter" not in lbl_guion
+
+    d_dos_puntos = SimpleNamespace(id=2, tipo_id=None, division="1x8", serie="Splitter: ABC", propiedades={})
+    lbl_dos_puntos = formato_splitter_label(d_dos_puntos)
+    assert lbl_dos_puntos == "Splitter: ABC · 1x8 · AF"
+
+    d_sin_serie = SimpleNamespace(id=7, tipo_id=None, division="1x8", serie=None, propiedades={})
+    assert formato_splitter_label(d_sin_serie) == "Splitter #7 · 1x8 · AF"
+
+    d_prefijable = SimpleNamespace(id=3, tipo_id=None, division="1x8", serie="FBT-9", propiedades={})
+    assert formato_splitter_label(d_prefijable) == "Splitter: FBT-9 · 1x8 · AF"
+
+
+
 
 
 
