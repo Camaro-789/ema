@@ -14,4 +14,4 @@ seguir el mismo estándar.
 - **`InformeGrid.tsx`**: `z-[1]` es sticky header interno de tabla; no se migra a `zLayers`.
 - **`TraceInspectorIsland.tsx` y `AuthIsland.tsx`**: congeladas como excepciones sin shell (`TraceInspectorIsland` como HUD flotante anclado con `ShellHeader` + `Z_CLASS.trace`; `AuthIsland` como pantalla completa de acceso con `Z_CLASS.auth`; ambas React puro sin DOM directo).
 
-> Auditoría de frontend completada; estándar de ventanas y `zLayers` aplicado en islas relevantes.
+> Auditoría y limpieza completadas. Sin deuda activa. Congelados por riesgo/beneficio: `#topbar` fragmentado, menú contextual y posicionamiento/clase `layers-panel-open` de `LayersIsland`, y excepciones sin shell `TraceInspectorIsland` y `AuthIsland`. Técnicas válidas documentadas: `ReportesIsland` (impresión externa), `<a download>` (export), sticky header `z-1`.
