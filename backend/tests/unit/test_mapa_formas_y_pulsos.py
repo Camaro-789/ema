@@ -13,9 +13,9 @@ def _texto(rel: str) -> str:
 
 
 def test_cajas_y_mangas_usan_circulo_nativo_sin_icono_svg():
-    mapa = _texto("ui/src/lib/map/mapa.ts")
-    capas = _texto("ui/src/lib/map/capas.ts")
-    cats = _texto("ui/src/lib/map/categorias.ts")
+    mapa = _texto("frontend/src/lib/map/mapa.ts")
+    capas = _texto("frontend/src/lib/map/capas.ts")
+    cats = _texto("frontend/src/lib/map/categorias.ts")
     for alias in ("cajanap", "caja", "cajas", "nap", "caja-nap", "caja_nap", "cto", "manga", "mangas"):
         assert f"'{alias}'" in cats
     assert "id: 'ftth-cajas-mangas-layer'" in capas
@@ -34,14 +34,14 @@ def test_cajas_y_mangas_usan_circulo_nativo_sin_icono_svg():
 
 def test_poste_cuadrado_redondeado_y_tamano_proporcional():
     assert not (RAIZ / "frontend/js/ftth-iconos.js").exists()
-    iconos = _texto("ui/src/lib/map/iconos.ts")
+    iconos = _texto("frontend/src/lib/map/iconos.ts")
     bloque = iconos.split("function _generarCuadradoSDF", 1)[1].split("ctx.putImageData", 1)[0]
     assert "halfExtent = 10" in bloque
     assert "corner = 3" in bloque
     assert "Math.hypot(Math.max(px, 0), Math.max(py, 0))" in bloque
     assert "Math.sqrt(px * px + py * py)" not in bloque
-    mapa = _texto("ui/src/lib/map/mapa.ts")
-    capas = _texto("ui/src/lib/map/capas.ts")
+    mapa = _texto("frontend/src/lib/map/mapa.ts")
+    capas = _texto("frontend/src/lib/map/capas.ts")
     postes = capas.split("id: 'ftth-postes-layer'", 1)[1].split("paint:", 1)[0]
     assert "'icon-size': 0.75" in postes
     assert "'icon-image': 'ftth-shape-square'" in postes
@@ -51,7 +51,7 @@ def test_poste_cuadrado_redondeado_y_tamano_proporcional():
 
 
 def test_carpetas_filtra_nuevas_capas_de_cajas_y_mangas():
-    carpetas = _texto("ui/src/islands/LayersIsland.tsx")
+    carpetas = _texto("frontend/src/islands/LayersIsland.tsx")
     # Consume la fuente única compartida; ya no duplica listas fallback.
     assert "legacy.FTTHCategoriasMapa" in carpetas
     assert "catsMapa.poste" in carpetas and "catsMapa.cajaManga" in carpetas
@@ -63,14 +63,14 @@ def test_carpetas_filtra_nuevas_capas_de_cajas_y_mangas():
 
 
 def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
-    categorias = _texto("ui/src/lib/map/categorias.ts")
-    capas = _texto("ui/src/lib/map/capas.ts")
-    pulsos = _texto("ui/src/lib/map/pulsos.ts")
-    otdr = _texto("ui/src/lib/map/otdr.ts")
-    trazado = _texto("ui/src/lib/map/trazado.ts")
-    seleccion = _texto("ui/src/lib/map/seleccion.ts")
-    colocacion = _texto("ui/src/lib/map/colocacion.ts")
-    mapa = _texto("ui/src/lib/map/mapa.ts")
+    categorias = _texto("frontend/src/lib/map/categorias.ts")
+    capas = _texto("frontend/src/lib/map/capas.ts")
+    pulsos = _texto("frontend/src/lib/map/pulsos.ts")
+    otdr = _texto("frontend/src/lib/map/otdr.ts")
+    trazado = _texto("frontend/src/lib/map/trazado.ts")
+    seleccion = _texto("frontend/src/lib/map/seleccion.ts")
+    colocacion = _texto("frontend/src/lib/map/colocacion.ts")
+    mapa = _texto("frontend/src/lib/map/mapa.ts")
     index = _texto("frontend/index.html")
     assert "export const FTTHCategoriasMapa = Object.freeze" in categorias
     assert "export const FTTHCapasMapa = Object.freeze" in capas
@@ -90,7 +90,7 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
     assert "FTTHSeleccionMapa.crear({" in mapa
     assert "FTTHColocacionMapa.crear({" in mapa
     assert "FTTHCapasMapa.asegurarCapasBase(map, srcId)" in mapa
-    assert not (RAIZ / "ui/vite-legacy-plugin.ts").exists()
+    assert not (RAIZ / "frontend/vite-legacy-plugin.ts").exists()
     for migrado in (
         "ftth-categorias.js", "ftth-capas.js", "ftth-pulsos.js",
         "ftth-otdr.js", "ftth-trazado.js", "ftth-seleccion-elemento.js",
@@ -102,9 +102,9 @@ def test_categorias_y_pulsos_son_modulos_compartidos_cargados_antes_del_mapa():
 
 
 def test_pulso_azul_doble_en_trazado_de_cables():
-    pulsos = _texto("ui/src/lib/map/pulsos.ts")
-    mapa = _texto("ui/src/lib/map/mapa.ts")
-    colocacion = _texto("ui/src/lib/map/colocacion.ts")
+    pulsos = _texto("frontend/src/lib/map/pulsos.ts")
+    mapa = _texto("frontend/src/lib/map/mapa.ts")
+    colocacion = _texto("frontend/src/lib/map/colocacion.ts")
     assert "ftth-trazado-pulso-source" in pulsos
     assert "ftth-trazado-pulso-layer" in pulsos
     assert "for (let k = 0; k < 2; k++)" in pulsos
@@ -122,8 +122,8 @@ def test_pulso_azul_doble_en_trazado_de_cables():
 
 
 def test_pulso_azul_en_ruta_de_fibra_desde_propiedades():
-    mapa = _texto("ui/src/lib/map/mapa.ts")
-    seleccion = _texto("ui/src/lib/map/seleccion.ts")
+    mapa = _texto("frontend/src/lib/map/mapa.ts")
+    seleccion = _texto("frontend/src/lib/map/seleccion.ts")
     assert "resaltarElemento(id)" in mapa
     resaltar = seleccion.split("async function resaltarElemento", 1)[1].split("function textoPuntosRuta", 1)[0]
     assert "deps.lanzarPulso(`ruta:${numId}`, coord, 1500)" in resaltar
@@ -138,17 +138,17 @@ def test_pulso_azul_en_ruta_de_fibra_desde_propiedades():
     assert "function anchoPanelDerechoMapa" in seleccion
     assert '[data-shell="panel"]' in seleccion
     assert "panelAbierto" not in resaltar
-    fiber = _texto("ui/src/islands/FiberInspectorIsland.tsx")
+    fiber = _texto("frontend/src/islands/FiberInspectorIsland.tsx")
     assert "data-route-node-id={node.id}" in fiber
     assert "resaltarElemento(nodeId)" in fiber
 
 
 def test_dialogo_otdr_armario_por_encima_del_modal_nativo():
-    for rel in ("frontend/css/pop-diagrama.css", "frontend/css/pop-papel-dinamico.css"):
+    for rel in ("frontend/public/css/pop-diagrama.css", "frontend/public/css/pop-papel-dinamico.css"):
         css = _texto(rel)
         m = re.search(r"#oz-pop-otdr-dialog[^{]*\{[^}]*z-index:\s*(\d+)\s*!important", css)
         assert m is not None, f"Falta regla z-index del diálogo OTDR en {rel}"
         assert int(m.group(1)) > 500000
-    css_pop = _texto("frontend/css/pop-diagrama.css")
+    css_pop = _texto("frontend/public/css/pop-diagrama.css")
     m_diag = re.search(r"#oz-diag-otdr-dialog[^{]*\{[^}]*z-index:\s*(\d+)\s*!important", css_pop)
     assert m_diag is not None and int(m_diag.group(1)) > 500000

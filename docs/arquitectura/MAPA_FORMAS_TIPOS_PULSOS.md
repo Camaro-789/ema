@@ -48,7 +48,7 @@
 
 ### UI de propiedades
 
-`ui/src/islands/ElementPropertiesIsland.tsx`:
+`frontend/src/islands/ElementPropertiesIsland.tsx`:
 - Selector **Plantilla / Tipo** editable.
 - Muestra `Número visible: #N` y avisa que al cambiar de plantilla se asigna el
   siguiente número de la nueva.

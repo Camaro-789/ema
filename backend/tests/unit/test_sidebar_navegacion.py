@@ -6,10 +6,10 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
 INDEX = RAIZ / "frontend" / "index.html"
-CONTROLLER = RAIZ / "ui" / "src" / "lib" / "rail" / "railController.ts"
+CONTROLLER = RAIZ / "frontend" / "src" / "lib" / "rail" / "railController.ts"
 ACCIONES = RAIZ / "frontend" / "js" / "ui-acciones.js"
-ENTRY = RAIZ / "ui" / "src" / "islands-entry.tsx"
-RAIL = RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx"
+ENTRY = RAIZ / "frontend" / "src" / "islands-entry.tsx"
+RAIL = RAIZ / "frontend" / "src" / "islands" / "LeftRailIsland.tsx"
 
 
 def _texto(path: Path) -> str:
@@ -17,7 +17,7 @@ def _texto(path: Path) -> str:
 
 
 def _codigo_rail() -> str:
-    return _texto(RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx")
+    return _texto(RAIZ / "frontend" / "src" / "islands" / "LeftRailIsland.tsx")
 
 
 def test_rail_markup_react_y_montajes_en_index():
@@ -60,7 +60,7 @@ def test_rail_markup_react_y_montajes_en_index():
 def test_css_no_abre_flyout_por_hover():
     # El hover lo gobierna el controlador (con retardos y respeto al clic);
     # el CSS no debe abrir el flyout por :hover.
-    css = _texto(RAIZ / "frontend" / "css" / "shell.css")
+    css = _texto(RAIZ / "frontend" / "public" / "css" / "shell.css")
     assert ".oz-rail-item:hover .oz-flyout-panel" not in css
     assert ".oz-rail-item.open > .oz-flyout-panel" in css
     assert "#sidebar-navy.rail-flyout-open::after" in css
@@ -99,7 +99,7 @@ def test_controlador_unico_sidebar_registrado():
 
 
 def test_acciones_del_rail_centralizadas():
-    rail = _texto(RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx")
+    rail = _texto(RAIZ / "frontend" / "src" / "islands" / "LeftRailIsland.tsx")
     for contrato in (
         "appController",
         "openDashboard",
@@ -116,7 +116,7 @@ def test_acciones_del_rail_centralizadas():
     assert "oz-simple-tooltip" in rail and "oz-flyout-panel" in rail
 
     entry = _texto(ENTRY)
-    shell = _texto(RAIZ / "ui" / "src" / "app" / "AppShell.tsx")
+    shell = _texto(RAIZ / "frontend" / "src" / "app" / "AppShell.tsx")
     # La barra lateral ya no registra listeners directos para módulos.
     assert 'getElementById("btn-operaciones")' not in entry
     assert 'getElementById("btn-olt")' not in entry

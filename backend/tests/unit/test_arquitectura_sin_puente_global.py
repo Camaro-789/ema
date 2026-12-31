@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
-UI = RAIZ / "ui" / "src"
+UI = RAIZ / "frontend" / "src"
 
 
 def _texto(rel: str) -> str:
@@ -24,7 +24,7 @@ def test_index_solo_carga_el_bundle_de_islas():
     assert re.search(r'<script\s+src="js/', index) is None
     assert "js/auth-client.js" not in index
     assert not (RAIZ / "frontend/js/auth-client.js").exists()
-    assert not (RAIZ / "ui/src/diagrama-entry.ts").exists()
+    assert not (RAIZ / "frontend/src/diagrama-entry.ts").exists()
 
 
 def test_todos_los_js_legacy_estan_empaquetados_por_el_plugin():
@@ -37,7 +37,7 @@ def test_todos_los_js_legacy_estan_empaquetados_por_el_plugin():
         else set()
     )
     assert not reales, f"No deben quedar motores JS legacy en frontend/js/: {sorted(reales)}"
-    assert not (RAIZ / "ui" / "vite-legacy-plugin.ts").exists()
+    assert not (RAIZ / "frontend" / "vite-legacy-plugin.ts").exists()
 
 
 def test_islas_y_servicios_no_usan_el_puente_global():
@@ -45,8 +45,8 @@ def test_islas_y_servicios_no_usan_el_puente_global():
         if path.suffix not in (".ts", ".tsx"):
             continue
         rel = path.relative_to(RAIZ).as_posix()
-        if rel in ("ui/src/lib/legacy/contracts.ts", "ui/src/lib/legacy/windowFacade.ts",
-                   "ui/src/lib/legacy/adapters.ts"):
+        if rel in ("frontend/src/lib/legacy/contracts.ts", "frontend/src/lib/legacy/windowFacade.ts",
+                   "frontend/src/lib/legacy/adapters.ts"):
             continue
         texto = path.read_text(encoding="utf-8")
         for prohibido in (
@@ -63,8 +63,8 @@ def test_islas_y_servicios_no_usan_el_puente_global():
 
 
 def test_entry_y_shell_no_registran_globals_de_aplicacion():
-    entrada = _texto("ui/src/islands-entry.tsx")
-    shell = _texto("ui/src/app/AppShell.tsx")
+    entrada = _texto("frontend/src/islands-entry.tsx")
+    shell = _texto("frontend/src/app/AppShell.tsx")
     assert "createRoot" in entrada and entrada.count("createRoot(") == 1
     assert "<AppShell />" in entrada
     assert "export const AppShell" in shell
@@ -75,20 +75,20 @@ def test_entry_y_shell_no_registran_globals_de_aplicacion():
 
 
 def test_adaptador_publica_en_el_facade_interno_no_en_window_real():
-    adapters = _texto("ui/src/lib/legacy/adapters.ts")
+    adapters = _texto("frontend/src/lib/legacy/adapters.ts")
     assert "win.ShadcnIslands = islands" in adapters
     assert "win.FTTHTipos =" in adapters
     assert "win.FTTHCarpetas =" in adapters
     assert "window.ShadcnIslands =" not in adapters
     assert "window.FTTHTipos =" not in adapters
-    facade = _texto("ui/src/lib/legacy/windowFacade.ts")
+    facade = _texto("frontend/src/lib/legacy/windowFacade.ts")
     assert "new Proxy" in facade and "legacyWindow" in facade
     assert "appEvents" in facade and "currentProject" in facade
 
 
 def test_diagrama_y_pop_se_empaquetan_sin_scripts_clasicos():
-    adapters = _texto("ui/src/lib/legacy/adapters.ts")
-    v25_nativo = _texto("ui/src/lib/pop/v25Nativo.ts")
+    adapters = _texto("frontend/src/lib/legacy/adapters.ts")
+    v25_nativo = _texto("frontend/src/lib/pop/v25Nativo.ts")
     assert not (RAIZ / "frontend/js/diagrama/ftth-diagrama.js").exists()
     assert "legacyContext.modules.FTTHDiagrama = FTTHDiagrama" in adapters
     assert not (RAIZ / "frontend/js/pop/v25-nativo.js").exists()
@@ -97,4 +97,4 @@ def test_diagrama_y_pop_se_empaquetan_sin_scripts_clasicos():
     assert "pop.initV25Engine = initV25Engine" in v25_nativo
     assert "instalarPopNativo()" in adapters
     assert "document.createElement('script')" not in v25_nativo
-    assert "window.FTTHDiagrama" not in _texto("ui/src/islands-entry.tsx")
+    assert "window.FTTHDiagrama" not in _texto("frontend/src/islands-entry.tsx")

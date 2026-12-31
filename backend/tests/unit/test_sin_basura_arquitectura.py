@@ -5,7 +5,7 @@ import re
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
-UI = RAIZ / "ui" / "src"
+UI = RAIZ / "frontend" / "src"
 FRONTEND_JS = RAIZ / "frontend" / "js"
 
 
@@ -116,7 +116,7 @@ def test_crear_fragmento_legacy_solo_puede_decrecer():
 
 
 def test_frontend_js_sin_plantillas_html():
-    """Prohíbe literales/plantillas HTML manuales en frontend/js y ui/src/lib."""
+    """Prohíbe literales/plantillas HTML manuales en frontend/js y frontend/src/lib."""
     patron = re.compile(
         r"<(?:div|span|button|table|tr|td|th|thead|tbody|select|option|input|textarea|label|form|section|aside|main|strong|small|em|br|a |img|svg|path|rect|circle|polygon)\b",
         re.IGNORECASE,
@@ -146,12 +146,13 @@ ARCHIVOS_LEGACY_PERMITIDOS: frozenset[str] = frozenset()
 
 
 def test_lista_cerrada_archivos_legacy_en_frontend_js():
-    """Prohíbe crear archivos .js nuevos en frontend/js/; todo código nuevo va en ui/src/."""
+    """Prohíbe crear archivos .js nuevos en frontend/js/ o reabrir una carpeta ui/ separada."""
+    assert not (RAIZ / "ui").exists(), "El cliente web está unificado en frontend/; no recrear carpeta ui/ en la raíz."
     reales = {p.relative_to(RAIZ).as_posix() for p in FRONTEND_JS.rglob("*.js")}
     nuevos = sorted(reales - ARCHIVOS_LEGACY_PERMITIDOS)
     assert not nuevos, (
         f"Archivos legacy nuevos prohibidos en frontend/js/: {nuevos}. "
-        "Todo módulo nuevo va en ui/src/lib/ o ui/src/islands/."
+        "Todo módulo nuevo va en frontend/src/lib/ o frontend/src/islands/."
     )
 
 
@@ -232,7 +233,7 @@ def test_globals_window_en_legacy_solo_puede_decrecer():
 
 
 def test_ui_any_y_casts_inseguros_solo_pueden_decrecer():
-    """Trinquete en 0: ': any', 'as any', '<any>' y 'as unknown as' prohibidos en ui/src/."""
+    """Trinquete en 0: ': any', 'as any', '<any>' y 'as unknown as' prohibidos en frontend/src/."""
     maximos: dict[str, int] = {}
     patron = re.compile(r"(?::\s*any\b|\bas\s+any\b|<any>|as\s+unknown\s+as\b)")
     actual: dict[str, int] = {}

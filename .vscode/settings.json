@@ -1,0 +1,31 @@
+{
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/*.pyc": true,
+    "**/.pytest_cache": true,
+    "**/.mypy_cache": true,
+    ".venv": true,
+    ".opencode": true,
+    "backups": true,
+    "data/*.db": true,
+    "backend/*.db-journal": true,
+    "backend/*_respaldo_*.db": true,
+    "backend/ftth.db": true,
+    "frontend/dist": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "**/dist": true,
+    "**/.venv": true,
+    "backups": true,
+    "data": true,
+    "frontend/package-lock.json": true,
+    "frontend/openapi.json": true
+  },
+  "typescript.tsdk": "frontend/node_modules/typescript/lib",
+  "python.testing.pytestEnabled": true,
+  "python.testing.pytestArgs": [
+    "backend/tests"
+  ],
+  "editor.formatOnSave": false
+}

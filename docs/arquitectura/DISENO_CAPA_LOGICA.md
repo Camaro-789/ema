@@ -9,9 +9,9 @@
 
 | Fase | Estado | Qué quedó en el código |
 |---|---|---|
-| F2 Hilos | ✅ implementada | `backend/app/models/ftth_logica.py`, `backend/app/routers/ftth_logica.py`, `frontend/js/ftth-hilos.js`, `frontend/css/hilos.css`, pestaña «Hilos» en `frontend/index.html` |
+| F2 Hilos | ✅ implementada | `backend/app/models/ftth_logica.py`, `backend/app/routers/ftth_logica.py`, `frontend/js/ftth-hilos.js`, `frontend/public/css/hilos.css`, pestaña «Hilos» en `frontend/index.html` |
 | F3 Nodo (backend) | ✅ implementada | Tablas `ftth_bandejas`, `ftth_dispositivos`, `ftth_puertos` + DTO `GET /api/elementos/{id}/nodo` + `POST /bandejas` + `POST /dispositivos` + `GET /puertos` |
-| F3 Nodo (frontend) | ✅ implementada | `frontend/js/ftth-diagrama.js`, `frontend/css/diagrama.css`, modal `#ftth-diagrama-modal`, clic izquierdo en la caja y acción «Abrir Diagrama Lógico» en el menú contextual |
+| F3 Nodo (frontend) | ✅ implementada | `frontend/js/ftth-diagrama.js`, `frontend/public/css/diagrama.css`, modal `#ftth-diagrama-modal`, clic izquierdo en la caja y acción «Abrir Diagrama Lógico» en el menú contextual |
 | F1 PostGIS | ⏳ pendiente | — |
 | F2.5 Ductos y postes | ⏳ pendiente | — |
 | F4 Empalmes | 🟡 parcial | Tabla `ftth_empalmes` (nodo / bandeja / slot / hilo A ↔ hilo B / tipo) + **CORTE y SANGRADO** en `POST /elementos/{caja}/cables/{cable}/dividir` (`{modo, fibras, lado}`) + el DTO del nodo devuelve `empalmes` y el `empalme` de cada hilo. Falta la edición manual de empalmes sobre el lienzo |
@@ -717,13 +717,13 @@ clic izquierdo sobre la caja
 | `frontend/js/ftth-mapa.js:735` | menú contextual, acción `properties` | Añadir acción `diagrama` ("Abrir diagrama") para no romper el flujo actual de clic derecho |
 | `frontend/index.html:1229+` | modales | Nuevo `#ftth-diagrama-modal` siguiendo la estructura del modal de propiedades |
 | `frontend/index.html:13` | `<link>` de CSS | Añadir `css/diagrama.css?v=AAAA-MM-DD-diagrama` |
-| `frontend/index.html` | `<script type="module">` | Cargar un único `/ui-islands/islands.js`; el diagrama se empaqueta vía `ui/vite-legacy-plugin.ts` |
+| `frontend/index.html` | `<script type="module">` | Cargar un único `/ui-islands/islands.js`; el diagrama se empaqueta vía `frontend/vite-legacy-plugin.ts` |
 | `frontend/js/app.js` / `ftth-iconos.js` | helpers | Reutilizar `FTTHIconos.url(categoria)` para el diagrama |
 
 ### 8.3 Convenciones a respetar (extraídas del código actual)
 
 1. **Bundle interno:** el diagrama vive en `frontend/js/diagrama/ftth-diagrama.js` y se empaqueta en `/ui-islands/islands.js`; su contrato `FTTHDiagrama` queda en el facade interno (`legacy.FTTHDiagrama`), nunca en el `window` real.
-2. **Sin scripts clásicos:** no agregar `<script src="js/...">`; todo motor legacy existente pasa por `ui/vite-legacy-plugin.ts`.
+2. **Sin scripts clásicos:** no agregar `<script src="js/...">`; todo motor legacy existente pasa por `frontend/vite-legacy-plugin.ts`.
 3. **Construcción de URL con `apiUrl()`** (el helper vive en `ftth-mapa.js:46-53`); si `FTTHDiagrama` lo necesita, debe reutilizar el mismo criterio `origin` / fallback `http://127.0.0.1:8000`.
 4. **Toast para feedback:** `FTTHTipos.showToast(mensaje, 'success'|'info'|'error')`.
 5. **Escapado de HTML:** usar el patrón `escapeHtml(...)` ya presente antes de inyectar texto del servidor.
@@ -791,7 +791,7 @@ Criterio de secuenciación: **cada fase entrega valor utilizable por sí sola** 
 | | Contenido |
 |---|---|
 | Objetivo | Convertir la caja en un nodo navegable: **clic → diagrama** |
-| Entregables | `ftth_bandejas`, `ftth_dispositivos`, `ftth_puertos`, `ftth_eventos`; `ftth_diagrama_posiciones` (orden visual del lienzo, no topología) con `PUT`/`DELETE /api/elementos/{id}/diagrama/posiciones`; `GET /api/elementos/{id}/nodo` (DTO 7.2); `GET /{id}/historial` y `GET /{id}/fotos` (resuelven pestañas ya existentes); `frontend/js/ftth-diagrama.js` + `frontend/css/diagrama.css` + `#ftth-diagrama-modal`; intercepción del clic en `ftth-mapa.js`; acción "Abrir diagrama" en el menú contextual |
+| Entregables | `ftth_bandejas`, `ftth_dispositivos`, `ftth_puertos`, `ftth_eventos`; `ftth_diagrama_posiciones` (orden visual del lienzo, no topología) con `PUT`/`DELETE /api/elementos/{id}/diagrama/posiciones`; `GET /api/elementos/{id}/nodo` (DTO 7.2); `GET /{id}/historial` y `GET /{id}/fotos` (resuelven pestañas ya existentes); `frontend/js/ftth-diagrama.js` + `frontend/public/css/diagrama.css` + `#ftth-diagrama-modal`; intercepción del clic en `ftth-mapa.js`; acción "Abrir diagrama" en el menú contextual |
 | Criterio de aceptación | Un clic izquierdo sobre una `cajanap` abre el diagrama con sus bandejas, dispositivos y puertos; con un modo de colocación activo el clic **no** abre nada; clic derecho sigue abriendo Propiedades; la pestaña Historial deja de mostrar "Sin historial" cuando hay eventos; con dos splitters en la caja cada uno tiene **su propio sitio** (no se apilan), se pueden arrastrar **sin ningún límite** (admite x/y negativas y el arrastre **no navega el diagrama**: para ver más espacio se aleja con la rueda) y, tras pulsar el disquete, al reabrir el nodo aparecen **donde se dejaron** y la vista se abre **centrada en ellos** con zoom 100%; mover, agregar o eliminar un aparato **enciende el disquete** |
 | Riesgo | Colisión con el gesto de colocación/mover → mitigar con la guarda temprana en `handleMapClick` y prueba manual de los 4 modos (colocar punto, colocar ducto, mover, ninguno) |
 

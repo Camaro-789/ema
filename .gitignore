@@ -11,7 +11,11 @@ __pycache__/
 venv/
 database/
 postgres_data/
-.vscode/
+backups/
+.opencode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
 .idea/
 
 # Bases de datos: NUNCA al repositorio (R2/R7)
@@ -38,7 +42,7 @@ npm-debug.log*
 data/
 1.4/
 
-# Salidas de verificación (se regeneran con verificar_todo.ps1)
+# Salidas de verificación (se regeneran con scripts/verificar_todo.ps1)
 docs/fase1_*.txt
 docs/fase2_*.txt
 docs/fase3_*.txt

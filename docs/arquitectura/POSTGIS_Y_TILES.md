@@ -1,7 +1,7 @@
 # PostGIS y teselas vectoriales: cómo hacerlo
 
 > **Fecha:** 2026-12-12
-> **Estado:** kit preparado (`docker-compose.dev.yml`, migración `0021`,
+> **Estado:** kit preparado (`deploy/docker-compose.dev.yml`, migración `0021`,
 > `deploy/martin.yaml`, script de migración). Falta instalar Docker/PostgreSQL
 > en tu máquina y ejecutarlo.
 
@@ -19,8 +19,8 @@ Sin PostGIS puedes seguir trabajando con SQLite; esto es para escala.
 2. En el repo:
 
 ```powershell
-docker compose -f docker-compose.dev.yml up -d db redis martin
-docker compose -f docker-compose.dev.yml ps
+docker compose -f deploy/docker-compose.dev.yml up -d db redis martin
+docker compose -f deploy/docker-compose.dev.yml ps
 ```
 
 Queda:

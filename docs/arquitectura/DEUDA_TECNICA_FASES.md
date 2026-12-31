@@ -235,7 +235,7 @@ y los IDs de capas/fuentes:
 
 ## Panel derecho de capas/carpetas (estilo Google Earth)
 
-- **`ui/src/islands/LayersIsland.tsx`**: la isla React reemplaza visualmente al
+- **`frontend/src/islands/LayersIsland.tsx`**: la isla React reemplaza visualmente al
   árbol legacy (`#folders-panel` queda como proxy de estado para el rail y
   `FTTHSidebar`). El panel se ancla bajo el topbar y se pliega/despliega
   completo con el botón de cabecera (`layers-panel-collapse` /
@@ -295,7 +295,7 @@ y los IDs de capas/fuentes:
 
 ## Ventanas flotantes de herramientas y resumen de colocación
 
-- **`ToolPopup` compartido:** `ui/src/components/ui/tool-popup.tsx` reutiliza
+- **`ToolPopup` compartido:** `frontend/src/components/ui/tool-popup.tsx` reutiliza
   `ShellHeader` y la jerarquía visual fija abajo-derecha de la linterna/OTDR
   (`z-[560000]`, cabecera navy, cuerpo blanco, botón cerrar estándar). Se
   renderiza por portal React al `#shadcn-portal-root`; no usa `innerHTML`.
@@ -357,12 +357,12 @@ y los IDs de capas/fuentes:
 - **Topbar:** se retiraron los botones legacy `Exportar red`, `Importar capa`,
   `Importar a red` y `Quitar capa` (y el input de archivo). La barra superior
   solo conserva el selector de proyecto, el buscador de coordenadas y el usuario.
-- **Buscador de coordenadas:** `ui/src/islands/CoordinateSearchIsland.tsx` es una
+- **Buscador de coordenadas:** `frontend/src/islands/CoordinateSearchIsland.tsx` es una
   isla React/shadcn que parsea `lat, lon` (también admite `lon, lat` cuando el
   primer valor excede 90°), valida rango, centra el mapa con `flyTo`, deja un
   marcador temporal y muestra error/confirmación. La lógica pura vive en
-  `ui/src/lib/map/coordinates.ts`.
-- **Vista del mapa:** `ui/src/islands/MapBasemapIsland.tsx` es la única
+  `frontend/src/lib/map/coordinates.ts`.
+- **Vista del mapa:** `frontend/src/islands/MapBasemapIsland.tsx` es la única
   herramienta flotante junto a Capas (Calles/Satélite/Terreno/Híbrido). Se
   eliminaron los botones manuales `- Zoom` y `Mi ubicación`, el menú basemap por
   `innerHTML` y las funciones de importar/exportar/geolocalizar de `app.js`;
@@ -380,13 +380,13 @@ y los IDs de capas/fuentes:
   `ftth-carpetas.js` fue eliminado (el puente `FTTHCarpetas` vive inline en
   `islands-entry.tsx`) y `#folders-panel` es un marcador vacío de compatibilidad.
 - **Limpieza de código muerto (fase 2):** se eliminaron `ftth-carpetas.js`,
-  `ui-acciones.js`, `ftth-tipos.js` (datos puros migrados a `ui/src/lib/catalogo/tipos.ts`),
+  `ui-acciones.js`, `ftth-tipos.js` (datos puros migrados a `frontend/src/lib/catalogo/tipos.ts`),
   `host-legacy.js`, `ftth-propiedades.js` + `#element-properties-modal`,
   `ftth-hilos.js`, `ftth-fibra-inspector.js`, `ftth-splitter-inspector.js`,
-  `ui-sidebar.js` (movido a `ui/src/lib/rail/railController.ts`), `ui/index.html`,
+  `ui-sidebar.js` (movido a `frontend/src/lib/rail/railController.ts`), `ui/index.html`,
   `main.tsx`, `App.tsx`, `AppContext`, `Topbar.tsx`, `Sidebar.tsx`, `MapView.tsx`,
   `InsideBoxModal`, modales/paneles demo y `card`/`tooltip` sin uso. Las islas
-  consumen `showToast` desde `ui/src/lib/ui/toast.ts` y el puente `FTTHTipos`
+  consumen `showToast` desde `frontend/src/lib/ui/toast.ts` y el puente `FTTHTipos`
   quedó inline en `islands-entry.tsx`.
 - **Pruebas:** `backend/tests/unit/test_map_style.py`,
   `test_sidebar_navegacion.py`, `test_carpetas_panel.py`,
@@ -395,16 +395,16 @@ y los IDs de capas/fuentes:
 
 ## Catálogo, colores y plantillas visuales sin globals
 
-- **`ui/src/lib/catalogo/colores.ts`:** paleta TIA-598-C tipada, única fuente para
+- **`frontend/src/lib/catalogo/colores.ts`:** paleta TIA-598-C tipada, única fuente para
   plantillas visuales e informe (`dataset.ts` la importa; ya no hay copia duplicada).
-- **`ui/src/lib/catalogo/reglasCable.ts`:** reglas puras `con_buffer`/`drop`
+- **`frontend/src/lib/catalogo/reglasCable.ts`:** reglas puras `con_buffer`/`drop`
   tipadas; se eliminó `ftth-cable-reglas.js` (sin consumidores de runtime).
-- **`ui/src/lib/catalogo/plantillas.ts` + `plantillas/{fibra,splitter}.ts`:**
+- **`frontend/src/lib/catalogo/plantillas.ts` + `plantillas/{fibra,splitter}.ts`:**
   registro y plantillas visuales migrados a módulos TS; usan `showToast` interno y
   ya no se auto-registran por `window.FTTHPlantillas` ni exponen
   `window.FTTHPlantillaFibra`/`Splitter`.
 - **Diagrama:** el diagrama y el resto de motores legacy se empaquetan en el
-  bundle único `/ui-islands/islands.js` generado por `ui/vite-legacy-plugin.ts`
+  bundle único `/ui-islands/islands.js` generado por `frontend/vite-legacy-plugin.ts`
   (ya no existe `diagrama-entry.ts` ni `/ui-islands/diagrama.js`); se retiraron
   todos los `<script>` clásicos de `frontend/index.html` y los archivos legacy de
   colores/reglas/plantillas.
@@ -414,7 +414,7 @@ y los IDs de capas/fuentes:
   `authSession` y los adaptadores de `lib/legacy/**`. Los tests
   `test_arquitectura_sin_puente_catalogo.py` y
   `test_arquitectura_sin_puente_global.py` impiden que reaparezcan. La sesión
-  (`auth-client.js`) se migró a `ui/src/lib/auth/session.ts`.
+  (`auth-client.js`) se migró a `frontend/src/lib/auth/session.ts`.
 
 ### Pendiente de infraestructura / mejoras futuras
 
@@ -430,6 +430,6 @@ y los IDs de capas/fuentes:
 
 ```powershell
 python -m pytest backend/tests
-cd ui; npm.cmd run build; npm.cmd run lint
+cd frontend; npm.cmd run build; npm.cmd run lint
 python backend/scripts/run_e2e_smoke.py
 ```

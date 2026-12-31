@@ -29,7 +29,7 @@ anima en las propiedades de pintura de la capa (`circle-radius`,
 
 ### 1.2 Ventana OTDR: registrar y exportar
 
-`ui/src/islands/OtdrResultPopupIsland.tsx` ahora muestra:
+`frontend/src/islands/OtdrResultPopupIsland.tsx` ahora muestra:
 
 - Coordenadas de la falla (`lat, lon`) y longitud total del cable.
 - Botón **Registrar falla**: crea la incidencia en backend y muestra el código

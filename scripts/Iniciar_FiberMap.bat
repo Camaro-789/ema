@@ -8,7 +8,7 @@ echo.
 
 :: El backend sirve TAMBIEN el frontend (main.py monta la carpeta frontend),
 :: asi que un solo servidor levanta todo: la web y la API, juntos.
-set "BACKEND=%~dp0backend"
+set "BACKEND=%~dp0..\backend"
 
 :: 1) Liberar el puerto 8000 si ya estaba ocupado por una instancia previa
 for /f "tokens=5" %%a in ('netstat -aon ^| findstr :8000 ^| findstr LISTENING') do (

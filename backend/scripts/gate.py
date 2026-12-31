@@ -124,28 +124,28 @@ def main() -> int:
             print(f"  - {nombre}: {marca} ({dur:.1f}s){extra}")
         print(f"[gate] Tiempo total: {total:.1f}s")
 
-    # 1. Build frontend islas
-    ok, dur, _ = _correr_paso("ui build", [NPM, "--prefix", "ui", "run", "build"])
-    registrar("ui build", ok, dur)
+    # 1. Build frontend
+    ok, dur, _ = _correr_paso("frontend build", [NPM, "--prefix", "frontend", "run", "build"])
+    registrar("frontend build", ok, dur)
     if not ok:
         imprimir_resumen()
         return 1
 
-    # 2. Lint frontend islas con trinquete de warnings
-    ok, dur, salida = _correr_paso("ui lint", [NPM, "--prefix", "ui", "run", "lint"], capturar=True)
+    # 2. Lint frontend con trinquete de warnings
+    ok, dur, salida = _correr_paso("frontend lint", [NPM, "--prefix", "frontend", "run", "lint"], capturar=True)
     detalle_lint = ""
     if ok:
         ok, detalle_lint = _verificar_lint(salida)
         if not ok:
-            print(f"[gate] ui lint: FALLO — {detalle_lint}", flush=True)
-    registrar("ui lint", ok, dur, detalle_lint)
+            print(f"[gate] frontend lint: FALLO — {detalle_lint}", flush=True)
+    registrar("frontend lint", ok, dur, detalle_lint)
     if not ok:
         imprimir_resumen()
         return 1
 
     # 2b. Tests unitarios TypeScript (Node 24 nativo)
-    ok, dur, _ = _correr_paso("ui test", [NPM, "--prefix", "ui", "run", "test"])
-    registrar("ui test", ok, dur)
+    ok, dur, _ = _correr_paso("frontend test", [NPM, "--prefix", "frontend", "run", "test"])
+    registrar("frontend test", ok, dur)
     if not ok:
         imprimir_resumen()
         return 1

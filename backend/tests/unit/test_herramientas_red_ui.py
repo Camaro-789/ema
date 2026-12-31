@@ -9,7 +9,7 @@ Verifica los contratos declarativos (sin BD ni navegador):
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
-UI = RAIZ / "ui" / "src"
+UI = RAIZ / "frontend" / "src"
 INDEX = RAIZ / "frontend" / "index.html"
 
 
@@ -35,10 +35,10 @@ def test_index_tiene_montaje_de_herramientas_en_la_barra_lateral():
 
 
 def test_isla_montada_y_puente_expuesto():
-    shell = _leer("ui/src/app/AppShell.tsx")
-    entry = _leer("ui/src/islands-entry.tsx")
-    controller = _leer("ui/src/lib/app/appController.ts")
-    adapters = _leer("ui/src/lib/legacy/adapters.ts")
+    shell = _leer("frontend/src/app/AppShell.tsx")
+    entry = _leer("frontend/src/islands-entry.tsx")
+    controller = _leer("frontend/src/lib/app/appController.ts")
+    adapters = _leer("frontend/src/lib/legacy/adapters.ts")
     assert "HerramientasRedIsland" in shell
     assert 'id="herramientas-red-mount"' in shell
     assert "herramientas-red-mount" in entry
@@ -48,7 +48,7 @@ def test_isla_montada_y_puente_expuesto():
 
 
 def test_accesos_usan_el_motor_del_rail_y_textos_completos():
-    isla = _leer("ui/src/islands/HerramientasRedIsland.tsx")
+    isla = _leer("frontend/src/islands/HerramientasRedIsland.tsx")
     assert "Herramientas de red" in isla
     assert "Medir distancia" in isla and "Informe de área" in isla
     assert "oz-rail-item" in isla and "oz-rail-trigger" in isla
@@ -60,7 +60,7 @@ def test_accesos_usan_el_motor_del_rail_y_textos_completos():
     assert "iniciarMedicion" in isla and "iniciarPoligono" in isla
     assert "cargarDatasetProyecto" in isla
 
-    objetos = _leer("ui/src/islands/ObjectDockIsland.tsx")
+    objetos = _leer("frontend/src/islands/ObjectDockIsland.tsx")
     assert "oz-rail-item" in objetos and "oz-rail-trigger" in objetos
     assert "oz-simple-tooltip" in objetos and "oz-flyout-panel" in objetos
     assert "Agregar objetos" in objetos and "data-cat" in objetos
@@ -70,7 +70,7 @@ def test_accesos_usan_el_motor_del_rail_y_textos_completos():
 
 
 def test_funcion_pura_filter_features_by_polygon():
-    geo = _leer("ui/src/lib/informe/geo.ts")
+    geo = _leer("frontend/src/lib/informe/geo.ts")
     assert "export function filterFeaturesByPolygon" in geo
     assert "export function booleanPointInPolygon" in geo
     assert "export function booleanIntersects" in geo
@@ -81,7 +81,7 @@ def test_funcion_pura_filter_features_by_polygon():
 
 
 def test_quince_pestanas_en_orden_ozmap():
-    tipos = _leer("ui/src/lib/informe/types.ts")
+    tipos = _leer("frontend/src/lib/informe/types.ts")
     etiquetas = [
         "General",
         "Cables",
@@ -104,10 +104,10 @@ def test_quince_pestanas_en_orden_ozmap():
 
 
 def test_modal_filtra_por_poligono_y_trae_acciones():
-    modal = _leer("ui/src/components/informe/InformeModal.tsx")
+    modal = _leer("frontend/src/components/informe/InformeModal.tsx")
     assert "filterFeaturesByPolygon" in modal
     assert "resumenDelFiltro" in modal
-    assert "Sin elementos" in _leer("ui/src/components/informe/InformeGrid.tsx")
+    assert "Sin elementos" in _leer("frontend/src/components/informe/InformeGrid.tsx")
     for texto in (
         "Exportar",
         "Cambiar proyecto",
@@ -122,7 +122,7 @@ def test_modal_filtra_por_poligono_y_trae_acciones():
 
 
 def test_columnas_de_cajas_pedidas():
-    columnas = _leer("ui/src/components/informe/columns.ts")
+    columnas = _leer("frontend/src/components/informe/columns.ts")
     for col in (
         "colorFibra",
         "colorTubo",
@@ -150,7 +150,7 @@ def test_columnas_de_cajas_pedidas():
 
 
 def test_motor_dibujo_cursor_de_marcado_y_capas():
-    motor = _leer("ui/src/lib/informe/map-draw.ts")
+    motor = _leer("frontend/src/lib/informe/map-draw.ts")
     assert 'ponerCursor(map, "crosshair")' in motor
     assert "informe-dibujo-fuente" in motor
     assert "document.createElement(\"div\")" in motor  # etiquetas sin innerHTML
@@ -158,7 +158,7 @@ def test_motor_dibujo_cursor_de_marcado_y_capas():
 
 
 def test_datos_mock_con_ejemplo_gen_1x8():
-    mock = _leer("ui/src/lib/informe/mock.ts")
+    mock = _leer("frontend/src/lib/informe/mock.ts")
     assert "GEN_1X8" in mock
     assert "CAJA 1X8 2DO" in mock
     assert "NAP 2LVL" in mock
@@ -166,7 +166,7 @@ def test_datos_mock_con_ejemplo_gen_1x8():
 
 
 def test_ventana_modificar_atributos():
-    modal = _leer("ui/src/components/informe/ModificarAtributoModal.tsx")
+    modal = _leer("frontend/src/components/informe/ModificarAtributoModal.tsx")
     assert "Seleccione el atributo a modificar" in modal
     for opcion in ("Tipo", "Color", "Adicionar etiquetas", "Eliminar etiquetas"):
         assert f'etiqueta: "{opcion}"' in modal, f"Falta la opción {opcion} en Modificar"
@@ -176,14 +176,14 @@ def test_ventana_modificar_atributos():
     assert "api.getTipos" in modal and "api.getColores" in modal and "api.getEtiquetas" in modal
     assert '"/api/' not in modal  # usa el cliente api, sin rutas sueltas
 
-    informe = _leer("ui/src/components/informe/InformeModal.tsx")
+    informe = _leer("frontend/src/components/informe/InformeModal.tsx")
     assert "<ModificarAtributoModal" in informe
     assert "setModificarAbierto(true)" in informe
     assert "alAplicarModificacion" in informe
 
 
 def test_dataset_usa_rutas_existentes_y_bbox():
-    dataset = _leer("ui/src/lib/informe/dataset.ts")
+    dataset = _leer("frontend/src/lib/informe/dataset.ts")
     assert "/api/elementos/todos" in dataset
     assert "bbox=" in dataset
     assert "/api/clientes" in dataset
@@ -191,12 +191,12 @@ def test_dataset_usa_rutas_existentes_y_bbox():
 
 
 def test_ventana_flotante_compartida_y_popups_herramientas():
-    popup = _leer("ui/src/components/ui/tool-popup.tsx")
+    popup = _leer("frontend/src/components/ui/tool-popup.tsx")
     assert "ShellHeader" in popup
     assert "data-shell={shell}" in popup
     assert "innerHTML" not in popup
 
-    isla = _leer("ui/src/islands/HerramientasRedIsland.tsx")
+    isla = _leer("frontend/src/islands/HerramientasRedIsland.tsx")
     for token in (
         "ToolPopup",
         'shell="medicion-window"',
@@ -216,7 +216,7 @@ def test_ventana_flotante_compartida_y_popups_herramientas():
 
 
 def test_esc_retrocede_puntos_en_motor_de_dibujo():
-    motor = _leer("ui/src/lib/informe/map-draw.ts")
+    motor = _leer("frontend/src/lib/informe/map-draw.ts")
     assert "deshacer: () => boolean" in motor
     assert "function deshacer(): boolean" in motor
     assert motor.count("puntos.pop()") >= 2
@@ -226,7 +226,7 @@ def test_esc_retrocede_puntos_en_motor_de_dibujo():
 
 
 def test_resumen_colocacion_y_descarte_de_provisionales():
-    objetos = _leer("ui/src/islands/ObjectDockIsland.tsx")
+    objetos = _leer("frontend/src/islands/ObjectDockIsland.tsx")
     for token in (
         'shell="colocacion-window"',
         "Objetos colocados",
@@ -239,13 +239,13 @@ def test_resumen_colocacion_y_descarte_de_provisionales():
     ):
         assert token in objetos, f"ObjectDockIsland no contiene {token}"
 
-    mapa = _leer("ui/src/lib/map/mapa.ts")
+    mapa = _leer("frontend/src/lib/map/mapa.ts")
     assert not (RAIZ / "frontend/js/mapa/ftth-mapa.js").exists()
     assert "function descartarPendientes(tempIds" in mapa
     assert "descartarPendientes," in mapa
     assert "getPendientes: () => _pendientesGuardar" in mapa
     assert "cancelarColocacionPorEscape" in mapa
-    colocacion = _leer("ui/src/lib/map/colocacion.ts")
+    colocacion = _leer("frontend/src/lib/map/colocacion.ts")
     assert not (RAIZ / "frontend/js/mapa/ftth-colocacion.js").exists()
     assert "ftth:colocacion-resumen" in colocacion
     assert "appEvents.emit('ftth:colocacion-resumen'" in colocacion

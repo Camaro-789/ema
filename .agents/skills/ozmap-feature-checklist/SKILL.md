@@ -3,7 +3,7 @@ name: ozmap-feature-checklist
 description: >-
   Receta obligatoria para agregar cualquier funcionalidad nueva en MapOLT /
   FiberMap (estilo OZMap/Tomodat): backend primero, servicio y tipos TS en
-  ui/src/lib/, isla React + shadcn/ui en ui/src/islands/, prueba E2E y gate
+  frontend/src/lib/, isla React + shadcn/ui en frontend/src/islands/, prueba E2E y gate
   único con trinquetes. Úsala antes de implementar cualquier feature nueva.
 ---
 
@@ -29,7 +29,7 @@ no se considera terminada.
 - Mantener el contrato OpenAPI (`test_frontend_llama_rutas_existentes.py`): si
   se agregan rutas intencionalmente, actualizar la prueba en el mismo commit.
 
-## 2. Servicio y tipos TypeScript en `ui/src/lib/`
+## 2. Servicio y tipos TypeScript en `frontend/src/lib/`
 
 - Reutilizar `lib/api.ts`, `lib/auth/session.ts`, `lib/project/currentProject.ts`
   y `lib/events/appEvents.ts`.
@@ -38,14 +38,14 @@ no se considera terminada.
 - Prohibido leer o escribir globals `window.*` de la aplicación.
 - Prohibido emitir o escuchar eventos internos por `document`.
 
-## 3. UI en `ui/src/islands/` o `ui/src/components/ui/`
+## 3. UI en `frontend/src/islands/` o `frontend/src/components/ui/`
 
 - React 19 + TypeScript estricto + Tailwind CSS v4 (bajo `.shadcn-island`) +
   componentes `shadcn/ui`.
 - Usar los shells compartidos (`WindowShell`, `PanelShell`, `ModalShell`,
   `PopupShell` + `ShellHeader`).
 - Para confirmaciones o entradas de texto usar `useDialogs()` de
-  `ui/src/components/ui/confirm-dialog.tsx` (nunca `alert`, `confirm` ni `prompt`).
+  `frontend/src/components/ui/confirm-dialog.tsx` (nunca `alert`, `confirm` ni `prompt`).
 - Cero HTML manual (`innerHTML`, `dangerouslySetInnerHTML`, plantillas `<tag>`).
 - Cero archivos nuevos en `frontend/js/` (la guardia de lista cerrada lo bloquea).
 - Respetar `authSession.canWrite()` para ocultar/deshabilitar acciones de edición

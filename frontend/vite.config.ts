@@ -4,9 +4,10 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 
 /**
- * Modo Islas (Strangler Fig):
- * Genera un bundle determinístico (islands.js + islands.css) en ui/dist/
- * que se monta dentro de frontend/index.html sin colisionar con el sistema actual.
+ * Configuración de Vite para el cliente web unificado (`frontend/`):
+ * Genera un bundle determinístico (`islands.js` + `islands.css`) en `frontend/dist/`
+ * servido por FastAPI en `/ui-islands/`, mientras los recursos estáticos viven en
+ * `frontend/public/` y el shell en `frontend/index.html`.
  */
 export default defineConfig({
   base: '/ui-islands/',
@@ -22,6 +23,7 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
+    copyPublicDir: false,
     cssCodeSplit: false,
     rollupOptions: {
       preserveEntrySignatures: "exports-only",

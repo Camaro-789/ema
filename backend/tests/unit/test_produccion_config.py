@@ -25,13 +25,13 @@ def test_carpeta_evidencias_respeta_la_variable(tmp_path, monkeypatch):
 def test_archivos_de_despliegue_existen():
     raiz = Path(__file__).resolve().parents[3]
     for relativo in (
-        "docker-compose.prod.yml",
+        "deploy/docker-compose.prod.yml",
         "deploy/Caddyfile",
-        ".env.prod.example",
+        "deploy/.env.prod.example",
         "backend/docker-entrypoint.sh",
         "backend/scripts/init_prod.py",
         "backend/scripts/worker_reportes.py",
-        "docker-compose.dev.yml",
+        "deploy/docker-compose.dev.yml",
         "deploy/martin.yaml",
         "backend/migrations/versions/0021_postgis_geom.py",
         "docs/arquitectura/POSTGIS_Y_TILES.md",

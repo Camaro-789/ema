@@ -1,14 +1,14 @@
-# Build de las islas React (UI moderna).
-FROM node:22-slim AS ui-build
+# Build del cliente web unificado (React 19 + TypeScript + Vite).
+FROM node:24-slim AS frontend-build
 
-WORKDIR /workspace/ui
-COPY ui/package.json ui/package-lock.json ./
+WORKDIR /workspace/frontend
+COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
-COPY ui/ ./
+COPY frontend/ ./
 RUN npm run build
 
 
-# Runtime Python + frontend clasico + islas compiladas.
+# Runtime Python + shell HTML + recursos estáticos + bundle compilado.
 FROM python:3.12-slim
 
 ENV PYTHONUNBUFFERED=1 \
@@ -25,11 +25,10 @@ RUN pip install --upgrade pip && pip install -r requirements.txt
 COPY backend/ ./
 RUN chmod +x /app/docker-entrypoint.sh
 
-# Frontend clasico (mapa, diagramas, CSS legado).
-COPY frontend/ /frontend/
-
-# Islas React compiladas en la etapa anterior.
-COPY --from=ui-build /workspace/ui/dist /ui/dist
+# Cliente web estático y bundle compilado (sin exponer fuentes TS ni node_modules).
+COPY frontend/index.html /frontend/index.html
+COPY frontend/public/ /frontend/public/
+COPY --from=frontend-build /workspace/frontend/dist /frontend/dist
 
 EXPOSE 8000
 

@@ -12,7 +12,7 @@ La barra lateral mezclaba tres mecanismos distintos:
 | Tipo de acceso | Mecanismo anterior | Síntoma |
 |---|---|---|
 | Dashboard, Clientes, Reportes | Delegación `data-action` en `ui-acciones.js` | Abrían con clic |
-| Operaciones, OLT / ONT | Listeners directos en `ui/src/islands-entry.tsx` (retirados) | Hoy los abre `LeftRailIsland` vía `appController` |
+| Operaciones, OLT / ONT | Listeners directos en `frontend/src/islands-entry.tsx` (retirados) | Hoy los abre `LeftRailIsland` vía `appController` |
 | Tipos de Objetos, Personalización, Capas | CSS `.oz-rail-item:hover .oz-flyout-panel` | El submenú se abría solo al pasar el cursor; en táctil no era fiable |
 | Estado activo | Solo el modal legacy de Tipos marcaba `oz-rail-active` | Los módulos React abiertos no iluminaban el rail |
 | Tooltip | `top: 6px` fijo respecto a la barra | Todos los tooltips aparecían arriba, no junto al icono |
@@ -50,14 +50,14 @@ no cerraban con `Escape` ni con clic fuera.
 | Archivo | Responsabilidad |
 |---|---|
 | `frontend/index.html` | Solo puntos de montaje (`#left-rail-types-mount`, `#herramientas-red-mount`, `#object-dock-mount`, `#coordinate-search-mount`, `#map-basemap-mount`); sin botones ni flyouts escritos a mano. |
-| `ui/src/islands/LeftRailIsland.tsx` | Render React de todos los accesos del rail: directos (Dashboard, Clientes, Reportes, Operaciones, OLT/ONT), Tipos, Personalización y Capas, con sus flyouts y handlers. |
-| `ui/src/islands/HerramientasRedIsland.tsx` / `ObjectDockIsland.tsx` | Resto del rail en islas React (Herramientas de red, Agregar objetos y resumen de colocación). |
-| `ui/src/lib/rail/railController.ts` | Controlador genérico compartido del rail: hover-intent, clic, teclado, ARIA, estado activo y tooltip. |
-| `ui/src/islands-entry.tsx` + `ui/src/app/AppShell.tsx` | Montan el único árbol React y sus portales; `AppShell` sincroniza `railController.setOpenModules([...])`. |
-| `ui/src/islands/CoordinateSearchIsland.tsx` | Único control de la barra superior: busca coordenadas decimales, centra el mapa y deja marcador. |
-| `ui/src/islands/MapBasemapIsland.tsx` | Selector React de vista del mapa (Calles/Satélite/Terreno/Híbrido) como única herramienta flotante. |
-| `ui/src/islands/LayersIsland.tsx` | Panel derecho completo: carga de carpetas/elementos, orden, drag & drop, plegado y aplicación de filtros al mapa. |
-| `ui/src/lib/layers/layersBridge.ts` | Puente interno de capas: `LayersIsland` registra su API y los motores legacy la consumen vía el facade; sin `window.FTTHCarpetas`. |
+| `frontend/src/islands/LeftRailIsland.tsx` | Render React de todos los accesos del rail: directos (Dashboard, Clientes, Reportes, Operaciones, OLT/ONT), Tipos, Personalización y Capas, con sus flyouts y handlers. |
+| `frontend/src/islands/HerramientasRedIsland.tsx` / `ObjectDockIsland.tsx` | Resto del rail en islas React (Herramientas de red, Agregar objetos y resumen de colocación). |
+| `frontend/src/lib/rail/railController.ts` | Controlador genérico compartido del rail: hover-intent, clic, teclado, ARIA, estado activo y tooltip. |
+| `frontend/src/islands-entry.tsx` + `frontend/src/app/AppShell.tsx` | Montan el único árbol React y sus portales; `AppShell` sincroniza `railController.setOpenModules([...])`. |
+| `frontend/src/islands/CoordinateSearchIsland.tsx` | Único control de la barra superior: busca coordenadas decimales, centra el mapa y deja marcador. |
+| `frontend/src/islands/MapBasemapIsland.tsx` | Selector React de vista del mapa (Calles/Satélite/Terreno/Híbrido) como única herramienta flotante. |
+| `frontend/src/islands/LayersIsland.tsx` | Panel derecho completo: carga de carpetas/elementos, orden, drag & drop, plegado y aplicación de filtros al mapa. |
+| `frontend/src/lib/layers/layersBridge.ts` | Puente interno de capas: `LayersIsland` registra su API y los motores legacy la consumen vía el facade; sin `window.FTTHCarpetas`. |
 
 El panel de Capas se sincroniza con un `MutationObserver` sobre el marcador vacío
 `#folders-panel` (`class`/`style`), de modo que el rail refleja su visibilidad sin

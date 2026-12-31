@@ -6,7 +6,7 @@
 ## 1. Levantar PostGIS
 
 ```powershell
-docker compose -f docker-compose.postgis.yml up -d
+docker compose -f deploy/docker-compose.postgis.yml up -d
 ```
 
 Queda en `localhost:5433` con base `mapolt`, usuario `mapolt`, clave `mapolt`

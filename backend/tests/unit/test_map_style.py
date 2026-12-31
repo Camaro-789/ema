@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
-ESTILO = RAIZ / "frontend" / "map-style.json"
+ESTILO = RAIZ / "frontend" / "public" / "map-style.json"
 
 
 def test_estilo_mapa_valido_y_satelite_simple():
@@ -40,7 +40,7 @@ def test_mapa_base_google_sin_osm_ni_esri():
 
 def test_app_js_usa_google_y_selectores_sin_google():
     assert not (RAIZ / "frontend" / "js" / "app.js").exists()
-    app = (RAIZ / "ui" / "src" / "lib" / "app" / "basemap.ts").read_text(encoding="utf-8")
+    app = (RAIZ / "frontend" / "src" / "lib" / "app" / "basemap.ts").read_text(encoding="utf-8")
     assert "mt1.google.com/vt" not in app  # las URLs viven en map-style.json
     assert "OpenStreetMap contributors" not in app
     assert "nominatim" not in app.lower()
@@ -56,7 +56,7 @@ def test_app_js_usa_google_y_selectores_sin_google():
     assert "NavigationControl" not in app
 
     # El selector de vistas (única herramienta flotante junto a Capas) es una isla React.
-    isla = (RAIZ / "ui" / "src" / "islands" / "MapBasemapIsland.tsx").read_text(encoding="utf-8")
+    isla = (RAIZ / "frontend" / "src" / "islands" / "MapBasemapIsland.tsx").read_text(encoding="utf-8")
     for label in ("Calles", "Satélite", "Terreno", "Híbrido"):
         assert label in isla
     for vista in ("street", "satellite", "terrain", "hybrid"):
@@ -71,13 +71,13 @@ def test_app_js_usa_google_y_selectores_sin_google():
                   "map-quick-controls", "btn-map-zoom-out", "btn-map-geolocate"):
         assert viejo not in index
     assert 'id="coordinate-search-mount"' in index
-    busqueda = (RAIZ / "ui" / "src" / "islands" / "CoordinateSearchIsland.tsx").read_text(encoding="utf-8")
+    busqueda = (RAIZ / "frontend" / "src" / "islands" / "CoordinateSearchIsland.tsx").read_text(encoding="utf-8")
     assert "parsearCoordenadas" in busqueda and "flyTo" in busqueda
     assert "innerHTML" not in busqueda
 
     # El selector de vista no se superpone al panel de Capas (desplegado ni plegado).
-    css = (RAIZ / "frontend" / "css" / "style.css").read_text(encoding="utf-8")
+    css = (RAIZ / "frontend" / "public" / "css" / "style.css").read_text(encoding="utf-8")
     assert "html.layers-panel-open #map-basemap-mount" in css
     assert "right: 282px" in css and "right: 92px" in css
-    capas = (RAIZ / "ui" / "src" / "islands" / "LayersIsland.tsx").read_text(encoding="utf-8")
+    capas = (RAIZ / "frontend" / "src" / "islands" / "LayersIsland.tsx").read_text(encoding="utf-8")
     assert 'classList.toggle("layers-panel-open", open)' in capas

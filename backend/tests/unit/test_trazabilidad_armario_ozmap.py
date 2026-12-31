@@ -292,19 +292,19 @@ def test_cable_nunca_desaparece_como_point_al_mover(db_session):
 
 
 def test_contrato_inspector_fibra_sin_reference_error():
-    """La geometria pura vive en ui/src/lib/diagrama/fibraGeometria.ts; los JS legacy ya no existen."""
+    """La geometria pura vive en frontend/src/lib/diagrama/fibraGeometria.ts; los JS legacy ya no existen."""
     raiz = pathlib.Path(__file__).resolve().parents[3]
     assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-inspector.js").exists()
     assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-geometria.js").exists()
     assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-fusiones.js").exists()
-    geom_ts = (raiz / "ui" / "src" / "lib" / "diagrama" / "fibraGeometria.ts").read_text(encoding="utf-8")
+    geom_ts = (raiz / "frontend" / "src" / "lib" / "diagrama" / "fibraGeometria.ts").read_text(encoding="utf-8")
     assert "export function resolverRecorridoFibra(" in geom_ts
     assert "objetosPorPosteRef" in geom_ts
     assert "export const FTTHFibraGeometria = Object.freeze" in geom_ts
-    island = (raiz / "ui" / "src" / "islands" / "FiberInspectorIsland.tsx").read_text(encoding="utf-8")
+    island = (raiz / "frontend" / "src" / "islands" / "FiberInspectorIsland.tsx").read_text(encoding="utf-8")
     assert "FTTHFibraGeometria" in island
-    controller = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
-    adapters = (raiz / "ui" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
+    controller = (raiz / "frontend" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    adapters = (raiz / "frontend" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
     assert "openFiberInspector" in controller
     assert "FTTHFibraGeometria" in adapters and "FTTHFibraInspector" in adapters
 
@@ -319,8 +319,8 @@ def test_contrato_z_index_linterna_y_leyenda_sobre_armario():
     """
     import re
     raiz = pathlib.Path(__file__).resolve().parents[3]
-    css_pop = (raiz / "frontend" / "css" / "pop-diagrama.css").read_text(encoding="utf-8")
-    css_papel = (raiz / "frontend" / "css" / "pop-papel-dinamico.css").read_text(encoding="utf-8")
+    css_pop = (raiz / "frontend" / "public" / "css" / "pop-diagrama.css").read_text(encoding="utf-8")
+    css_papel = (raiz / "frontend" / "public" / "css" / "pop-papel-dinamico.css").read_text(encoding="utf-8")
 
     for selector in ("#torchWin", "#commLegend", "#hoverTrace", "#lineMenu"):
         m = re.search(rf"{re.escape(selector)}[^{{]*\{{[^}}]*z-index:\s*(\d+)", css_pop)
@@ -346,28 +346,28 @@ def test_contrato_migracion_isla_trace_inspector():
     React 19 + shadcn/ui (TraceInspectorIsland) desacoplando el DOM manual.
     """
     raiz = pathlib.Path(__file__).resolve().parents[3]
-    island_file = raiz / "ui" / "src" / "islands" / "TraceInspectorIsland.tsx"
-    assert island_file.exists(), "Falta ui/src/islands/TraceInspectorIsland.tsx"
+    island_file = raiz / "frontend" / "src" / "islands" / "TraceInspectorIsland.tsx"
+    assert island_file.exists(), "Falta frontend/src/islands/TraceInspectorIsland.tsx"
 
     island_content = island_file.read_text(encoding="utf-8")
     assert "export const TraceInspectorIsland" in island_content
     assert "parseStepItem" in island_content
     assert "z-[560000]" in island_content
 
-    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
-    controller_content = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    shell_content = (raiz / "frontend" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    controller_content = (raiz / "frontend" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
     assert "TraceInspectorIsland" in shell_content
     assert "<TraceInspectorIsland" in shell_content
     assert "openTrace" in controller_content
     assert "setCommData" in controller_content
 
     assert not (raiz / "frontend" / "js" / "trazabilidad" / "ftth-luz-global.js").exists()
-    luz_global_file = raiz / "ui" / "src" / "lib" / "trazabilidad" / "luzGlobal.ts"
+    luz_global_file = raiz / "frontend" / "src" / "lib" / "trazabilidad" / "luzGlobal.ts"
     luz_content = luz_global_file.read_text(encoding="utf-8")
     assert "islands.openTrace" in luz_content
 
-    torch_trace_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "torchTrace.ts"
-    pulse_comm_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "pulseComm.ts"
+    torch_trace_file = raiz / "frontend" / "src" / "lib" / "pop" / "engine" / "torchTrace.ts"
+    pulse_comm_file = raiz / "frontend" / "src" / "lib" / "pop" / "engine" / "pulseComm.ts"
     torch_trace_content = torch_trace_file.read_text(encoding="utf-8")
     pulse_comm_content = pulse_comm_file.read_text(encoding="utf-8")
     assert "islands.openTrace" in torch_trace_content
@@ -381,8 +381,8 @@ def test_contrato_migracion_isla_pop_dialogs():
     se migraron a PopDialogsIsland desacoplando los divs y modales manuales.
     """
     raiz = pathlib.Path(__file__).resolve().parents[3]
-    island_file = raiz / "ui" / "src" / "islands" / "PopDialogsIsland.tsx"
-    assert island_file.exists(), "Falta ui/src/islands/PopDialogsIsland.tsx"
+    island_file = raiz / "frontend" / "src" / "islands" / "PopDialogsIsland.tsx"
+    assert island_file.exists(), "Falta frontend/src/islands/PopDialogsIsland.tsx"
 
     island_content = island_file.read_text(encoding="utf-8")
     assert "export const PopDialogsIsland" in island_content
@@ -390,8 +390,8 @@ def test_contrato_migracion_isla_pop_dialogs():
     assert "SignalConfigPayload" in island_content
     assert "LineActionMenuPayload" in island_content
 
-    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
-    controller_content = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    shell_content = (raiz / "frontend" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    controller_content = (raiz / "frontend" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
     assert "PopDialogsIsland" in shell_content
     assert "<PopDialogsIsland" in shell_content
     assert "openSlotConfig" in controller_content
@@ -399,9 +399,9 @@ def test_contrato_migracion_isla_pop_dialogs():
     assert "openLineMenu" in controller_content
 
     assert not (raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js").exists()
-    init_engine_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "initEngine.ts"
-    trace_session_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "traceSession.ts"
-    pulse_comm_file = raiz / "ui" / "src" / "lib" / "pop" / "engine" / "pulseComm.ts"
+    init_engine_file = raiz / "frontend" / "src" / "lib" / "pop" / "engine" / "initEngine.ts"
+    trace_session_file = raiz / "frontend" / "src" / "lib" / "pop" / "engine" / "traceSession.ts"
+    pulse_comm_file = raiz / "frontend" / "src" / "lib" / "pop" / "engine" / "pulseComm.ts"
     init_engine_content = init_engine_file.read_text(encoding="utf-8")
     trace_session_content = trace_session_file.read_text(encoding="utf-8")
     pulse_comm_content = pulse_comm_file.read_text(encoding="utf-8")
@@ -417,8 +417,8 @@ def test_contrato_migracion_isla_fiber_inspector():
     desacoplando el DOM manual de ffi-aside y preservando resolverRecorridoFibra.
     """
     raiz = pathlib.Path(__file__).resolve().parents[3]
-    island_file = raiz / "ui" / "src" / "islands" / "FiberInspectorIsland.tsx"
-    assert island_file.exists(), "Falta ui/src/islands/FiberInspectorIsland.tsx"
+    island_file = raiz / "frontend" / "src" / "islands" / "FiberInspectorIsland.tsx"
+    assert island_file.exists(), "Falta frontend/src/islands/FiberInspectorIsland.tsx"
 
     island_content = island_file.read_text(encoding="utf-8")
     assert "export const FiberInspectorIsland" in island_content
@@ -428,14 +428,14 @@ def test_contrato_migracion_isla_fiber_inspector():
     # La isla usa el módulo puro compartido y no el archivo legacy del inspector.
     assert "FTTHFibraGeometria" in island_content
     assert "FTTHFibraInspector" not in island_content
-    geom_path = raiz / "ui" / "src" / "lib" / "diagrama" / "fibraGeometria.ts"
+    geom_path = raiz / "frontend" / "src" / "lib" / "diagrama" / "fibraGeometria.ts"
     assert geom_path.exists()
     assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-fibra-geometria.js").exists()
     assert "resolverRecorridoFibra" in geom_path.read_text(encoding="utf-8")
 
-    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
-    controller_content = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
-    adapters_content = (raiz / "ui" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
+    shell_content = (raiz / "frontend" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    controller_content = (raiz / "frontend" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    adapters_content = (raiz / "frontend" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
     assert "FiberInspectorIsland" in shell_content
     assert "<FiberInspectorIsland" in shell_content
     assert "openFiberInspector" in controller_content
@@ -451,8 +451,8 @@ def test_contrato_migracion_isla_splitter_inspector():
     desacoplando el DOM manual de fsi-aside y delegando limpiamente desde ftth-splitter-inspector.js.
     """
     raiz = pathlib.Path(__file__).resolve().parents[3]
-    island_file = raiz / "ui" / "src" / "islands" / "SplitterInspectorIsland.tsx"
-    assert island_file.exists(), "Falta ui/src/islands/SplitterInspectorIsland.tsx"
+    island_file = raiz / "frontend" / "src" / "islands" / "SplitterInspectorIsland.tsx"
+    assert island_file.exists(), "Falta frontend/src/islands/SplitterInspectorIsland.tsx"
 
     island_content = island_file.read_text(encoding="utf-8")
     assert "export const SplitterInspectorIsland" in island_content
@@ -461,8 +461,8 @@ def test_contrato_migracion_isla_splitter_inspector():
     assert "z-[565000]" in island_content
     assert "rounded-none" in island_content
 
-    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
-    controller_content = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    shell_content = (raiz / "frontend" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    controller_content = (raiz / "frontend" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
     assert "SplitterInspectorIsland" in shell_content
     assert "<SplitterInspectorIsland" in shell_content
     assert "openSplitterInspector" in controller_content
@@ -477,16 +477,16 @@ def test_contrato_migracion_isla_armario_props():
     desacoplando el DOM manual de popPropArmarioOverlay y delegando limpiamente desde ftth-armario-props.js.
     """
     raiz = pathlib.Path(__file__).resolve().parents[3]
-    island_file = raiz / "ui" / "src" / "islands" / "ArmarioPropsIsland.tsx"
-    assert island_file.exists(), "Falta ui/src/islands/ArmarioPropsIsland.tsx"
+    island_file = raiz / "frontend" / "src" / "islands" / "ArmarioPropsIsland.tsx"
+    assert island_file.exists(), "Falta frontend/src/islands/ArmarioPropsIsland.tsx"
 
     island_content = island_file.read_text(encoding="utf-8")
     assert "export const ArmarioPropsIsland" in island_content
     assert "ArmarioPropsIslandProps" in island_content
     assert "rounded-none" in island_content
 
-    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
-    controller_content = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    shell_content = (raiz / "frontend" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    controller_content = (raiz / "frontend" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
     assert "ArmarioPropsIsland" in shell_content
     assert "<ArmarioPropsIsland" in shell_content
     assert "openArmarioProps" in controller_content
@@ -507,23 +507,23 @@ def test_contrato_migracion_isla_cable_extremos_y_picker():
     se migraron a islas shadcn desacoplando el DOM manual de ftth-mapa.js.
     """
     raiz = pathlib.Path(__file__).resolve().parents[3]
-    extremos_file = raiz / "ui" / "src" / "islands" / "CableExtremosModalIsland.tsx"
-    picker_file = raiz / "ui" / "src" / "islands" / "TypePickerIsland.tsx"
-    assert extremos_file.exists(), "Falta ui/src/islands/CableExtremosModalIsland.tsx"
-    assert picker_file.exists(), "Falta ui/src/islands/TypePickerIsland.tsx"
+    extremos_file = raiz / "frontend" / "src" / "islands" / "CableExtremosModalIsland.tsx"
+    picker_file = raiz / "frontend" / "src" / "islands" / "TypePickerIsland.tsx"
+    assert extremos_file.exists(), "Falta frontend/src/islands/CableExtremosModalIsland.tsx"
+    assert picker_file.exists(), "Falta frontend/src/islands/TypePickerIsland.tsx"
 
     assert "rounded-none" in extremos_file.read_text(encoding="utf-8")
     assert "rounded-none" in picker_file.read_text(encoding="utf-8")
 
-    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
-    controller_content = (raiz / "ui" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
+    shell_content = (raiz / "frontend" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    controller_content = (raiz / "frontend" / "src" / "lib" / "app" / "appController.ts").read_text(encoding="utf-8")
     assert "CableExtremosModalIsland" in shell_content
     assert "TypePickerIsland" in shell_content
     assert "openCableExtremos" in controller_content
     assert "openReservaPrompt" in controller_content
     assert "openTypePicker" in controller_content
 
-    mapa_file = raiz / "ui" / "src" / "lib" / "map" / "mapa.ts"
+    mapa_file = raiz / "frontend" / "src" / "lib" / "map" / "mapa.ts"
     assert not (raiz / "frontend" / "js" / "mapa" / "ftth-mapa.js").exists()
     mapa_content = mapa_file.read_text(encoding="utf-8")
     assert "openCableExtremos" in mapa_content
@@ -540,9 +540,9 @@ def test_contrato_panel_capas_unico():
     funcionalidad y compartía capas de cajas/mangas.
     """
     raiz = pathlib.Path(__file__).resolve().parents[3]
-    proj_file = raiz / "ui" / "src" / "islands" / "ProjectManagerIsland.tsx"
-    layers_file = raiz / "ui" / "src" / "islands" / "LayersTreeIsland.tsx"
-    assert proj_file.exists(), "Falta ui/src/islands/ProjectManagerIsland.tsx"
+    proj_file = raiz / "frontend" / "src" / "islands" / "ProjectManagerIsland.tsx"
+    layers_file = raiz / "frontend" / "src" / "islands" / "LayersTreeIsland.tsx"
+    assert proj_file.exists(), "Falta frontend/src/islands/ProjectManagerIsland.tsx"
     assert not layers_file.exists(), "LayersTreeIsland duplicado no debe volver"
 
     assert "rounded-none" in proj_file.read_text(encoding="utf-8")
@@ -551,12 +551,12 @@ def test_contrato_panel_capas_unico():
     index_content = index_file.read_text(encoding="utf-8")
     assert "project-manager-mount" in index_content
     assert 'id="folders-panel"' in index_content
-    rail = (raiz / "ui" / "src" / "islands" / "LeftRailIsland.tsx").read_text(encoding="utf-8")
+    rail = (raiz / "frontend" / "src" / "islands" / "LeftRailIsland.tsx").read_text(encoding="utf-8")
     assert "Carpetas y Capas" in rail
     assert not (raiz / "frontend" / "js" / "ftth-carpetas.js").exists()
-    bridge = (raiz / "ui" / "src" / "lib" / "layers" / "layersBridge.ts").read_text(encoding="utf-8")
-    adapters = (raiz / "ui" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
-    shell_content = (raiz / "ui" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
+    bridge = (raiz / "frontend" / "src" / "lib" / "layers" / "layersBridge.ts").read_text(encoding="utf-8")
+    adapters = (raiz / "frontend" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
+    shell_content = (raiz / "frontend" / "src" / "app" / "AppShell.tsx").read_text(encoding="utf-8")
     assert "FTTHCarpetas" in adapters and "layersBridge" in bridge
     assert "ProjectManagerIsland" in shell_content
     assert "LayersTreeIsland" not in shell_content
@@ -572,9 +572,9 @@ def test_guardia_cartografia_postes_coincide_con_cables():
     evitando desplazamientos visuales al norte por anclaje inferior de pines.
     """
     raiz = pathlib.Path(__file__).resolve().parents[3]
-    mapa_file = raiz / "ui" / "src" / "lib" / "map" / "mapa.ts"
+    mapa_file = raiz / "frontend" / "src" / "lib" / "map" / "mapa.ts"
     mapa_content = mapa_file.read_text(encoding="utf-8")
-    capas_file = raiz / "ui" / "src" / "lib" / "map" / "capas.ts"
+    capas_file = raiz / "frontend" / "src" / "lib" / "map" / "capas.ts"
     capas_content = capas_file.read_text(encoding="utf-8")
 
     assert "'icon-image': 'ftth-shape-square'" in capas_content
@@ -643,8 +643,8 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
     # Contrato Frontend ftth-mapa.js
     import re
     raiz = pathlib.Path(__file__).resolve().parents[3]
-    mapa_js = (raiz / "ui" / "src" / "lib" / "map" / "mapa.ts").read_text(encoding="utf-8")
-    otdr_js = (raiz / "ui" / "src" / "lib" / "map" / "otdr.ts").read_text(encoding="utf-8")
+    mapa_js = (raiz / "frontend" / "src" / "lib" / "map" / "mapa.ts").read_text(encoding="utf-8")
+    otdr_js = (raiz / "frontend" / "src" / "lib" / "map" / "otdr.ts").read_text(encoding="utf-8")
     assert "localizarEventoOTDR" in mapa_js
     assert "calcularEventoOTDR" in mapa_js
     assert "limpiarEventoOTDR" in mapa_js
@@ -654,14 +654,14 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
     assert "openOtdrModal" in mapa_js or "openOtdrModal" in otdr_js
     assert "FTTHOtdrMapa.crear({" in mapa_js
     menu_island = (
-        raiz / "ui" / "src" / "islands" / "MapContextMenuIsland.tsx"
+        raiz / "frontend" / "src" / "islands" / "MapContextMenuIsland.tsx"
     ).read_text(encoding="utf-8")
     assert "cable-otdr" in menu_island
 
     # Contrato Frontend popPapel TS (enlace de botones OTDR del diagrama)
     assert not (raiz / "frontend" / "js" / "ftth-pop-papel.js").exists()
-    dom_helpers_ts = (raiz / "ui" / "src" / "lib" / "popPapel" / "domHelpers.ts").read_text(encoding="utf-8")
-    panel_derecho_ts = (raiz / "ui" / "src" / "lib" / "popPapel" / "panelDerecho.ts").read_text(encoding="utf-8")
+    dom_helpers_ts = (raiz / "frontend" / "src" / "lib" / "popPapel" / "domHelpers.ts").read_text(encoding="utf-8")
+    panel_derecho_ts = (raiz / "frontend" / "src" / "lib" / "popPapel" / "panelDerecho.ts").read_text(encoding="utf-8")
     assert "'v7-otdr-left'" in dom_helpers_ts
     assert "'v7-otdr-right'" in dom_helpers_ts
     assert "v7-otdr-btn-localizar" in panel_derecho_ts
@@ -669,7 +669,7 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
 
     # Contrato Integrado de OTDR en Diagramas (sin botón flotante en mapa exterior)
     index_html = (raiz / "frontend" / "index.html").read_text(encoding="utf-8")
-    diagrama_isla = (raiz / "ui" / "src" / "islands" / "DiagramaModalIsland.tsx").read_text(encoding="utf-8")
+    diagrama_isla = (raiz / "frontend" / "src" / "islands" / "DiagramaModalIsland.tsx").read_text(encoding="utf-8")
     assert "btn-otdr-topbar" not in index_html
     assert "id=\"ftth-diagrama-modal\"" not in index_html
     assert 'id="otdrLeft"' in diagrama_isla
@@ -677,19 +677,19 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
 
     # Contrato OTDR en Papel Dinámico y Armario
     assert not (raiz / "frontend" / "js" / "pop" / "v25-nativo.js").exists()
-    v25_body_ts = (raiz / "ui" / "src" / "lib" / "pop" / "v25BodyTree.ts").read_text(encoding="utf-8")
+    v25_body_ts = (raiz / "frontend" / "src" / "lib" / "pop" / "v25BodyTree.ts").read_text(encoding="utf-8")
     assert '"id":"popOtdrL"' in v25_body_ts
     assert '"id":"popOtdrR"' in v25_body_ts
 
     assert not (raiz / "frontend" / "js" / "pop" / "v25-nativo-engine.js").exists()
-    init_engine_ts = (raiz / "ui" / "src" / "lib" / "pop" / "engine" / "initEngine.ts").read_text(encoding="utf-8")
-    engine_otdr_ts = (raiz / "ui" / "src" / "lib" / "pop" / "engineOtdr.ts").read_text(encoding="utf-8")
+    init_engine_ts = (raiz / "frontend" / "src" / "lib" / "pop" / "engine" / "initEngine.ts").read_text(encoding="utf-8")
+    engine_otdr_ts = (raiz / "frontend" / "src" / "lib" / "pop" / "engineOtdr.ts").read_text(encoding="utf-8")
     assert "triggerOtdrArmario" in init_engine_ts
     assert "export function triggerOtdrArmario" in engine_otdr_ts
 
     # El diálogo OTDR del armario (v25 lo crea en body con z-index inline 100050)
     # debe quedar por encima del modal nativo (500000) mediante el override CSS.
-    for css_rel in ("frontend/css/pop-diagrama.css", "frontend/css/pop-papel-dinamico.css"):
+    for css_rel in ("frontend/public/css/pop-diagrama.css", "frontend/public/css/pop-papel-dinamico.css"):
         css_txt = (raiz / css_rel).read_text(encoding="utf-8")
         m_z = re.search(
             r"#oz-pop-otdr-dialog[^{]*\{[^}]*z-index:\s*(\d+)\s*!important", css_txt
@@ -698,7 +698,7 @@ def test_localizador_evento_otdr_dominio_y_frontend_contrato():
             f"El diálogo OTDR del armario quedaría oculto tras el modal v25 en {css_rel}"
         )
 
-    diag_ts = (raiz / "ui" / "src" / "lib" / "diagrama" / "diagrama.ts").read_text(encoding="utf-8")
+    diag_ts = (raiz / "frontend" / "src" / "lib" / "diagrama" / "diagrama.ts").read_text(encoding="utf-8")
     assert not (raiz / "frontend" / "js" / "diagrama" / "ftth-diagrama.js").exists()
     assert "triggerOtdrDiagrama" in diag_ts
 

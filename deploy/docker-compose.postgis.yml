@@ -1,6 +1,6 @@
 # PostgreSQL + PostGIS para la Fase E (escala).
 # Uso:
-#   docker compose -f docker-compose.postgis.yml up -d
+#   docker compose -f deploy/docker-compose.postgis.yml up -d
 #   DATABASE_URL=postgresql+psycopg2://mapolt:mapolt@localhost:5433/mapolt
 #
 # Nota: la app sigue funcionando con SQLite. Este servicio prepara la migración
@@ -17,7 +17,7 @@ services:
       - "5433:5432"
     volumes:
       - mapolt_pgdata:/var/lib/postgresql/data
-      - ./docs/arquitectura/postgis/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+      - ../docs/arquitectura/postgis/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U mapolt -d mapolt"]
       interval: 5s

@@ -17,11 +17,11 @@
 
 ```bash
 git clone <repo> fibermap && cd fibermap
-cp .env.prod.example .env.prod
+cp deploy/.env.prod.example .env.prod
 # edita dominio, contraseñas, AUTH_SECRET, ADMIN_PASSWORD, CORS_ORIGINS
 
-docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
-docker compose --env-file .env.prod -f docker-compose.prod.yml ps
+docker compose --env-file .env.prod -f deploy/docker-compose.prod.yml up -d --build
+docker compose --env-file .env.prod -f deploy/docker-compose.prod.yml ps
 ```
 
 Qué levanta:
@@ -50,8 +50,8 @@ No subas `.env.prod` al repositorio.
 
 ```bash
 git pull
-docker compose --env-file .env.prod -f docker-compose.prod.yml up -d --build
-docker compose --env-file .env.prod -f docker-compose.prod.yml ps
+docker compose --env-file .env.prod -f deploy/docker-compose.prod.yml up -d --build
+docker compose --env-file .env.prod -f deploy/docker-compose.prod.yml ps
 ```
 
 - El entrypoint de la API ejecuta `scripts/init_prod.py` (Alembic) antes de los

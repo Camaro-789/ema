@@ -34,13 +34,13 @@ Como el gestor nativo del Armario (`.pop-modal-v25-native`) vive en `document.bo
 
 ## 2. Invariante de Visibilidad y Migración a Isla (`TraceInspectorIsland`)
 
-1. **`TraceInspectorIsland` (`ui/src/islands/TraceInspectorIsland.tsx`):**
+1. **`TraceInspectorIsland` (`frontend/src/islands/TraceInspectorIsland.tsx`):**
    - Es la isla React 19 + `shadcn/ui` que moderniza y desacopla la inyección manual de `#torchWin` y `#commLegend`.
    - Se alimenta del bus interno (`appEvents`: `ftth:luz-actualizada`, `ftth:luz-apagada`, `ftth:comunicacion-actualizada`) y del store `appController` (`openTrace` / `setCommData`). Los eventos internos no se publican en el `window` real.
    - Ubicada en la esquina inferior derecha con `z-index: 560000` flotante, evitando cualquier colisión con `#sidebar-navy` (en el lado izquierdo).
 2. **`#torchWin` (Linterna / Pasar Luz - Fallback):**
    - Es transversal (funciona dentro del Armario, dentro de Cajas NAP/Mangas y sobre el Mapa).
-   - Debe tener `z-index: 560000 !important` tanto en `frontend/css/pop-diagrama.css` como en `frontend/css/pop-papel-dinamico.css`.
+   - Debe tener `z-index: 560000 !important` tanto en `frontend/public/css/pop-diagrama.css` como en `frontend/public/css/pop-papel-dinamico.css`.
 3. **`#commLegend` (`COMUNICACIÓN · sentido de cada trazabilidad`) y `#hoverTrace`:**
    - Son paneles propios del lienzo del Armario (`z-index: 540000 !important` y `545000 !important`).
    - Al cerrar el Armario (`cerrarArmarioNativo()`), deben ocultarse automáticamente (`.classList.add('hidden')`) para que no queden huérfanos sobre el mapa.

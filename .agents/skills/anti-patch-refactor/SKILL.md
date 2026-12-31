@@ -28,14 +28,14 @@ description: >-
 ## Reglas permanentes (aplican a CUALQUIER solicitud futura en MapOLT / FiberMap)
 
 ### Arquitectura obligatoria
-1. **Toda UI nueva o modificada vive en `ui/src/islands/*.tsx`** con React 19 + TypeScript + Tailwind/shadcn.
-2. **Datos/reglas puras compartidas** viven en `ui/src/lib/**` (p. ej. `lib/catalogo/tipos.ts`, `lib/mapa/coordinates.ts`, `lib/rail/railController.ts`).
+1. **Toda UI nueva o modificada vive en `frontend/src/islands/*.tsx`** con React 19 + TypeScript + Tailwind/shadcn.
+2. **Datos/reglas puras compartidas** viven en `frontend/src/lib/**` (p. ej. `lib/catalogo/tipos.ts`, `lib/mapa/coordinates.ts`, `lib/rail/railController.ts`).
    - No crear constantes duplicadas entre JS legacy, React y backend: una sola fuente de verdad.
    - Los cálculos ópticos/normalizaciones críticas siguen en el backend o en un módulo TS único importado por todos.
 3. **`frontend/index.html` es solo un shell** con puntos de montaje (`*-mount`) y CSS mínimo.
    - Prohibido agregar `onclick`, `<script>` inline, botones/modales/paneles con HTML manual, estilos inline nuevos o nuevos `<script src="js/...">` de UI.
-   - Los controles flotantes del mapa, barra superior, rail izquierdo y panel derecho se montan desde `ui/src/islands-entry.tsx`.
-4. **Prohibido crear archivos legacy nuevos** en `frontend/js/` para UI, DOM, formularios, tablas o menús. Los motores clásicos existentes se empaquetan con `ui/vite-legacy-plugin.ts` y reciben un facade interno; prohibido exponer contratos nuevos en el `window` real (`FTTH*`, `ShadcnIslands`, `map`, `currentProjectId`). Los adaptadores tipados viven en `ui/src/lib/legacy/**` y los servicios en `ui/src/lib/**`.
+   - Los controles flotantes del mapa, barra superior, rail izquierdo y panel derecho se montan desde `frontend/src/islands-entry.tsx`.
+4. **Prohibido crear archivos legacy nuevos** en `frontend/js/` para UI, DOM, formularios, tablas o menús. Los motores clásicos existentes se empaquetan con `frontend/vite-legacy-plugin.ts` y reciben un facade interno; prohibido exponer contratos nuevos en el `window` real (`FTTH*`, `ShadcnIslands`, `map`, `currentProjectId`). Los adaptadores tipados viven en `frontend/src/lib/legacy/**` y los servicios en `frontend/src/lib/**`.
 5. **Prohibido `innerHTML` nuevo** y prohibido construir DOM con strings. Para tablas/listas/árboles usar JSX y datos tipados. Para diálogos usar `Dialog`/`ModalShell`/`WindowShell`/`PopupShell`, no `window.prompt`/`window.confirm` ni `alert` nuevos.
 6. **No crear un archivo nuevo si se puede extender un módulo existente.** Antes de crearlo, buscar helper/componente reutilizable (`grep` en `ui/src`, `frontend/js`, backend).
 7. **Cero caminos paralelos:** al migrar una funcionalidad de legacy a isla, se elimina inmediatamente el fallback/archivo/HTML/CSS/script legacy y se actualizan los tests que lo referencien. No dejar código muerto "por si acaso".

@@ -298,13 +298,19 @@ def find_frontend_path():
     return None
 
 frontend_path = find_frontend_path()
-ui_islands_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "ui", "dist"))
+ui_islands_path = (
+    os.path.join(frontend_path, "dist")
+    if frontend_path
+    else os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "frontend", "dist"))
+)
 if os.path.exists(ui_islands_path):
     app.mount("/ui-islands", StaticFiles(directory=ui_islands_path), name="ui_islands")
 
 if frontend_path:
+    public_path = os.path.join(frontend_path, "public")
+    static_root = public_path if os.path.isdir(public_path) else frontend_path
     print(f"Frontend found at: {frontend_path}")
-    app.mount("/static", StaticFiles(directory=frontend_path), name="static")
+    app.mount("/static", StaticFiles(directory=static_root), name="static")
 
     @app.get("/api/health")
     async def health():
@@ -326,8 +332,13 @@ if frontend_path:
                 {"error": "Not found", "request_id": _request_id(request)},
                 status_code=404,
             )
-        file_path = os.path.join(frontend_path, full_path)
-        if os.path.exists(file_path) and os.path.isfile(file_path):
+        static_base = os.path.abspath(static_root)
+        file_path = os.path.abspath(os.path.join(static_base, full_path))
+        if (
+            os.path.commonpath([static_base, file_path]) == static_base
+            and os.path.exists(file_path)
+            and os.path.isfile(file_path)
+        ):
             return FileResponse(file_path)
         return FileResponse(os.path.join(frontend_path, "index.html"))
 else:

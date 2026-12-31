@@ -22,8 +22,8 @@ Detalle en [`.agents/skills/agent-discipline/SKILL.md`](.agents/skills/agent-dis
    * `backend/tachira_maps.db` es la base de datos real de desarrollo (contiene el proyecto **`sasa`**, `Proyecto San Cristobal Centro`, etc.). **NUNCA** modificarla ni borrar registros mediante scripts de prueba.
    * Las pruebas automatizadas deben correr siempre contra BD sintética en memoria o transacciones con rollback.
 4. **Frontend 100% TypeScript estricto (`frontend/js/` = 0 archivos, 0 `any`):**
-   * Todos los motores (mapa, caja/manga, diagramas/fusiones, trazabilidad/luz global, armario POP v25 bajo `ui/src/lib/pop/engine/**`, iconos, flags, basemap y PWA) y todas las islas React viven en TypeScript estricto bajo `ui/src/` con **0 `any`**, **0 `as unknown as`**, **0 `window.*` de aplicación** y **0 archivos legacy en `frontend/js/`** (trinquete sellado en `0` en `backend/tests/unit/test_sin_basura_arquitectura.py`).
-   * `ui/vite-legacy-plugin.ts` y `frontend/js/pop/v25-nativo-engine.js` fueron eliminados definitivamente; las guardias de `test_sin_basura_arquitectura.py` y `test_arquitectura_sin_puente_global.py` prohíben cualquier archivo `.js` nuevo en `frontend/js/`.
+   * Todos los motores (mapa, caja/manga, diagramas/fusiones, trazabilidad/luz global, armario POP v25 bajo `frontend/src/lib/pop/engine/**`, iconos, flags, basemap y PWA) y todas las islas React viven en TypeScript estricto bajo `frontend/src/` con **0 `any`**, **0 `as unknown as`**, **0 `window.*` de aplicación** y **0 archivos legacy en `frontend/js/`** (trinquete sellado en `0` en `backend/tests/unit/test_sin_basura_arquitectura.py`).
+   * `frontend/vite-legacy-plugin.ts` y `frontend/js/pop/v25-nativo-engine.js` fueron eliminados definitivamente; las guardias de `test_sin_basura_arquitectura.py` y `test_arquitectura_sin_puente_global.py` prohíben cualquier archivo `.js` nuevo en `frontend/js/`.
 
 ---
 
@@ -31,16 +31,16 @@ Detalle en [`.agents/skills/agent-discipline/SKILL.md`](.agents/skills/agent-dis
 
 1. **Un solo punto de entrada:** El servidor FastAPI sirve la aplicación completa en `http://127.0.0.1:8000/`.
 2. **Prohibido crear UI nueva con `innerHTML`:** No se agregan nuevos modales, menús contextuales, tablas ni formularios con strings HTML en `frontend/index.html` o `frontend/js/`.
-3. **Toda UI nueva o modernizada vive en `ui/src/islands/`:**
+3. **Toda UI nueva o modernizada vive en `frontend/src/islands/`:**
    * Stack obligatorio: **React 19 + TypeScript estricto + Tailwind CSS v4 (sin preflight global) + `shadcn/ui` (Radix UI primitives) + `lucide-react`**.
    * **Aislamiento CSS:** Todos los estilos y portales Radix (`#shadcn-portal-root`) viven bajo `.shadcn-island` para garantizar **cero colisiones** con las hojas de estilo del mapa y los diagramas.
    * **Cero estética "Windows XP":** Evitar `<select>` nativos del navegador, `window.prompt()`, bordes negros duros (`border: 1px solid #000`) y estilos inline dispersos. Usar componentes compuestos de `shadcn/ui` (`Dialog`, `Select`, `ContextMenu`, `Popover`, `Tabs`, `Badge`, `Switch`, `Input`, `Textarea`, `ScrollArea`, `Separator`) con sistema de diseño moderno coherente con OZMap (cabeceras navy `#09192d`, superficies limpias `#ffffff` / `#f8fafc`, acento `#0085c8`, bordes suaves `#e2e8f0`, tipografía `Inter` + `monospace` para datos ópticos/GPS).
-4. **Cero puente global:** prohibido exponer `window.FTTH*`, `window.ShadcnIslands`, `window.map`, `window.currentProjectId` o cualquier API de la aplicación en el `window` real. Los motores TS comparten un facade interno (`ui/src/lib/legacy/**`); las islas consumen servicios TS (`lib/app`, `lib/auth`, `lib/map`, `lib/project`, `lib/layers`, `lib/rail`, `lib/catalogo`) y los adaptadores tipados de los motores. Las pruebas E2E importan la API pública del bundle (`app`) sin crear globals productivos.
+4. **Cero puente global:** prohibido exponer `window.FTTH*`, `window.ShadcnIslands`, `window.map`, `window.currentProjectId` o cualquier API de la aplicación en el `window` real. Los motores TS comparten un facade interno (`frontend/src/lib/legacy/**`); las islas consumen servicios TS (`lib/app`, `lib/auth`, `lib/map`, `lib/project`, `lib/layers`, `lib/rail`, `lib/catalogo`) y los adaptadores tipados de los motores. Las pruebas E2E importan la API pública del bundle (`app`) sin crear globals productivos.
 5. **Reglas permanentes anti-basura (ver `.agents/skills/anti-patch-refactor/SKILL.md`, `.agents/skills/sin-basura-arquitectura/SKILL.md` y `.agents/skills/ozmap-feature-checklist/SKILL.md`):**
-   - Toda UI nueva/modificada va en `ui/src/islands/` o `ui/src/components/ui/`; nunca HTML manual en `index.html` ni scripts UI nuevos en `frontend/js/`.
-   - La lógica pura/compartida va en `ui/src/lib/**` (TS) con fuente única; no duplicar presets, reglas ni constantes.
+   - Toda UI nueva/modificada va en `frontend/src/islands/` o `frontend/src/components/ui/`; nunca HTML manual en `index.html` ni scripts UI nuevos en `frontend/js/`.
+   - La lógica pura/compartida va en `frontend/src/lib/**` (TS) con fuente única; no duplicar presets, reglas ni constantes.
    - Prohibido `innerHTML`, `onclick` inline, `prompt/confirm/alert`, `@ts-nocheck`, `@ts-ignore`, `@ts-expect-error`, eventos internos por `document` y scripts inline nuevos. Usa `useDialogs()`, `appEvents` y los servicios de `lib/**`.
-   - `backend/tests/unit/test_sin_basura_arquitectura.py` mantiene guardias **trinquete** (solo pueden bajar): lista cerrada de archivos en `frontend/js/`, diálogos nativos, eventos en `document`, accesos `window.*` y lista cerrada de globals, y `any`/`as unknown as` en `ui/src/`.
+   - `backend/tests/unit/test_sin_basura_arquitectura.py` mantiene guardias **trinquete** (solo pueden bajar): lista cerrada de archivos en `frontend/js/`, diálogos nativos, eventos en `document`, accesos `window.*` y lista cerrada de globals, y `any`/`as unknown as` en `frontend/src/`.
    - Al migrar, eliminar el fallback/archivo/HTML/CSS legacy en la misma entrega, bajar los topes del trinquete y actualizar las pruebas de contrato.
 
 ---
@@ -57,9 +57,9 @@ Toda lógica de red óptica debe respetar [`.agents/skills/ftth-ozmap-design/SKI
 
 Comando único obligatorio: `python backend/scripts/gate.py` (ejecuta los 4 primeros cheques y verifica que `backend/tachira_maps.db` siga intacta).
 
-1. **Build Frontend Islas:** `cd ui && npm.cmd run build` $\rightarrow$ 0 errores de TypeScript, 0 errores de Vite.
-2. **Lint Frontend Islas:** `cd ui && npm.cmd run lint` $\rightarrow$ 0 errores y warnings $\le$ `MAX_LINT_WARNINGS` en `backend/scripts/gate.py` (trinquete hacia 0).
-3. **Tests Unitarios UI (Node 24 TS):** `cd ui && npm.cmd run test` $\rightarrow$ 100% en verde (62/62 tests de lógica pura; `npm.cmd run test:coverage` reporta cobertura).
+1. **Build Frontend Islas:** `cd frontend && npm.cmd run build` $\rightarrow$ 0 errores de TypeScript, 0 errores de Vite.
+2. **Lint Frontend Islas:** `cd frontend && npm.cmd run lint` $\rightarrow$ 0 errores y warnings $\le$ `MAX_LINT_WARNINGS` en `backend/scripts/gate.py` (trinquete hacia 0).
+3. **Tests Unitarios UI (Node 24 TS):** `cd frontend && npm.cmd run test` $\rightarrow$ 100% en verde (62/62 tests de lógica pura; `npm.cmd run test:coverage` reporta cobertura).
 4. **Suite de Pruebas Backend + Guardias Frontend:**
    `python -m pytest backend/tests -q` $\rightarrow$ **100% en verde (799 tests colectados: 795 passed, 4 skipped, exit 0)**.
 5. **Suite E2E Smoke:** `python backend/scripts/run_e2e_smoke.py` $\rightarrow$ 22/22 scripts en verde sobre copia sintética.

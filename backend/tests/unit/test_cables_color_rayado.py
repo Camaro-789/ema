@@ -229,14 +229,14 @@ def test_grosor_no_implantado_hereda_el_grosor_normal_de_la_plantilla():
 
 
 def test_inspectores_leen_implantado_del_feature():
-    isla = (RAIZ / "ui" / "src" / "islands" / "FiberInspectorIsland.tsx").read_text(encoding="utf-8")
+    isla = (RAIZ / "frontend" / "src" / "islands" / "FiberInspectorIsland.tsx").read_text(encoding="utf-8")
     assert "setImplantado(instProps.implantado === true)" not in isla
     assert 'typeof props.implantado === "boolean"' in isla
     assert not (RAIZ / "frontend" / "js" / "diagrama" / "ftth-fibra-inspector.js").exists()
 
 
 def test_mapa_pinta_cables_rayados_en_su_propia_capa():
-    capas = (RAIZ / "ui" / "src" / "lib" / "map" / "capas.ts").read_text(encoding="utf-8")
+    capas = (RAIZ / "frontend" / "src" / "lib" / "map" / "capas.ts").read_text(encoding="utf-8")
     assert not (RAIZ / "frontend" / "js" / "mapa" / "ftth-capas.js").exists()
     assert "id: 'ftth-cables-rayado-layer'" in capas
     bloque_rayado = capas.split("id: 'ftth-cables-rayado-layer'", 1)[1].split("});", 1)[0]
@@ -251,7 +251,7 @@ def test_mapa_pinta_cables_rayados_en_su_propia_capa():
     # La capa punteada por estado ya no existe.
     assert "ftth-cables-no-imp-layer" not in capas
 
-    carpetas = (RAIZ / "ui" / "src" / "islands" / "LayersIsland.tsx").read_text(encoding="utf-8")
+    carpetas = (RAIZ / "frontend" / "src" / "islands" / "LayersIsland.tsx").read_text(encoding="utf-8")
     assert "filterBaseCablesRayado" in carpetas
     assert 'setFilter("ftth-cables-rayado-layer", filterBaseCablesRayado)' in carpetas
     assert 'setFilter("ftth-cables-rayado-layer", ["all", filterBaseCablesRayado, hideCondition])' in carpetas
@@ -259,12 +259,12 @@ def test_mapa_pinta_cables_rayados_en_su_propia_capa():
     assert "ftth-cables-no-imp-layer" not in carpetas
     assert "['get', 'implantado']" not in carpetas.split("filterBaseCablesImp", 1)[1].split("\n", 1)[0]
 
-    mapa = (RAIZ / "ui" / "src" / "lib" / "map" / "mapa.ts").read_text(encoding="utf-8")
+    mapa = (RAIZ / "frontend" / "src" / "lib" / "map" / "mapa.ts").read_text(encoding="utf-8")
     assert not (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").exists()
     assert "'ftth-cables-rayado-layer'" in mapa
     assert "ftth-cables-no-imp-layer" not in mapa
 
-    tiles = (RAIZ / "ui" / "src" / "lib" / "map" / "tiles.ts").read_text(encoding="utf-8")
+    tiles = (RAIZ / "frontend" / "src" / "lib" / "map" / "tiles.ts").read_text(encoding="utf-8")
     assert not (RAIZ / "frontend" / "js" / "mapa" / "ftth-tiles.js").exists()
     assert "'ftth-cables-rayado-layer'" in tiles
     assert "ftth-cables-no-imp-layer" not in tiles

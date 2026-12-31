@@ -6,7 +6,7 @@
 
 ## 1. Qué usa hoy el software
 
-`frontend/map-style.json`:
+`frontend/public/map-style.json`:
 
 - **Calles:** OpenStreetMap.
 - **Satélite:** Esri World Imagery (`server.arcgisonline.com`).
@@ -69,7 +69,7 @@ consulta de cobertura OAM están en
 
 ## 4. Cómo cambiar de proveedor (cuando tengas clave)
 
-En `frontend/map-style.json`, cambia solo la URL del source `satellite`:
+En `frontend/public/map-style.json`, cambia solo la URL del source `satellite`:
 
 ```json
 "satellite": {

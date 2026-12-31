@@ -19,7 +19,7 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload --port 8000
 
 # Frontend islas (en otra terminal)
-cd ui
+cd frontend
 npm ci
 npm run build
 ```
@@ -62,7 +62,7 @@ python backend/scripts/gate.py
 O por separado:
 
 ```powershell
-cd ui
+cd frontend
 npm.cmd run build
 npm.cmd run lint
 npm.cmd run test
@@ -78,10 +78,13 @@ modificar `backend/tachira_maps.db` desde scripts de prueba.
 - `backend/app/api/`: endpoints FastAPI.
 - `backend/app/domain/`: reglas ópticas y trazabilidad.
 - `backend/app/models/`: modelos SQLAlchemy.
-- `frontend/`: shell HTML (`index.html`), CSS y recursos estáticos (`frontend/js/` y `ui/vite-legacy-plugin.ts` fueron eliminados).
-- `ui/src/app/`: `AppShell` único y API pública `app`.
-- `ui/src/islands/` y `ui/src/components/ui/`: islas y componentes React + shadcn/ui.
-- `ui/src/lib/`: motores y servicios 100% TypeScript (mapa, diagrama, caja/manga, trazabilidad, armario POP v25 bajo `pop/engine/**`, estado, auth, proyecto, eventos, capas y catálogo).
+- `frontend/`: cliente web unificado (`index.html`, configuración Vite/TS y paquete npm).
+- `frontend/public/`: hojas de estilo (`css/`), iconos (`assets/`), `map-style.json`, `manifest.webmanifest` y `sw.js`.
+- `frontend/src/app/`: `AppShell` único y API pública `app`.
+- `frontend/src/islands/` y `frontend/src/components/ui/`: islas y componentes React 19 + shadcn/ui.
+- `frontend/src/lib/`: motores y servicios 100% TypeScript (mapa, diagrama, caja/manga, trazabilidad, armario POP v25 bajo `pop/engine/**`, estado, auth, proyecto, eventos, capas y catálogo).
+- `deploy/`: configuraciones de despliegue (`Caddyfile`, `martin.yaml`, `docker-compose.{dev,postgis,prod}.yml`, `.env.prod.example`).
+- `scripts/`: utilidades de arranque y verificación local (`Iniciar_FiberMap.bat`, `verificar_todo.ps1`).
 - `docs/arquitectura/`: documentación vigente de arquitectura, motores, API y despliegue.
 
 ## Estado

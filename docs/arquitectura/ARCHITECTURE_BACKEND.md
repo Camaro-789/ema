@@ -130,5 +130,5 @@ python scripts\crear_base_prueba.py                       # base sintética (R7)
 $env:DATABASE_URL = "sqlite:///./tests/tachira_maps_test.db"
 python scripts\prueba_contenedores.py                     # 21 comprobaciones
 python scripts\prueba_nodo_snapshot.py                    # DTO de /nodo estable
-python ..\verificar_todo.ps1                              # suite completa
+python ..\scripts\verificar_todo.ps1                              # suite completa
 ```

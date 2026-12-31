@@ -10,14 +10,14 @@ def _texto(rel: str) -> str:
 
 def test_modulos_ts_de_catalogo_existen_y_no_hay_archivos_legacy():
     for rel in (
-        "ui/src/lib/catalogo/colores.ts",
-        "ui/src/lib/catalogo/reglasCable.ts",
-        "ui/src/lib/catalogo/plantillas.ts",
-        "ui/src/lib/catalogo/plantillas/fibra.ts",
-        "ui/src/lib/catalogo/plantillas/splitter.ts",
+        "frontend/src/lib/catalogo/colores.ts",
+        "frontend/src/lib/catalogo/reglasCable.ts",
+        "frontend/src/lib/catalogo/plantillas.ts",
+        "frontend/src/lib/catalogo/plantillas/fibra.ts",
+        "frontend/src/lib/catalogo/plantillas/splitter.ts",
     ):
         assert (RAIZ / rel).exists(), f"Falta módulo TS {rel}"
-    assert not (RAIZ / "ui/vite-legacy-plugin.ts").exists()
+    assert not (RAIZ / "frontend/vite-legacy-plugin.ts").exists()
     for rel in (
         "frontend/js/ftth-colores.js",
         "frontend/js/ftth-cable-reglas.js",
@@ -32,9 +32,9 @@ def test_no_existen_globals_de_catalogo_y_el_diagrama_usa_el_bundle():
     assert not (RAIZ / "frontend/js/diagrama/ftth-diagrama.js").exists()
     for rel in (
         "frontend/index.html",
-        "ui/src/lib/diagrama/diagrama.ts",
-        "ui/src/islands-entry.tsx",
-        "ui/src/lib/legacy/adapters.ts",
+        "frontend/src/lib/diagrama/diagrama.ts",
+        "frontend/src/islands-entry.tsx",
+        "frontend/src/lib/legacy/adapters.ts",
     ):
         texto = _texto(rel)
         for global_legacy in (
@@ -58,19 +58,19 @@ def test_no_existen_globals_de_catalogo_y_el_diagrama_usa_el_bundle():
         assert script not in index
     assert "/ui-islands/islands.js" in index
     assert "/ui-islands/diagrama.js" not in index
-    assert not (RAIZ / "ui/src/diagrama-entry.ts").exists()
-    diagrama_ts = _texto("ui/src/lib/diagrama/diagrama.ts")
+    assert not (RAIZ / "frontend/src/diagrama-entry.ts").exists()
+    diagrama_ts = _texto("frontend/src/lib/diagrama/diagrama.ts")
     assert "from '@/lib/catalogo/plantillas'" in diagrama_ts
     assert "FTTHPlantillas" in diagrama_ts
-    assert not (RAIZ / "ui/vite-legacy-plugin.ts").exists()
+    assert not (RAIZ / "frontend/vite-legacy-plugin.ts").exists()
 
 
 def test_reglas_y_paleta_tienen_fuente_unica_en_ts():
-    dataset = _texto("ui/src/lib/informe/dataset.ts")
+    dataset = _texto("frontend/src/lib/informe/dataset.ts")
     assert 'from "@/lib/catalogo/colores"' in dataset
     assert "PALETA_TIA598 = FTTHColores.TIA598" in dataset
     assert "const PALETA_TIA598 = [" not in dataset
     # La paleta y las reglas de cable ya no se duplican en frontend/js.
-    assert "1E90FF" in _texto("ui/src/lib/catalogo/colores.ts")
-    assert "HILOS_DROP" in _texto("ui/src/lib/catalogo/reglasCable.ts")
-    assert "HILOS_DROP" not in _texto("ui/src/lib/catalogo/colores.ts")
+    assert "1E90FF" in _texto("frontend/src/lib/catalogo/colores.ts")
+    assert "HILOS_DROP" in _texto("frontend/src/lib/catalogo/reglasCable.ts")
+    assert "HILOS_DROP" not in _texto("frontend/src/lib/catalogo/colores.ts")

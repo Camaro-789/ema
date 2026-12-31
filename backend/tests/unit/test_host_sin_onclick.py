@@ -19,7 +19,7 @@ def test_index_sin_estilos_inline():
     assert "css/shell.css" in texto
     assert 'id="ftth-diagrama-modal"' not in texto, "El modal del diagrama debe montarlo React"
     assert 'id="diag-body"' not in texto
-    modulo_diagrama = (RAIZ / "ui" / "src" / "islands" / "DiagramaModalIsland.tsx").read_text(encoding="utf-8")
+    modulo_diagrama = (RAIZ / "frontend" / "src" / "islands" / "DiagramaModalIsland.tsx").read_text(encoding="utf-8")
     assert 'id="ftth-diagrama-modal"' in modulo_diagrama
     assert 'id="diag-body"' in modulo_diagrama
 
@@ -35,7 +35,7 @@ def test_index_sin_script_inline():
 
 def test_index_declara_acciones_delegadas():
     texto = INDEX.read_text(encoding="utf-8")
-    rail = (RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx").read_text(encoding="utf-8")
+    rail = (RAIZ / "frontend" / "src" / "islands" / "LeftRailIsland.tsx").read_text(encoding="utf-8")
     acciones_rail = (
         "dashboard",
         "clientes",
@@ -58,7 +58,7 @@ def test_index_declara_acciones_delegadas():
     assert "dashboard-modal" not in texto
     assert "ftth-personalizacion-modal" not in texto
     # Tipos migrado a React (TiposCatalogIsland) ya no usa data-action legacy.
-    catalogo = RAIZ / "ui" / "src" / "islands" / "TiposCatalogIsland.tsx"
+    catalogo = RAIZ / "frontend" / "src" / "islands" / "TiposCatalogIsland.tsx"
     assert catalogo.exists(), "Falta TiposCatalogIsland.tsx tras retirar el modal legacy"
     codigo = catalogo.read_text(encoding="utf-8")
     for texto_boton in ("Refrescar lista", "Guardar Plantilla", "Crear Nuevo"):
@@ -72,8 +72,8 @@ def test_index_declara_acciones_delegadas():
 
 def test_acciones_conecta_contratos_globales():
     index = INDEX.read_text(encoding="utf-8")
-    rail = (RAIZ / "ui" / "src" / "islands" / "LeftRailIsland.tsx").read_text(encoding="utf-8")
-    adapters = (RAIZ / "ui" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
+    rail = (RAIZ / "frontend" / "src" / "islands" / "LeftRailIsland.tsx").read_text(encoding="utf-8")
+    adapters = (RAIZ / "frontend" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
     # La delegación legacy de ui-acciones.js se retiró junto con sus últimos HTML.
     assert not (RAIZ / "frontend" / "js" / "ui-acciones.js").exists()
     assert "ui-acciones.js" not in index
@@ -89,7 +89,7 @@ def test_acciones_conecta_contratos_globales():
     assert "window.FTTH" not in rail
     assert "FTTHPersonalizacion" in adapters
     assert "FTTHCarpetas" in adapters
-    objetos = (RAIZ / "ui" / "src" / "islands" / "ObjectDockIsland.tsx").read_text(encoding="utf-8")
+    objetos = (RAIZ / "frontend" / "src" / "islands" / "ObjectDockIsland.tsx").read_text(encoding="utf-8")
     assert "data-cat" in objetos
     assert "seleccionarObjeto" in objetos
     assert "setModoSimple" in objetos

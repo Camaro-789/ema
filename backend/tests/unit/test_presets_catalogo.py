@@ -3,8 +3,8 @@ import re
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
-CATALOGO = RAIZ / "ui" / "src" / "lib" / "catalogo" / "tipos.ts"
-ISLA = RAIZ / "ui" / "src" / "islands" / "TiposCatalogIsland.tsx"
+CATALOGO = RAIZ / "frontend" / "src" / "lib" / "catalogo" / "tipos.ts"
+ISLA = RAIZ / "frontend" / "src" / "islands" / "TiposCatalogIsland.tsx"
 
 
 def _texto_catalogo() -> str:

@@ -59,7 +59,7 @@ def test_migrador_sqlite_postgres_soporta_huerfanos_y_eventos_otdr():
 
 def test_dockerfile_construye_ui_islands_ts_puro():
     dockerfile = (BACKEND / "Dockerfile").read_text(encoding="utf-8")
-    assert "WORKDIR /workspace/ui" in dockerfile
+    assert "WORKDIR /workspace/frontend" in dockerfile
     assert "RUN npm run build" in dockerfile
-    assert "COPY --from=ui-build /workspace/ui/dist /ui/dist" in dockerfile
+    assert "COPY --from=frontend-build /workspace/frontend/dist /frontend/dist" in dockerfile
     assert "COPY frontend/js/" not in dockerfile

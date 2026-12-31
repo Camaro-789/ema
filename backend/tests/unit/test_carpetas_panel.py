@@ -176,10 +176,10 @@ def test_elementos_mover_insertar_reordenar_y_sacar_de_carpeta():
 
 
 def test_isla_panel_capas_contrato_google_earth():
-    isla = (RAIZ / "ui" / "src" / "islands" / "LayersIsland.tsx").read_text(encoding="utf-8")
-    entry = (RAIZ / "ui" / "src" / "islands-entry.tsx").read_text(encoding="utf-8")
+    isla = (RAIZ / "frontend" / "src" / "islands" / "LayersIsland.tsx").read_text(encoding="utf-8")
+    entry = (RAIZ / "frontend" / "src" / "islands-entry.tsx").read_text(encoding="utf-8")
     index = (RAIZ / "frontend" / "index.html").read_text(encoding="utf-8")
-    css = (RAIZ / "frontend" / "css" / "style.css").read_text(encoding="utf-8")
+    css = (RAIZ / "frontend" / "public" / "css" / "style.css").read_text(encoding="utf-8")
 
     # Catálogo completo de "Tipos de objetos", no sólo los tipos presentes.
     assert "getCategorias" in isla
@@ -203,8 +203,8 @@ def test_isla_panel_capas_contrato_google_earth():
     # en islands-entry.tsx y delega en la isla React; el módulo DOM legacy ya no existe.
     assert not (RAIZ / "frontend" / "js" / "ftth-carpetas.js").exists()
     assert "js/ftth-carpetas.js" not in index
-    bridge = (RAIZ / "ui" / "src" / "lib" / "layers" / "layersBridge.ts").read_text(encoding="utf-8")
-    adapters = (RAIZ / "ui" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
+    bridge = (RAIZ / "frontend" / "src" / "lib" / "layers" / "layersBridge.ts").read_text(encoding="utf-8")
+    adapters = (RAIZ / "frontend" / "src" / "lib" / "legacy" / "adapters.ts").read_text(encoding="utf-8")
     assert "registerLayersApi" in isla
     assert "getPayload" in bridge and "loadCarpetas" in bridge and "applyMapFilter" in bridge
     assert "togglePanel" in bridge

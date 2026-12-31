@@ -2,7 +2,7 @@
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[3]
-UI = RAIZ / "ui" / "src"
+UI = RAIZ / "frontend" / "src"
 
 
 def _leer(relativo: str) -> str:
@@ -124,9 +124,9 @@ def test_emergentes_usan_shells_compartidos():
     assert "/api/otdr/eventos" in otdr_result
     assert "Exportar GeoJSON" in otdr_result
 
-    mapa_src = (RAIZ / "ui" / "src" / "lib" / "map" / "mapa.ts").read_text(encoding="utf-8")
+    mapa_src = (RAIZ / "frontend" / "src" / "lib" / "map" / "mapa.ts").read_text(encoding="utf-8")
     assert not (RAIZ / "frontend" / "js" / "mapa" / "ftth-mapa.js").exists()
-    otdr_src = (RAIZ / "ui" / "src" / "lib" / "map" / "otdr.ts").read_text(encoding="utf-8")
+    otdr_src = (RAIZ / "frontend" / "src" / "lib" / "map" / "otdr.ts").read_text(encoding="utf-8")
     assert "FTTHOtdrMapa.crear({" in mapa_src
     assert "ftth-otdr-pulse-layer" in otdr_src
     assert "_iniciarPulsoOtdr" in otdr_src and "_detenerPulsoOtdr" in otdr_src
@@ -139,9 +139,9 @@ def test_emergentes_usan_shells_compartidos():
 
 
 def test_ftth_mapa_delega_emergentes_al_motor_react():
-    mapa = (RAIZ / "ui" / "src" / "lib" / "map" / "mapa.ts").read_text(encoding="utf-8")
-    otdr = (RAIZ / "ui" / "src" / "lib" / "map" / "otdr.ts").read_text(encoding="utf-8")
-    seleccion = (RAIZ / "ui" / "src" / "lib" / "map" / "seleccion.ts").read_text(encoding="utf-8")
+    mapa = (RAIZ / "frontend" / "src" / "lib" / "map" / "mapa.ts").read_text(encoding="utf-8")
+    otdr = (RAIZ / "frontend" / "src" / "lib" / "map" / "otdr.ts").read_text(encoding="utf-8")
+    seleccion = (RAIZ / "frontend" / "src" / "lib" / "map" / "seleccion.ts").read_text(encoding="utf-8")
     assert "openMapPropertiesPopup" in seleccion
     assert "openMapContextMenu" in seleccion
     assert "openCablePosteMenu" in mapa

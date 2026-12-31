@@ -35,7 +35,7 @@ def test_flags_de_escala_expuestos_por_la_api():
 
 
 def test_modulo_teselas_vectoriales_opcional_y_gated():
-    tiles = _texto("ui/src/lib/map/tiles.ts")
+    tiles = _texto("frontend/src/lib/map/tiles.ts")
     assert not (RAIZ / "frontend/js/mapa/ftth-tiles.js").exists()
     assert "export const FTTHTilesMapa = Object.freeze" in tiles
     assert "SOURCE_ID = 'ftth-tiles'" in tiles
@@ -52,7 +52,7 @@ def test_modulo_teselas_vectoriales_opcional_y_gated():
 
 
 def test_modulo_clusters_opcional_y_gated():
-    clusters = _texto("ui/src/lib/map/clusters.ts")
+    clusters = _texto("frontend/src/lib/map/clusters.ts")
     assert not (RAIZ / "frontend/js/mapa/ftth-clusters.js").exists()
     assert "export const FTTHClustersMapa = Object.freeze" in clusters
     assert "SOURCE_ID = 'ftth-elementos-cluster'" in clusters
@@ -68,12 +68,12 @@ def test_modulo_clusters_opcional_y_gated():
 
 
 def test_mapa_integra_tiles_clusters_y_hidrata_features():
-    mapa = _texto("ui/src/lib/map/mapa.ts")
+    mapa = _texto("frontend/src/lib/map/mapa.ts")
     assert not (RAIZ / "frontend/js/mapa/ftth-mapa.js").exists()
     assert not (RAIZ / "frontend/js/ftth-flags.js").exists()
-    flags = _texto("ui/src/lib/app/flags.ts")
+    flags = _texto("frontend/src/lib/app/flags.ts")
     index = _texto("frontend/index.html")
-    carpetas = _texto("ui/src/islands/LayersIsland.tsx")
+    carpetas = _texto("frontend/src/islands/LayersIsland.tsx")
     assert "FTTHTilesMapa.crear({" in mapa
     assert "FTTHClustersMapa.crear({" in mapa
     assert "function _hidratarFeatureEvento" in mapa
@@ -86,8 +86,8 @@ def test_mapa_integra_tiles_clusters_y_hidrata_features():
     assert "appEvents.emit('ftth:flags'" in flags
     assert "ftth-tiles-ductos-layer" in carpetas
     assert "ftth-tiles-points-layer" in carpetas
-    assert not (RAIZ / "ui/vite-legacy-plugin.ts").exists()
-    adapters = _texto("ui/src/lib/legacy/adapters.ts")
+    assert not (RAIZ / "frontend/vite-legacy-plugin.ts").exists()
+    adapters = _texto("frontend/src/lib/legacy/adapters.ts")
     assert "legacyContext.modules.FTTHTilesMapa = FTTHTilesMapa" in adapters
     assert "legacyContext.modules.FTTHClustersMapa = FTTHClustersMapa" in adapters
     assert "legacyContext.modules.FTTHMapa = FTTHMapa" in adapters

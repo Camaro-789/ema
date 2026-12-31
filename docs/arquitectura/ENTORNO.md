@@ -37,7 +37,7 @@ python -c "import app.main; print('ARRANQUE OK')"
 
 ```powershell
 cd d:\Desktop\VS\ema
-.\Iniciar_FiberMap.bat
+.\scripts\Iniciar_FiberMap.bat
 # o bien:
 cd backend
 py -V:3.14 -m uvicorn app.main:app --reload --port 8000
@@ -49,7 +49,7 @@ El frontend es estático (`frontend/index.html`) y el backend lo sirve desde `/`
 
 ```powershell
 cd d:\Desktop\VS\ema
-powershell -ExecutionPolicy Bypass -File .\verificar_todo.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\verificar_todo.ps1
 ```
 
 ## Interruptor POP_V25_ENABLED (Fase 1.4)

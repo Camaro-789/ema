@@ -97,6 +97,6 @@ def test_panel_empresas_esta_cableado():
     raiz = Path(__file__).resolve().parents[3]
     main = (raiz / "backend" / "app" / "main.py").read_text(encoding="utf-8")
     assert "tenants_api.router" in main
-    ui = (raiz / "ui" / "src" / "islands" / "UserAdminIsland.tsx").read_text(encoding="utf-8")
+    ui = (raiz / "frontend" / "src" / "islands" / "UserAdminIsland.tsx").read_text(encoding="utf-8")
     assert "/api/tenants" in ui
     assert "Empresas (multiempresa)" in ui

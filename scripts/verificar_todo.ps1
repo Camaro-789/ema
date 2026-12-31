@@ -3,7 +3,7 @@
 
     Uso:
         cd d:\Desktop\VS\ema
-        powershell -ExecutionPolicy Bypass -File .\verificar_todo.ps1
+        powershell -ExecutionPolicy Bypass -File .\scripts\verificar_todo.ps1
 
     Qué hace:
       1. Busca un Python con FastAPI.
@@ -21,8 +21,8 @@ param(
 )
 
 $ErrorActionPreference = 'Continue'
-$raiz = $PSScriptRoot
-$ui = Join-Path $raiz 'ui'
+$raiz = Split-Path -Parent $PSScriptRoot
+$frontend = Join-Path $raiz 'frontend'
 $resultados = @()
 
 function Titulo($t) { Write-Host "`n=== $t ===" -ForegroundColor Cyan }
@@ -65,11 +65,11 @@ if (-not $SkipTests) {
 
 # ── 3. Frontend islas (Vite) ─────────────────────────────────────────────────
 if (-not $SkipBuild) {
-    Titulo 'Frontend: build de islas React'
-    if (-not (Test-Path (Join-Path $ui 'package.json'))) {
-        Write-Host '  [--]  ui/package.json no existe: se omite el build.' -ForegroundColor Yellow
+    Titulo 'Frontend: build de cliente React + TypeScript'
+    if (-not (Test-Path (Join-Path $frontend 'package.json'))) {
+        Write-Host '  [--]  frontend/package.json no existe: se omite el build.' -ForegroundColor Yellow
     } else {
-        Push-Location $ui
+        Push-Location $frontend
         # Usamos cmd.exe para capturar stdout+stderr en archivo y evitar que
         # PowerShell pinte los avisos de Vite como errores rojos. El exit code
         # que se evalua es el real de npm.

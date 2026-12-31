@@ -11,13 +11,13 @@
 
 | Pieza | Archivo | Uso |
 |---|---|---|
-| Tokens y reset | `ui/src/islands.css` | Colores `--oz-*`, reset encapsulado en `.shadcn-island`, bordes cuadrados. |
-| Cabecera navy OZMap | `ui/src/components/ui/shell-header.tsx` | `ShellHeader`: icono, eyebrow cian, título, subtítulo, badge, acciones y cierre. |
-| Ventana completa | `ui/src/components/ui/window-shell.tsx` | Ventanas movibles/minimizables/maximizables, footer con Guardar/Cerrar. Ya usaba 10 islas; ahora su cabecera es `ShellHeader`. |
-| Panel lateral | `ui/src/components/ui/panel-shell.tsx` | Paneles tipo inspector/propiedades: cabecera, sub-cabecera fija (tabs), cuerpo con scroll y footer fijo. |
-| Modal / submodal | `ui/src/components/ui/modal-shell.tsx` | Radix Dialog + `ShellHeader`: portal, Escape, foco, overlay y cierre estándar. |
-| Popup / menú flotante | `ui/src/components/ui/popup-shell.tsx` | Anclado a coordenadas con cabecera compacta, cierre por Escape/clic fuera y `anchor="bottom-center"` para globos del mapa. |
-| Controles | `ui/src/components/ui/*` | `Button`, `Input`, `Label`, `Badge`, `Tabs`, `Select`, `Checkbox`, `Textarea`, `Dialog`. |
+| Tokens y reset | `frontend/src/islands.css` | Colores `--oz-*`, reset encapsulado en `.shadcn-island`, bordes cuadrados. |
+| Cabecera navy OZMap | `frontend/src/components/ui/shell-header.tsx` | `ShellHeader`: icono, eyebrow cian, título, subtítulo, badge, acciones y cierre. |
+| Ventana completa | `frontend/src/components/ui/window-shell.tsx` | Ventanas movibles/minimizables/maximizables, footer con Guardar/Cerrar. Ya usaba 10 islas; ahora su cabecera es `ShellHeader`. |
+| Panel lateral | `frontend/src/components/ui/panel-shell.tsx` | Paneles tipo inspector/propiedades: cabecera, sub-cabecera fija (tabs), cuerpo con scroll y footer fijo. |
+| Modal / submodal | `frontend/src/components/ui/modal-shell.tsx` | Radix Dialog + `ShellHeader`: portal, Escape, foco, overlay y cierre estándar. |
+| Popup / menú flotante | `frontend/src/components/ui/popup-shell.tsx` | Anclado a coordenadas con cabecera compacta, cierre por Escape/clic fuera y `anchor="bottom-center"` para globos del mapa. |
+| Controles | `frontend/src/components/ui/*` | `Button`, `Input`, `Label`, `Badge`, `Tabs`, `Select`, `Checkbox`, `Textarea`, `Dialog`. |
 
 `DialogContent` acepta `showCloseButton={false}` para que el botón de cierre lo pinte
 `ShellHeader` y no queden dos cruces.
@@ -74,7 +74,7 @@
 - El `SelectContent` dentro de `PanelShell` debe llevar `className="z-[560000]"`
   (por encima del `z-[550000]` del panel).
 - Los componentes de negocio no crean globals ni eventos por `document`:
-  consumen `appController`, `appEvents` y los servicios de `ui/src/lib/**`.
+  consumen `appController`, `appEvents` y los servicios de `frontend/src/lib/**`.
 
 ## 3. Muestra visual
 

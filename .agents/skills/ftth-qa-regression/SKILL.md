@@ -25,4 +25,4 @@ No ejecutes la suite completa en cada edición. Sigue la escalera de
 ## Reglas de pruebas
 - Siempre BD sintética en memoria o transacción con rollback.
 - Nunca borrar ni modificar registros de `backend/tachira_maps.db`.
-- El build de Vite (`ui/dist`) es necesario antes de Playwright; lo hace `gate.py`.
+- El build de Vite (`frontend/dist`) es necesario antes de Playwright; lo hace `gate.py`.

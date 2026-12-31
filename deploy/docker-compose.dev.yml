@@ -32,7 +32,7 @@ services:
     ports:
       - "3000:3000"
     volumes:
-      - ./deploy/martin.yaml:/config/martin.yaml:ro
+      - ./martin.yaml:/config/martin.yaml:ro
     depends_on:
       db:
         condition: service_healthy

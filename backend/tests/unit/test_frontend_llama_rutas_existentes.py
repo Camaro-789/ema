@@ -49,8 +49,8 @@ def test_rutas_frontend_coinciden_con_openapi():
     errores = []
     
     for js_file in FRONTEND_DIR.rglob("*.js"):
-        # Ignorar archivos en referencia
-        if "referencia" in js_file.parts:
+        # Ignorar archivos en referencia, node_modules y dist compilado
+        if any(part in ("referencia", "node_modules", "dist") for part in js_file.parts):
             continue
         try:
             content = js_file.read_text(encoding="utf-8", errors="ignore")
