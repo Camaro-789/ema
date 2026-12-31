@@ -14,7 +14,13 @@ import { FTTHCapasMapa } from './capas'
 import { FTTHCategoriasMapa } from './categorias'
 import { FTTHClustersMapa } from './clusters'
 import { FTTHColocacionMapa, type EstadoColocacion, type MapClickEvent } from './colocacion'
-import { formatExpandedBbox, mergeViewportFeatures, shouldUseViewportBbox } from './viewportBbox'
+import {
+  boundsIntersectViewport,
+  computeFeaturesBounds,
+  formatExpandedBbox,
+  mergeViewportFeatures,
+  shouldUseViewportBbox,
+} from './viewportBbox'
 import { getMap as getMapFromService, getMaplibre } from './mapService'
 import { FTTHOtdrMapa } from './otdr'
 import { FTTHPulsosMapa } from './pulsos'
@@ -342,10 +348,12 @@ function crearFTTHMapa() {
 
   let _totalElementosProyecto = 0
   let _proyectoBboxId: number | null = null
+  let _proyectoEncuadradoId: number | null = null
   let _moveEndTimer: ReturnType<typeof setTimeout> | null = null
 
   function _onProjectChanged(): void {
     _totalElementosProyecto = 0
+    _proyectoEncuadradoId = null
     _proyectoBboxId = currentProject.getId()
     if (_moveEndTimer) {
       clearTimeout(_moveEndTimer)
@@ -403,6 +411,21 @@ function crearFTTHMapa() {
       }
       _currentFeatures = mergeViewportFeatures(featuresServidor, _currentFeatures, esCargaParcial)
       _pintarColeccion(map, _currentFeatures)
+      if (!esCargaParcial && _proyectoEncuadradoId !== projectId && featuresServidor.length > 0) {
+        _proyectoEncuadradoId = projectId
+        const fb = computeFeaturesBounds(featuresServidor)
+        const viewport = typeof map.getBounds === 'function' ? map.getBounds() : null
+        if (fb && !boundsIntersectViewport(fb, viewport)) {
+          if (fb[0][0] === fb[1][0] && fb[0][1] === fb[1][1]) {
+            map.jumpTo?.({
+              center: fb[0],
+              zoom: Math.max(Number(map.getZoom?.() || 17), 17),
+            })
+          } else {
+            map.fitBounds?.(fb, { padding: 60, maxZoom: 18, duration: 0 })
+          }
+        }
+      }
       _updateStats()
       if (layersBridge && typeof layersBridge.updateMapFilter === 'function') {
         layersBridge.updateMapFilter()

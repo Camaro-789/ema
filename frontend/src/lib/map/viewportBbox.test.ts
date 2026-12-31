@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  boundsIntersectViewport,
+  computeFeaturesBounds,
   formatExpandedBbox,
   mergeViewportFeatures,
   shouldUseViewportBbox,
@@ -41,5 +43,57 @@ describe('viewportBbox — carga espacial para proyectos grandes', () => {
     const result = mergeViewportFeatures(servidor, actuales, true)
     const ids = result.map((f) => f.id)
     assert.deepEqual(ids, [1, 2, 3, 'tmp-1'])
+  })
+
+  it('calcula bounds ignorando pendientes y coordenadas vacías', () => {
+    const line: MapFeature = {
+      type: 'Feature',
+      id: 10,
+      geometry: {
+        type: 'LineString',
+        coordinates: [[-72.236, 7.771], [-72.233, 7.774]],
+      },
+      properties: { id: 10, categoria: 'cables' },
+    }
+    const zero: MapFeature = {
+      type: 'Feature',
+      id: 11,
+      geometry: { type: 'Point', coordinates: [0, 0] },
+      properties: { id: 11, categoria: 'poste' },
+    }
+    const pending: MapFeature = {
+      type: 'Feature',
+      id: 'tmp-2',
+      geometry: { type: 'Point', coordinates: [-70, 8] },
+      properties: { id: 'tmp-2', categoria: 'poste', pendiente: true },
+    }
+    assert.equal(computeFeaturesBounds([zero, pending]), null)
+    assert.deepEqual(computeFeaturesBounds([line, zero, pending]), [
+      [-72.236, 7.771],
+      [-72.233, 7.774],
+    ])
+  })
+
+  it('detecta si los elementos quedan fuera del viewport actual', () => {
+    const sasaBounds: [[number, number], [number, number]] = [
+      [-72.23663, 7.77087],
+      [-72.23293, 7.77369],
+    ]
+    const defaultViewport = {
+      getWest: () => -72.22876,
+      getSouth: () => 7.76374,
+      getEast: () => -72.22124,
+      getNorth: () => 7.76826,
+    }
+    assert.equal(boundsIntersectViewport(sasaBounds, defaultViewport), false)
+
+    const sasaViewport = {
+      getWest: () => -72.238,
+      getSouth: () => 7.769,
+      getEast: () => -72.231,
+      getNorth: () => 7.775,
+    }
+    assert.equal(boundsIntersectViewport(sasaBounds, sasaViewport), true)
+    assert.equal(boundsIntersectViewport(sasaBounds, null), false)
   })
 })
