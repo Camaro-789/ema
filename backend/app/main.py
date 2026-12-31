@@ -4,6 +4,7 @@ import sys
 from fastapi import Depends, FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.base import BaseHTTPMiddleware
@@ -70,6 +71,7 @@ app.add_middleware(
 
 app.add_middleware(AuditoriaMiddleware)
 app.add_middleware(ContextoMiddleware)
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 
 # Import routers
 from app.database import Base, engine, SessionLocal
