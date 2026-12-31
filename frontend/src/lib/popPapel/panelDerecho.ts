@@ -21,6 +21,7 @@ import type { PopPapelHooks, PopPapelState } from './domTypes'
 import type { VecinosModalPayload } from './vecinosModalTypes'
 import type { InicioFinFibraModalPayload } from './inicioFinFibraTypes'
 import type { ResumenPotenciaModalPayload } from './resumenPotenciaModalTypes'
+import type { OtdrCajaModalPayload, OtdrCajaPreview } from './otdrCajaModalTypes'
 
 interface HistorialItem {
   usuario?: string
@@ -514,20 +515,6 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
       })
   }
 
-  /**
-   * Abre un modal de información de Caja/Manga con el shell React estándar
-   * (ModalShell vía `dialogs.content`). El cuerpo sigue siendo el nodo/fragmento
-   * DOM que arma este motor hasta que cada contenido se migre a JSX.
-   */
-  function mostrarModalInformacionV7(titulo: string, subtitulo: string, contenido: Node): void {
-    if (!state.modal) return
-    void dialogs.content({
-      eyebrow: subtitulo,
-      title: titulo,
-      content: contenido,
-    })
-  }
-
   function mostrarModalOtdrV7(dir: 'left' | 'right', preselectedCableId?: number | string): void {
     if (!state.modal || !state.current) return
     const isLeft = dir === 'left'
@@ -577,225 +564,100 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
     const cablesLado = todosCables.filter((c) => String(c.lado).toLowerCase() === ladoFiltro)
     const cablesPrioritarios = cablesLado.length ? cablesLado : todosCables
 
-    const opcionesCable = todosCables.length
+    const opcionesCable: OtdrCajaModalPayload['opcionesCable'] = todosCables.length
       ? todosCables.map((c) => {
           const isSel = preselectedCableId
             ? String(c.id) === String(preselectedCableId)
             : Boolean(cablesPrioritarios[0] && cablesPrioritarios[0].id === c.id)
           const ladoBadge = c.lado === 'salida' ? 'Lado Salida / Clientes' : 'Lado Entrada / OLT'
-          return popOpt(c.id, `${c.nombre} [${ladoBadge}]`, isSel)
+          return {
+            value: String(c.id),
+            label: `${c.nombre} [${ladoBadge}]`,
+            selected: isSel,
+          }
         })
-      : [popOpt('0', 'No hay cables conectados a este nodo', true)]
+      : [{ value: '0', label: 'No hay cables conectados a este nodo', selected: true }]
 
-    const filas = muestra.length
-      ? muestra.map((h, i) => {
-          const pot =
-            h.potencia_dbm != null
-              ? `${Number(h.potencia_dbm) > 0 ? '+' : ''}${Number(h.potencia_dbm).toFixed(2)} dBm`
-              : '— dBm'
-          const orig =
-            h.trazabilidad?.origen_resumen ||
-            h.origen ||
-            (isLeft ? 'Hacia Armario / OLT' : 'Hacia Distribución / Clientes')
-          const loss =
-            h.potencia_dbm != null
-              ? `${(3.0 - Number(h.potencia_dbm)).toFixed(2)} dB`
-              : `${(0.25 + i * 0.12).toFixed(2)} dB`
-          return popEl(
-            'tr',
-            { style: 'border-bottom:1px solid #e2e8f0;' },
-            popEl('td', {
-              style: 'padding:6px; font-weight:700;',
-              text: `${h.cable || `Cable #${String(h.cable_id ?? '')}`} · Hilo ${String(h.hilo_global_no || h.nombre || i + 1)}`,
-            }),
-            popEl('td', { style: 'padding:6px;', text: h.color || 'Estándar' }),
-            popEl('td', { style: 'padding:6px; font-weight:700; color:#0284c7;', text: loss }),
-            popEl('td', {
-              style: `padding:6px; font-weight:800; color:${h.potencia_dbm != null ? '#15803d' : '#64748b'};`,
-              text: pot,
-            }),
-            popEl('td', { style: 'padding:6px; font-size:10.5px;', text: orig })
-          )
-        })
-      : [
-          popEl(
-            'tr',
-            null,
-            popEl('td', {
-              colspan: '5',
-              style: 'padding:12px; text-align:center; color:#64748b;',
-              text: `No hay fibras registradas en el sentido ${isLeft ? 'Izquierdo (Entrada)' : 'Derecho (Salida)'}.`,
-            })
-          ),
-        ]
+    const filas: OtdrCajaModalPayload['filas'] = muestra.map((h, i) => {
+      const pot =
+        h.potencia_dbm != null
+          ? `${Number(h.potencia_dbm) > 0 ? '+' : ''}${Number(h.potencia_dbm).toFixed(2)} dBm`
+          : '— dBm'
+      const orig =
+        h.trazabilidad?.origen_resumen ||
+        h.origen ||
+        (isLeft ? 'Hacia Armario / OLT' : 'Hacia Distribución / Clientes')
+      const loss =
+        h.potencia_dbm != null
+          ? `${(3.0 - Number(h.potencia_dbm)).toFixed(2)} dB`
+          : `${(0.25 + i * 0.12).toFixed(2)} dB`
+      return {
+        cableHilo: `${h.cable || `Cable #${String(h.cable_id ?? '')}`} · Hilo ${String(h.hilo_global_no || h.nombre || i + 1)}`,
+        color: String(h.color || 'Estándar'),
+        atenuacion: loss,
+        nivelRx: pot,
+        conSenal: h.potencia_dbm != null,
+        trazabilidad: String(orig),
+      }
+    })
 
-    const contenido = document.createDocumentFragment()
-    contenido.append(
-      popEl(
-        'div',
-        { style: 'background:#fef2f2; border:1px solid #fecaca; padding:10px 12px; margin-bottom:12px;' },
-        popEl(
-          'div',
-          {
-            style:
-              'font-weight:800; font-size:12px; color:#991b1b; margin-bottom:4px; display:flex; align-items:center; gap:6px;',
-          },
-          popEl('span', { text: '🎯' }),
-          ' Localizador Geográfico de Falla / Corte (OTDR)'
-        ),
-        popEl('div', {
-          style: 'font-size:11px; color:#7f1d1d; margin-bottom:8px;',
-          text: 'Ingresa la distancia en metros reportada por tu reflectómetro óptico para proyectar el punto exacto sobre la ruta del cable en el mapa exterior.',
-        }),
-        popEl(
-          'div',
-          { style: 'display:grid; grid-template-columns: 1.4fr 1fr auto; gap:8px; align-items:flex-end;' },
-          popEl(
-            'div',
-            null,
-            popEl('label', {
-              style: 'display:block; font-size:10.5px; font-weight:700; color:#1e293b; margin-bottom:3px;',
-              text: '1. Selecciona el Cable de Fibra:',
-            }),
-            popEl(
-              'select',
-              {
-                id: 'v7-otdr-cable-sel',
-                style: 'width:100%; padding:6px 8px; font-size:11.5px; border:1px solid #cbd5e1; background:#fff; font-weight:600;',
-              },
-              ...opcionesCable
-            )
-          ),
-          popEl(
-            'div',
-            null,
-            popEl('label', {
-              style: 'display:block; font-size:10.5px; font-weight:700; color:#1e293b; margin-bottom:3px;',
-              text: '2. Distancia OTDR (metros):',
-            }),
-            popEl('input', {
-              type: 'number',
-              id: 'v7-otdr-distancia',
-              placeholder: 'Ej: 350',
-              min: '0',
-              step: '1',
-              style:
-                'width:100%; padding:6px 8px; font-size:12px; border:1px solid #cbd5e1; background:#fff; font-weight:800; color:#0f172a;',
-            })
-          ),
-          popEl(
-            'div',
-            null,
-            popEl('button', {
-              type: 'button',
-              id: 'v7-otdr-btn-localizar',
-              style:
-                'padding:7px 16px; background:#dc2626; color:#fff; border:none; font-size:11px; font-weight:800; cursor:pointer; text-transform:uppercase; display:inline-flex; align-items:center; gap:5px; height:32px; box-shadow:0 1px 3px rgba(0,0,0,0.2);',
-              text: '🎯 Localizar en Mapa',
-            })
-          )
-        ),
-        popEl('div', {
-          id: 'v7-otdr-preview-box',
-          style:
-            'margin-top:8px; font-size:10.5px; color:#0369a1; background:#f0f9ff; border:1px solid #bae6fd; padding:5px 8px;',
-          text: '💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.',
-        })
-      ),
-      popEl(
-        'div',
-        {
-          style:
-            'display:flex; justify-content:space-between; align-items:center; background:#f8fafc; border:1px solid #cbd5e1; padding:8px 10px; margin-bottom:10px;',
-        },
-        popEl(
-          'div',
-          null,
-          popEl('b', { text: 'Dirección OTDR:' }),
-          ` ${isLeft ? '⇐ Izquierda (Hacia OLT / Armario)' : '⇒ Derecha (Hacia Clientes / Red)'}`
-        ),
-        popEl(
-          'div',
-          null,
-          popEl('b', { text: 'λ:' }),
-          ' 1490 / 1550 nm · ',
-          popEl('b', { text: 'Empalmes activos:' }),
-          ` ${empalmes.length} · `,
-          popEl('b', { text: 'Puertos:' }),
-          ` ${puertos.length}`
-        )
-      ),
-      popEl(
-        'table',
-        { style: 'width:100%; border-collapse:collapse; font-size:11px; border:1px solid #cbd5e1;' },
-        popEl(
-          'thead',
-          null,
-          popEl(
-            'tr',
-            { style: 'background:#f1f5f9; border-bottom:1px solid #cbd5e1; text-align:left;' },
-            popEl('th', { style: 'padding:6px;', text: 'Cable / Hilo' }),
-            popEl('th', { style: 'padding:6px;', text: 'Color' }),
-            popEl('th', { style: 'padding:6px;', text: 'Atenuación' }),
-            popEl('th', { style: 'padding:6px;', text: 'Nivel Rx' }),
-            popEl('th', { style: 'padding:6px;', text: 'Trazabilidad / Destino' })
-          )
-        ),
-        popEl('tbody', null, ...filas)
-      ),
-      popEl('div', {
-        style: 'margin-top:8px; font-size:10.5px; color:#475569;',
-        text: `💡 También puedes hacer clic directamente sobre cualquier hilo o puerto del diagrama para proyectar el pulso óptico en dirección ${isLeft ? 'izquierda' : 'derecha'}.`,
-      })
-    )
-    const selCab = contenido.querySelector<HTMLSelectElement>('#v7-otdr-cable-sel')
-    const inpDist = contenido.querySelector<HTMLInputElement>('#v7-otdr-distancia')
-    const prevBox = contenido.querySelector<HTMLElement>('#v7-otdr-preview-box')
-    const btnLoc = contenido.querySelector<HTMLButtonElement>('#v7-otdr-btn-localizar')
     const nodoActualId = state.current.id
+    const previewInicial =
+      '💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.'
 
-    mostrarModalInformacionV7(
-      `Reflectometría OTDR (${isLeft ? 'Izquierda' : 'Derecha'})`,
-      'DIAGNÓSTICO ÓPTICO OTDR',
-      contenido
-    )
-
-    const updateBox = () => {
-      if (!prevBox) return
-      const cId = parseInt(selCab?.value || '', 10)
-      const d = parseFloat(inpDist?.value || '')
+    const onPreview = (cableValue: string, distValue: string): OtdrCajaPreview | null => {
+      const cId = parseInt(cableValue, 10)
+      const d = parseFloat(distValue)
       if (!cId || Number.isNaN(d) || d <= 0) {
-        prevBox.textContent =
-          '💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.'
-        return
+        return { tipo: 'inicial' }
       }
       const calc = FTTHMapa.calcularEventoOTDR(cId, d, nodoActualId, dir)
-      if (calc) {
-        const vano = calc.postePrev ? `Cerca de Poste #${String(calc.postePrev.numero)}` : 'Sobre el cable'
-        prevBox.replaceChildren(
-          '📍 ',
-          popEl('b', { text: `Punto a ${d.toFixed(1)} m` }),
-          ` (Total cable: ${calc.totalM.toFixed(1)} m) · ${vano} · Pérdida est.: -${calc.atenuacionEstimadaDb} dB`
-        )
+      if (!calc) return null
+      const vano = calc.postePrev ? `Cerca de Poste #${String(calc.postePrev.numero)}` : 'Sobre el cable'
+      return {
+        tipo: 'punto',
+        punto: `Punto a ${d.toFixed(1)} m`,
+        detalle: ` (Total cable: ${calc.totalM.toFixed(1)} m) · ${vano} · Pérdida est.: -${calc.atenuacionEstimadaDb} dB`,
       }
     }
 
-    inpDist?.addEventListener('input', updateBox)
-    selCab?.addEventListener('change', updateBox)
-
-    if (btnLoc) {
-      btnLoc.onclick = () => {
-        const cId = parseInt(selCab?.value || '', 10)
-        const dist = parseFloat(inpDist?.value || '')
-        if (!cId || Number.isNaN(dist) || dist <= 0) {
-          hooks.mostrarAviso('Selecciona un cable e ingresa una distancia válida en metros.', 'error')
-          return
-        }
-        dialogs.close()
-        hooks.cerrar()
-        FTTHMapa.localizarEventoOTDR(cId, dist, nodoActualId, dir)
+    const onLocalizar = (cableValue: string, distValue: string): boolean => {
+      const cId = parseInt(cableValue, 10)
+      const dist = parseFloat(distValue)
+      if (!cId || Number.isNaN(dist) || dist <= 0) {
+        hooks.mostrarAviso('Selecciona un cable e ingresa una distancia válida en metros.', 'error')
+        return false
       }
+      dialogs.close()
+      hooks.cerrar()
+      FTTHMapa.localizarEventoOTDR(cId, dist, nodoActualId, dir)
+      return true
     }
+
+    const ui = legacyContext.services.ui as {
+      openOtdrCajaModal?: (payload: OtdrCajaModalPayload) => void
+    }
+    if (typeof ui.openOtdrCajaModal !== 'function') return
+    dialogs.close()
+    const payload: OtdrCajaModalPayload = {
+      titulo: `Reflectometría OTDR (${isLeft ? 'Izquierda' : 'Derecha'})`,
+      eyebrow: 'DIAGNÓSTICO ÓPTICO OTDR',
+      direccionTexto: isLeft
+        ? '⇐ Izquierda (Hacia OLT / Armario)'
+        : '⇒ Derecha (Hacia Clientes / Red)',
+      opcionesCable,
+      empalmesCount: empalmes.length,
+      puertosCount: puertos.length,
+      filas,
+      textoVacio: `No hay fibras registradas en el sentido ${isLeft ? 'Izquierdo (Entrada)' : 'Derecho (Salida)'}.`,
+      notaFinal: `💡 También puedes hacer clic directamente sobre cualquier hilo o puerto del diagrama para proyectar el pulso óptico en dirección ${isLeft ? 'izquierda' : 'derecha'}.`,
+      previewInicial,
+      onPreview,
+      onLocalizar,
+    }
+    flushSync(() => {
+      ui.openOtdrCajaModal?.(payload)
+    })
   }
 
   async function navegarDiagramaVecinoV7(dir: 'left' | 'right'): Promise<void> {
@@ -1057,7 +919,6 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
     leerInputsPropiedadesCajaV7,
     guardarPropiedadesCajaV7,
     mostrarSelectorSwitch,
-    mostrarModalInformacionV7,
     mostrarModalOtdrV7,
     navegarDiagramaVecinoV7,
     mostrarResumenPotenciaV7,

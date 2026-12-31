@@ -546,6 +546,48 @@ def test_resumen_potencia_modal_usa_isla_react():
     assert "<ResumenPotenciaModalIsland" in app_shell
 
 
+def test_otdr_modal_usa_isla_react():
+    src = _leer(LIB / "popPapel" / "panelDerecho.ts")
+    assert "openOtdrCajaModal" in src
+    assert "onPreview" in src and "onLocalizar" in src
+    assert "FTTHMapa.calcularEventoOTDR" in src
+    assert "FTTHMapa.localizarEventoOTDR" in src
+    assert "v7-otdr-cable-sel" not in src
+    assert "v7-otdr-distancia" not in src
+    assert "v7-otdr-btn-localizar" not in src
+    assert "v7-otdr-preview-box" not in src
+
+    island = _leer(SRC / "islands" / "OtdrCajaModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    assert "<table" in island and "<tbody>" in island
+    for ident in (
+        "v7-otdr-cable-sel",
+        "v7-otdr-distancia",
+        "v7-otdr-btn-localizar",
+        "v7-otdr-preview-box",
+    ):
+        assert f'id="{ident}"' in island, f"la isla de OTDR no conserva #{ident}"
+    assert "Cerrar" in island
+    for texto in (
+        "Cable / Hilo",
+        "Color",
+        "Atenuación",
+        "Nivel Rx",
+        "Trazabilidad / Destino",
+        "1. Selecciona el Cable de Fibra:",
+        "2. Distancia OTDR (metros):",
+        "🎯 Localizar en Mapa",
+    ):
+        assert texto in island
+    assert "onPreview" in island and "onLocalizar" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openOtdrCajaModal: appController.openOtdrCajaModal" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<OtdrCajaModalIsland" in app_shell
+
+
 def test_luz_global_torch_usa_isla_react():
     luz = _leer(LIB / "trazabilidad" / "luzGlobal.ts")
     assert "torchWin" not in luz
@@ -593,7 +635,8 @@ def test_informe_usa_window_shell():
 
 def test_caja_manga_info_usa_modal_shell_react():
     panel = _leer(LIB / "popPapel" / "panelDerecho.ts")
-    assert "dialogs.content(" in panel
+    assert "dialogs.content(" not in panel
+    assert "mostrarModalInformacionV7" not in panel
     assert "oz-v7-info-dialog" not in panel
     assert "dialogs.close()" in panel
 

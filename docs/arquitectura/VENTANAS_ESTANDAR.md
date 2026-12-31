@@ -91,10 +91,10 @@ inventariados en `MAX_VENTANAS_DOM_DIRECTO` y **solo pueden decrecer**:
   (`EquipoPickerModalIsland` + puente `openEquipoPicker`) y el picker de switch
   (`SwitchPickerModalIsland` + puente `openSwitchPicker`), el modal de selección de
   vecinos (`VecinosModalIsland` + puente `openVecinosModal`), el modal de inicio/fin
-  de fibra (`InicioFinFibraModalIsland` + puente `openInicioFinFibraModal`) y el
+  de fibra (`InicioFinFibraModalIsland` + puente `openInicioFinFibraModal`), el
   resumen de potencia (`ResumenPotenciaModalIsland` + puente
-  `openResumenPotenciaModal`). El cuerpo de OTDR sigue siendo DOM del motor y se
-  migrará a JSX por contenido.
+  `openResumenPotenciaModal`) y el modal de OTDR (`OtdrCajaModalIsland` + puente
+  `openOtdrCajaModal`). Todos los cuerpos de información de Caja/Manga son ya React.
 - `lib/trazabilidad/luzGlobal.ts` ya no pinta `#torchWin`: delega en
   `TraceInspectorIsland` (`openTrace`/`closeTrace` del puente UI).
 - `lib/app/pwa.ts` ya no pinta DOM: el aviso sin conexión es la isla

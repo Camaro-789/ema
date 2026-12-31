@@ -39,6 +39,7 @@ import type { MoveEquipmentModalPayload } from "@/lib/pop/moveEquipmentModalType
 import type { VecinosModalPayload } from "@/lib/popPapel/vecinosModalTypes"
 import type { InicioFinFibraModalPayload } from "@/lib/popPapel/inicioFinFibraTypes"
 import type { ResumenPotenciaModalPayload } from "@/lib/popPapel/resumenPotenciaModalTypes"
+import type { OtdrCajaModalPayload } from "@/lib/popPapel/otdrCajaModalTypes"
 import type { ConexionFusionPayload } from "@/lib/popPapel/conexionFusionTypes"
 import type { SplitterPickerPayload } from "@/lib/popPapel/splitterPickerTypes"
 import type { CablePickerPayload } from "@/lib/popPapel/cablePickerTypes"
@@ -95,6 +96,7 @@ export interface AppState {
   vecinosModalPayload: VecinosModalPayload | null
   inicioFinFibraPayload: InicioFinFibraModalPayload | null
   resumenPotenciaPayload: ResumenPotenciaModalPayload | null
+  otdrCajaPayload: OtdrCajaModalPayload | null
   conexionFusionPayload: ConexionFusionPayload | null
   splitterPickerPayload: SplitterPickerPayload | null
   cablePickerPayload: CablePickerPayload | null
@@ -145,6 +147,7 @@ const INITIAL_STATE: AppState = {
   vecinosModalPayload: null,
   inicioFinFibraPayload: null,
   resumenPotenciaPayload: null,
+  otdrCajaPayload: null,
   conexionFusionPayload: null,
   splitterPickerPayload: null,
   cablePickerPayload: null,
@@ -479,6 +482,8 @@ const actions = {
   openResumenPotenciaModal: (payload: ResumenPotenciaModalPayload) =>
     setState({ resumenPotenciaPayload: payload }),
   closeResumenPotenciaModal: () => setState({ resumenPotenciaPayload: null }),
+  openOtdrCajaModal: (payload: OtdrCajaModalPayload) => setState({ otdrCajaPayload: payload }),
+  closeOtdrCajaModal: () => setState({ otdrCajaPayload: null }),
 
   openConexionFusion: (payload: ConexionFusionPayload) =>
     setState({ conexionFusionPayload: payload }),

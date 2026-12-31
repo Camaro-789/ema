@@ -133,6 +133,8 @@ function buildIslandsBridge() {
     closeInicioFinFibraModal: appController.closeInicioFinFibraModal,
     openResumenPotenciaModal: appController.openResumenPotenciaModal,
     closeResumenPotenciaModal: appController.closeResumenPotenciaModal,
+    openOtdrCajaModal: appController.openOtdrCajaModal,
+    closeOtdrCajaModal: appController.closeOtdrCajaModal,
     openConexionFusion: appController.openConexionFusion,
     closeConexionFusion: appController.closeConexionFusion,
     openSplitterPicker: appController.openSplitterPicker,
