@@ -2,6 +2,8 @@ import React, { useState, useRef, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { ShellHeader } from "@/components/ui/shell-header"
 import { cn } from "@/lib/utils"
+import { useShellLayer } from "@/lib/ui/shellStack"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 import {
   GripHorizontal,
   Minus,
@@ -13,12 +15,28 @@ import {
   Check,
 } from "lucide-react"
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** Margen mínimo (px) que debe quedar visible al arrastrar la ventana. */
+const MIN_VISIBLE = 96
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max)
+}
+
+function getFocusable(root: HTMLElement): HTMLElement[] {
+  return Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
+    (el) => el.getClientRects().length > 0
+  )
+}
+
 export interface WindowShellProps {
   open: boolean
   onClose: () => void
   title: string
   eyebrow?: string
-  subtitle?: string
+  subtitle?: React.ReactNode
   statusBadge?: string
   icon?: React.ReactNode
   iconVariant?: "tile" | "plain"
@@ -59,17 +77,21 @@ export const WindowShell: React.FC<WindowShellProps> = ({
   defaultWidth = "580px",
   defaultHeight,
   backdrop = false,
-  zIndexClassName = "z-[250001]",
+  zIndexClassName = Z_CLASS.window,
   zIndex,
   initialOffsetX = 0,
   initialOffsetY = 0,
-  backdropClassName = "z-[250000]",
+  backdropClassName = Z_CLASS.windowBackdrop,
   children,
 }) => {
   const [minimized, setMinimized] = useState(false)
   const [maximized, setMaximized] = useState(false)
   const [pos, setPos] = useState({ x: 0, y: 0 })
   const dragRef = useRef<{ startX: number; startY: number; origX: number; origY: number } | null>(null)
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const prevFocusRef = useRef<HTMLElement | null>(null)
+
+  useShellLayer(open, onClose)
 
   const resetKey = open ? `${String(title ?? "")}|${initialOffsetX}|${initialOffsetY}` : null
   const [prevResetKey, setPrevResetKey] = useState(resetKey)
@@ -81,16 +103,44 @@ export const WindowShell: React.FC<WindowShellProps> = ({
     }
   }
 
+  // Foco: al abrir se enfoca la ventana (o el control activo) y al cerrar se
+  // devuelve el foco al elemento que lo tenía antes.
   useEffect(() => {
     if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose()
+    prevFocusRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const el = panelRef.current
+    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
+    return () => {
+      const prev = prevFocusRef.current
+      prevFocusRef.current = null
+      if (prev && document.contains(prev)) prev.focus({ preventScroll: true })
     }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [open, onClose])
+  }, [open])
 
   if (!open) return null
+
+  const onPanelKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "Tab") return
+    const root = panelRef.current
+    if (!root) return
+    const focusables = getFocusable(root)
+    if (focusables.length === 0) {
+      e.preventDefault()
+      root.focus({ preventScroll: true })
+      return
+    }
+    const first = focusables[0]
+    const last = focusables[focusables.length - 1]
+    const active = document.activeElement
+    if (e.shiftKey && (active === root || active === first)) {
+      e.preventDefault()
+      last.focus()
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault()
+      first.focus()
+    }
+  }
 
   const onHeaderPointerDown = (e: React.PointerEvent) => {
     if (maximized || minimized || (e.target as HTMLElement).closest("button")) return
@@ -102,9 +152,17 @@ export const WindowShell: React.FC<WindowShellProps> = ({
     }
     const onMove = (ev: PointerEvent) => {
       if (!dragRef.current) return
+      const el = panelRef.current
+      // Mantener siempre una franja visible de la ventana dentro del viewport.
+      const halfW = window.innerWidth / 2
+      const halfH = window.innerHeight / 2
+      const w = el?.offsetWidth ?? 480
+      const h = el?.offsetHeight ?? 320
+      const maxX = Math.max(0, halfW + w / 2 - MIN_VISIBLE)
+      const maxY = Math.max(0, halfH + h / 2 - MIN_VISIBLE)
       setPos({
-        x: dragRef.current.origX + (ev.clientX - dragRef.current.startX),
-        y: dragRef.current.origY + (ev.clientY - dragRef.current.startY),
+        x: clamp(dragRef.current.origX + (ev.clientX - dragRef.current.startX), -maxX, maxX),
+        y: clamp(dragRef.current.origY + (ev.clientY - dragRef.current.startY), -maxY, maxY),
       })
     }
     const onUp = () => {
@@ -209,9 +267,16 @@ export const WindowShell: React.FC<WindowShellProps> = ({
         />
       )}
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        data-shell="window"
+        tabIndex={-1}
+        onKeyDown={onPanelKeyDown}
         style={zIndex != null ? { ...windowStyle, zIndex } : windowStyle}
         className={cn(
-          "pointer-events-auto bg-white border border-[#cbd5e1] shadow-2xl flex flex-col overflow-hidden text-[#141414]",
+          "pointer-events-auto bg-white border border-[#cbd5e1] shadow-2xl flex flex-col overflow-hidden text-[#141414] outline-none",
           zIndexClassName
         )}
       >

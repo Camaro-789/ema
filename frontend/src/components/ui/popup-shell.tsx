@@ -1,6 +1,10 @@
 import * as React from "react"
 import { ShellHeader } from "@/components/ui/shell-header"
 import { cn } from "@/lib/utils"
+import { useShellLayer } from "@/lib/ui/shellStack"
+import { Z_CLASS } from "@/lib/ui/zLayers"
+
+const noop = (): void => undefined
 
 export interface PopupShellProps {
   open?: boolean
@@ -48,7 +52,7 @@ export const PopupShell: React.FC<PopupShellProps> = ({
   width,
   anchor = "top-left",
   closeTitle = "Cerrar (Esc)",
-  zIndexClassName = "z-[255000]",
+  zIndexClassName = Z_CLASS.popup,
   className,
   bodyClassName = "p-2.5",
   footerClassName,
@@ -98,35 +102,28 @@ export const PopupShell: React.FC<PopupShellProps> = ({
       )
     : undefined
 
+  // Escape coordinado: solo responde la capa superior y respeta closeOnEscape,
+  // los Select/menús de Radix y los ModalShell abiertos por encima.
+  useShellLayer(open && Boolean(onClose), onClose ?? noop, closeOnEscape)
+
   React.useEffect(() => {
-    if (!open || !onClose) return
-    const onKey = (e: KeyboardEvent) => {
-      if (closeOnEscape && e.key === "Escape") {
-        if (document.querySelector('[data-radix-popper-content-wrapper], [role="listbox"], [role="menu"]')) {
-          return
-        }
-        onClose()
-      }
-    }
+    if (!open || !onClose || !closeOnOutsideClick) return
     const onPointerDown = (e: MouseEvent) => {
-      if (!closeOnOutsideClick) return
       if (ref.current && !ref.current.contains(e.target as Node)) {
         onClose()
       }
     }
-    window.addEventListener("keydown", onKey)
     window.addEventListener("mousedown", onPointerDown)
-    return () => {
-      window.removeEventListener("keydown", onKey)
-      window.removeEventListener("mousedown", onPointerDown)
-    }
-  }, [open, onClose, closeOnEscape, closeOnOutsideClick])
+    return () => window.removeEventListener("mousedown", onPointerDown)
+  }, [open, onClose, closeOnOutsideClick])
 
   if (!open) return null
 
   return (
     <div
       ref={ref}
+      role="dialog"
+      aria-label={typeof title === "string" ? title : undefined}
       data-shell="popup"
       style={
         anchored

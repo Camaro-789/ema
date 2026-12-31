@@ -2059,17 +2059,6 @@
   margin: 10px 0;
 }
 
-/* ==========================================================================
-   OTDR: el diálogo de captura de metraje debe quedar SIEMPRE por encima del
-   papel dinámico / armario nativo (v25 lo crea con z-index inline 100050 y el
-   modal del armario está en 500000; por eso antes quedaba oculto detrás).
-   ========================================================================== */
-#oz-pop-otdr-dialog,
-#oz-diag-otdr-dialog,
-#pop-papel-modal #oz-v7-info-dialog {
-  z-index: 560000 !important;
-}
-
 /* Filas de historial y puertos (antes con onmouseover/onmouseout inline) */
 .fsi-history-row { background: #ffffff; }
 .fsi-history-row.fsi-row-odd { background: #f8fafc; }

@@ -1,0 +1,252 @@
+"""Estándar de ventanas: shells con tokens/pila de Escape y trinquete anti-DOM directo.
+
+Documento de referencia: docs/arquitectura/VENTANAS_ESTANDAR.md
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+RAIZ = Path(__file__).resolve().parents[3]
+FRONTEND = RAIZ / "frontend"
+SRC = FRONTEND / "src"
+UI = SRC / "components" / "ui"
+LIB = SRC / "lib"
+
+# Marcadores de ventana/emergente fabricada con DOM directo y z-index literal
+# (motores congelados). Solo pueden decrecer: no agregues archivos nuevos aquí.
+MAX_VENTANAS_DOM_DIRECTO: dict[str, int] = {
+    "lib/app/pwa.ts": 1,
+    "lib/diagrama/diagramaCablesModals.ts": 2,
+    "lib/diagrama/fusiones.ts": 1,
+    "lib/pop/engine/matrixView.ts": 1,
+    "lib/pop/engine/pulseComm.ts": 1,
+    "lib/pop/engine/traceSession.ts": 1,
+    # openDynModal sigue para formularios complejos; confirm/select ya son React.
+    "lib/pop/engineModals.ts": 1,
+    "lib/popPapel/domHelpers.ts": 3,
+}
+
+# Deuda existente de clases Tailwind z-[NNNNNN] escritas a mano en islas.
+# Las pantallas nuevas usan los shells (sus defaults salen de lib/ui/zLayers.ts).
+# Solo puede decrecer.
+MAX_Z_TAILWIND_ALTO: dict[str, int] = {
+    "islands/ArmarioPropsIsland.tsx": 5,
+    "islands/AuthIsland.tsx": 1,
+    "islands/AuthUserIsland.tsx": 1,
+    "islands/CablePosteMenuIsland.tsx": 1,
+    "islands/FiberInspectorIsland.tsx": 5,
+    "islands/MapContextMenuIsland.tsx": 1,
+    "islands/MapPropertiesPopupIsland.tsx": 1,
+    "islands/OtdrModalIsland.tsx": 2,
+    "islands/OtdrResultPopupIsland.tsx": 2,
+    "islands/PopDialogsIsland.tsx": 5,
+    "islands/ProjectManagerIsland.tsx": 1,
+    "islands/SplitterInspectorIsland.tsx": 12,
+    "islands/TraceInspectorIsland.tsx": 1,
+}
+
+_DOM_DIRECTO = re.compile(r"role\s*:\s*['\"]dialog['\"]|aria-modal|z-index:\s*\d{4,}")
+_Z_TAILWIND_ALTO = re.compile(r"z-\[\d{6,}\]")
+_Z_LITERAL_UI = re.compile(r"z-\[\d+\]|z-index:\s*\d+")
+
+
+def _leer(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def _verificar_trinquete(actual: dict[str, int], maximos: dict[str, int], etiqueta: str) -> None:
+    for rel, n in sorted(actual.items()):
+        assert rel in maximos, f"{rel} introduce {etiqueta} nuevo ({n}); usa los shells de components/ui"
+        assert n <= maximos[rel], (
+            f"{rel} aumentó {etiqueta} ({maximos[rel]} -> {n}); solo puede decrecer"
+        )
+
+
+def _contar(patron: re.Pattern[str], archivos) -> dict[str, int]:
+    usos: dict[str, int] = {}
+    for path in archivos:
+        n = len(patron.findall(_leer(path)))
+        if n:
+            usos[path.relative_to(SRC).as_posix()] = n
+    return usos
+
+
+def test_shells_usan_tokens_de_z_y_pila_de_escape():
+    window_shell = _leer(UI / "window-shell.tsx")
+    panel_shell = _leer(UI / "panel-shell.tsx")
+    popup_shell = _leer(UI / "popup-shell.tsx")
+    modal_shell = _leer(UI / "modal-shell.tsx")
+
+    for nombre, texto in (
+        ("window-shell.tsx", window_shell),
+        ("panel-shell.tsx", panel_shell),
+        ("popup-shell.tsx", popup_shell),
+        ("modal-shell.tsx", modal_shell),
+    ):
+        assert 'from "@/lib/ui/zLayers"' in texto, f"{nombre} debe consumir los tokens de zLayers"
+        assert "Z_CLASS." in texto, f"{nombre} debe usar Z_CLASS"
+
+    for nombre, texto in (
+        ("window-shell.tsx", window_shell),
+        ("panel-shell.tsx", panel_shell),
+        ("popup-shell.tsx", popup_shell),
+    ):
+        assert 'from "@/lib/ui/shellStack"' in texto, f"{nombre} debe usar la pila de Escape"
+        assert "useShellLayer(" in texto, f"{nombre} debe registrar su capa en shellStack"
+
+
+def test_window_shell_es_dialogo_accesible_con_foco_atrapado():
+    window_shell = _leer(UI / "window-shell.tsx")
+    assert 'role="dialog"' in window_shell
+    assert 'aria-modal="true"' in window_shell
+    assert 'data-shell="window"' in window_shell
+    assert "getFocusable" in window_shell and 'e.key !== "Tab"' in window_shell
+    assert "prevFocusRef" in window_shell  # devuelve el foco al cerrar
+
+    popup_shell = _leer(UI / "popup-shell.tsx")
+    assert 'role="dialog"' in popup_shell
+
+    panel_shell = _leer(UI / "panel-shell.tsx")
+    assert 'role="dialog"' in panel_shell
+    assert 'aria-modal="false"' in panel_shell
+
+
+def test_ui_base_sin_z_index_numericos_escritos_a_mano():
+    archivos = [
+        *UI.glob("*.tsx"),
+        *(
+            p
+            for p in LIB.joinpath("ui").rglob("*.ts")
+            if not p.name.endswith(".test.ts") and p.name != "zLayers.ts"
+        ),
+    ]
+    infractores = _contar(_Z_LITERAL_UI, archivos)
+    assert not infractores, (
+        f"components/ui y lib/ui no deben escribir z-index numéricos; usa Z_CLASS: {infractores}"
+    )
+
+
+def test_ventanas_dom_directo_solo_pueden_decrecer():
+    archivos = [
+        p for p in LIB.rglob("*.ts") if not p.name.endswith(".test.ts")
+    ]
+    actual = _contar(_DOM_DIRECTO, archivos)
+    _verificar_trinquete(actual, MAX_VENTANAS_DOM_DIRECTO, "ventanas DOM directo / z-index literal")
+
+
+def test_pop_confirmaciones_y_selects_usan_dialogos_react():
+    engine_modals = _leer(LIB / "pop" / "engineModals.ts")
+    assert 'from "@/lib/ui/dialogs"' in engine_modals or "from '@/lib/ui/dialogs'" in engine_modals
+    assert ".confirm({" in engine_modals
+    assert ".select({" in engine_modals
+    for marca_vieja in ("dmNo", "dmOk", "dmSel", "dmNote"):
+        assert marca_vieja not in engine_modals, (
+            f"engineModals.ts conserva el modal DOM del POP ({marca_vieja}); usa dialogs.confirm/select"
+        )
+
+    dialogs_ts = _leer(LIB / "ui" / "dialogs.ts")
+    assert "function openSelect(" in dialogs_ts
+    assert "select: openSelect" in dialogs_ts
+
+    confirm = _leer(UI / "confirm-dialog.tsx")
+    assert "const SelectDialog" in confirm
+    assert 'state?.kind === "select"' in confirm
+    assert "<Select" in confirm and "<SelectContent" in confirm
+
+
+def test_pop_otdr_armario_usa_isla_react():
+    engine_otdr = _leer(LIB / "pop" / "engineOtdr.ts")
+    assert "openPopOtdr" in engine_otdr
+    assert "oz-pop-otdr-dialog" not in engine_otdr
+    assert "createElement" not in engine_otdr and "domEl(" not in engine_otdr
+
+    island = _leer(SRC / "islands" / "PopOtdrModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    assert "<Select" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openPopOtdr: appController.openPopOtdr" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<PopOtdrModalIsland" in app_shell
+
+    # El ModalShell usa Z_LAYER.modal (550000) > modal nativo v25 (500000).
+    zlayers = _leer(LIB / "ui" / "zLayers.ts")
+    assert re.search(r"modal:\s*550000", zlayers)
+    for rel in ("public/css/pop-diagrama.css", "public/css/pop-papel-dinamico.css"):
+        css = _leer(FRONTEND / rel)
+        assert "#oz-pop-otdr-dialog" not in css, f"{rel} conserva el override del diálogo OTDR del POP"
+
+    interacciones = _leer(LIB / "pop" / "engine" / "engineInteractions.ts")
+    assert '#shadcn-portal-root [role="dialog"]' in interacciones
+
+
+def test_diagrama_otdr_usa_isla_react():
+    diagrama = _leer(LIB / "diagrama" / "diagrama.ts")
+    assert "openDiagramaOtdr" in diagrama
+    assert "oz-diag-otdr-dialog" not in diagrama
+    assert '#shadcn-portal-root [role="dialog"]' in diagrama
+
+    island = _leer(SRC / "islands" / "DiagramaOtdrModalIsland.tsx")
+    assert 'from "@/components/ui/modal-shell"' in island
+    assert "<ModalShell" in island
+    assert "<Select" in island
+
+    adapters = _leer(LIB / "legacy" / "adapters.ts")
+    assert "openDiagramaOtdr: appController.openDiagramaOtdr" in adapters
+    app_shell = _leer(SRC / "app" / "AppShell.tsx")
+    assert "<DiagramaOtdrModalIsland" in app_shell
+
+
+def test_informe_usa_window_shell():
+    informe = _leer(SRC / "components" / "informe" / "InformeWindow.tsx")
+    assert 'from "@/components/ui/window-shell"' in informe
+    assert "<WindowShell" in informe
+    assert 'role="dialog"' not in informe
+    assert "Z_WINDOW" not in informe and "z-[250001]" not in informe
+    assert "onPointerDown={onHeaderPointerDown}" not in informe
+    # La API pública se conserva para InformeModal y ModificarAtributoModal.
+    assert "export const InformeWindow" in informe
+    assert "compactControls?: boolean" in informe
+
+
+def test_caja_manga_info_usa_modal_shell_react():
+    panel = _leer(LIB / "popPapel" / "panelDerecho.ts")
+    assert "dialogs.content(" in panel
+    assert "oz-v7-info-dialog" not in panel
+    assert "dialogs.close()" in panel
+
+    pop_papel = _leer(LIB / "popPapel" / "popPapel.ts")
+    assert pop_papel.count('#shadcn-portal-root [role="dialog"]') >= 2
+
+    dialogs_ts = _leer(LIB / "ui" / "dialogs.ts")
+    assert "function openContentModal(" in dialogs_ts
+    assert "content: openContentModal" in dialogs_ts
+    assert "close: closeCurrent" in dialogs_ts
+
+    confirm = _leer(UI / "confirm-dialog.tsx")
+    assert "const ContentDialog" in confirm
+    assert 'state?.kind === "content"' in confirm
+    assert "<ModalShell" in confirm
+
+    for rel in ("public/css/pop-diagrama.css", "public/css/pop-papel-dinamico.css"):
+        css = _leer(FRONTEND / rel)
+        for viejo in ("#oz-pop-otdr-dialog", "#oz-diag-otdr-dialog", "#oz-v7-info-dialog"):
+            assert viejo not in css, f"{rel} conserva el override obsoleto {viejo}"
+
+
+def test_z_tailwind_alto_en_islas_solo_puede_decrecer():
+    archivos = [
+        p
+        for p in SRC.rglob("*.tsx")
+        if not p.relative_to(SRC).as_posix().startswith("components/ui/")
+    ] + [
+        p
+        for p in SRC.rglob("*.ts")
+        if not p.name.endswith(".test.ts")
+        and p.name != "zLayers.ts"
+        and not p.relative_to(SRC).as_posix().startswith("lib/ui/")
+    ]
+    actual = _contar(_Z_TAILWIND_ALTO, archivos)
+    _verificar_trinquete(actual, MAX_Z_TAILWIND_ALTO, "clases z-[NNNNNN] a mano")

@@ -2,6 +2,7 @@ import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
 import { X } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 
 const Dialog = DialogPrimitive.Root
 const DialogTrigger = DialogPrimitive.Trigger
@@ -29,7 +30,8 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-[260000] bg-black/50 backdrop-blur-[1px] transition-opacity",
+      Z_CLASS.popover,
+      "fixed inset-0 bg-black/50 backdrop-blur-[1px] transition-opacity",
       className
     )}
     {...props}
@@ -53,7 +55,8 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       className={cn(
-        "fixed left-[50%] top-[50%] z-[260001] grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] border border-[#e3e3e3] bg-white text-[#141414] shadow-2xl duration-150 focus:outline-none",
+        Z_CLASS.dialogContent,
+        "fixed left-[50%] top-[50%] grid w-full max-w-lg translate-x-[-50%] translate-y-[-50%] border border-[#e3e3e3] bg-white text-[#141414] shadow-2xl duration-150 focus:outline-none",
         className
       )}
       {...props}

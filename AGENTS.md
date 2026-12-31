@@ -42,6 +42,10 @@ Detalle en [`.agents/skills/agent-discipline/SKILL.md`](.agents/skills/agent-dis
    - Prohibido `innerHTML`, `onclick` inline, `prompt/confirm/alert`, `@ts-nocheck`, `@ts-ignore`, `@ts-expect-error`, eventos internos por `document` y scripts inline nuevos. Usa `useDialogs()`, `appEvents` y los servicios de `lib/**`.
    - `backend/tests/unit/test_sin_basura_arquitectura.py` mantiene guardias **trinquete** (solo pueden bajar): lista cerrada de archivos en `frontend/js/`, diálogos nativos, eventos en `document`, accesos `window.*` y lista cerrada de globals, y `any`/`as unknown as` en `frontend/src/`.
    - Al migrar, eliminar el fallback/archivo/HTML/CSS legacy en la misma entrega, bajar los topes del trinquete y actualizar las pruebas de contrato.
+6. **Estándar de ventanas (ver [`docs/arquitectura/VENTANAS_ESTANDAR.md`](docs/arquitectura/VENTANAS_ESTANDAR.md)):**
+   - Toda ventana, panel, modal, menú o confirmación nueva se pide al motor React con `WindowShell`, `PanelShell`, `ModalShell` o `PopupShell` (y `useDialogs()` para confirmar/capturar); prohibido fabricar ventanas con DOM directo o con `z-index` propios.
+   - Los z-index salen de `frontend/src/lib/ui/zLayers.ts` (`Z_LAYER` / `Z_CLASS`); `Escape` se coordina con `useShellLayer` (`frontend/src/lib/ui/shellStack.ts`).
+   - `backend/tests/unit/test_estandar_ventanas.py` mantiene el trinquete de ventanas DOM directo y de clases `z-[...]` escritas a mano: solo pueden decrecer.
 
 ---
 

@@ -1,6 +1,7 @@
 import * as React from "react"
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu"
 import { cn } from "@/lib/utils"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 
 const DropdownMenu = DropdownMenuPrimitive.Root
 const DropdownMenuTrigger = DropdownMenuPrimitive.Trigger
@@ -20,7 +21,8 @@ const DropdownMenuContent = React.forwardRef<
         ref={ref}
         sideOffset={sideOffset}
         className={cn(
-          "z-[260000] min-w-[10rem] overflow-hidden border border-[#cbd5e1] bg-white p-1 text-[#141414] shadow-xl",
+          Z_CLASS.popover,
+          "min-w-[10rem] overflow-hidden border border-[#cbd5e1] bg-white p-1 text-[#141414] shadow-xl",
           className
         )}
         {...props}

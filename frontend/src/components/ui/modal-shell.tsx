@@ -7,6 +7,7 @@ import {
 } from "@/components/ui/dialog"
 import { ShellHeader } from "@/components/ui/shell-header"
 import { cn } from "@/lib/utils"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 
 export interface ModalShellProps {
   open: boolean
@@ -56,11 +57,12 @@ export const ModalShell: React.FC<ModalShellProps> = ({
       <DialogContent
         showCloseButton={false}
         className={cn(
-          "flex flex-col gap-0 overflow-hidden border border-slate-300 bg-white p-0 shadow-2xl duration-100 max-h-[85vh] z-[550000]",
+          "flex flex-col gap-0 overflow-hidden border border-slate-300 bg-white p-0 shadow-2xl duration-100 max-h-[85vh]",
+          Z_CLASS.modal,
           widthClassName,
           contentClassName
         )}
-        overlayClassName={cn("z-[549999] bg-slate-950/60 backdrop-blur-[1px]", overlayClassName)}
+        overlayClassName={cn(Z_CLASS.modalOverlay, "bg-slate-950/60 backdrop-blur-[1px]", overlayClassName)}
       >
         <ShellHeader
           eyebrow={eyebrow}

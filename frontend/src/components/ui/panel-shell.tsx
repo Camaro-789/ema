@@ -1,6 +1,8 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { ShellHeader } from "@/components/ui/shell-header"
+import { useShellLayer } from "@/lib/ui/shellStack"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 
 export interface PanelShellProps {
   open: boolean
@@ -41,26 +43,16 @@ export const PanelShell: React.FC<PanelShellProps> = ({
   footer,
   side = "right",
   widthClassName = "w-[420px] sm:w-[460px]",
-  zIndexClassName = "z-[550000]",
+  zIndexClassName = Z_CLASS.modal,
   closeTitle = "Cerrar (Esc)",
   className,
   bodyClassName = "p-4 text-xs",
   footerClassName,
   children,
 }) => {
-  React.useEffect(() => {
-    if (!open) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || e.defaultPrevented) return
-      // Si hay un Select/menú Radix abierto, Escape cierra primero ese popup.
-      if (document.querySelector('[data-radix-popper-content-wrapper], [role="listbox"], [role="menu"]')) {
-        return
-      }
-      onClose()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [open, onClose])
+  // Escape coordinado: solo cierra si esta capa es la superior y no hay un
+  // Select/menú Radix ni un ModalShell abierto por encima.
+  useShellLayer(open, onClose)
 
   if (!open) return null
 
@@ -68,6 +60,7 @@ export const PanelShell: React.FC<PanelShellProps> = ({
     <aside
       role="dialog"
       aria-modal="false"
+      aria-label={typeof title === "string" ? title : undefined}
       data-shell="panel"
       className={cn(
         "fixed top-0 bottom-0 bg-white border-slate-300 shadow-2xl flex flex-col pointer-events-auto select-none text-[#141414]",

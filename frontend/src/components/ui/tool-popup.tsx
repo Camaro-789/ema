@@ -1,6 +1,7 @@
 import * as React from "react"
 import { ShellHeader } from "@/components/ui/shell-header"
 import { cn } from "@/lib/utils"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 
 export interface ToolPopupProps {
   /** Identificador estable para pruebas y automatización (data-shell). */
@@ -41,7 +42,8 @@ export const ToolPopup: React.FC<ToolPopupProps> = ({
   <div
     data-shell={shell}
     className={cn(
-      "fixed bottom-4 right-4 z-[560000] w-[360px] max-w-[calc(100vw-32px)] pointer-events-auto select-none",
+      "fixed bottom-4 right-4 w-[360px] max-w-[calc(100vw-32px)] pointer-events-auto select-none",
+      Z_CLASS.popoverElevated,
       className
     )}
   >

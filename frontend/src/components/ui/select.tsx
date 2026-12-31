@@ -2,6 +2,7 @@ import * as React from "react"
 import * as SelectPrimitive from "@radix-ui/react-select"
 import { Check, ChevronDown, ChevronUp } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { Z_CLASS } from "@/lib/ui/zLayers"
 
 const Select = SelectPrimitive.Root
 const SelectGroup = SelectPrimitive.Group
@@ -68,7 +69,8 @@ const SelectContent = React.forwardRef<
       <SelectPrimitive.Content
         ref={ref}
         className={cn(
-          "relative z-[260000] max-h-72 min-w-[8rem] overflow-hidden border border-[#cbd5e1] bg-white text-[#141414] shadow-xl",
+          "relative max-h-72 min-w-[8rem] overflow-hidden border border-[#cbd5e1] bg-white text-[#141414] shadow-xl",
+          Z_CLASS.popover,
           position === "popper" &&
             "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
           className

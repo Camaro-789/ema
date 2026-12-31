@@ -1,0 +1,112 @@
+# Estándar de ventanas y emergentes
+
+> **Fecha:** 2026-12-31
+> **Alcance:** toda pantalla nueva y toda ventana existente que se modernice.
+> **Guardia:** `backend/tests/unit/test_estandar_ventanas.py`.
+
+## 1. Regla única
+
+Ningún módulo nuevo construye ventanas, modales, menús ni popups con DOM directo.
+Toda ventana o emergente se pide al **motor React** con uno de los cuatro shells:
+
+| Necesidad | Shell | Comportamiento |
+|---|---|---|
+| Ventana movible / minimizable / maximizable | `WindowShell` | `role="dialog"`, `aria-modal`, foco atrapado, arrastre acotado al viewport, Escape coordinado |
+| Inspector o propiedades laterales | `PanelShell` | Fijo a un lado, `role="dialog"`, Escape coordinado |
+| Modal con fondo bloqueado | `ModalShell` | Radix Dialog: portal, foco, Escape y scroll-lock propios |
+| Menú o globo anclado al mapa | `PopupShell` | Posición en pantalla, cierre por Escape/clic fuera, `role="dialog"` |
+
+Complementos obligatorios:
+
+- Confirmaciones y capturas: `useDialogs()` (`askConfirm`, `askPrompt`), nunca
+  `window.confirm`, `window.prompt` ni un modal propio del motor.
+- Controles: `Button`, `Input`, `Select`, `Checkbox`, `Textarea`, `Tabs`, `Badge`
+  de `components/ui`.
+- Cabecera: la pinta el shell (`ShellHeader`). No dupliques cabecera, botón de
+  cerrar ni footer.
+
+## 2. Apilamiento (z-index)
+
+Los tokens viven en `frontend/src/lib/ui/zLayers.ts`:
+
+- `Z_LAYER` — valores numéricos.
+- `Z_CLASS` — las mismas capas como clases Tailwind estáticas para los props
+  `zIndexClassName`, `contentClassName`, `overlayClassName`.
+
+| Token | z | Uso |
+|---|---|---|
+| `mapControls` | 20 | Controles flotantes del mapa |
+| `windowBackdrop` / `window` | 250000 / 250001 | `WindowShell` |
+| `popup` | 255000 | `PopupShell` |
+| `popover` / `dialogContent` | 260000 / 260001 | `SelectContent`, `DropdownMenuContent`, `DialogContent` |
+| `modalOverlay` / `modal` | 549999 / 550000 | `ModalShell`, `PanelShell` |
+| `popoverElevated` / `trace` | 560000 | Selects dentro de panel/modal, ventana flotante de trazabilidad |
+| `submodalOverlay` / `submodal` | 564999 / 565000 | Submodales y confirmaciones globales |
+| `auth` | 900000 | Pantalla de acceso |
+
+Reglas:
+
+- `components/ui/**` y `lib/ui/**` no escriben `z-[...]` numéricos: usan `Z_CLASS`.
+- Una isla no inventa su propio z-index: usa el default del shell. Si necesita
+  submodal, usa `Z_CLASS.submodal` / `Z_CLASS.submodalOverlay`.
+- No se agregan valores nuevos sin actualizar `zLayers.ts`, su test y este cuadro.
+
+## 3. Escape y foco
+
+`frontend/src/lib/ui/shellStack.ts` mantiene la pila de capas (`WindowShell`,
+`PanelShell`, `PopupShell`). Un único listener global atiende `Escape` y solo
+cierra la capa superior; si hay un overlay de Radix abierto encima (ModalShell,
+Select, DropdownMenu) o una capa con `closeOnEscape={false}`, no cierra nada.
+
+- `WindowShell`: atrapa `Tab`/`Shift+Tab` dentro de la ventana, enfoca la ventana
+  al abrir, devuelve el foco al cerrar y no permite arrastrarla fuera del viewport.
+- `PanelShell`: no atrapa foco (`aria-modal="false"`), pero su Escape también pasa
+  por la pila.
+- `ModalShell`: no usa la pila; Radix gestiona foco y Escape. La pila lo detecta
+  (`[role="dialog"][data-state="open"]:not([data-shell])`) para no cerrar de más.
+
+## 4. Deuda congelada y cómo migrarla
+
+Los motores de dominio aún fabrican sus propios emergentes con DOM directo. Están
+inventariados en `MAX_VENTANAS_DOM_DIRECTO` y **solo pueden decrecer**:
+
+- `lib/pop/**` — POP nativo v25: ventana, `#dynModal` (solo formularios complejos), matriz, pulso.
+  Ya migrados al motor React: confirmaciones/selects (`dialogs.confirm`/`dialogs.select` vía
+  `engineModals.ts`) y el localizador OTDR (`PopOtdrModalIsland` + puente `openPopOtdr`).
+- `lib/diagrama/**` — pickers de cables/aparatos del diagrama lógico (`diagramaCablesModals.ts`).
+  Ya migrado: el OTDR del diagrama (`DiagramaOtdrModalIsland` + puente `openDiagramaOtdr`).
+- `lib/popPapel/**` — Caja/Manga: `#oz-v7-main-win`, pickers (splitter/cable/equipo/switch) y
+  diálogo de conexiones. Ya migrado al shell React: el modal de información/OTDR
+  (`mostrarModalInformacionV7` → `dialogs.content` → `ModalShell`); el cuerpo de esas tablas
+  sigue siendo DOM del motor y se migrará a JSX por contenido.
+- `lib/trazabilidad/luzGlobal.ts` — `#torchWin`.
+- `lib/app/pwa.ts` y utilidades menores.
+
+`dialogs.content({ eyebrow, title, content })` es el puente intermedio: el shell
+(cabecera, foco, Escape, z-index) es React y el cuerpo es el nodo DOM que arma el
+motor. Se usa solo mientras el contenido no esté migrado a JSX.
+
+`components/informe/InformeWindow.tsx` ya delega en `WindowShell` (conserva su
+API para `InformeModal` y `ModificarAtributoModal`; la barra de pestañas vive
+dentro del cuerpo con estilos del sistema).
+
+Migración por fases (un motor por entrega, con smoke del módulo):
+
+1. Exponer un host React de ventanas (servicio imperativo en `lib/ui/**`) que
+   renderice `ModalShell`/`WindowShell` y devuelva `Promise`.
+2. POP: confirmaciones, selects, OTDR.
+3. Caja/Manga y Diagrama: diálogos de información, pickers, OTDR.
+4. Linterna y ventanas completas de cada motor.
+5. Retirar el archivo del inventario y bajar el número en el test (trinquete).
+
+No reescribas un motor congelado "de paso": si no toca su emergente, no lo toques.
+
+## 5. Checklist para una ventana nueva
+
+1. ¿Es ventana, panel, modal o popup? Elige el shell.
+2. ¿Tiene `title`, `eyebrow`, `icon` y `onClose`? La cabecera la pinta el shell.
+3. ¿Los datos y acciones viven en `lib/**` y el estado en `appController` o en el
+   servicio correspondiente? La isla solo pinta.
+4. ¿Confirmaciones con `useDialogs()`? ¿Controles de `components/ui`?
+5. ¿Cero `z-[...]` propias, cero estilos inline de ventana, cero `innerHTML`?
+6. ¿El shell tiene test de contrato o smoke E2E del módulo?
