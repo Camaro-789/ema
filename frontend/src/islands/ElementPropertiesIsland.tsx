@@ -103,6 +103,7 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
   const [tipoNombreActual, setTipoNombreActual] = useState("")
   const [numeroActual, setNumeroActual] = useState<number | string>("")
   const [tipoVigente, setTipoVigente] = useState<number | "">("")
+  const [baseRevision, setBaseRevision] = useState<number | null>(null)
   const [color, setColor] = useState("#3B82F6")
   const [licencia, setLicencia] = useState("Desconocido")
   const [notes, setNotes] = useState("")
@@ -190,6 +191,7 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
       setTipoNombreActual(tipoNombre)
       const numVal = elementProps.numero ?? elementProps.id
       setNumeroActual(typeof numVal === "number" || typeof numVal === "string" ? numVal : "")
+      setBaseRevision(typeof elementProps.revision === "number" ? elementProps.revision : null)
       setColor(String(inst.color || elementProps.color || "#3B82F6"))
       setLicencia(String(inst.licencia || "Desconocido"))
       setNotes(String(inst.notes || inst.observaciones || elementProps.observaciones || ""))
@@ -369,6 +371,7 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
       }
 
       const payload = {
+        ...(baseRevision !== null ? { base_revision: baseRevision } : {}),
         tipo_id: tipoId ? Number(tipoId) : undefined,
         propiedades_instancia: {
           ...instPrev,
@@ -412,6 +415,11 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
       const res = await api.updateElemento(elemId, payload)
       const feature = res && res.feature
       const fp = feature && feature.properties ? feature.properties : null
+      if (typeof (res as { revision?: unknown })?.revision === "number") {
+        setBaseRevision((res as { revision: number }).revision)
+      } else if (typeof fp?.revision === "number") {
+        setBaseRevision(fp.revision)
+      }
       if (fp) {
         setTipoId(fp.tipo_id ?? tipoId)
         setTipoVigente(fp.tipo_id ?? tipoVigente)

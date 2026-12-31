@@ -75,6 +75,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
   const [activeTab, setActiveTab] = useState<"info" | "history" | "photos">("info")
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [baseRevision, setBaseRevision] = useState<number | null>(null)
 
   // Data fields
   const [nombre, setNombre] = useState("")
@@ -164,6 +165,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
         const props = elemData.properties || elemData
         const instProps = props.propiedades_instancia || {}
         setRawInstProps(instProps)
+        setBaseRevision(typeof props.revision === "number" ? props.revision : null)
 
         const nom = props.nombre || instProps.nombre || `Armario #${armarioId}`
         setNombre(nom)
@@ -294,6 +296,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
     })
 
     const payload = {
+      ...(baseRevision !== null ? { base_revision: baseRevision } : {}),
       nombre: nombre.trim(),
       tipo_id: Number(tipoId) || null,
       implantado: estadoImplantacion === "implantado" || estadoImplantacion === "certificado",
