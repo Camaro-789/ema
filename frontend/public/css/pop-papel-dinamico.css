@@ -860,9 +860,10 @@
 
 
 
-#pop-papel-modal.modo-cortar-activo {
+#pop-papel-modal.modo-cortar-activo,
+#pop-papel-modal.modo-cortar-activo #pop-paper-world {
 
-    cursor: crosshair !important;
+    cursor: var(--ftth-cursor-active-tool, crosshair) !important;
 
 }
 
@@ -874,7 +875,7 @@
 
     stroke-width: 4 !important;
 
-    cursor: pointer !important;
+    cursor: var(--ftth-cursor-active-tool, pointer) !important;
 
 }
 
@@ -886,7 +887,7 @@
 
     border-color: #ef4444 !important;
 
-    cursor: pointer !important;
+    cursor: var(--ftth-cursor-active-tool, pointer) !important;
 
 }
 

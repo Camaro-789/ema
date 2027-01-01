@@ -9,7 +9,7 @@
 import { FTTHFusiones } from '@/lib/diagrama/fusiones'
 import { appEvents } from '@/lib/events/appEvents'
 import { legacyContext } from '@/lib/legacy/registry'
-import { syncCursorCssVars } from '@/lib/ui/cursors'
+import { applyCursor, resolveDiagramToolCursor, syncCursorCssVars } from '@/lib/ui/cursors'
 import { dialogs } from '@/lib/ui/dialogs'
 import { showToast } from '@/lib/ui/toast'
 import { crearConexionesCaja } from './conexiones'
@@ -1124,8 +1124,18 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
       return
     }
     root.classList.add('oz-v7-modal-mode')
+    root.classList.toggle('modo-cortar-activo', state.activeTool === 'cortar' || state.activeTool === 'delete')
     root.replaceChildren(construirShellModal(state, title, category, (cat) => vistas.renderTab(cat)))
     bind()
+    const toolCursor = state.connectionSelection
+      ? 'conectar'
+      : resolveDiagramToolCursor(state.activeTool)
+    if (toolCursor) {
+      root.style.setProperty('--ftth-cursor-active-tool', `var(--ftth-cursor-${toolCursor})`)
+    } else {
+      root.style.removeProperty('--ftth-cursor-active-tool')
+    }
+    applyCursor(root.querySelector<HTMLElement>('#pop-paper-world'), state.torchDirection ? null : toolCursor)
     applyZoom()
     conexiones.dibujarConexiones()
   }
@@ -1201,6 +1211,7 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
   }
 
   function cerrar(): void {
+    applyCursor(state.modal?.querySelector<HTMLElement>('#pop-paper-world'), null)
     state.modal?.classList.add('hidden')
     state.dragging = null
   }

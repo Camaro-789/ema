@@ -7,6 +7,7 @@ import { FTTHPlantillas } from '@/lib/catalogo/plantillas'
 import { FTTHMapa } from '@/lib/map/mapa'
 import { legacyContext } from '@/lib/legacy/registry'
 import type { DiagramaOtdrPayload } from './otdrTypes'
+import { applyCursor, syncCursorCssVars } from '@/lib/ui/cursors'
 import { dialogs } from '@/lib/ui/dialogs'
 import { createUiIcon } from '@/lib/ui/icons'
 import { showToast } from '@/lib/ui/toast'
@@ -136,6 +137,8 @@ function crearFTTHDiagrama() {
     }
     const m = modal()
     if (m) m.classList.add('hidden')
+    modoEliminar(false)
+    applyCursor(cuerpo(), null)
     _sel = null
   }
 
@@ -744,6 +747,7 @@ function crearFTTHDiagrama() {
     _modoEliminar = Boolean(activar)
     const vp = viewport()
     if (vp) vp.classList.toggle('modo-eliminar', _modoEliminar)
+    applyCursor(vp, _modoEliminar ? 'eliminar' : null)
     const etiqueta = document.getElementById('diag-modo')
     if (etiqueta) etiqueta.style.display = _modoEliminar ? 'flex' : 'none'
     if (_modoEliminar) {
@@ -901,6 +905,8 @@ function crearFTTHDiagrama() {
     e.preventDefault()
     objetivo.classList.add('diag-nodo-dispositivo--moviendo')
     cuerpo()?.classList.add('diag-body--arrastrando')
+    applyCursor(cuerpo(), 'mover')
+    applyCursor(objetivo, 'mover')
   }
 
   function alMoverPuntero(e: MouseEvent): void {
@@ -920,6 +926,8 @@ function crearFTTHDiagrama() {
     _mueble = null
     el.classList.remove('diag-nodo-dispositivo--moviendo')
     cuerpo()?.classList.remove('diag-body--arrastrando')
+    applyCursor(cuerpo(), null)
+    applyCursor(el, null)
     if (movido) {
       document.addEventListener('click', tragarClic, { capture: true, once: true })
       requestAnimationFrame(() => document.removeEventListener('click', tragarClic, { capture: true }))
@@ -1191,6 +1199,7 @@ function crearFTTHDiagrama() {
     if (_uiLista) return
     const m = modal()
     if (!m) return
+    syncCursorCssVars(m)
     document.getElementById('diag-btn-close')?.addEventListener('click', () => void cerrar())
     document.getElementById('diag-btn-reload')?.addEventListener('click', () => {
       void cargar()

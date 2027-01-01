@@ -6,6 +6,7 @@
  */
 import { flushSync } from 'react-dom'
 import { legacyContext } from '@/lib/legacy/registry'
+import { applyCursor } from '@/lib/ui/cursors'
 import { createUiIcon } from '@/lib/ui/icons'
 import type { DynViewCablePropsModalPayload } from '../dynViewCablePropsTypes'
 import { clearSvg, instalarPanScroll } from '../engineDom'
@@ -739,6 +740,7 @@ export function createDynViewController(deps: DynViewDeps): DynViewController {
     const btn = $('btnDynCutMode')
     if (btn) btn.classList.toggle('on', Boolean(dyn.cutMode))
     document.body.classList.toggle('dyn-cutting', Boolean(dyn.cutMode))
+    applyCursor($('dynWorld'), dyn.cutMode ? 'dividir' : null)
     if (dyn.cutMode) {
       const td = deps.getTorchDir()
       if (td) deps.setTorch(td)

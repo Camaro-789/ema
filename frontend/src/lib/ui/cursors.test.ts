@@ -17,6 +17,7 @@ import {
   CursorSeleccionar,
   applyCursor,
   getCursor,
+  resolveDiagramToolCursor,
   syncCursorCssVars,
   type CursorHerramienta,
 } from './cursors.ts'
@@ -77,5 +78,17 @@ describe('cursors — registro contextual FTTH', () => {
     for (const key of Object.keys(CURSORS) as CursorHerramienta[]) {
       assert.equal(props.get(CURSOR_CSS_VARS[key]), getCursor(key))
     }
+  })
+
+  it('resolveDiagramToolCursor traduce todas las herramientas de diagrama y conexiones', () => {
+    assert.equal(resolveDiagramToolCursor('conectar'), 'conectar')
+    assert.equal(resolveDiagramToolCursor('fusion'), 'empalmar')
+    assert.equal(resolveDiagramToolCursor('cortar'), 'dividir')
+    assert.equal(resolveDiagramToolCursor('sangrar'), 'sangrar')
+    assert.equal(resolveDiagramToolCursor('mover'), 'mover')
+    assert.equal(resolveDiagramToolCursor('select'), 'seleccionar')
+    assert.equal(resolveDiagramToolCursor('delete'), 'eliminar')
+    assert.equal(resolveDiagramToolCursor('prohibido'), 'prohibido')
+    assert.equal(resolveDiagramToolCursor(null), null)
   })
 })

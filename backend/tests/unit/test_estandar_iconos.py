@@ -164,3 +164,19 @@ def test_lucide_react_solo_se_importa_en_el_registro():
     assert not infractores, (
         f"Importa iconos desde @/lib/ui/icons en lugar de lucide-react directo: {infractores}"
     )
+
+
+def test_diagramas_usan_cursores_contextuales_del_registro():
+    for rel in (
+        "lib/diagrama/diagrama.ts",
+        "lib/diagrama/fusiones.ts",
+        "lib/popPapel/popPapel.ts",
+        "lib/popPapel/popPapelEvents.ts",
+        "lib/popPapel/conexiones.ts",
+        "lib/pop/engine/initEngine.ts",
+        "lib/pop/engine/engineInteractions.ts",
+        "lib/pop/engine/dynView.ts",
+        "lib/pop/engine/torchTrace.ts",
+    ):
+        texto = _leer(SRC / rel)
+        assert "@/lib/ui/cursors" in texto, f"{rel} debe consumir cursores desde @/lib/ui/cursors"

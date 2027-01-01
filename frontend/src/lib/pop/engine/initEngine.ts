@@ -5,6 +5,7 @@
  * componiendo todos los controladores modulares de `ui/src/lib/pop/engine/**`.
  */
 import { legacyContext } from '@/lib/legacy/registry'
+import { applyCursor, syncCursorCssVars } from '@/lib/ui/cursors'
 import { createUiIcon } from '@/lib/ui/icons'
 import { hiloInfoConBuffer } from '../engineAdapterPure'
 import {
@@ -1176,9 +1177,12 @@ export function initV25Engine(): void {
   })
   lightSync.bindDynRowClick()
 
+  syncCursorCssVars(document.documentElement)
+
   const cancelLink = (): void => {
     dyn.link = null
     document.body.classList.remove('linking')
+    applyCursor(document.body, null)
     document.querySelectorAll('.dport.ok,.dport.dim').forEach((o) => o.classList.remove('ok', 'dim'))
     $('liveLine')?.remove()
   }

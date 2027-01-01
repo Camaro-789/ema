@@ -185,3 +185,29 @@ export function syncCursorCssVars(target: CursorStyleTarget | null | undefined):
     setProp(cssVar, getCursor(herramienta as CursorHerramienta))
   }
 }
+
+const TOOL_TO_CURSOR: Readonly<Record<string, CursorHerramienta>> = Object.freeze({
+  conectar: 'conectar',
+  link: 'conectar',
+  empalmar: 'empalmar',
+  fusion: 'empalmar',
+  cortar: 'dividir',
+  dividir: 'dividir',
+  sangrar: 'sangrar',
+  mover: 'mover',
+  select: 'seleccionar',
+  seleccionar: 'seleccionar',
+  delete: 'eliminar',
+  eliminar: 'eliminar',
+  prohibido: 'prohibido',
+  'torch-left': 'linternaIzq',
+  linternaIzq: 'linternaIzq',
+  'torch-right': 'linternaDer',
+  linternaDer: 'linternaDer',
+})
+
+/** Traduce un identificador de herramienta de diagrama/caja al cursor contextual correspondiente. */
+export function resolveDiagramToolCursor(tool: string | null | undefined): CursorHerramienta | null {
+  if (!tool) return null
+  return TOOL_TO_CURSOR[tool] ?? null
+}

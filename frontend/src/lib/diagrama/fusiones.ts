@@ -5,6 +5,7 @@
  */
 import { appEvents } from '@/lib/events/appEvents'
 import { legacyContext } from '@/lib/legacy/registry'
+import { applyCursor } from '@/lib/ui/cursors'
 import { dialogs } from '@/lib/ui/dialogs'
 import { showToast } from '@/lib/ui/toast'
 import {
@@ -645,6 +646,7 @@ function crearFTTHFusiones() {
       colorName: colorInfo.name || '',
     }
     _dragChanged = false
+    applyCursor(bodyEl(), 'empalmar')
 
     updatePendingLine(clientX, clientY)
     e.stopPropagation()
@@ -747,6 +749,7 @@ function crearFTTHFusiones() {
 
     const currentPending = _pendingDrag
     _pendingDrag = null
+    applyCursor(bodyEl(), _modoCortar ? 'dividir' : null)
 
     const ports = bodyEl()?.querySelectorAll<HTMLElement>('[data-puerto], [data-puerto-id]') || []
     let closestPort: HTMLElement | null = null
@@ -1262,6 +1265,7 @@ function crearFTTHFusiones() {
 
   function toggleModoCortar(val?: boolean): boolean {
     _modoCortar = val !== undefined ? Boolean(val) : !_modoCortar
+    applyCursor(bodyEl(), _modoCortar ? 'dividir' : null)
     return _modoCortar
   }
 

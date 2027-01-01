@@ -4,6 +4,7 @@
  * trazado elástico de cables y menús contextuales del motor de Armario (POP v25).
  */
 import { domEl, v25eSvgEl } from '../engineDom'
+import { applyCursor } from '@/lib/ui/cursors'
 import type { DynModalController } from '../engineModals'
 import { portInfo, roundedPath, splitName } from '../enginePure'
 import type { DynCableLike, DynState, DynViewController } from './dynView'
@@ -326,6 +327,7 @@ export function installEngineInteractions(deps: EngineInteractionsDeps): void {
         const curHover = document.querySelector<HTMLElement>('.tgt-hover-target')
         if (curHover && curHover !== ptEl) {
           curHover.classList.remove('tgt-hover-target')
+          applyCursor(curHover, null)
           if (curHover.dataset.t0 !== undefined) curHover.title = curHover.dataset.t0
         }
         if (ptEl?.dataset.ep) {
@@ -333,8 +335,13 @@ export function installEngineInteractions(deps: EngineInteractionsDeps): void {
           if (ep && ep.key !== session.cursor.key) {
             const first = session.newOrigin && !session.steps.length
             const r = optical.validateStep(session.cursor, ep, { asOrigin: first, signal: session.signal })
-            if (r.ok) ptEl.classList.add('tgt-hover-target')
-            else if (r.msg) ptEl.title = r.msg
+            if (r.ok) {
+              ptEl.classList.add('tgt-hover-target')
+              applyCursor(ptEl, 'conectar')
+            } else {
+              applyCursor(ptEl, 'prohibido')
+              if (r.msg) ptEl.title = r.msg
+            }
           }
         }
       }
@@ -466,6 +473,7 @@ export function installEngineInteractions(deps: EngineInteractionsDeps): void {
         }
         dyn.link = link
         document.body.classList.add('linking')
+        applyCursor(document.body, 'conectar')
       const session = deps.getSession()
       document.querySelectorAll<HTMLElement>('.dport').forEach((o) => {
           if (o !== p && o.dataset.ep) {
@@ -511,6 +519,8 @@ export function installEngineInteractions(deps: EngineInteractionsDeps): void {
             oy: dyn.layout[id].y,
           }
           dyn.nodeDrag = nd
+          applyCursor(document.body, 'mover')
+          applyCursor(n, 'mover')
         }
       }
     })
@@ -650,6 +660,8 @@ export function installEngineInteractions(deps: EngineInteractionsDeps): void {
     if (nd) {
       const id = nd.id
       dyn.nodeDrag = null
+      applyCursor(document.body, null)
+      applyCursor(nd.n, null)
       dynViewCtrl.soltarAnclasAutoDe(id)
       dynViewCtrl.saveDynLayout()
       if (cableById(id)) dynViewCtrl.renderDyn()

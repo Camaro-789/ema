@@ -201,7 +201,9 @@ body.no-animations .splice i.on{box-shadow:none!important}
 .dport:hover{outline:2px solid #000;outline-offset:1px}
 .dport.ok{background:#1fa84f;outline:2px solid #1fa84f;outline-offset:2px}
 .dport.dim{opacity:.25}
-body.linking,body.linking *{cursor:crosshair!important}
+body.linking,body.linking *{cursor:var(--ftth-cursor-conectar, crosshair)!important}
+body.linking .dport.dim,body.linking .dport.dim *{cursor:var(--ftth-cursor-prohibido, not-allowed)!important}
+body.dyn-cutting #dynWorld{cursor:var(--ftth-cursor-dividir, crosshair)!important}
 
 /* ===== MATRIZ ===== */
 .mx{max-width:980px;margin:0 auto;padding:22px 24px}

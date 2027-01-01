@@ -7,6 +7,7 @@
 import { legacyContext } from '@/lib/legacy/registry'
 import { FTTHMapa } from '@/lib/map/mapa'
 import { currentProject } from '@/lib/project/currentProject'
+import { applyCursor, getCursor, resolveDiagramToolCursor } from '@/lib/ui/cursors'
 import { createUiIcon } from '@/lib/ui/icons'
 import { showToast } from '@/lib/ui/toast'
 import { apiUrl, popEl, type OzOverlayController } from './domHelpers'
@@ -98,6 +99,28 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
     render,
     cerrar,
   } = deps
+
+  const sincronizarCursorPapel = (): void => {
+    const m = state.modal
+    if (!m) return
+    const world = m.querySelector<HTMLElement>('#pop-paper-world')
+    if (state.torchDirection) {
+      applyCursor(world, null)
+      m.style.removeProperty('--ftth-cursor-active-tool')
+      return
+    }
+    const cursorTool = state.dragging?.element
+      ? 'mover'
+      : state.connectionSelection
+        ? 'conectar'
+        : resolveDiagramToolCursor(state.activeTool)
+    if (cursorTool) {
+      m.style.setProperty('--ftth-cursor-active-tool', getCursor(cursorTool))
+    } else {
+      m.style.removeProperty('--ftth-cursor-active-tool')
+    }
+    applyCursor(world, cursorTool)
+  }
 
   function bindV7Controls(): void {
     const m = state.modal
@@ -552,6 +575,7 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
         )
         m.classList.remove('torching-left')
         m.classList.toggle('torching-right', state.torchDirection === 'right')
+        sincronizarCursorPapel()
         conexiones.dibujarConexiones()
         mostrarAviso(
           state.torchDirection
@@ -603,12 +627,14 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
             state.activeTool = null
             button.classList.remove('is-active')
             m.classList.remove('modo-cortar-activo')
+            sincronizarCursorPapel()
             mostrarAviso(`Herramienta ${tool} desactivada.`, 'info')
           } else {
             state.activeTool = tool
             m.querySelectorAll('[data-tool]').forEach((item) => item.classList.remove('is-active'))
             button.classList.add('is-active')
             m.classList.toggle('modo-cortar-activo', tool === 'cortar' || tool === 'delete')
+            sincronizarCursorPapel()
             mostrarAviso(
               `${labels[tool] || tool} activa: haga clic en la conexión o elemento para operar.`,
               'info'
@@ -624,6 +650,7 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
           )
           m.classList.toggle('torching-left', state.torchDirection === 'left')
           m.classList.toggle('torching-right', state.torchDirection === 'right')
+          sincronizarCursorPapel()
           if (!state.torchDirection) {
             state.activeTorchKeys = new Set()
             state.activeTorchTrace = null
@@ -657,6 +684,20 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
     )
 
     if (world) {
+      sincronizarCursorPapel()
+      world.addEventListener('pointerover', (event) => {
+        if (!state.connectionSelection) return
+        const portEl = (event.target as Element | null)?.closest<HTMLElement>('[data-port-type]')
+        if (!portEl) return
+        const prohibido =
+          portEl === state.connectionSelection.element ||
+          (portEl.dataset.portType === 'device' && portEl.classList.contains('is-occupied'))
+        applyCursor(portEl, prohibido ? 'prohibido' : 'conectar')
+      })
+      world.addEventListener('pointerout', (event) => {
+        const portEl = (event.target as Element | null)?.closest<HTMLElement>('[data-port-type]')
+        if (portEl) applyCursor(portEl, null)
+      })
       world.addEventListener('pointerdown', (event) => {
         const target = event.target as Element | null
         if (target?.closest('button, input, select, textarea')) return
@@ -701,6 +742,8 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
             top: Number.parseFloat(item.style.top) || 0,
           }
           item.classList.add('is-dragging')
+          applyCursor(item, 'mover')
+          applyCursor(world, 'mover')
           event.preventDefault()
           event.stopPropagation()
           world.setPointerCapture(event.pointerId)
@@ -771,6 +814,7 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
         }
         if (d?.element) {
           d.element.classList.remove('is-dragging')
+          applyCursor(d.element, null)
           const posFinal: Pos2D = {
             x: Number.parseFloat(d.element.style.left) || 0,
             y: Number.parseFloat(d.element.style.top) || 0,
@@ -802,11 +846,16 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
           guardarEstadoCaja()
         }
         state.dragging = null
+        sincronizarCursorPapel()
       })
 
       world.addEventListener('pointercancel', () => {
-        state.dragging?.element?.classList.remove('is-dragging')
+        if (state.dragging?.element) {
+          state.dragging.element.classList.remove('is-dragging')
+          applyCursor(state.dragging.element, null)
+        }
         state.dragging = null
+        sincronizarCursorPapel()
       })
 
       world.querySelectorAll<HTMLElement>('[data-toggle-buf]').forEach((btn) => {

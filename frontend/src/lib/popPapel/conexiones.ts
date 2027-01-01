@@ -4,6 +4,7 @@
  * remoto (`/api/traza-luz`), diálogo de propiedades de fusión y CRUD de empalmes.
  */
 import { legacyContext } from '@/lib/legacy/registry'
+import { applyCursor, resolveDiagramToolCursor } from '@/lib/ui/cursors'
 import { apiUrl } from './domHelpers'
 import type { ConnectionEndpoint, PopPapelHooks, PopPapelState } from './domTypes'
 import {
@@ -282,6 +283,7 @@ export function crearConexionesCaja(state: PopPapelState, hooks: PopPapelHooks) 
     if (!state.connectionSelection) {
       point.classList.add('is-selected')
       state.connectionSelection = { element: point, type, fibraId, portId }
+      applyCursor(state.modal?.querySelector<HTMLElement>('#pop-paper-world'), 'conectar')
       const label = fibraId ? `Hilo #${fibraId}` : `Puerto #${String(portId ?? '')}`
       hooks.mostrarAviso(
         `Seleccionado ${label}. Haga clic en el segundo extremo para completar la fusión o conexión.`,
@@ -292,6 +294,10 @@ export function crearConexionesCaja(state: PopPapelState, hooks: PopPapelHooks) 
     if (state.connectionSelection.element === point) {
       point.classList.remove('is-selected')
       state.connectionSelection = null
+      applyCursor(
+        state.modal?.querySelector<HTMLElement>('#pop-paper-world'),
+        state.torchDirection ? null : resolveDiagramToolCursor(state.activeTool)
+      )
       hooks.mostrarAviso('Selección de conexión cancelada.', 'info')
       return
     }
@@ -299,6 +305,10 @@ export function crearConexionesCaja(state: PopPapelState, hooks: PopPapelHooks) 
     const p2: ConnectionEndpoint = { element: point, type, fibraId, portId }
     p1.element.classList.remove('is-selected')
     state.connectionSelection = null
+    applyCursor(
+      state.modal?.querySelector<HTMLElement>('#pop-paper-world'),
+      state.torchDirection ? null : resolveDiagramToolCursor(state.activeTool)
+    )
     await crearConexionCaja(p1, p2)
   }
 
