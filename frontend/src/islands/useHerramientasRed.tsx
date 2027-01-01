@@ -21,7 +21,6 @@ import {
 import { construirDatasetDemo, MOCK_INFORME_POLIGONO } from "@/lib/informe/mock"
 import { datasetInformeVacio, type InformeDataset } from "@/lib/informe/types"
 import { legacy } from "@/lib/legacy/contracts"
-import { railController } from "@/lib/rail/railController"
 import {
   IconFileText as FileText,
   IconMapPin as MapPin,
@@ -266,7 +265,6 @@ export function useHerramientasRed(
 
   const abrirImportar = useCallback(() => {
     onClosePanel?.()
-    railController.closeFlyouts()
     appController.openImportarRed()
   }, [onClosePanel])
 
@@ -330,10 +328,6 @@ export function useHerramientasRed(
     activoInforme && poligonoEnCurso.puntos > 0
       ? ` · ${poligonoEnCurso.puntos} vértices`
       : ""
-
-  useEffect(() => {
-    railController.refresh()
-  }, [activo])
 
   useEffect(() => {
     const onKey = (evento: KeyboardEvent) => {

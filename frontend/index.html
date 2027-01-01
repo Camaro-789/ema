@@ -41,14 +41,12 @@
     </header>
 
     <div id="main-content">
-        <!-- Barra lateral izquierda 100% React (islas): rail, Tipos, Personalización,
-             Capas, Herramientas de red y Agregar objetos. Los div son puntos de montaje,
-             no markup de UI. -->
+        <!-- Barra lateral izquierda 100% React (isla LeftRailIsland): módulos
+             generales (Dashboard, Clientes, Reportes, Operaciones, OLT, Tipos,
+             Personalización y Capas). El div es punto de montaje, no markup de UI. -->
         <aside id="sidebar-navy" aria-label="Barra lateral de navegación">
             <nav class="oz-rail-items" aria-label="Navegación principal">
                 <div id="left-rail-types-mount"></div>
-                <div id="herramientas-red-mount"></div>
-                <div id="object-dock-mount"></div>
             </nav>
         </aside>
 
@@ -56,6 +54,9 @@
         <!-- --- Mapa Central --- -->
         <div id="map-container">
             <div id="map"></div>
+
+            <!-- Dock vertical fijo izquierdo: Herramientas, Objetos y Etiquetas -->
+            <div id="map-tools-dock-mount"></div>
 
             <!-- Única herramienta flotante junto al panel: selector de vista del mapa -->
             <div id="map-basemap-mount"></div>

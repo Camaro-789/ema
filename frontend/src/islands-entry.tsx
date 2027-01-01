@@ -19,8 +19,7 @@ function prepareContainers(): void {
     "coordinate-search-mount",
     "map-basemap-mount",
     "left-rail-types-mount",
-    "object-dock-mount",
-    "herramientas-red-mount",
+    "map-tools-dock-mount",
   ]) {
     let node = document.getElementById(id)
     if (!node) {

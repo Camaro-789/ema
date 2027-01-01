@@ -17,9 +17,8 @@ import { MapPropertiesPopupIsland } from "@/islands/MapPropertiesPopupIsland"
 import { CablePosteMenuIsland } from "@/islands/CablePosteMenuIsland"
 import { OtdrResultPopupIsland } from "@/islands/OtdrResultPopupIsland"
 import { ProjectManagerIsland } from "@/islands/ProjectManagerIsland"
-import { HerramientasRedIsland } from "@/islands/HerramientasRedIsland"
 import { LeftRailIsland } from "@/islands/LeftRailIsland"
-import { ObjectDockIsland } from "@/islands/ObjectDockIsland"
+import { MapToolsDockIsland } from "@/islands/MapToolsDockIsland"
 import { DiagramaModalIsland } from "@/islands/DiagramaModalIsland"
 import { LayersIsland } from "@/islands/LayersIsland"
 import { CoordinateSearchIsland } from "@/islands/CoordinateSearchIsland"
@@ -119,11 +118,8 @@ export const AppShell: React.FC = () => {
       <PortalTo id="left-rail-types-mount">
         <LeftRailIsland />
       </PortalTo>
-      <PortalTo id="object-dock-mount">
-        <ObjectDockIsland />
-      </PortalTo>
-      <PortalTo id="herramientas-red-mount">
-        <HerramientasRedIsland />
+      <PortalTo id="map-tools-dock-mount">
+        <MapToolsDockIsland />
       </PortalTo>
 
       <Suspense fallback={null}>

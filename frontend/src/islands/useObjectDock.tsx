@@ -1,10 +1,9 @@
-import React, { useCallback, useEffect, useState } from "react"
+import React, { useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { ToolPopup } from "@/components/ui/tool-popup"
 import { appEvents } from "@/lib/events/appEvents"
 import { legacy } from "@/lib/legacy/contracts"
-import { railController } from "@/lib/rail/railController"
 import {
   IconLayers as Layers,
   IconSave as Save,
@@ -69,10 +68,6 @@ export function useObjectDock(options: UseObjectDockOptions = {}): ObjectDockSta
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null)
   const [resumen, setResumen] = useState<ResumenColocacion | null>(null)
 
-  const refreshSidebar = useCallback(() => {
-    railController.refresh()
-  }, [])
-
   useEffect(() => {
     const updatePending = (count?: number) => {
       const value = typeof count === "number"
@@ -120,10 +115,6 @@ export function useObjectDock(options: UseObjectDockOptions = {}): ObjectDockSta
     }
   }, [])
 
-  useEffect(() => {
-    refreshSidebar()
-  }, [pending, refreshSidebar])
-
   const toggleUnlimited = () => {
     const next = !unlimited
     setUnlimited(next)
@@ -148,7 +139,6 @@ export function useObjectDock(options: UseObjectDockOptions = {}): ObjectDockSta
       setPending(restantes)
       if (restantes === 0) {
         setResumen(null)
-        railController.closeFlyouts()
         onSavedAll?.()
       } else {
         setResumen((prev) => (prev ? { ...prev, totalPendientes: restantes, sigueActiva: false } : prev))

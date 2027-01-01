@@ -20,17 +20,8 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Rail izquierdo: las islas React (Tipos, Herramientas, Objetos) usan el mismo
-   motor visual .oz-rail-item / .oz-flyout-panel del host; aquí sólo se ajusta
-   el ancho de sus flyouts y el color de los iconos lucide. */
-.shadcn-island .oz-flyout-panel.rail-flyout-herramientas {
-  width: 252px;
-}
-
-.shadcn-island .oz-flyout-panel.rail-flyout-objetos {
-  width: 268px;
-}
-
+/* Rail izquierdo: el host conserva los estilos .oz-rail-item / .oz-flyout-panel
+   para los módulos generales; aquí solo ajustamos el color de iconos lucide. */
 .shadcn-island .oz-rail-item .oz-flyout-link .oz-icon svg {
   width: 14px;
   height: 14px;

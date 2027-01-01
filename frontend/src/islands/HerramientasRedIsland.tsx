@@ -1,11 +1,10 @@
 import React from "react"
-import { useHerramientasRed, type HerramientasRedState } from "@/islands/useHerramientasRed"
+import { type HerramientasRedState } from "@/islands/useHerramientasRed"
 import { formatearDistancia } from "@/lib/informe/geo"
 import {
   IconRuler as Ruler,
   IconShapes as Shapes,
   IconUpload as Upload,
-  IconWrench as Wrench,
 } from "@/lib/ui/icons"
 
 export const HerramientasDockPanel: React.FC<{ state: HerramientasRedState }> = ({ state }) => {
@@ -76,39 +75,3 @@ export const HerramientasDockPanel: React.FC<{ state: HerramientasRedState }> = 
     </div>
   )
 }
-
-export const HerramientasRedIsland: React.FC = () => {
-  const state = useHerramientasRed()
-  return (
-    <>
-      <div
-        className="oz-rail-item oz-has-flyout"
-        id="btn-menu-herramientas"
-        data-rail="herramientas"
-        data-rail-flyout="herramientas"
-        data-rail-activo={state.activo ? "true" : "false"}
-        title="Herramientas de red"
-      >
-        <button
-          type="button"
-          className="oz-rail-trigger"
-          aria-label="Herramientas de red"
-          aria-haspopup="true"
-          aria-expanded="false"
-          aria-controls="flyout-herramientas"
-          title="Herramientas de red"
-        >
-          <Wrench aria-hidden="true" strokeWidth={2} />
-        </button>
-        <span className="oz-simple-tooltip" aria-hidden="true">Herramientas de red</span>
-        <div className="oz-flyout-panel rail-flyout-herramientas" role="group" aria-label="Herramientas de red">
-          <div className="oz-flyout-header">Herramientas de red</div>
-          <HerramientasDockPanel state={state} />
-        </div>
-      </div>
-      {state.portals}
-    </>
-  )
-}
-
-export default HerramientasRedIsland
