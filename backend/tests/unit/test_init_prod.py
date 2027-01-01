@@ -42,7 +42,7 @@ def test_init_prod_crea_esquema_y_migra_en_bd_vacia(tmp_path):
         )}
         assert {"map_projects", "ftth_elementos", "ftth_tipos", "usuarios", "alembic_version"}.issubset(tablas)
         version = con.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-        assert version == "0025_indices_escalabilidad"
+        assert version == "0026_costos_y_plantillas"
         usuarios = con.execute("SELECT username, rol FROM usuarios").fetchall()
         assert any(u[0] == "admin" for u in usuarios)
     finally:
