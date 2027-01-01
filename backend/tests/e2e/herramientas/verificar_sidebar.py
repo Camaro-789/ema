@@ -133,13 +133,24 @@ def main() -> int:
             "dashboard", "clientes", "reportes", "operaciones", "olt",
             "tipos", "personalizacion", "capas",
         }
-        if pagina.locator('#herramientas-red-mount .oz-rail-item').count() > 0:
-            esperados.add("herramientas")
-        if pagina.locator('#object-dock-mount .oz-rail-item').count() > 0:
-            esperados.add("objetos")
         claves = {e.get("rail") for e in estructura}
         if claves != esperados:
             fallos.append(f"Accesos del rail inesperados: {sorted(x for x in claves if x)}")
+        dock_info = pagina.evaluate(
+            """() => {
+              const dock = document.getElementById('map-tools-dock');
+              const sidebar = document.getElementById('sidebar-navy');
+              return {
+                existe: Boolean(dock),
+                fueraDeSidebar: Boolean(dock && sidebar && !sidebar.contains(dock)),
+                botones: dock ? dock.querySelectorAll('[data-dock-item]').length : 0,
+              };
+            }"""
+        )
+        if not dock_info["existe"] or not dock_info["fueraDeSidebar"] or dock_info["botones"] != 3:
+            fallos.append(f"MapToolsDock fuera de #sidebar-navy inesperado: {dock_info}")
+        else:
+            notas.append("MapToolsDock: 3 botones fuera de #sidebar-navy")
         for e in estructura:
             if e["flyout"]:
                 if e["triggerTag"] != "BUTTON" or e["expanded"] != "false" or not e["controls"] or not e["panelExiste"]:

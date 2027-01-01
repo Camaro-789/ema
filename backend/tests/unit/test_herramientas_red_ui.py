@@ -19,17 +19,18 @@ def _leer(rel: str) -> str:
 
 def test_index_tiene_montaje_de_herramientas_en_la_barra_lateral():
     texto = INDEX.read_text(encoding="utf-8")
-    assert 'id="herramientas-red-mount"' in texto
-    assert 'id="object-dock-mount"' in texto
     assert 'id="left-rail-types-mount"' in texto
-    # Los accesos viven dentro del rail izquierdo; el dock legacy del mapa se retiró.
+    assert 'id="map-tools-dock-mount"' in texto
+    # Los accesos de Herramientas, Objetos y Etiquetas salieron de #sidebar-navy
+    # al dock vertical propio; el dock legacy del mapa sigue retirado.
     assert 'id="techDock"' not in texto
     pos_sidebar = texto.index('<aside id="sidebar-navy"')
     pos_tipos = texto.index('id="left-rail-types-mount"')
-    pos_tools = texto.index('id="herramientas-red-mount"')
-    pos_objects = texto.index('id="object-dock-mount"')
-    pos_nav_cierre = texto.index('</nav>', pos_tools)
-    assert pos_sidebar < pos_tipos < pos_tools < pos_objects < pos_nav_cierre
+    pos_nav_cierre = texto.index('</nav>', pos_sidebar)
+    pos_dock = texto.index('id="map-tools-dock-mount"')
+    assert pos_sidebar < pos_tipos < pos_nav_cierre < pos_dock
+    assert 'id="herramientas-red-mount"' not in texto[pos_sidebar:pos_nav_cierre]
+    assert 'id="object-dock-mount"' not in texto[pos_sidebar:pos_nav_cierre]
     # Sin onclick ni scripts inline (guardia existente).
     assert "onclick=" not in texto
 
@@ -39,30 +40,33 @@ def test_isla_montada_y_puente_expuesto():
     entry = _leer("frontend/src/islands-entry.tsx")
     controller = _leer("frontend/src/lib/app/appController.ts")
     adapters = _leer("frontend/src/lib/legacy/adapters.ts")
-    assert "HerramientasRedIsland" in shell
-    assert 'id="herramientas-red-mount"' in shell
-    assert "herramientas-red-mount" in entry
+    assert "MapToolsDockIsland" in shell
+    assert 'id="map-tools-dock-mount"' in shell
+    assert "map-tools-dock-mount" in entry
     assert "openInforme" in controller and "openInformeDemo" in controller
     assert "ftth:informe-abrir" in controller
     assert "openInformeModal" in adapters
 
 
 def test_accesos_usan_el_motor_del_rail_y_textos_completos():
+    dock = _leer("frontend/src/islands/MapToolsDockIsland.tsx")
+    assert "PanelShell" in dock
+    assert "data-map-tools-dock" in dock
+    assert "Etiquetas" in dock and "data-etiqueta-toggle" in dock
+    assert "border border-black" not in dock
+
     isla = _leer("frontend/src/islands/HerramientasRedIsland.tsx")
-    assert "Herramientas de red" in isla
+    hook = _leer("frontend/src/islands/useHerramientasRed.tsx")
+    assert "HerramientasDockPanel" in isla
     assert "Medir distancia" in isla and "Informe de área" in isla
-    assert "oz-rail-item" in isla and "oz-rail-trigger" in isla
-    assert "oz-simple-tooltip" in isla and "oz-flyout-panel" in isla
-    assert "data-rail-flyout" in isla
-    # Sin la estética del antiguo dock flotante (borde/sombra negra dura).
+    assert "data-rail-tool" in isla
     assert "border border-black" not in isla
     assert "5px 5px 0 #000000" not in isla
-    assert "iniciarMedicion" in isla and "iniciarPoligono" in isla
-    assert "cargarDatasetProyecto" in isla
+    assert "iniciarMedicion" in hook and "iniciarPoligono" in hook
+    assert "cargarDatasetProyecto" in hook
 
     objetos = _leer("frontend/src/islands/ObjectDockIsland.tsx")
-    assert "oz-rail-item" in objetos and "oz-rail-trigger" in objetos
-    assert "oz-simple-tooltip" in objetos and "oz-flyout-panel" in objetos
+    assert "ObjetosDockPanel" in objetos and "ObjetosDockFooter" in objetos
     assert "Agregar objetos" in objetos and "data-cat" in objetos
     assert "Modo ilimitado" in objetos and "Guardar objetos" in objetos
     assert "border border-black" not in objetos
@@ -196,7 +200,7 @@ def test_ventana_flotante_compartida_y_popups_herramientas():
     assert "data-shell={shell}" in popup
     assert "innerHTML" not in popup
 
-    isla = _leer("frontend/src/islands/HerramientasRedIsland.tsx")
+    isla = _leer("frontend/src/islands/useHerramientasRed.tsx")
     for token in (
         "ToolPopup",
         'shell="medicion-window"',
@@ -207,7 +211,7 @@ def test_ventana_flotante_compartida_y_popups_herramientas():
         "Cerrar y limpiar",
         "Esc retrocede",
     ):
-        assert token in isla, f"HerramientasRedIsland no contiene {token}"
+        assert token in isla, f"useHerramientasRed no contiene {token}"
     # El informe ya no se abre automáticamente al cerrar el polígono: primero
     # aparece la ventana técnica con el botón "Ver informe de zona".
     assert "onFinalizar: (poligono, areaM2, puntos)" in isla
@@ -226,7 +230,7 @@ def test_esc_retrocede_puntos_en_motor_de_dibujo():
 
 
 def test_resumen_colocacion_y_descarte_de_provisionales():
-    objetos = _leer("frontend/src/islands/ObjectDockIsland.tsx")
+    objetos = _leer("frontend/src/islands/useObjectDock.tsx")
     for token in (
         'shell="colocacion-window"',
         "Objetos colocados",
@@ -237,7 +241,7 @@ def test_resumen_colocacion_y_descarte_de_provisionales():
         "descartarPendientes",
         "ftth:colocacion-resumen",
     ):
-        assert token in objetos, f"ObjectDockIsland no contiene {token}"
+        assert token in objetos, f"useObjectDock no contiene {token}"
 
     mapa = _leer("frontend/src/lib/map/mapa.ts")
     assert not (RAIZ / "frontend/js/mapa/ftth-mapa.js").exists()

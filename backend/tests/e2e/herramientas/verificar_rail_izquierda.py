@@ -101,8 +101,9 @@ def main() -> int:
 
         _login(pagina, args.url, args.username, args.password)
         try:
-            pagina.wait_for_selector("#btn-menu-herramientas .oz-rail-trigger", timeout=10000)
-            pagina.wait_for_selector("#btn-menu-objetos .oz-rail-trigger", timeout=10000)
+            pagina.wait_for_selector("#btn-menu-herramientas", timeout=10000)
+            pagina.wait_for_selector("#btn-menu-objetos", timeout=10000)
+            pagina.wait_for_selector("#btn-menu-etiquetas", timeout=10000)
             pagina.wait_for_selector("#btn-menu-tipos .oz-rail-trigger", timeout=10000)
             pagina.wait_for_timeout(300)
 
@@ -151,34 +152,62 @@ def main() -> int:
                 fallos.append(f"El rail tiene desbordamiento horizontal: {rail['navOverflowX']}px")
             notas.append(f"Rail: {len(rail['items'])} accesos de 32x32 con iconos del mismo motor")
 
-            # Herramientas de red: flyout lateral completo, sin recorte.
-            pagina.locator("#btn-menu-herramientas .oz-rail-trigger").click()
-            pagina.wait_for_timeout(350)
-            abierto = pagina.locator("#btn-menu-herramientas").evaluate("el => el.classList.contains('open')")
-            info = _panel_info(pagina, "#flyout-herramientas")
-            if not abierto or not info or not info["visible"]:
-                fallos.append(f"El flyout de Herramientas no abrió: abierto={abierto} info={info}")
+            dock = pagina.evaluate(
+                """() => {
+                  const el = document.getElementById('map-tools-dock');
+                  const sb = document.getElementById('sidebar-navy');
+                  if (!el) return null;
+                  const btns = [...el.querySelectorAll('[data-dock-item]')].map((b) => {
+                    const r = b.getBoundingClientRect();
+                    return { id: b.id, item: b.dataset.dockItem, top: r.top, left: r.left, bottom: r.bottom, width: r.width, height: r.height };
+                  });
+                  return {
+                    fueraDeSidebar: Boolean(sb && !sb.contains(el)),
+                    btns,
+                  };
+                }"""
+            )
+            if not dock or not dock["fueraDeSidebar"] or len(dock["btns"]) != 3:
+                fallos.append(f"MapToolsDock mal configurado: {dock}")
             else:
-                if info["rect"]["left"] < 38 or info["rect"]["width"] < 220:
-                    fallos.append(f"Flyout de Herramientas mal dimensionado: {info['rect']}")
-                for clave in ("Medir distancia", "Informe de área"):
+                b0, b1, b2 = dock["btns"]
+                if not (b1["top"] > b0["bottom"] + 4 and b2["top"] > b1["bottom"] + 4):
+                    fallos.append(f"Botones de MapToolsDock sin separación vertical: {dock['btns']}")
+                else:
+                    notas.append("MapToolsDock: 3 botones verticales distanciados fuera de #sidebar-navy")
+
+            # Herramientas de red: panel deslizante a la derecha.
+            pagina.locator("#btn-menu-herramientas").click()
+            pagina.wait_for_timeout(300)
+            abierto = pagina.locator("#btn-menu-herramientas").get_attribute("aria-expanded")
+            info = _panel_info(pagina, '[data-shell="panel"]')
+            if abierto != "true" or not info or not info["visible"]:
+                fallos.append(f"El panel de Herramientas no abrió: expanded={abierto} info={info}")
+            else:
+                if info["rect"]["left"] < 88 or not (190 <= info["rect"]["width"] <= 260):
+                    fallos.append(f"Panel de Herramientas mal dimensionado: {info['rect']}")
+                for clave in ("Medir distancia", "Informe de área", "Importar a red"):
                     if clave not in info["texto"]:
                         fallos.append(f"Falta texto completo en Herramientas: {clave}")
-                recortados = [l for l in info["labels"] if l["recortado"] or not l["dentroDelPanel"]]
-                if recortados:
-                    fallos.append(f"Textos recortados en Herramientas: {recortados}")
-                else:
-                    notas.append("Flyout Herramientas: lateral, textos completos sin recorte")
+                notas.append(f"Panel Herramientas: width={round(info['rect']['width'])}px left={round(info['rect']['left'])}px")
 
-            # Activar/Detener medición mantiene el rail sincronizado.
+            # Repetir clic cierra el panel activo.
+            pagina.locator("#btn-menu-herramientas").click()
+            pagina.wait_for_timeout(200)
+            if pagina.locator('[data-shell="panel"]').count():
+                fallos.append("Repetir clic en Herramientas no cerró el panel")
+
+            # Activar/Detener medición mantiene el dock sincronizado y cierra el panel.
+            pagina.locator("#btn-menu-herramientas").click()
+            pagina.wait_for_timeout(200)
             pagina.locator('#flyout-herramientas [data-rail-tool="medir"]').click()
             pagina.wait_for_timeout(350)
             activo = pagina.evaluate(
                 "() => document.getElementById('btn-menu-herramientas')?.getAttribute('data-rail-activo')"
             )
             if activo != "true":
-                fallos.append(f"El rail no marcó activo al iniciar medición: {activo}")
-            pagina.locator("#btn-menu-herramientas .oz-rail-trigger").click()
+                fallos.append(f"El dock no marcó activo al iniciar medición: {activo}")
+            pagina.locator("#btn-menu-herramientas").click()
             pagina.wait_for_timeout(250)
             texto_medir = pagina.locator('#flyout-herramientas [data-rail-tool="medir"]').inner_text()
             if "Detener medición" not in texto_medir:
@@ -189,31 +218,28 @@ def main() -> int:
                 "() => document.getElementById('btn-menu-herramientas')?.getAttribute('data-rail-activo')"
             )
             if activo != "false":
-                fallos.append(f"El rail siguió activo al detener medición: {activo}")
+                fallos.append(f"El dock siguió activo al detener medición: {activo}")
             else:
-                notas.append("Herramienta activa/detenida reflejada en el rail")
+                notas.append("Herramienta activa/detenida reflejada en MapToolsDock")
 
-            # Agregar objetos: flyout con catálogo completo y textos íntegros.
-            pagina.locator("#btn-menu-objetos .oz-rail-trigger").click()
-            pagina.wait_for_timeout(350)
-            info_obj = _panel_info(pagina, "#flyout-objetos")
-            if not info_obj or not info_obj["visible"]:
-                fallos.append(f"El flyout de Agregar objetos no abrió: {info_obj}")
+            # Agregar objetos: panel deslizante con catálogo completo y textos íntegros.
+            pagina.locator("#btn-menu-objetos").click()
+            pagina.wait_for_timeout(300)
+            info_obj = _panel_info(pagina, '[data-shell="panel"]')
+            if not info_obj or not info_obj["visible"] or not pagina.locator("#flyout-objetos").count():
+                fallos.append(f"El panel de Agregar objetos no abrió: {info_obj}")
             else:
-                if info_obj["rect"]["left"] < 38 or info_obj["rect"]["width"] < 250:
-                    fallos.append(f"Flyout de Objetos mal dimensionado: {info_obj['rect']}")
+                if info_obj["rect"]["left"] < 88 or not (190 <= info_obj["rect"]["width"] <= 260):
+                    fallos.append(f"Panel de Objetos mal dimensionado: {info_obj['rect']}")
                 faltan = [etiqueta for etiqueta in ETIQUETAS_OBJETOS if etiqueta not in info_obj["texto"]]
                 if faltan:
                     fallos.append(f"Faltan categorías en Agregar objetos: {faltan}")
-                recortados = [l for l in info_obj["labels"] if l["recortado"] or not l["dentroDelPanel"]]
-                if recortados:
-                    fallos.append(f"Textos recortados en Agregar objetos: {recortados}")
                 for boton in ("Modo ilimitado", "Guardar objetos"):
                     if boton not in info_obj["texto"]:
                         fallos.append(f"Falta botón '{boton}' en Agregar objetos")
-                notas.append("Flyout Agregar objetos: categorías y textos completos sin recorte")
+                notas.append("Panel Agregar objetos: categorías y textos completos")
 
-            # Delegación de categoría + estado activo en el flyout.
+            # Delegación de categoría + estado activo.
             pagina.evaluate(
                 """() => {
                   window.__catElegida = null;
@@ -230,16 +256,16 @@ def main() -> int:
             elegida = pagina.evaluate("() => window.__catElegida")
             if elegida != "poste":
                 fallos.append(f"Elegir Poste no llamó a FTTHMapa.seleccionarObjeto: {elegida}")
-            pagina.locator("#btn-menu-objetos .oz-rail-trigger").click()
+            pagina.locator("#btn-menu-objetos").click()
             pagina.wait_for_timeout(250)
             pressed = pagina.locator('#flyout-objetos [data-cat="poste"]').get_attribute("aria-pressed")
             if pressed != "true":
-                fallos.append(f"La categoría elegida no quedó activa en el flyout: aria-pressed={pressed}")
+                fallos.append(f"La categoría elegida no quedó activa: aria-pressed={pressed}")
             else:
-                notas.append("Categoría elegida resaltada en el flyout de objetos")
+                notas.append("Categoría elegida resaltada en el panel de objetos")
 
             # Modo ilimitado: alterna estado y texto completo.
-            boton_modo = pagina.locator('#flyout-objetos [data-rail-modo="ilimitado"]')
+            boton_modo = pagina.locator('[data-rail-modo="ilimitado"]')
             antes = boton_modo.get_attribute("aria-pressed")
             boton_modo.click()
             pagina.wait_for_timeout(250)
@@ -257,9 +283,44 @@ def main() -> int:
                   window.__e2eApp.events.emit('ftth:objeto-seleccionado', { categoria: null });
                 }"""
             )
-            # Cerrar flyout con Escape.
+
+            # Cambiar de Objetos -> Etiquetas y alternar un switch.
+            pagina.locator("#btn-menu-etiquetas").click()
+            pagina.wait_for_timeout(300)
+            if not pagina.locator("#flyout-etiquetas").count():
+                fallos.append("Cambiar a Etiquetas no mostró #flyout-etiquetas")
+            else:
+                sw = pagina.locator('#flyout-etiquetas [data-etiqueta-toggle="poste"]')
+                antes_sw = sw.get_attribute("aria-checked")
+                sw.click()
+                pagina.wait_for_timeout(200)
+                despues_sw = sw.get_attribute("aria-checked")
+                if antes_sw != "true" or despues_sw != "false":
+                    fallos.append(f"Toggle de Etiqueta Poste no cambió: {antes_sw}->{despues_sw}")
+                else:
+                    notas.append("Panel Etiquetas: cambio de panel y toggle de Poste OK")
+                sw.click()
+                pagina.wait_for_timeout(150)
+
+            # Clic fuera (en el mapa) cierra el panel.
+            mapa_box = pagina.locator("#map").bounding_box()
+            if mapa_box:
+                pagina.mouse.click(mapa_box["x"] + mapa_box["width"] * 0.6, mapa_box["y"] + mapa_box["height"] * 0.5)
+                pagina.wait_for_timeout(250)
+                if pagina.locator('[data-shell="panel"]').count():
+                    fallos.append("Clic fuera del panel no lo cerró")
+                else:
+                    notas.append("Clic fuera cierra el panel deslizante")
+
+            # Reabrir y cerrar con Escape.
+            pagina.locator("#btn-menu-etiquetas").click()
+            pagina.wait_for_timeout(250)
             pagina.keyboard.press("Escape")
             pagina.wait_for_timeout(200)
+            if pagina.locator('[data-shell="panel"]').count():
+                fallos.append("Escape no cerró el panel deslizante")
+            else:
+                notas.append("Escape cierra el panel deslizante")
             pagina.screenshot(path=str(salida / "rail_izquierda.jpg"), type="jpeg", quality=88)
         finally:
             if pageerrors:

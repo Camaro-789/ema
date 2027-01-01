@@ -63,11 +63,10 @@ def test_index_declara_acciones_delegadas():
     codigo = catalogo.read_text(encoding="utf-8")
     for texto_boton in ("Refrescar lista", "Guardar Plantilla", "Crear Nuevo"):
         assert texto_boton in codigo, f"El catálogo React no conserva '{texto_boton}'"
-    # El dock legacy de objetos se retiró: "+" y herramientas viven en islas React
-    # dentro del rail izquierdo.
+    # El dock legacy de objetos se retiró: herramientas, objetos y etiquetas
+    # viven en la isla MapToolsDock fuera de #sidebar-navy.
     assert 'id="techDock"' not in texto
-    assert 'id="object-dock-mount"' in texto
-    assert 'id="herramientas-red-mount"' in texto
+    assert 'id="map-tools-dock-mount"' in texto
 
 
 def test_acciones_conecta_contratos_globales():
@@ -90,6 +89,7 @@ def test_acciones_conecta_contratos_globales():
     assert "FTTHPersonalizacion" in adapters
     assert "FTTHCarpetas" in adapters
     objetos = (RAIZ / "frontend" / "src" / "islands" / "ObjectDockIsland.tsx").read_text(encoding="utf-8")
+    objetos_hook = (RAIZ / "frontend" / "src" / "islands" / "useObjectDock.tsx").read_text(encoding="utf-8")
     assert "data-cat" in objetos
-    assert "seleccionarObjeto" in objetos
-    assert "setModoSimple" in objetos
+    assert "seleccionarObjeto" in objetos_hook
+    assert "setModoSimple" in objetos_hook

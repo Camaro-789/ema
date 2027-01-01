@@ -57,16 +57,16 @@ def main() -> int:
         if pagina.locator("#techDock").count():
             fallos.append("El dock legacy #techDock sigue en el DOM")
 
-        # Acceso "+" del rail: abre/cierra el flyout de objetos.
+        # Acceso "+" del MapToolsDock: abre/cierra el panel deslizante de objetos.
         item = pagina.locator("#btn-menu-objetos")
-        abierto_antes = item.evaluate("el => el.classList.contains('open')")
-        item.locator(".oz-rail-trigger").click()
+        abierto_antes = item.get_attribute("aria-expanded") == "true"
+        item.click()
         pagina.wait_for_timeout(300)
-        abierto_despues = item.evaluate("el => el.classList.contains('open')")
+        abierto_despues = item.get_attribute("aria-expanded") == "true"
         visible_flyout = pagina.locator("#flyout-objetos").is_visible()
         if abierto_antes == abierto_despues or not visible_flyout:
-            fallos.append("El botón + del rail no abrió el flyout de objetos")
-        notas.append(f"Flyout de objetos: abierto {abierto_antes} -> {abierto_despues} (visible={visible_flyout})")
+            fallos.append("El botón + del dock no abrió el panel de objetos")
+        notas.append(f"Panel de objetos: abierto {abierto_antes} -> {abierto_despues} (visible={visible_flyout})")
 
         # Delegación de categoría: interceptar el contrato del mapa.
         pagina.evaluate(
@@ -91,9 +91,9 @@ def main() -> int:
         )
 
         # Modo ilimitado: botón shadcn de la isla, estado aria-pressed.
-        item.locator(".oz-rail-trigger").click()
+        item.click()
         pagina.wait_for_timeout(200)
-        boton_modo = pagina.locator('#flyout-objetos [data-rail-modo="ilimitado"]')
+        boton_modo = pagina.locator('[data-rail-modo="ilimitado"]')
         activo_antes = boton_modo.get_attribute("aria-pressed") == "true"
         boton_modo.click()
         pagina.wait_for_timeout(300)

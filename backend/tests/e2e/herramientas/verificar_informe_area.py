@@ -153,7 +153,7 @@ def main() -> int:
               rol: document.documentElement.dataset.rol,
               canWrite: window.FTTHAuth && window.FTTHAuth.canWrite ? window.FTTHAuth.canWrite() : null,
               dock: getComputedStyle(document.getElementById('object-dock-mount')).display,
-              herramientas: Boolean(document.querySelector('#herramientas-red-mount button[aria-label="Herramientas de red"]')),
+              herramientas: Boolean(document.querySelector('#map-tools-dock-mount button[aria-label="Herramientas de red"]')),
             })"""
         )
         if estado.get("rol") != "lectura":

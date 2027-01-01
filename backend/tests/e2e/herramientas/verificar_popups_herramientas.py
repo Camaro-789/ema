@@ -38,7 +38,7 @@ def _login(pagina, url: str, usuario: str, password: str) -> None:
 
 
 def _abrir_herramienta(pagina, clave: str) -> None:
-    pagina.locator("#btn-menu-herramientas .oz-rail-trigger").click()
+    pagina.locator("#btn-menu-herramientas").click()
     pagina.wait_for_timeout(250)
     pagina.locator(f'#flyout-herramientas [data-rail-tool="{clave}"]').click()
     pagina.wait_for_timeout(300)

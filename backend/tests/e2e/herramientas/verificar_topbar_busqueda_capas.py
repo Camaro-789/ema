@@ -277,6 +277,7 @@ def main() -> int:
                   const isla = document.querySelector('[data-layers-island="true"]');
                   const tree = document.querySelector('[data-layers-tree="true"]');
                   const rail = [...document.querySelectorAll('#sidebar-navy .oz-rail-item')];
+                  const dockBtns = document.querySelectorAll('#map-tools-dock [data-dock-item]').length;
                   return {
                     panelHijos: panel ? panel.children.length : -1,
                     panelTexto: (panel?.innerText || '').trim(),
@@ -284,7 +285,8 @@ def main() -> int:
                     islaVisible: !!isla && getComputedStyle(isla).display !== 'none',
                     tree: !!tree,
                     railCount: rail.length,
-                    railReact: rail.filter(i => i.closest('#left-rail-types-mount, #herramientas-red-mount, #object-dock-mount')).length,
+                    railReact: rail.filter(i => i.closest('#left-rail-types-mount')).length,
+                    dockBtns,
                     carpetasContrato: ['loadCarpetas','getPayload','updateMapFilter','togglePanel'].every(k => typeof window.__e2eApp.carpetas?.[k] === 'function'),
                     islaApi: ['open','close','toggle','loadCarpetas','getPayload','applyMapFilter'].every(k => typeof window.__e2eApp.carpetas?.[k] === 'function'),
                     legacyFoldersHtml: !!document.getElementById('folders-tree') || !!document.getElementById('folder-form') || !!document.getElementById('btn-new-folder'),
@@ -297,8 +299,10 @@ def main() -> int:
                 fallos.append(f"#folders-panel debe ser marcador vacío: {estado}")
             if not estado.get("islaVisible") or not estado.get("tree"):
                 fallos.append(f"El panel React de capas no está visible/con árbol: {estado}")
-            if estado.get("railCount", 0) < 10 or estado.get("railReact") != estado.get("railCount"):
+            if estado.get("railCount", 0) < 8 or estado.get("railReact") != estado.get("railCount"):
                 fallos.append(f"El rail no está renderizado íntegramente por islas React: {estado}")
+            if estado.get("dockBtns") != 3:
+                fallos.append(f"MapToolsDock debe tener 3 botones: {estado}")
             if not estado.get("carpetasContrato") or not estado.get("islaApi"):
                 fallos.append(f"Faltan contratos del puente/isla de capas: {estado}")
             else:

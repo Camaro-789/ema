@@ -24,9 +24,15 @@ def test_rail_markup_react_y_montajes_en_index():
     html = _texto(INDEX)
     assert '<aside id="sidebar-navy"' in html
     assert '<nav class="oz-rail-items"' in html
-    # La barra lateral es React: el HTML solo expone puntos de montaje.
-    for mount in ("left-rail-types-mount", "herramientas-red-mount", "object-dock-mount"):
-        assert f'id="{mount}"' in html
+    # La barra lateral es React y contiene solo los módulos generales;
+    # Herramientas, Objetos y Etiquetas viven en #map-tools-dock-mount fuera del rail.
+    assert 'id="left-rail-types-mount"' in html
+    assert 'id="map-tools-dock-mount"' in html
+    pos_nav_cierre = html.index("</nav>", html.index('<aside id="sidebar-navy"'))
+    sidebar_html = html[html.index('<aside id="sidebar-navy"') : pos_nav_cierre]
+    assert 'id="herramientas-red-mount"' not in sidebar_html
+    assert 'id="object-dock-mount"' not in sidebar_html
+    assert html.index('id="map-tools-dock-mount"') > pos_nav_cierre
     assert 'id="btn-menu-tipos"' not in html
     assert 'id="btn-menu-personalizacion"' not in html
     assert 'id="btn-menu-capas"' not in html
@@ -54,7 +60,17 @@ def test_rail_markup_react_y_montajes_en_index():
     assert "Personalización" in rail and "openPersonalizacion" in rail
     assert "Capas del Proyecto" in rail and "Carpetas y Capas" in rail
     assert "toggleCapas" in rail
-    assert "HerramientasRedIsland" not in html and 'id="herramientas-red-mount"' in html
+    assert "HerramientasRedIsland" not in html
+
+    dock = _texto(RAIZ / "frontend" / "src" / "islands" / "MapToolsDockIsland.tsx")
+    assert "PanelShell" in dock
+    assert "Z_CLASS.mapControls" in dock
+    assert "Z_CLASS.mapControlsPopover" in dock
+    assert "z-[" not in dock
+    for icono in ("IconWrench", "IconAdd", "IconEtiquetas"):
+        assert icono in dock, f"Falta {icono} en MapToolsDockIsland"
+    assert "data-map-tools-dock" in dock
+    assert "map-tools-dock-slide-in" in dock
 
 
 def test_css_no_abre_flyout_por_hover():
