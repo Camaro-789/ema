@@ -85,6 +85,7 @@ import app.models.olt as _olt_models  # noqa: F401 - ONUs y alarmas OLT
 import app.models.tenant as _tenant_models  # noqa: F401 - empresas (tenants)
 import app.models.webhooks as _webhooks_models
 import app.models.otdr_eventos as _otdr_eventos  # noqa: F401 - eventos/fallas OTDR
+import app.models.costos as _costos_models  # noqa: F401 - catálogo insumos, costos y plantillas
 from app import tenant_auto as _tenant_auto  # noqa: F401 - asigna tenant_id en tablas hijas
 from app.api import maps, formats
 from app.api import ftth_tipos, ftth_elementos, ftth_carpetas
@@ -101,6 +102,7 @@ from app.api import tenants as tenants_api
 from app.api import api_keys as api_keys_api
 from app.api import webhooks as webhooks_api
 from app.api import otdr_eventos as otdr_eventos_api
+from app.api import costos as costos_api
 from app.auth import advertencia_secreto, asegurar_admin, usuario_o_escritura
 from app.domain.errores import ErrorDominio
 
@@ -146,6 +148,7 @@ app.include_router(tenants_api.router)
 app.include_router(api_keys_api.router)
 app.include_router(webhooks_api.router)
 app.include_router(otdr_eventos_api.router, dependencies=_PROTEGIDO)
+app.include_router(costos_api.router, dependencies=_PROTEGIDO)
 app.include_router(auditoria_api.router, dependencies=_PROTEGIDO)
 app.include_router(clientes_api.router, dependencies=_PROTEGIDO)
 app.include_router(reportes_api.router, dependencies=_PROTEGIDO)
