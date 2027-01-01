@@ -6,12 +6,12 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
-  Server,
-  Zap,
-  ArrowRight,
-  ArrowLeft,
-  Trash2,
-} from "lucide-react"
+  IconServer as Server,
+  IconZap as Zap,
+  IconArrowRight as ArrowRight,
+  IconArrowLeft as ArrowLeft,
+  IconDelete as Trash2,
+} from "@/lib/ui/icons"
 
 export interface SlotConfigPayload {
   eqId: number | string

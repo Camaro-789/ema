@@ -6,7 +6,7 @@
  * la fusión a través del callback que trae el payload.
  */
 import React from "react"
-import { Scissors, X } from "lucide-react"
+import { IconArrowRight, IconCut as Scissors, IconClose as X } from "@/lib/ui/icons"
 import { Button } from "@/components/ui/button"
 import { ModalShell } from "@/components/ui/modal-shell"
 import type { ConexionFusionPayload } from "@/lib/popPapel/conexionFusionTypes"
@@ -83,9 +83,10 @@ export const ConexionFusionModalIsland: React.FC<ConexionFusionModalIslandProps>
           {payload.ruta.map((nodo, index) => (
             <div
               key={`${index}-${nodo}`}
-              className="border-b border-dashed border-slate-200 py-1 text-[10px] text-slate-700 last:border-b-0"
+              className="flex items-center gap-1.5 border-b border-dashed border-slate-200 py-1 text-[10px] text-slate-700 last:border-b-0"
             >
-              ➔ {nodo}
+              <IconArrowRight size={16} className="size-3 shrink-0 text-slate-400" />
+              <span>{nodo}</span>
             </div>
           ))}
         </div>

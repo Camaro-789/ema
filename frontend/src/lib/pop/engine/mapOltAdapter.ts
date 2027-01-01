@@ -7,6 +7,7 @@
  */
 import { flushSync } from 'react-dom'
 import { legacyContext } from '@/lib/legacy/registry'
+import { createUiIcon } from '@/lib/ui/icons'
 import type { MapOltCableModalPayload } from '../mapOltCableTypes'
 import {
   construirIndicesPuertosFibras,
@@ -423,16 +424,16 @@ export function createMapOltAdapterController(deps: MapOltAdapterDeps): MapOltAd
     const btn = document.getElementById('btnGuardarMapOlt')
     if (btn instanceof HTMLButtonElement) {
       btn.disabled = false
-      v25eFijarBoton(btn, ok ? '✓' : '✗', ok ? 'GUARDADO' : 'NO GUARDADO')
+      v25eFijarBoton(btn, createUiIcon(ok ? 'check' : 'close', { size: 16 }), ok ? 'GUARDADO' : 'NO GUARDADO')
       btn.style.background = ok ? '#059669' : '#dc2626'
       setTimeout(() => {
-        v25eFijarBoton(btn, '💾', 'GUARDAR')
+        v25eFijarBoton(btn, createUiIcon('save', { size: 16 }), 'GUARDAR')
         btn.style.background = '#16a34a'
       }, 2600)
     }
     if (manual) {
       if (ok) {
-        deps.toast(`✓ ${Number(resultado.guardadas) || 0} conexión(es) guardadas en Map OLT.`)
+        deps.toast(`${Number(resultado.guardadas) || 0} conexión(es) guardadas en Map OLT.`)
       } else {
         deps.toast(resultado?.error || 'No se pudo guardar en Map OLT.', 'err')
       }
@@ -453,7 +454,7 @@ export function createMapOltAdapterController(deps: MapOltAdapterDeps): MapOltAd
     if (guardadoPendiente && guardadoPendiente.timer) clearTimeout(guardadoPendiente.timer)
     if (btn instanceof HTMLButtonElement) {
       btn.disabled = true
-      v25eFijarBoton(btn, '⏳', 'Guardando...')
+      v25eFijarBoton(btn, createUiIcon('hourglass', { size: 16 }), 'Guardando...')
       btn.style.background = '#ca8a04'
     }
     const requestId = `save-${Date.now()}-${Math.random().toString(16).slice(2)}`
@@ -478,7 +479,7 @@ export function createMapOltAdapterController(deps: MapOltAdapterDeps): MapOltAd
     btn.className = 'btn dark'
     btn.style.cssText =
       'background:#16a34a;border:1px solid #15803d;color:#fff;font-weight:700;display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:7px 10px;padding:6px 14px;letter-spacing:0.04em;'
-    v25eFijarBoton(btn, '💾', 'GUARDAR')
+    v25eFijarBoton(btn, createUiIcon('save', { size: 16 }), 'GUARDAR')
     btn.title = 'Guarda todas las conexiones y trazabilidad de este armario en Map OLT'
     btn.onclick = () => pedirGuardado(btn)
 
@@ -964,7 +965,7 @@ export function createMapOltAdapterController(deps: MapOltAdapterDeps): MapOltAd
             const nuevosDatos = await deps.cargarDatosNodo(armarioId)
             applyMapOltData(nuevosDatos)
           }
-          deps.toast(`✓ Cable "${chosen.nombre}" agregado al diagrama.`)
+          deps.toast(`Cable "${chosen.nombre}" agregado al diagrama.`)
         } catch (err) {
           deps.toast(
             `Error agregando cable: ${err instanceof Error ? err.message : String(err)}`,

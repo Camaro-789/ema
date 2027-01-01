@@ -5,6 +5,7 @@
  * componiendo todos los controladores modulares de `ui/src/lib/pop/engine/**`.
  */
 import { legacyContext } from '@/lib/legacy/registry'
+import { createUiIcon } from '@/lib/ui/icons'
 import { hiloInfoConBuffer } from '../engineAdapterPure'
 import {
   instalarDespachadorV25e,
@@ -524,23 +525,23 @@ export function initV25Engine(): void {
       const rowLuz = document.createElement('div')
       rowLuz.style.cssText = 'display:flex;gap:4px;margin-top:6px;flex-wrap:wrap'
       rowLuz.append(
-        mkBtn('⇐ LUZ IZQ', () => {
+        mkBtn([createUiIcon('linterna-izq', { size: 16 }), 'LUZ IZQ'], () => {
           torch.dir = 'L'
           torchCtrl.applyTorchState()
           lightSync.torchSetLockWrapped({ cid: id })
           hideLineMenu()
         }),
-        mkBtn('⇒ LUZ DER', () => {
+        mkBtn([createUiIcon('linterna-der', { size: 16 }), 'LUZ DER'], () => {
           torch.dir = 'R'
           torchCtrl.applyTorchState()
           lightSync.torchSetLockWrapped({ cid: id })
           hideLineMenu()
         }),
-        mkBtn('🎯 OTDR IZQ', () => {
+        mkBtn([createUiIcon('otdr-left', { size: 16 }), 'OTDR IZQ'], () => {
           triggerOtdr('L', id)
           hideLineMenu()
         }),
-        mkBtn('🎯 OTDR DER', () => {
+        mkBtn([createUiIcon('otdr-right', { size: 16 }), 'OTDR DER'], () => {
           triggerOtdr('R', id)
           hideLineMenu()
         })
@@ -548,7 +549,7 @@ export function initV25Engine(): void {
       const wk = dynViewCtrl.keyOfId(id)
       if (wk && dyn.waypoints[wk]) {
         rowLuz.append(
-          mkBtn('↺ FORMA AUTO', () => {
+          mkBtn([createUiIcon('undo', { size: 16 }), 'FORMA AUTO'], () => {
             delete dyn.waypoints[wk]
             dynViewCtrl.saveWaypoints()
             dynViewCtrl.drawDyn()

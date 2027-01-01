@@ -6,6 +6,7 @@
  */
 import { domEl, SVG_NS, v25eSvgEl } from '../engineDom'
 import { DOMAIN, portInfo } from '../enginePure'
+import { getCursor } from '@/lib/ui/cursors'
 import type {
   OpticalConnection,
   OpticalDomain,
@@ -149,9 +150,7 @@ export function createTorchTraceController(deps: TorchTraceDeps): TorchTraceCont
     )
 
   const torchCursor = (d: 'L' | 'R'): string =>
-    `url("data:image/svg+xml;utf8,${encodeURIComponent(
-      new XMLSerializer().serializeToString(torchSvgEl(d, 34, 28))
-    )}") ${d === 'L' ? 6 : 28} 14, crosshair`
+    getCursor(d === 'L' ? 'linternaIzq' : 'linternaDer')
 
   const hoverEl = (): HTMLElement => {
     let d = $('hoverTrace')

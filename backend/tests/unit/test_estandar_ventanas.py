@@ -455,7 +455,7 @@ def test_move_equipment_modal_usa_isla_react():
         "btnCrearGabMover",
     ):
         assert f'id="{ident}"' in island, f"la isla de mover equipo no conserva #{ident}"
-    assert "▲ Subir Posición" in island and "▼ Bajar Posición" in island
+    assert "Subir Posición" in island and "Bajar Posición" in island
     assert "+ Crear Gabinete y Mover" in island
     assert "CERRAR" in island and "MOVER DE GABINETE" in island
     assert "disabled={!payload.puedeSubir}" in island

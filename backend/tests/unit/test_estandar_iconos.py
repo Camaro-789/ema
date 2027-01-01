@@ -22,7 +22,6 @@ MAX_SVG_SUELTO: dict[str, int] = {
 # Solo puede decrecer hacia 0.
 MAX_CURSOR_URL_DIRECTO: dict[str, int] = {
     "public/css/pop-papel-dinamico.css": 2,
-    "src/lib/pop/engine/torchTrace.ts": 1,
 }
 
 # Trinquete de iconos Font Awesome (`fa-*`) pendientes de migrar a `lib/ui/icons.ts`.
@@ -32,12 +31,11 @@ MAX_FONT_AWESOME: dict[str, int] = {
     "src/lib/catalogo/plantillas/fibra.ts": 2,
     "src/lib/catalogo/plantillas/splitter.ts": 12,
     "src/lib/diagrama/diagrama.ts": 4,
-    "src/lib/pop/v25Nativo.ts": 4,
 }
 
 _SVG_TAG = re.compile(r"<\s*svg\b", re.IGNORECASE)
 _CURSOR_URL = re.compile(
-    r"(?:cursor\s*[:=][^;\n]*\burl\s*\(|\btorchCursor\s*=)",
+    r"cursor\s*[:=][^;\n]*\burl\s*\(",
     re.IGNORECASE,
 )
 _FA_ICON = re.compile(r"\bfa-[a-z0-9-]+")

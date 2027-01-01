@@ -19,14 +19,14 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
-  Server,
-  Sliders,
-  History,
-  Copy,
-  MapPin,
-  Plus,
-  Clock,
-} from "lucide-react"
+  IconServer as Server,
+  IconSliders as Sliders,
+  IconHistory as History,
+  IconCopy as Copy,
+  IconMapPin as MapPin,
+  IconAdd as Plus,
+  IconClock as Clock,
+} from "@/lib/ui/icons"
 
 export interface ArmarioPropsIslandProps {
   armarioId: number | null
@@ -326,7 +326,7 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
         throw new Error(errData.detail || "Error al guardar propiedades del armario.")
       }
 
-      showToast("✓ Propiedades del armario actualizadas con éxito", "success")
+      showToast("Propiedades del armario actualizadas con éxito", "success")
 
       // Notificar al armario POP (v25Nativo) para actualizar la cabecera
       appEvents.emit("pop:armario-updated", { armarioId, nombre: nombre.trim() })

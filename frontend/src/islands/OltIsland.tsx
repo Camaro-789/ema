@@ -12,13 +12,13 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Loader2,
-  RefreshCw,
-  Server,
-  Wifi,
-} from "lucide-react"
+  IconWarning as AlertTriangle,
+  IconCheckCircle as CheckCircle2,
+  IconLoader as Loader2,
+  IconRefresh as RefreshCw,
+  IconServer as Server,
+  IconWifi as Wifi,
+} from "@/lib/ui/icons"
 
 interface OltIslandProps {
   open: boolean

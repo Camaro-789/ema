@@ -6,6 +6,7 @@
  */
 import { flushSync } from 'react-dom'
 import { legacyContext } from '@/lib/legacy/registry'
+import { createUiIcon } from '@/lib/ui/icons'
 import type { DynViewCablePropsModalPayload } from '../dynViewCablePropsTypes'
 import { clearSvg, instalarPanScroll } from '../engineDom'
 import { createDynEquipmentRenderer } from './dynEquipmentRender'
@@ -742,7 +743,7 @@ export function createDynViewController(deps: DynViewDeps): DynViewController {
       const td = deps.getTorchDir()
       if (td) deps.setTorch(td)
       deps.toast(
-        '✂ Modo CORTAR activo: haz clic en una línea para desconectarla o en un elemento para eliminarlo.'
+        'Modo CORTAR activo: haz clic en una línea para desconectarla o en un elemento para eliminarlo.'
       )
     } else {
       deps.toast('Modo CORTAR desactivado.')
@@ -779,7 +780,8 @@ export function createDynViewController(deps: DynViewDeps): DynViewController {
     const bEdit = document.createElement('button')
     bEdit.type = 'button'
     bEdit.id = 'ozCtxEdit'
-    bEdit.textContent = '✎ Propiedades y Etiquetas'
+    bEdit.style.cssText = 'display:flex;align-items:center;gap:6px;'
+    bEdit.append(createUiIcon('edit', { size: 16 }), 'Propiedades y Etiquetas')
     const bMove = document.createElement('button')
     bMove.type = 'button'
     bMove.id = 'ozCtxMove'
@@ -788,7 +790,8 @@ export function createDynViewController(deps: DynViewDeps): DynViewController {
     bDel.type = 'button'
     bDel.className = 'danger'
     bDel.id = 'ozCtxDel'
-    bDel.textContent = '✂ Eliminar'
+    bDel.style.cssText = 'display:flex;align-items:center;gap:6px;'
+    bDel.append(createUiIcon('cut', { size: 16 }), 'Eliminar')
     m.append(hdr, bEdit, bMove, bDel)
     document.body.appendChild(m)
 

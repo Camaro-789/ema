@@ -95,17 +95,28 @@ export function v25eOpcion(
   return o
 }
 
-export function v25eFijarBoton(btn: HTMLElement, icono: string, texto: string): void {
+export function v25eFijarBoton(btn: HTMLElement, icono: string | Node, texto: string): void {
   const s = document.createElement('span')
-  s.textContent = icono
+  s.style.cssText = 'display:inline-flex;align-items:center;'
+  if (typeof icono === 'string') s.textContent = icono
+  else s.appendChild(icono)
   btn.replaceChildren(s, document.createTextNode(` ${texto}`))
 }
 
-export function mkBtn(txt: string, fn: () => void, cls = ''): HTMLButtonElement {
+export function mkBtn(
+  txt: string | Node | readonly (string | Node)[],
+  fn: () => void,
+  cls = ''
+): HTMLButtonElement {
   const b = document.createElement('button')
   b.type = 'button'
   b.className = `btn sm ${cls}`
-  b.textContent = txt
+  b.style.cssText = 'display:inline-flex;align-items:center;gap:4px;'
+  if (Array.isArray(txt)) {
+    b.append(...txt)
+  } else {
+    b.append(txt as string | Node)
+  }
   b.onclick = fn
   return b
 }

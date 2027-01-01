@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ModalShell } from "@/components/ui/modal-shell"
-import { Link2, Anchor, Save } from "lucide-react"
+import { IconLink as Link2, IconAnchor as Anchor, IconSave as Save } from "@/lib/ui/icons"
 import { legacy } from "@/lib/legacy/contracts"
 import { showToast } from "@/lib/ui/toast"
 
@@ -92,7 +92,7 @@ export const CableExtremosModalIsland: React.FC<CableExtremosModalIslandProps> =
         throw new Error(err.detail || "Error al guardar extremos")
       }
 
-      showToast("✓ Extremos y reservas guardados correctamente", "success")
+      showToast("Extremos y reservas guardados correctamente", "success")
 
       if (legacy.FTTHMapa && typeof legacy.FTTHMapa.cargarTodosElementos === "function") {
         void legacy.FTTHMapa.cargarTodosElementos()

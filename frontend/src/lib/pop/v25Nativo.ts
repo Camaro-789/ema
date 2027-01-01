@@ -5,6 +5,7 @@
  */
 import { appEvents } from '@/lib/events/appEvents'
 import { legacyContext } from '@/lib/legacy/registry'
+import { createUiIcon } from '@/lib/ui/icons'
 import { initV25Engine } from './engine/initEngine'
 import { asegurarCssV25, crearV25BodyDom } from './v25BodyTree'
 import {
@@ -347,11 +348,7 @@ function inicializarVentanaArmario(el: HTMLElement): void {
       e.preventDefault()
       e.stopPropagation()
       const isMax = el.classList.toggle('is-maximized')
-      const icono = document.createElement('i')
-      icono.className = isMax
-        ? 'fa-solid fa-down-left-and-up-right-to-center'
-        : 'fa-solid fa-up-right-and-down-left-from-center'
-      btnMax.replaceChildren(icono)
+      btnMax.replaceChildren(createUiIcon(isMax ? 'compress' : 'expand', { size: 16 }))
       btnMax.title = isMax ? 'Reducir ventana' : 'Maximizar ventana'
       pop.redraw?.()
       pop.applyZoom?.()
@@ -423,7 +420,7 @@ function inicializarVentanaArmario(el: HTMLElement): void {
         }
         reader.readAsDataURL(f)
       })
-      pop.toast?.(`📷 ${files.length} imagen(es) agregada(s)`)
+      pop.toast?.(`${files.length} imagen(es) agregada(s)`)
     }
   }
 }

@@ -10,6 +10,7 @@
  */
 import React from "react"
 import { ModalShell } from "@/components/ui/modal-shell"
+import { IconDown, IconUp } from "@/lib/ui/icons"
 import type { MoveEquipmentModalPayload } from "@/lib/pop/moveEquipmentModalTypes"
 
 export interface MoveEquipmentModalIslandProps {
@@ -95,17 +96,17 @@ export const MoveEquipmentModalIsland: React.FC<MoveEquipmentModalIslandProps> =
               type="button"
               id="btnSubirRack"
               disabled={!payload.puedeSubir}
-              className="px-2.5 py-1 border border-slate-300 bg-white rounded text-[11px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-300 bg-white rounded text-[11px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              ▲ Subir Posición
+              <IconUp size={16} className="size-3.5" /> Subir Posición
             </button>
             <button
               type="button"
               id="btnBajarRack"
               disabled={!payload.puedeBajar}
-              className="px-2.5 py-1 border border-slate-300 bg-white rounded text-[11px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-300 bg-white rounded text-[11px] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              ▼ Bajar Posición
+              <IconDown size={16} className="size-3.5" /> Bajar Posición
             </button>
           </div>
         </div>

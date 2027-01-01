@@ -10,6 +10,7 @@
  */
 import React from "react"
 import { ModalShell } from "@/components/ui/modal-shell"
+import { IconEdit, IconPlug, IconSettings } from "@/lib/ui/icons"
 import { ESTADOS, SPLIT_CLASS, SPLIT_LOSS, SPLIT_MODELS } from "@/lib/pop/enginePure"
 import type { EquipoEditModalPayload } from "@/lib/pop/equipoEditModalTypes"
 
@@ -34,7 +35,8 @@ export const EquipoEditModalIsland: React.FC<EquipoEditModalIslandProps> = ({
       open
       onClose={onClose}
       eyebrow="Armario POP"
-      title={`✎ Editar · ${payload.eqNombre}`}
+      title={`Editar · ${payload.eqNombre}`}
+      icon={<IconEdit size={16} className="size-3.5" />}
       widthClassName="w-[480px] max-w-[95vw]"
       bodyClassName="p-0 min-h-0 overflow-hidden"
       footer={
@@ -66,28 +68,30 @@ export const EquipoEditModalIsland: React.FC<EquipoEditModalIslandProps> = ({
               id="edTabGenBtn"
               data-v25e-click="set-ed-tab"
               data-v25e-arg="gen"
-              className="px-3.5 py-2 border-none bg-transparent text-xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 border-none bg-transparent text-xs cursor-pointer"
               style={{
                 borderBottom: "3px solid #0284c7",
                 color: "#0284c7",
                 fontWeight: 700,
               }}
             >
-              ⚙️ Propiedades Generales
+              <IconSettings size={16} className="size-3.5" />
+              <span>Propiedades Generales</span>
             </button>
             <button
               type="button"
               id="edTabPortsBtn"
               data-v25e-click="set-ed-tab"
               data-v25e-arg="ports"
-              className="px-3.5 py-2 border-none bg-transparent text-xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 border-none bg-transparent text-xs cursor-pointer"
               style={{
                 borderBottom: "3px solid transparent",
                 color: "#64748b",
                 fontWeight: 600,
               }}
             >
-              {`🔌 Puertos y Potencias (${payload.ports.length})`}
+              <IconPlug size={16} className="size-3.5" />
+              <span>{`Puertos y Potencias (${payload.ports.length})`}</span>
             </button>
           </div>
         )}
