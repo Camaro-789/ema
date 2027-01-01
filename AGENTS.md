@@ -46,7 +46,11 @@ Detalle en [`.agents/skills/agent-discipline/SKILL.md`](.agents/skills/agent-dis
    - Toda ventana, panel, modal, menú o confirmación nueva se pide al motor React con `WindowShell`, `PanelShell`, `ModalShell` o `PopupShell` (y `useDialogs()` para confirmar/capturar); prohibido fabricar ventanas con DOM directo o con `z-index` propios.
    - Los z-index salen de `frontend/src/lib/ui/zLayers.ts` (`Z_LAYER` / `Z_CLASS`); `Escape` se coordina con `useShellLayer` (`frontend/src/lib/ui/shellStack.ts`).
    - `backend/tests/unit/test_estandar_ventanas.py` mantiene el trinquete de ventanas DOM directo y de clases `z-[...]` escritas a mano: solo pueden decrecer.
-7. **Deuda congelada (ver [`docs/arquitectura/DEUDA_CONGELADA.md`](docs/arquitectura/DEUDA_CONGELADA.md)):**
+7. **Estándar de iconos y cursores contextuales (ver [`docs/arquitectura/ICONOS_Y_CURSORES.md`](docs/arquitectura/ICONOS_Y_CURSORES.md)):**
+   - Todo icono nuevo de UI se registra e importa desde `frontend/src/lib/ui/icons.ts` (reexportando `lucide-react` o componentes vectoriales FTTH de `frontend/src/components/ui/ftth-icons.tsx`); prohibido `<svg>` sueltos, clases `fa-*` nuevas o emojis/símbolos Unicode usados como iconos en UI. Usar tamaños consistentes `16`/`20`/`24` (`ICON_SIZES`) y `currentColor`.
+   - Todo cursor contextual pasa por `frontend/src/lib/ui/cursors.ts` (`getCursor` / `applyCursor` / constantes `Cursor*`, con activos SVG en `frontend/public/cursors/`); prohibido escribir `cursor: url(...)` directo fuera de `cursors.ts`.
+   - `backend/tests/unit/test_estandar_iconos.py` mantiene el trinquete mientras existan migraciones pendientes (solo puede decrecer).
+8. **Deuda congelada (ver [`docs/arquitectura/DEUDA_CONGELADA.md`](docs/arquitectura/DEUDA_CONGELADA.md)):**
    NO modificar, migrar ni refactorizar ninguno de los módulos listados en docs/arquitectura/DEUDA_CONGELADA.md salvo que el usuario lo pida explícitamente en el mensaje. Si una tarea los toca indirectamente, detenerse y preguntar antes de editar.
 
 ---
