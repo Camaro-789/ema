@@ -3,7 +3,7 @@
  * Sustituye al picker DOM `.pop-paper-switch-picker` que armaba panelDerecho.ts.
  */
 import React, { useState } from "react"
-import { Plus, X } from "lucide-react"
+import { IconAdd as Plus, IconClose as X } from "@/lib/ui/icons"
 import { Button } from "@/components/ui/button"
 import { ModalShell } from "@/components/ui/modal-shell"
 import {

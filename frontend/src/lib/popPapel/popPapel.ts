@@ -9,6 +9,7 @@
 import { FTTHFusiones } from '@/lib/diagrama/fusiones'
 import { appEvents } from '@/lib/events/appEvents'
 import { legacyContext } from '@/lib/legacy/registry'
+import { syncCursorCssVars } from '@/lib/ui/cursors'
 import { dialogs } from '@/lib/ui/dialogs'
 import { showToast } from '@/lib/ui/toast'
 import { crearConexionesCaja } from './conexiones'
@@ -298,6 +299,7 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
     const m = document.createElement('div')
     m.id = 'pop-papel-modal'
     m.className = 'hidden'
+    syncCursorCssVars(m)
     document.body.appendChild(m)
     document.addEventListener('keydown', (event) => {
       // Con un diálogo React abierto (ModalShell), Escape lo cierra a él y no a la caja.
@@ -658,7 +660,7 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
     )
     if (conns.length > 0) {
       mostrarAviso(
-        `⚠️ No se puede eliminar el cable "${nombreCable}": tiene ${conns.length} conexión(es) activa(s) en este diagrama. Debes desconectar sus hilos primero.`,
+        `No se puede eliminar el cable "${nombreCable}": tiene ${conns.length} conexión(es) activa(s) en este diagrama. Debes desconectar sus hilos primero.`,
         'error'
       )
       return
@@ -741,12 +743,12 @@ function crearFTTHPopPapel(): PopPapelPublicApi {
         })
         if (dependientes.length > 0) {
           mostrarAviso(
-            `⚠️ No se puede eliminar ${nombreDev}: el splitter '${dependientes.join(', ')}' depende de sus salidas (OUT). Debes eliminar primero los splitters dependientes.`,
+            `No se puede eliminar ${nombreDev}: el splitter '${dependientes.join(', ')}' depende de sus salidas (OUT). Debes eliminar primero los splitters dependientes.`,
             'error'
           )
         } else {
           mostrarAviso(
-            `⚠️ No se puede eliminar ${nombreDev}: tiene ${empalmesOut.length} conexión(es) activa(s) en sus salidas (OUT) hacia clientes o cables. Debes desconectar o eliminar primero los elementos que dependen de él.`,
+            `No se puede eliminar ${nombreDev}: tiene ${empalmesOut.length} conexión(es) activa(s) en sus salidas (OUT) hacia clientes o cables. Debes desconectar o eliminar primero los elementos que dependen de él.`,
             'error'
           )
         }

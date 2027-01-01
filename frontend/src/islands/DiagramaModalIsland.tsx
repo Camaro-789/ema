@@ -1,4 +1,27 @@
 import React from "react"
+import {
+  IconArrowLeft,
+  IconCheck,
+  IconChevronDown,
+  IconClose,
+  IconCut,
+  IconDelete,
+  IconEmpalme,
+  IconExpand,
+  IconEye,
+  IconInfo,
+  IconLinternaDer,
+  IconLinternaIzq,
+  IconNetwork,
+  IconOdf,
+  IconOtdrLeft,
+  IconOtdrRight,
+  IconPortIn,
+  IconPortOut,
+  IconSave,
+  IconSplitter,
+  IconSwitch,
+} from "@/lib/ui/icons"
 
 /**
  * Estructura DOM que consume el motor legacy del diagrama lógico.
@@ -32,7 +55,7 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
                 id="diag-btn-save"
                 data-tooltip="Guardar diagrama"
               >
-                <i className="fa-solid fa-floppy-disk" />
+                <IconSave size={16} />
               </button>
               <button
                 type="button"
@@ -40,7 +63,7 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
                 id="diag-btn-full"
                 data-tooltip="Pantalla completa"
               >
-                <i className="fa-solid fa-expand" />
+                <IconExpand size={16} />
               </button>
               <button
                 type="button"
@@ -48,7 +71,7 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
                 id="diag-btn-back"
                 data-tooltip="Volver al mapa"
               >
-                <i className="fa-solid fa-arrow-left" />
+                <IconArrowLeft size={16} />
               </button>
             </div>
           </div>
@@ -56,18 +79,18 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
           <div className="top-toolbar">
             <div className="diag-mode-wrap">
               <button type="button" className="toolbar-btn mode-btn" id="modeBtn">
-                <i className="fa-solid fa-eye" />
+                <IconEye size={16} />
                 <span id="modeLabel">Dirección</span>
-                <i className="fa-solid fa-chevron-down chevron" />
+                <IconChevronDown size={16} className="chevron size-3" />
               </button>
               <div className="mode-dropdown" id="modeDropdown">
                 <div className="mode-option selected" data-mode="Dirección">
                   <span>Dirección</span>
-                  <i className="fa-solid fa-check" />
+                  <IconCheck size={16} className="size-3" />
                 </div>
                 <div className="mode-option" data-mode="Potencias">
                   <span>Potencias</span>
-                  <i className="fa-solid fa-check" />
+                  <IconCheck size={16} className="size-3" />
                 </div>
               </div>
             </div>
@@ -78,7 +101,7 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
               data-tooltip="Iluminar izquierda"
               id="illuminateLeft"
             >
-              <i className="fa-solid fa-flashlight fa-flip-horizontal" />
+              <IconLinternaIzq size={16} />
             </button>
             <button
               type="button"
@@ -86,7 +109,7 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
               data-tooltip="Iluminar derecha"
               id="illuminateRight"
             >
-              <i className="fa-solid fa-flashlight" />
+              <IconLinternaDer size={16} />
             </button>
             <div className="toolbar-divider" />
             <button
@@ -95,19 +118,7 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
               data-tooltip="OTDR Izquierda"
               id="otdrLeft"
             >
-              <svg
-                width="18"
-                height="15"
-                viewBox="0 0 28 24"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="1.5" y="2" width="25" height="20" strokeWidth="1.8" />
-                <polyline points="5,5 5,18 23,18" strokeWidth="1.1" opacity="0.5" />
-                <path d="M13 6H7M7 6L9.5 4M7 6L9.5 8" strokeWidth="1.6" />
-              </svg>
+              <IconOtdrLeft size={16} />
             </button>
             <button
               type="button"
@@ -115,19 +126,7 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
               data-tooltip="OTDR Derecha"
               id="otdrRight"
             >
-              <svg
-                width="18"
-                height="15"
-                viewBox="0 0 28 24"
-                fill="none"
-                stroke="currentColor"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <rect x="1.5" y="2" width="25" height="20" strokeWidth="1.8" />
-                <polyline points="5,5 5,18 23,18" strokeWidth="1.1" opacity="0.5" />
-                <path d="M7 6h6M13 6l-2.5-2M13 6l-2.5 2" strokeWidth="1.6" />
-              </svg>
+              <IconOtdrRight size={16} />
             </button>
           </div>
 
@@ -140,7 +139,7 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
             <div className="diag-viewport" id="diag-viewport">
               <div id="diag-body" />
               <div className="diag-modo" id="diag-modo">
-                <i className="fa-solid fa-trash" />
+                <IconDelete size={16} />
                 <span id="diag-modo-texto">
                   Modo eliminar: haz clic en el objeto que quieras borrar
                 </span>
@@ -150,7 +149,7 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
                   id="diag-modo-salir"
                   title="Salir del modo eliminar"
                 >
-                  <i className="fa-solid fa-xmark" />
+                  <IconClose size={16} />
                 </button>
               </div>
             </div>
@@ -159,34 +158,34 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
 
           <div className="bottom-toolbar">
             <button type="button" className="toolbar-btn" data-tooltip="Agregar cable de salida">
-              <i className="fa-solid fa-right-to-bracket" />
+              <IconPortOut size={16} />
             </button>
             <button type="button" className="toolbar-btn" data-tooltip="Agregar cable de entrada">
-              <i className="fa-solid fa-right-from-bracket" />
+              <IconPortIn size={16} />
             </button>
             <div className="toolbar-divider" />
             <button type="button" className="toolbar-btn" data-tooltip="Agregar splitter">
-              <img src="assets/icons/splitter.svg" width="16" height="16" alt="" />
+              <IconSplitter size={16} />
             </button>
             <button type="button" className="toolbar-btn" data-tooltip="Agregar switch">
-              <img src="assets/icons/switches.svg" width="16" height="16" alt="" />
+              <IconSwitch size={16} />
             </button>
             <button type="button" className="toolbar-btn" data-tooltip="Agregar ODF">
-              <img src="assets/icons/odf.svg" width="16" height="16" alt="" />
+              <IconOdf size={16} />
             </button>
             <button
               type="button"
               className="toolbar-btn"
               data-tooltip="Cortar elemento/spliter/fusion"
             >
-              <i className="fa-solid fa-scissors" />
+              <IconCut size={16} />
             </button>
             <button type="button" className="toolbar-btn" data-tooltip="Agregar fusión">
-              <img src="assets/icons/fusion.svg" width="16" height="16" alt="" />
+              <IconEmpalme size={16} />
             </button>
             <div className="toolbar-divider" />
             <button type="button" className="toolbar-btn danger" data-tooltip="Eliminar elemento">
-              <i className="fa-solid fa-trash" />
+              <IconDelete size={16} />
             </button>
           </div>
         </div>
@@ -208,7 +207,7 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
             data-panel="panel-diagrama"
             data-tooltip="Diagrama"
           >
-            <i className="fa-solid fa-diagram-project" />
+            <IconNetwork size={16} />
           </button>
           <button
             type="button"
@@ -216,11 +215,11 @@ export const DiagramaModalIsland: React.FC = React.memo(() => {
             data-panel="panel-info"
             data-tooltip="Información"
           >
-            <i className="fa-solid fa-circle-info" />
+            <IconInfo size={16} />
           </button>
           <div className="sidebar-dock-spacer" />
           <button type="button" className="sidebar-btn" id="diag-btn-close" data-tooltip="Cerrar">
-            <i className="fa-solid fa-times" />
+            <IconClose size={16} />
           </button>
         </div>
         <div

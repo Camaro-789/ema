@@ -14,24 +14,15 @@ PUBLIC_CSS = FRONTEND / "public" / "css"
 
 # Trinquete de <svg> sueltos fuera del registro (`components/ui/ftth-icons.tsx`).
 # Solo puede decrecer hacia 0.
-MAX_SVG_SUELTO: dict[str, int] = {
-    "islands/DiagramaModalIsland.tsx": 2,
-}
+MAX_SVG_SUELTO: dict[str, int] = {}
 
 # Trinquete de `cursor: url(...)` o cursores SVG inline fuera de `lib/ui/cursors.ts`.
 # Solo puede decrecer hacia 0.
-MAX_CURSOR_URL_DIRECTO: dict[str, int] = {
-    "public/css/pop-papel-dinamico.css": 2,
-}
+MAX_CURSOR_URL_DIRECTO: dict[str, int] = {}
 
 # Trinquete de iconos Font Awesome (`fa-*`) pendientes de migrar a `lib/ui/icons.ts`.
 # Solo puede decrecer hacia 0.
-MAX_FONT_AWESOME: dict[str, int] = {
-    "src/islands/DiagramaModalIsland.tsx": 37,
-    "src/lib/catalogo/plantillas/fibra.ts": 2,
-    "src/lib/catalogo/plantillas/splitter.ts": 12,
-    "src/lib/diagrama/diagrama.ts": 4,
-}
+MAX_FONT_AWESOME: dict[str, int] = {}
 
 _SVG_TAG = re.compile(r"<\s*svg\b", re.IGNORECASE)
 _CURSOR_URL = re.compile(

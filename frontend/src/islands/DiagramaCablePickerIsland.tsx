@@ -6,6 +6,7 @@
 import React, { useState } from "react"
 import { ModalShell } from "@/components/ui/modal-shell"
 import { Button } from "@/components/ui/button"
+import { IconCable } from "@/lib/ui/icons"
 import type {
   DiagramaCableCandidato,
   DiagramaCableModo,
@@ -58,7 +59,10 @@ const CableCandCard: React.FC<CableCandCardProps> = ({
           onAsignar(cand.cableId, cand.extremo)
         }}
       >
-        <span className="text-[12.5px] font-semibold text-slate-900">🔌 {cand.nombre}</span>
+        <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-slate-900">
+          <IconCable size={16} className="size-3.5 text-sky-700" />
+          <span>{cand.nombre}</span>
+        </span>
         <span className="text-[11px] text-slate-500">
           {`termina aquí${cand.extremo ? " · extremo " + cand.extremo : ""} · entra como ${ladoTxt.toLowerCase()}`}
         </span>
@@ -85,7 +89,10 @@ const CableCandCard: React.FC<CableCandCardProps> = ({
       data-accion="dividir"
       className={`${ESTILO_CAND} diag-cable-corte cursor-default`}
     >
-      <span className="text-[12.5px] font-semibold text-slate-900">🔌 {cand.nombre}</span>
+      <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-slate-900">
+        <IconCable size={16} className="size-3.5 text-sky-700" />
+        <span>{cand.nombre}</span>
+      </span>
       <span className="text-[11px] text-slate-500">pasa por aquí · corte o sangrado</span>
       <div className="mt-1.5 flex gap-3 text-xs text-slate-900">
         <label className="flex items-center gap-1">

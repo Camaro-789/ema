@@ -70,7 +70,7 @@ export function createDiagramaCablesModals(deps: DiagramaModalsDeps) {
       }
       const n = (data.cables || []).length
       const k = (data.empalmes || []).length
-      aviso(`✓ ${modo === 'sangrado' ? 'Sangrado' : 'Corte'}: ${n} cable(s) · ${k} empalme(s)`, 'success')
+      aviso(`${modo === 'sangrado' ? 'Sangrado' : 'Corte'}: ${n} cable(s) · ${k} empalme(s)`, 'success')
       deps.setSel(null)
       await cargar()
       encuadrar()
@@ -103,7 +103,7 @@ export function createDiagramaCablesModals(deps: DiagramaModalsDeps) {
         aviso(data.detail || 'No se pudo sangrar el cable', 'error')
         return
       }
-      aviso('✓ Cable sangrado con éxito: empalmes de paso creados', 'success')
+      aviso('Cable sangrado con éxito: empalmes de paso creados', 'success')
       deps.setSel(null)
       await cargar()
       encuadrar()
@@ -146,7 +146,7 @@ export function createDiagramaCablesModals(deps: DiagramaModalsDeps) {
         aviso(data.detail || 'No se pudo anclar el extremo', 'error')
         return
       }
-      aviso(`✓ Extremo ${et} anclado a esta caja`, 'success')
+      aviso(`Extremo ${et} anclado a esta caja`, 'success')
       await cargar()
       encuadrar()
       marcarCambio()
@@ -176,7 +176,7 @@ export function createDiagramaCablesModals(deps: DiagramaModalsDeps) {
         aviso(err.detail || 'No se pudo cambiar el lado del cable', 'error')
         return
       }
-      aviso(`✓ Punta ${et} marcada como ${ladoTxt.toUpperCase()}`, 'success')
+      aviso(`Punta ${et} marcada como ${ladoTxt.toUpperCase()}`, 'success')
       await cargar()
       marcarCambio()
     } catch (e) {

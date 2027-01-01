@@ -7,6 +7,7 @@
 import { legacyContext } from '@/lib/legacy/registry'
 import { FTTHMapa } from '@/lib/map/mapa'
 import { currentProject } from '@/lib/project/currentProject'
+import { createUiIcon } from '@/lib/ui/icons'
 import { showToast } from '@/lib/ui/toast'
 import { apiUrl, popEl, type OzOverlayController } from './domHelpers'
 import type { PopPapelState } from './domTypes'
@@ -342,7 +343,7 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
         })
         panelV7.renderizarImagenesCajaV7()
         await panelV7.guardarPropiedadesCajaV7(true)
-        mostrarAviso(`✓ Imagen "${file.name}" guardada en la caja.`, 'success')
+        mostrarAviso(`Imagen "${file.name}" guardada en la caja.`, 'success')
         inpImg.value = ''
       }
       reader.readAsDataURL(file)
@@ -377,7 +378,7 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
       inpPend.value = ''
       panelV7.renderizarPendientesCajaV7()
       await panelV7.guardarPropiedadesCajaV7(true)
-      mostrarAviso('✓ Pendiente agregado y guardado.', 'success')
+      mostrarAviso('Pendiente agregado y guardado.', 'success')
     })
     m.querySelector('#oz-v7-pending-list')?.addEventListener('click', async (e) => {
       const target = e.target as Element | null
@@ -863,26 +864,30 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
               popEl('span', { text: dev.serie || 'Splitter' }),
               popEl('span', { text: dev.division || '' })
             ),
-            popEl('div', {
-              class: 'oz-ctx-item',
-              attrs: { 'data-ctx': 'edit' },
-              text: '⚙️ Propiedades, Etiquetas y Potencia',
-            }),
-            popEl('div', {
-              class: 'oz-ctx-item',
-              attrs: { 'data-ctx': 'light-l' },
-              text: '⇐ Pasar luz hacia OLT (Izq)',
-            }),
-            popEl('div', {
-              class: 'oz-ctx-item',
-              attrs: { 'data-ctx': 'light-r' },
-              text: '⇒ Pasar luz hacia Clientes (Der)',
-            }),
-            popEl('div', {
-              class: 'oz-ctx-item is-danger',
-              attrs: { 'data-ctx': 'del' },
-              text: '🗑️ Eliminar Splitter',
-            })
+            popEl(
+              'div',
+              { class: 'oz-ctx-item', attrs: { 'data-ctx': 'edit' } },
+              createUiIcon('settings', { size: 16 }),
+              ' Propiedades, Etiquetas y Potencia'
+            ),
+            popEl(
+              'div',
+              { class: 'oz-ctx-item', attrs: { 'data-ctx': 'light-l' } },
+              createUiIcon('linterna-izq', { size: 16 }),
+              ' Pasar luz hacia OLT (Izq)'
+            ),
+            popEl(
+              'div',
+              { class: 'oz-ctx-item', attrs: { 'data-ctx': 'light-r' } },
+              createUiIcon('linterna-der', { size: 16 }),
+              ' Pasar luz hacia Clientes (Der)'
+            ),
+            popEl(
+              'div',
+              { class: 'oz-ctx-item is-danger', attrs: { 'data-ctx': 'del' } },
+              createUiIcon('trash', { size: 16 }),
+              ' Eliminar Splitter'
+            )
           )
           menu.style.left = `${Math.min(ev.clientX, window.innerWidth - 220)}px`
           menu.style.top = `${Math.min(ev.clientY, window.innerHeight - 190)}px`
@@ -950,21 +955,24 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
               }),
               popEl('span', { text: cSide === 'entrada' ? 'Entrada (L)' : 'Salida (R)' })
             ),
-            popEl('div', {
-              class: 'oz-ctx-item',
-              attrs: { 'data-ctx': 'otdr-l' },
-              text: '🎯 OTDR hacia Izquierda (OLT)',
-            }),
-            popEl('div', {
-              class: 'oz-ctx-item',
-              attrs: { 'data-ctx': 'otdr-r' },
-              text: '🎯 OTDR hacia Derecha (Clientes)',
-            }),
-            popEl('div', {
-              class: 'oz-ctx-item',
-              attrs: { 'data-ctx': 'props' },
-              text: '⚙️ Propiedades de Fibra y Etiquetas',
-            }),
+            popEl(
+              'div',
+              { class: 'oz-ctx-item', attrs: { 'data-ctx': 'otdr-l' } },
+              createUiIcon('otdr-left', { size: 16 }),
+              ' OTDR hacia Izquierda (OLT)'
+            ),
+            popEl(
+              'div',
+              { class: 'oz-ctx-item', attrs: { 'data-ctx': 'otdr-r' } },
+              createUiIcon('otdr-right', { size: 16 }),
+              ' OTDR hacia Derecha (Clientes)'
+            ),
+            popEl(
+              'div',
+              { class: 'oz-ctx-item', attrs: { 'data-ctx': 'props' } },
+              createUiIcon('settings', { size: 16 }),
+              ' Propiedades de Fibra y Etiquetas'
+            ),
           ]
           if (extremo) {
             nodosMenu.push(
@@ -976,11 +984,12 @@ export function createPopPapelEvents(deps: PopPapelEventsDeps): {
             )
           }
           nodosMenu.push(
-            popEl('div', {
-              class: 'oz-ctx-item is-danger',
-              attrs: { 'data-ctx': 'del' },
-              text: '🗑️ Quitar cable de esta caja',
-            })
+            popEl(
+              'div',
+              { class: 'oz-ctx-item is-danger', attrs: { 'data-ctx': 'del' } },
+              createUiIcon('trash', { size: 16 }),
+              ' Quitar cable de esta caja'
+            )
           )
           menu.replaceChildren(...nodosMenu)
           menu.style.left = `${Math.min(ev.clientX, window.innerWidth - 220)}px`

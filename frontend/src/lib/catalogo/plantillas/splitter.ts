@@ -1,5 +1,6 @@
 // Plantilla visual de splitter migrada al bundle TS (sin registro global).
 import { FTTHColores } from "@/lib/catalogo/colores"
+import { createUiIcon } from "@/lib/ui/icons"
 
 /**
 
@@ -32,8 +33,6 @@ export const plantillaSplitter = (() => {
 
 
   const CLAVE = 'splitter_1x8';
-
-  const ICONO = 'fa-solid fa-code-branch';
 
 
 
@@ -248,11 +247,10 @@ export const plantillaSplitter = (() => {
 
 
 
-    const icono = typeof boton.querySelector === 'function' ? boton.querySelector('i') : null;
-
-    if (icono) icono.className = pasaANeutro ? 'fa-solid fa-eye-slash' : 'fa-solid fa-palette';
-
-    if (boton instanceof HTMLElement && boton.style) boton.style.opacity = pasaANeutro ? '0.5' : '1';
+    if (boton instanceof HTMLElement) {
+      boton.replaceChildren(createUiIcon(pasaANeutro ? 'eye-off' : 'palette', { size: 16 }))
+      if (boton.style) boton.style.opacity = pasaANeutro ? '0.5' : '1'
+    }
 
   }
 
@@ -284,7 +282,6 @@ export const plantillaSplitter = (() => {
     const serie = texto(d.serie);
     const subtitulo = serie ? `S/N ${serie}` : texto(d.subtitulo);
     const relacion = texto(d.relacion);
-    const icono = texto(d.icono) || ICONO;
     const listaSalidas = Array.isArray(d.salidas) ? d.salidas : [];
     const totalSalidas = listaSalidas.length || (numero(d.salidasDeclaradas) || 0);
     const arrancaNeutro = d.colorPorHilo === false;
@@ -299,7 +296,7 @@ export const plantillaSplitter = (() => {
 
     const cab = crear('div', { class: 'pv-splitter__cab' },
       crear('span', { class: 'pv-splitter__cab-izq' },
-        crear('span', { class: 'pv-splitter__icono' }, crear('i', { class: icono })),
+        crear('span', { class: 'pv-splitter__icono' }, createUiIcon('branch', { size: 16 })),
         crear('span', { class: 'pv-splitter__textos' },
           crear('span', { class: 'pv-splitter__titulo', text: modelo }),
           subtitulo ? crear('span', { class: 'pv-splitter__subtitulo', text: subtitulo }) : null
@@ -335,11 +332,11 @@ export const plantillaSplitter = (() => {
       crear('div', { class: 'pv-splitter__salidas' },
         crear('div', { class: 'pv-splitter__thead' },
           crear('span', { class: 'pv-splitter__th', text: '#' }),
-          crear('span', { class: 'pv-splitter__th' }, crear('i', { class: 'fa-solid fa-calculator' }), 'Teórica'),
-          crear('span', { class: 'pv-splitter__th' }, crear('i', { class: 'fa-solid fa-wave-square' }), 'OTDR'),
+          crear('span', { class: 'pv-splitter__th' }, createUiIcon('calculator', { size: 16 }), 'Teórica'),
+          crear('span', { class: 'pv-splitter__th' }, createUiIcon('wave', { size: 16 }), 'OTDR'),
           crear('span', { class: 'pv-splitter__th pv-splitter__th--accion' },
             crear('button', { type: 'button', class: 'pv-boton-paleta', 'data-pv-accion': 'colores', title: 'Alternar colores norma / neutro', 'data-splitter-toggle': '1', style: 'cursor:pointer;' },
-              crear('i', { class: 'fa-solid fa-palette' })
+              createUiIcon('palette', { size: 16 })
             )
           )
         ),

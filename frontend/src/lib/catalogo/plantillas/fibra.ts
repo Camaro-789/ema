@@ -1,6 +1,7 @@
 // Plantilla visual de cable migrada al bundle TS (sin registro global).
 import { FTTHColores } from "@/lib/catalogo/colores"
 import { appController } from "@/lib/app/appController"
+import { createUiIcon } from "@/lib/ui/icons"
 
 /**
  * plantillas-visuales/fibra.js
@@ -474,8 +475,7 @@ export const plantillaFibra = (() => {
       const item = document.createElement('div');
       item.className = 'context-item';
       item.id = 'ctxProperties';
-      const icon = document.createElement('i');
-      icon.className = 'fa-solid fa-circle-info';
+      const icon = createUiIcon('info', { size: 16 });
       item.append(icon, document.createTextNode(' Propiedades'));
       menu.appendChild(item);
       document.body.appendChild(menu);

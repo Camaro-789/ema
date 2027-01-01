@@ -454,7 +454,7 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
       const drawerTitle = state.modal?.querySelector('#oz-v7-drawer-title')
       if (headerTitle) headerTitle.textContent = box.nombre
       if (drawerTitle) drawerTitle.textContent = box.nombre
-      if (!silent) hooks.mostrarAviso('✓ Propiedades y diagrama de la caja guardados en el servidor.', 'success')
+      if (!silent) hooks.mostrarAviso('Propiedades y diagrama de la caja guardados en el servidor.', 'success')
       return true
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
@@ -603,7 +603,7 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
 
     const nodoActualId = state.current.id
     const previewInicial =
-      '💡 Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.'
+      'Selecciona el cable e ingresa la distancia para previsualizar el vano y atenuación.'
 
     const onPreview = (cableValue: string, distValue: string): OtdrCajaPreview | null => {
       const cId = parseInt(cableValue, 10)
@@ -650,7 +650,7 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
       puertosCount: puertos.length,
       filas,
       textoVacio: `No hay fibras registradas en el sentido ${isLeft ? 'Izquierdo (Entrada)' : 'Derecho (Salida)'}.`,
-      notaFinal: `💡 También puedes hacer clic directamente sobre cualquier hilo o puerto del diagrama para proyectar el pulso óptico en dirección ${isLeft ? 'izquierda' : 'derecha'}.`,
+      notaFinal: `También puedes hacer clic directamente sobre cualquier hilo o puerto del diagrama para proyectar el pulso óptico en dirección ${isLeft ? 'izquierda' : 'derecha'}.`,
       previewInicial,
       onPreview,
       onLocalizar,
@@ -887,7 +887,7 @@ export function crearPanelDerechoV7(state: PopPapelState, hooks: PopPapelHooks) 
         a.download = `${nombreCaja.replace(/[^a-z0-9_-]/gi, '_')}.png`
         a.href = canvas.toDataURL('image/png')
         a.click()
-        hooks.mostrarAviso(`✓ Diagrama exportado en formato PNG (${a.download}).`, 'success')
+        hooks.mostrarAviso(`Diagrama exportado en formato PNG (${a.download}).`, 'success')
       }
 
       if (svgConn) {

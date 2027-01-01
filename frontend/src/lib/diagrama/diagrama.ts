@@ -8,6 +8,7 @@ import { FTTHMapa } from '@/lib/map/mapa'
 import { legacyContext } from '@/lib/legacy/registry'
 import type { DiagramaOtdrPayload } from './otdrTypes'
 import { dialogs } from '@/lib/ui/dialogs'
+import { createUiIcon } from '@/lib/ui/icons'
 import { showToast } from '@/lib/ui/toast'
 import {
   AREA_ALTO_MIN,
@@ -358,7 +359,7 @@ function crearFTTHDiagrama() {
       const cab = crearEl(
         'div',
         { class: 'diag-grupo-cab', style: 'background:transparent;border:none;' },
-        '🔌 ',
+        createUiIcon('plug', { size: 16 }),
         crearEl('strong', {
           'data-diag-cable-id': String(g.cable_id),
           style: 'cursor:pointer;text-decoration:underline;',
@@ -418,7 +419,7 @@ function crearFTTHDiagrama() {
             'data-mover': id,
             title: 'Arrastra para mover este aparato dentro del diagrama',
           },
-          crearEl('i', { class: 'fa-solid fa-grip-lines' }),
+          createUiIcon('splitter', { size: 16 }),
           crearEl('span', { class: 'diag-nodo-agarre-nombre', text: nombre }),
           crearEl('span', {
             class: 'diag-nodo-agarre-info',
@@ -1076,11 +1077,7 @@ function crearFTTHDiagrama() {
     const btn = document.getElementById('diag-btn-full')
     if (btn) {
       btn.setAttribute('data-tooltip', on ? 'Restaurar tamaño' : 'Pantalla completa')
-      const icono = btn.querySelector('i')
-      if (icono) {
-        icono.classList.toggle('fa-expand', !on)
-        icono.classList.toggle('fa-compress', on)
-      }
+      btn.replaceChildren(createUiIcon(on ? 'compress' : 'expand', { size: 16 }))
     }
     guardarPanel()
     enfocarSiLibre()

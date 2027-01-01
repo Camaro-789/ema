@@ -155,6 +155,10 @@
     background: #ffffff;
 }
 :is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__th {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
     font-size: 9px;
     font-weight: 700;
     color: var(--pv-gray);
@@ -162,9 +166,11 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
 }
+:is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__th svg,
 :is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__th i {
+    width: 11px;
+    height: 11px;
     font-size: 9px;
-    margin-right: 3px;
     opacity: 0.7;
 }
 :is(#ftth-diagrama-modal, #pop-papel-modal) .pv-splitter__th--accion {
@@ -481,7 +487,8 @@
 }
 .context-item:hover { background: #f0f0f2; }
 .context-item:active { background: #e8e8ec; }
-.context-item i { font-size: 12px; color: #1d1d1f; width: 14px; text-align: center; }
+.context-item svg,
+.context-item i { width: 14px; height: 14px; font-size: 12px; color: #1d1d1f; text-align: center; }
 
 /* ── Extremos (puntas A / B) ── */
 :is(#ftth-diagrama-modal, #pop-papel-modal) .pv-fibra__extremos {

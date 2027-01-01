@@ -3,6 +3,7 @@
  * Renderizado del lienzo dinámico (cables, buffers, hilos, splitters, equipos),
  * vista Rack y vista Matriz para Caja/Manga.
  */
+import { createUiIcon } from '@/lib/ui/icons'
 import { popEl, renderEtiquetasPills, shellSvg } from './domHelpers'
 import type { PopPapelState } from './domTypes'
 import {
@@ -416,13 +417,16 @@ export function crearVistasCaja(state: PopPapelState) {
           popEl(
             'div',
             { class: 'pop-paper-device-actions' },
-            popEl('button', {
-              type: 'button',
-              class: 'pop-paper-device-edit',
-              attrs: { 'data-edit-device': devIdStr },
-              title: 'Editar etiqueta o anotación',
-              text: '✎',
-            }),
+            popEl(
+              'button',
+              {
+                type: 'button',
+                class: 'pop-paper-device-edit',
+                attrs: { 'data-edit-device': devIdStr },
+                title: 'Editar etiqueta o anotación',
+              },
+              createUiIcon('edit', { size: 16 })
+            ),
             popEl('button', {
               type: 'button',
               class: 'pop-paper-device-action is-danger',

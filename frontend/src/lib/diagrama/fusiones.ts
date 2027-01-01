@@ -1102,7 +1102,7 @@ function crearFTTHFusiones() {
             fEls.forEach((el) => el.classList.add('strand--iluminado'))
           }
         })
-        mostrarAviso(`✓ Traza activa: señal ramificada a ${data.ramifica_a.length} salidas`, 'success')
+        mostrarAviso(`Traza activa: señal ramificada a ${data.ramifica_a.length} salidas`, 'success')
       } else if (Array.isArray(data.pasos) && data.pasos.length > 0) {
         data.pasos.forEach((p) => {
           if (p.puerto && p.puerto.id) {
@@ -1118,7 +1118,7 @@ function crearFTTHFusiones() {
             fEls.forEach((el) => el.classList.add('strand--iluminado'))
           }
         })
-        mostrarAviso('✓ Traza de fibra activa', 'info')
+        mostrarAviso('Traza de fibra activa', 'info')
       }
     } catch (err) {
       console.error('Error iluminando fibra:', err)

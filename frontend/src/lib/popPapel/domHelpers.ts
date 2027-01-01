@@ -4,6 +4,7 @@
  * menú contextual y shell modal V7 de Caja/Manga.
  */
 import { legacyContext } from '@/lib/legacy/registry'
+import { createUiIcon } from '@/lib/ui/icons'
 import type { PopPapelState } from './domTypes'
 
 export const SVG_NS_SHELL = 'http://www.w3.org/2000/svg'
@@ -299,8 +300,8 @@ export function construirShellModal(
     popEl(
       'div',
       { class: 'oz-v7-win-controls' },
-      shellBtn('oz-v7-win-btn', { 'data-action': 'v7-toggle-max', title: 'Ampliar / Reducir ventana' }, '🗖'),
-      shellBtn('oz-v7-win-btn is-close', { 'data-action': 'close', title: 'Cerrar ventana' }, '✕')
+      shellBtn('oz-v7-win-btn', { 'data-action': 'v7-toggle-max', title: 'Ampliar / Reducir ventana' }, createUiIcon('expand', { size: 16 })),
+      shellBtn('oz-v7-win-btn is-close', { 'data-action': 'close', title: 'Cerrar ventana' }, createUiIcon('close', { size: 16 }))
     )
   )
 
@@ -383,17 +384,17 @@ export function construirShellModal(
       shellBtn(
         `oz-v7-sq-btn ${state.lampOn ? 'is-on' : ''}`,
         { 'data-action': 'lamp', 'data-tip': 'Linterna' },
-        '☼'
+        createUiIcon('linterna', { size: 16 })
       ),
       shellBtn(
         `oz-v7-sq-btn ${state.torchDirection === 'left' ? 'is-active' : ''}`,
         { 'data-tool': 'torch-left', 'data-tip': 'Pasar luz hacia la izquierda' },
-        '⇐'
+        createUiIcon('linterna-izq', { size: 16 })
       ),
       shellBtn(
         `oz-v7-sq-btn ${state.torchDirection === 'right' ? 'is-active' : ''}`,
         { 'data-tool': 'torch-right', 'data-tip': 'Pasar luz hacia la derecha' },
-        '⇒'
+        createUiIcon('linterna-der', { size: 16 })
       ),
       ...botonesOtdr,
       ...botonesDiagrama,
@@ -866,55 +867,17 @@ export function construirShellModal(
       { class: 'oz-v7-btn-group' },
       herramientaBtn('cable-salida', 'Agregar cable de salida', ['⇤']),
       herramientaBtn('cable-entrada', 'Agregar cable de entrada', ['⇥']),
-      herramientaBtn('cortar', 'Cortar elemento / splitter / fusión', ['✂'], state.activeTool === 'cortar' ? 'is-active' : ''),
-      herramientaBtn('splitter', 'Agregar Splitter', [
-        shellSvg('svg', { width: 18, height: 18, viewBox: '0 0 100 100', fill: 'none' }, [
-          shellSvg('line', { x1: '6', y1: '50', x2: '30', y2: '50', stroke: 'currentColor', 'stroke-width': '7', 'stroke-linecap': 'round' }),
-          shellSvg('circle', { cx: '6', cy: '50', r: '4.5', fill: 'currentColor' }),
-          shellSvg('rect', { x: '30', y: '40', width: '22', height: '20', rx: '2', stroke: 'currentColor', 'stroke-width': '6' }),
-          shellSvg('g', { stroke: 'currentColor', 'stroke-width': '4.5', 'stroke-linecap': 'round' }, [
-            shellSvg('path', { d: 'M52,46 C66,46 66,14 84,14' }),
-            shellSvg('path', { d: 'M52,49 C68,49 68,34 84,34' }),
-            shellSvg('path', { d: 'M52,51 C68,51 68,66 84,66' }),
-            shellSvg('path', { d: 'M52,54 C66,54 66,86 84,86' }),
-          ]),
-          shellSvg('circle', { cx: '84', cy: '14', r: '4.5', fill: 'currentColor' }),
-          shellSvg('circle', { cx: '84', cy: '34', r: '4.5', fill: 'currentColor' }),
-          shellSvg('circle', { cx: '84', cy: '66', r: '4.5', fill: 'currentColor' }),
-          shellSvg('circle', { cx: '84', cy: '86', r: '4.5', fill: 'currentColor' }),
-        ]),
-      ]),
+      herramientaBtn('cortar', 'Cortar elemento / splitter / fusión', [createUiIcon('cut', { size: 16 })], state.activeTool === 'cortar' ? 'is-active' : ''),
+      herramientaBtn('splitter', 'Agregar Splitter', [createUiIcon('splitter', { size: 16 })]),
       herramientaBtn(
         'fusion',
         'Agregar Fusión',
-        [
-          shellIcono(
-            16,
-            16,
-            '0 0 24 24',
-            { 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
-            [
-              ['rect', { x: '8', y: '8', width: '8', height: '8' }],
-              ['path', { d: 'M1 12h7M16 12h7' }],
-            ]
-          ),
-        ],
+        [createUiIcon('empalme', { size: 16 })],
         state.activeTool === 'fusion' ? 'is-active' : ''
       ),
-      herramientaBtn('switch', 'Agregar Switch', [
-        shellIcono(
-          16,
-          16,
-          '0 0 24 24',
-          { 'stroke-width': '2.1', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' },
-          [
-            ['rect', { x: '2', y: '6', width: '20', height: '12' }],
-            ['path', { d: 'M6 12h.01M10 12h.01M14 12h.01M18 12h.01' }],
-          ]
-        ),
-      ]),
-      herramientaBtn('select', 'Seleccionar', ['↖'], !state.activeTool || state.activeTool === 'select' ? 'is-active' : ''),
-      herramientaBtn('delete', 'Eliminar elemento', ['⌫'], `is-danger ${state.activeTool === 'delete' ? 'is-active' : ''}`),
+      herramientaBtn('switch', 'Agregar Switch', [createUiIcon('switches', { size: 16 })]),
+      herramientaBtn('select', 'Seleccionar', [createUiIcon('select', { size: 16 })], !state.activeTool || state.activeTool === 'select' ? 'is-active' : ''),
+      herramientaBtn('delete', 'Eliminar elemento', [createUiIcon('delete', { size: 16 })], `is-danger ${state.activeTool === 'delete' ? 'is-active' : ''}`),
       herramientaBtn('undo', 'Deshacer (Ctrl+Z)', ['↶']),
       herramientaBtn('redo', 'Rehacer (Ctrl+Y)', ['↷'])
     ),
