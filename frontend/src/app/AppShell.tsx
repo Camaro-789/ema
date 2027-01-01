@@ -12,6 +12,9 @@ const OltIsland = lazy(() => import("@/islands/OltIsland").then((m) => ({ defaul
 const CatalogoInsumosIsland = lazy(() =>
   import("@/islands/CatalogoInsumosIsland").then((m) => ({ default: m.CatalogoInsumosIsland }))
 )
+const CotizacionModalIsland = lazy(() =>
+  import("@/islands/CotizacionModalIsland").then((m) => ({ default: m.CotizacionModalIsland }))
+)
 const PersonalizacionIsland = lazy(() => import("@/islands/PersonalizacionIsland").then((m) => ({ default: m.PersonalizacionIsland })))
 const TiposCatalogIsland = lazy(() => import("@/islands/TiposCatalogIsland").then((m) => ({ default: m.TiposCatalogIsland })))
 import { MapContextMenuIsland } from "@/islands/MapContextMenuIsland"
@@ -186,6 +189,12 @@ export const AppShell: React.FC = () => {
             onClose={appController.closeInsumos}
             projectId={project.id}
             projectName={project.name}
+          />
+        )}
+        {state.cotizacionPayload && (
+          <CotizacionModalIsland
+            payload={state.cotizacionPayload}
+            onClose={appController.closeCotizacion}
           />
         )}
         {state.persOpen && (

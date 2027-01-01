@@ -31,6 +31,7 @@ import { nombreArchivoInforme } from "@/lib/informe/dataset"
 import { resumenDelFiltro } from "@/lib/informe/resumen"
 import { INFORME_TABS, type InformeDataset, type InformeTabId } from "@/lib/informe/types"
 import {
+  IconCalculator as Calculator,
   IconChevronDown as ChevronDown,
   IconTarget as Crosshair,
   IconDownload as Download,
@@ -463,6 +464,27 @@ export const InformeModal: React.FC<InformeModalProps> = ({
           <DropdownMenuItem onClick={() => exportar("geojson")}>GeoJSON (filtradas)</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <Button
+        type="button"
+        size="sm"
+        data-action="abrir-cotizacion"
+        className="h-7 px-2.5 text-[11px] gap-1"
+        onClick={() =>
+          appController.openCotizacion({
+            proyectoId,
+            proyectoNombre,
+            poligono,
+            areaM2: resumen.area.m2,
+            perimetroM: resumen.area.perimetroM,
+            totalElementos: resumen.totalElementos,
+          })
+        }
+        disabled={!proyectoId || !poligono}
+        title="Calcular presupuesto BOM recortado al polígono"
+      >
+        <Calculator className="size-3" /> Cotizar / Presupuesto
+      </Button>
 
       <Button
         type="button"
