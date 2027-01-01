@@ -16,7 +16,6 @@ PUBLIC_CSS = FRONTEND / "public" / "css"
 # Solo puede decrecer hacia 0.
 MAX_SVG_SUELTO: dict[str, int] = {
     "islands/DiagramaModalIsland.tsx": 2,
-    "islands/LayersIsland.tsx": 1,
 }
 
 # Trinquete de `cursor: url(...)` o cursores SVG inline fuera de `lib/ui/cursors.ts`.

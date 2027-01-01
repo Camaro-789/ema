@@ -10,7 +10,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { FolderGit2, Plus, Globe, Save } from "lucide-react"
+import {
+  IconFolderGit as FolderGit2,
+  IconAdd as Plus,
+  IconGlobe as Globe,
+  IconSave as Save,
+} from "@/lib/ui/icons"
 import { useCanWrite } from "./useCanWrite"
 import { appEvents } from "@/lib/events/appEvents"
 import { currentProject } from "@/lib/project/currentProject"
@@ -162,7 +167,7 @@ export const ProjectManagerIsland: React.FC<ProjectManagerIslandProps> = ({
       setCreateOpen(false)
       setNewProjectName("")
 
-      showToast(`✓ Proyecto "${nom}" creado con éxito`, "success")
+      showToast(`Proyecto "${nom}" creado con éxito`, "success")
     } catch (err) {
       showToast("Error creando proyecto: " + (err instanceof Error ? err.message : String(err)), "error")
     } finally {

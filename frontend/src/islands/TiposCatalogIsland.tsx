@@ -24,14 +24,14 @@ import {
 import { api, type FtthTipoItem } from "@/lib/api"
 import { useCanWrite } from "./useCanWrite"
 import {
-  Plus,
-  Pencil,
-  Trash2,
-  Search,
-  RefreshCw,
-  Loader2,
-  X,
-} from "lucide-react"
+  IconAdd as Plus,
+  IconEdit as Pencil,
+  IconDelete as Trash2,
+  IconSearch as Search,
+  IconRefresh as RefreshCw,
+  IconLoader as Loader2,
+  IconClose as X,
+} from "@/lib/ui/icons"
 
 export interface FieldDef {
   key: string

@@ -22,7 +22,14 @@ import { railController } from "@/lib/rail/railController"
 import { showToast } from "@/lib/ui/toast"
 import React, { useCallback, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
-import { FileText, MapPin, Ruler, Shapes, Upload, Wrench } from "lucide-react"
+import {
+  IconFileText as FileText,
+  IconMapPin as MapPin,
+  IconRuler as Ruler,
+  IconShapes as Shapes,
+  IconUpload as Upload,
+  IconWrench as Wrench,
+} from "@/lib/ui/icons"
 import { Button } from "@/components/ui/button"
 import { ToolPopup } from "@/components/ui/tool-popup"
 import { InformeModal } from "@/components/informe/InformeModal"

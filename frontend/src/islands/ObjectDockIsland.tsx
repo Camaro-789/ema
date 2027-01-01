@@ -1,6 +1,12 @@
 import React, { useCallback, useEffect, useState } from "react"
 import { createPortal } from "react-dom"
-import { Infinity as InfinityIcon, Layers, Plus, Save, Trash2 } from "lucide-react"
+import {
+  IconInfinity as InfinityIcon,
+  IconLayers as Layers,
+  IconAdd as Plus,
+  IconSave as Save,
+  IconDelete as Trash2,
+} from "@/lib/ui/icons"
 import { Button } from "@/components/ui/button"
 import { ToolPopup } from "@/components/ui/tool-popup"
 import { appEvents } from "@/lib/events/appEvents"

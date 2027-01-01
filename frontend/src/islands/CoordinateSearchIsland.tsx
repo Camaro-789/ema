@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react"
-import { Crosshair, Search, X } from "lucide-react"
+import { IconTarget as Crosshair, IconSearch as Search, IconClose as X } from "@/lib/ui/icons"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { formatearCoordenada, parsearCoordenadas } from "@/lib/map/coordinates"

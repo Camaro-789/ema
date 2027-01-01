@@ -2,19 +2,19 @@ import React, { useEffect, useState, useCallback } from "react"
 import { WindowShell } from "@/components/ui/window-shell"
 import { api, type GeoJsonFeature } from "@/lib/api"
 import {
-  LayoutGrid,
-  RefreshCw,
-  Loader2,
-  Cable,
-  MapPin,
-  Box,
-  Server,
-  Layers,
-  Lightbulb,
-  Activity,
-  Gauge,
-  Users,
-} from "lucide-react"
+  IconGrid as LayoutGrid,
+  IconRefresh as RefreshCw,
+  IconLoader as Loader2,
+  IconCable as Cable,
+  IconMapPin as MapPin,
+  IconBox as Box,
+  IconServer as Server,
+  IconLayers as Layers,
+  IconLightbulb as Lightbulb,
+  IconActivity as Activity,
+  IconGauge as Gauge,
+  IconUsers as Users,
+} from "@/lib/ui/icons"
 
 interface DashboardIslandProps {
   open: boolean

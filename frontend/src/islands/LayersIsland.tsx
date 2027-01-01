@@ -1,21 +1,22 @@
 import React, { useEffect, useMemo, useRef, useState } from "react"
 import {
-  Check,
-  ChevronDown,
-  ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
-  Folder,
-  FolderPlus,
-  Layers3,
-  Lock,
-  LockOpen,
-  Pencil,
-  Plus,
-  Trash2,
-  Unlink,
-  X,
-} from "lucide-react"
+  IconCheck as Check,
+  IconChevronDown as ChevronDown,
+  IconChevronRight as ChevronRight,
+  IconChevronsLeft as ChevronsLeft,
+  IconChevronsRight as ChevronsRight,
+  IconFiltro,
+  IconFolder as Folder,
+  IconFolderPlus as FolderPlus,
+  IconLayers3 as Layers3,
+  IconLock as Lock,
+  IconUnlock as LockOpen,
+  IconEdit as Pencil,
+  IconAdd as Plus,
+  IconDelete as Trash2,
+  IconUnlink as Unlink,
+  IconClose as X,
+} from "@/lib/ui/icons"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
@@ -1141,9 +1142,7 @@ export const LayersIsland: React.FC = () => {
             onClick={() => setFilterOpen((value) => !value)}
             className={`h-7 w-7 ${activeFilters.size ? "text-sky-700" : "text-slate-500"}`}
           >
-            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" />
-            </svg>
+            <IconFiltro size={16} className="h-3.5 w-3.5" />
           </Button>
           <Button
             type="button"

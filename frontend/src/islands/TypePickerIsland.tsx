@@ -2,7 +2,12 @@ import React, { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ModalShell } from "@/components/ui/modal-shell"
-import { Layers, Plus, Search } from "lucide-react"
+import {
+  IconLayers as Layers,
+  IconMapPin,
+  IconAdd as Plus,
+  IconSearch as Search,
+} from "@/lib/ui/icons"
 import { appController } from "@/lib/app/appController"
 
 export interface TipoPickerItem {
@@ -154,7 +159,7 @@ export const TypePickerIsland: React.FC<TypePickerIslandProps> = ({ payload, onC
                     size="sm"
                     className="h-7 px-3 text-[10px] font-bold uppercase tracking-wider bg-[#0f172a] group-hover:bg-sky-700 text-white rounded-none flex-shrink-0"
                   >
-                    Usar 📍
+                    Usar <IconMapPin size={16} className="h-3.5 w-3.5 ml-1" />
                   </Button>
                 </div>
               )

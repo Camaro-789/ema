@@ -3,18 +3,18 @@ import { layersBridge } from "@/lib/layers/layersBridge"
 import { railController } from "@/lib/rail/railController"
 import React from "react"
 import {
-  BarChart3,
-  ClipboardList,
-  FolderTree,
-  Layers,
-  LayoutDashboard,
-  Palette,
-  Pencil,
-  Server,
-  Tag,
-  Tags,
-  Users,
-} from "lucide-react"
+  IconBarChart as BarChart3,
+  IconClipboard as ClipboardList,
+  IconFolderTree as FolderTree,
+  IconLayers as Layers,
+  IconDashboard as LayoutDashboard,
+  IconPalette as Palette,
+  IconEdit as Pencil,
+  IconServer as Server,
+  IconTag as Tag,
+  IconTags as Tags,
+  IconUsers as Users,
+} from "@/lib/ui/icons"
 
 interface CategoryItem {
   id: string

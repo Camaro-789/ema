@@ -19,17 +19,17 @@ import {
   type FtthEtiquetaItem,
 } from "@/lib/api"
 import {
-  Palette,
-  Tag,
-  Layers,
-  UserCog,
-  Plus,
-  Pencil,
-  Trash2,
-  Copy,
-  Search,
-  Loader2,
-} from "lucide-react"
+  IconPalette as Palette,
+  IconTag as Tag,
+  IconLayers as Layers,
+  IconUserCog as UserCog,
+  IconAdd as Plus,
+  IconEdit as Pencil,
+  IconDelete as Trash2,
+  IconCopy as Copy,
+  IconSearch as Search,
+  IconLoader as Loader2,
+} from "@/lib/ui/icons"
 
 export type PersTab = "colores" | "etiquetas" | "plantillas" | "perfiles"
 
