@@ -4,6 +4,7 @@ import {
   FTTH_ICON_SPECS,
   ICON_SIZES,
   normalizeFtthElementIconId,
+  normalizeHabladorIconId,
   type FtthIconId,
 } from './ftthIconSpecs.ts'
 
@@ -36,6 +37,20 @@ describe('ftthIconSpecs — registro vectorial de iconos FTTH', () => {
       'linterna-izq',
       'linterna-der',
       'filtro',
+      'etiquetas',
+      'hablador-poste',
+      'hablador-cajanap',
+      'hablador-manga',
+      'hablador-ducto',
+      'hablador-splitter',
+      'hablador-switches',
+      'hablador-odf',
+      'hablador-fusion',
+      'hablador-luminaria',
+      'hablador-armario',
+      'hablador-olt',
+      'hablador-cables',
+      'hablador-cliente',
     ]
     for (const id of obligatorios) {
       const spec = FTTH_ICON_SPECS[id]
@@ -49,11 +64,17 @@ describe('ftthIconSpecs — registro vectorial de iconos FTTH', () => {
     }
   })
 
-  it('normaliza alias de infraestructura FTTH al icono canónico', () => {
+  it('normaliza alias de infraestructura FTTH al icono canónico y al hablador compuesto', () => {
     assert.equal(normalizeFtthElementIconId('caja_nap'), 'cajanap')
     assert.equal(normalizeFtthElementIconId('cable'), 'cables')
     assert.equal(normalizeFtthElementIconId('fusion'), 'empalme')
     assert.equal(normalizeFtthElementIconId('switch'), 'switches')
     assert.equal(normalizeFtthElementIconId('desconocido'), 'poste')
+
+    assert.equal(normalizeHabladorIconId('poste'), 'hablador-poste')
+    assert.equal(normalizeHabladorIconId('caja_nap'), 'hablador-cajanap')
+    assert.equal(normalizeHabladorIconId('fusion'), 'hablador-fusion')
+    assert.equal(normalizeHabladorIconId('cable'), 'hablador-cables')
+    assert.equal(normalizeHabladorIconId('desconocido'), 'hablador-poste')
   })
 })

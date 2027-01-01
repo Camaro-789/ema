@@ -132,6 +132,29 @@ export type FtthIconId =
   | 'eye-off'
   | 'lightbulb'
   | 'map-pin'
+  | 'etiquetas'
+  | 'hablador-poste'
+  | 'hablador-cajanap'
+  | 'hablador-manga'
+  | 'hablador-ducto'
+  | 'hablador-splitter'
+  | 'hablador-switches'
+  | 'hablador-odf'
+  | 'hablador-fusion'
+  | 'hablador-luminaria'
+  | 'hablador-armario'
+  | 'hablador-olt'
+  | 'hablador-cables'
+  | 'hablador-cliente'
+
+const HABLADOR_BADGE_PRIMITIVES: readonly SvgPrimitive[] = [
+  {
+    tag: 'path',
+    d: 'M2 3.5A1.5 1.5 0 0 1 3.5 2h7A1.5 1.5 0 0 1 12 3.5v4A1.5 1.5 0 0 1 10.5 9H6l-2.5 2V9H3.5A1.5 1.5 0 0 1 2 7.5Z',
+    strokeWidth: 1.5,
+  },
+  { tag: 'line', x1: 4.5, y1: 5.5, x2: 9.5, y2: 5.5, strokeWidth: 1.4 },
+]
 
 export const FTTH_ICON_SPECS: Readonly<Record<FtthIconId, FtthIconSpec>> = Object.freeze({
   splitter: {
@@ -582,6 +605,163 @@ export const FTTH_ICON_SPECS: Readonly<Record<FtthIconId, FtthIconSpec>> = Objec
       { tag: 'circle', cx: 12, cy: 10, r: 3 },
     ],
   },
+  etiquetas: {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.8,
+    primitives: [
+      {
+        tag: 'path',
+        d: 'M3.5 5.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-4.5 3.5V15.5a2 2 0 0 1-1-1.7Z',
+      },
+      { tag: 'line', x1: 7.5, y1: 8, x2: 16.5, y2: 8 },
+      { tag: 'line', x1: 7.5, y1: 11.5, x2: 13.5, y2: 11.5 },
+    ],
+  },
+  'hablador-poste': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'line', x1: 17, y1: 10, x2: 17, y2: 22 },
+      { tag: 'line', x1: 12.5, y1: 13, x2: 21.5, y2: 13 },
+      { tag: 'line', x1: 13.5, y1: 11.8, x2: 13.5, y2: 13 },
+      { tag: 'line', x1: 20.5, y1: 11.8, x2: 20.5, y2: 13 },
+      { tag: 'line', x1: 14.5, y1: 22, x2: 19.5, y2: 22 },
+    ],
+  },
+  'hablador-cajanap': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'rect', x: 12, y: 10.5, width: 9.5, height: 11, rx: 1.5 },
+      { tag: 'line', x1: 14.5, y1: 13.5, x2: 19, y2: 13.5 },
+      { tag: 'circle', cx: 15, cy: 17.2, r: 0.9, fill: 'currentColor' },
+      { tag: 'circle', cx: 18.5, cy: 17.2, r: 0.9, fill: 'currentColor' },
+    ],
+  },
+  'hablador-manga': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'rect', x: 10.5, y: 12, width: 11, height: 7.5, rx: 3.75 },
+      { tag: 'line', x1: 8.5, y1: 15.75, x2: 10.5, y2: 15.75 },
+      { tag: 'line', x1: 21.5, y1: 15.75, x2: 23, y2: 15.75 },
+      { tag: 'line', x1: 14.5, y1: 12.4, x2: 14.5, y2: 19.1, opacity: 0.55 },
+    ],
+  },
+  'hablador-ducto': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'circle', cx: 16.5, cy: 16, r: 5.5 },
+      { tag: 'circle', cx: 14.9, cy: 14.6, r: 1.1 },
+      { tag: 'circle', cx: 18.2, cy: 14.6, r: 1.1 },
+      { tag: 'circle', cx: 16.5, cy: 17.8, r: 1.1 },
+    ],
+  },
+  'hablador-splitter': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'line', x1: 9.5, y1: 16, x2: 13, y2: 16 },
+      { tag: 'rect', x: 13, y: 13.5, width: 3.5, height: 5, rx: 0.7 },
+      { tag: 'path', d: 'M16.5 14.5C18.5 14.5 19 11.5 22 11.5' },
+      { tag: 'line', x1: 16.5, y1: 16, x2: 22, y2: 16 },
+      { tag: 'path', d: 'M16.5 17.5C18.5 17.5 19 20.5 22 20.5' },
+    ],
+  },
+  'hablador-switches': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'rect', x: 10, y: 12.5, width: 12, height: 7, rx: 1.2 },
+      { tag: 'path', d: 'M12.5 15h2M12.5 17h2M17.5 15h2M17.5 17h2' },
+      { tag: 'circle', cx: 16, cy: 16, r: 0.8, fill: 'currentColor' },
+    ],
+  },
+  'hablador-odf': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'rect', x: 10, y: 12.5, width: 12, height: 7, rx: 1.2 },
+      { tag: 'line', x1: 13, y1: 15, x2: 13, y2: 18 },
+      { tag: 'line', x1: 15, y1: 15, x2: 15, y2: 18 },
+      { tag: 'line', x1: 17, y1: 15, x2: 17, y2: 18 },
+      { tag: 'line', x1: 19, y1: 15, x2: 19, y2: 18 },
+    ],
+  },
+  'hablador-fusion': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'line', x1: 9.5, y1: 16, x2: 13.5, y2: 16 },
+      { tag: 'line', x1: 18.5, y1: 16, x2: 22.5, y2: 16 },
+      { tag: 'rect', x: 13.5, y: 13.5, width: 5, height: 5, rx: 1 },
+      { tag: 'circle', cx: 16, cy: 16, r: 0.9, fill: 'currentColor' },
+    ],
+  },
+  'hablador-luminaria': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'path', d: 'M13.5 22v-8.5a2.5 2.5 0 0 1 2.5-2.5h2' },
+      { tag: 'path', d: 'M18 11h3.5a0.8 0.8 0 0 1 0.8 0.8v1.7H18V11z' },
+      { tag: 'line', x1: 18.5, y1: 16, x2: 17.8, y2: 18 },
+      { tag: 'line', x1: 20.8, y1: 16, x2: 21.5, y2: 18 },
+    ],
+  },
+  'hablador-armario': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'rect', x: 12, y: 10, width: 9.5, height: 12, rx: 1.2 },
+      { tag: 'line', x1: 12, y1: 14, x2: 21.5, y2: 14 },
+      { tag: 'line', x1: 12, y1: 18, x2: 21.5, y2: 18 },
+      { tag: 'circle', cx: 19.5, cy: 12, r: 0.8, fill: 'currentColor' },
+      { tag: 'circle', cx: 19.5, cy: 16, r: 0.8, fill: 'currentColor' },
+    ],
+  },
+  'hablador-olt': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'rect', x: 10, y: 11.5, width: 12, height: 9.5, rx: 1.4 },
+      { tag: 'line', x1: 12, y1: 17.5, x2: 20, y2: 17.5, opacity: 0.55 },
+      { tag: 'circle', cx: 13, cy: 14.5, r: 0.85, fill: 'currentColor' },
+      { tag: 'circle', cx: 16, cy: 14.5, r: 0.85, fill: 'currentColor' },
+      { tag: 'circle', cx: 19, cy: 14.5, r: 0.85, fill: 'currentColor' },
+    ],
+  },
+  'hablador-cables': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'path', d: 'M10.5 19.5c2.5 0 3.2-6.5 5.8-6.5s3.2 6.5 5.7 6.5' },
+      { tag: 'circle', cx: 10.8, cy: 19.5, r: 1.1, fill: 'currentColor' },
+      { tag: 'circle', cx: 21.7, cy: 19.5, r: 1.1, fill: 'currentColor' },
+    ],
+  },
+  'hablador-cliente': {
+    viewBox: '0 0 24 24',
+    defaultStrokeWidth: 1.65,
+    primitives: [
+      ...HABLADOR_BADGE_PRIMITIVES,
+      { tag: 'path', d: 'M11 15l5.5-4.5 5.5 4.5' },
+      { tag: 'path', d: 'M12.5 14.3V21.5h8v-7.2' },
+      { tag: 'rect', x: 15.3, y: 17.5, width: 2.4, height: 4 },
+    ],
+  },
 })
 
 const FTTH_ELEMENT_ALIASES: Readonly<Record<string, FtthIconId>> = Object.freeze({
@@ -632,4 +812,25 @@ const FTTH_ELEMENT_ALIASES: Readonly<Record<string, FtthIconId>> = Object.freeze
 export function normalizeFtthElementIconId(tipo: string | null | undefined): FtthIconId {
   const key = String(tipo || '').toLowerCase().trim()
   return FTTH_ELEMENT_ALIASES[key] ?? 'poste'
+}
+
+const HABLADOR_BY_ELEMENT_ICON: Readonly<Partial<Record<FtthIconId, FtthIconId>>> = Object.freeze({
+  poste: 'hablador-poste',
+  cajanap: 'hablador-cajanap',
+  manga: 'hablador-manga',
+  ducto: 'hablador-ducto',
+  splitter: 'hablador-splitter',
+  switches: 'hablador-switches',
+  odf: 'hablador-odf',
+  empalme: 'hablador-fusion',
+  luminaria: 'hablador-luminaria',
+  armario: 'hablador-armario',
+  olt: 'hablador-olt',
+  cables: 'hablador-cables',
+  cliente: 'hablador-cliente',
+})
+
+export function normalizeHabladorIconId(tipo: string | null | undefined): FtthIconId {
+  const elem = normalizeFtthElementIconId(tipo)
+  return HABLADOR_BY_ELEMENT_ICON[elem] ?? 'hablador-poste'
 }
