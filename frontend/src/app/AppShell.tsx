@@ -9,6 +9,9 @@ const ReportesIsland = lazy(() => import("@/islands/ReportesIsland").then((m) =>
 const ImportarRedIsland = lazy(() => import("@/islands/ImportarRedIsland").then((m) => ({ default: m.ImportarRedIsland })))
 const OperacionesIsland = lazy(() => import("@/islands/OperacionesIsland").then((m) => ({ default: m.OperacionesIsland })))
 const OltIsland = lazy(() => import("@/islands/OltIsland").then((m) => ({ default: m.OltIsland })))
+const CatalogoInsumosIsland = lazy(() =>
+  import("@/islands/CatalogoInsumosIsland").then((m) => ({ default: m.CatalogoInsumosIsland }))
+)
 const PersonalizacionIsland = lazy(() => import("@/islands/PersonalizacionIsland").then((m) => ({ default: m.PersonalizacionIsland })))
 const TiposCatalogIsland = lazy(() => import("@/islands/TiposCatalogIsland").then((m) => ({ default: m.TiposCatalogIsland })))
 import { MapContextMenuIsland } from "@/islands/MapContextMenuIsland"
@@ -82,6 +85,7 @@ export const AppShell: React.FC = () => {
     if (state.reportesOpen) abiertos.push("reportes")
     if (state.opsOpen) abiertos.push("operaciones")
     if (state.oltOpen) abiertos.push("olt")
+    if (state.insumosOpen) abiertos.push("insumos")
     if (Object.values(state.tiposWindows).some((item) => item.open)) abiertos.push("tipos")
     if (state.persOpen) abiertos.push("personalizacion")
     railController.setOpenModules(abiertos)
@@ -91,6 +95,7 @@ export const AppShell: React.FC = () => {
     state.reportesOpen,
     state.opsOpen,
     state.oltOpen,
+    state.insumosOpen,
     state.tiposWindows,
     state.persOpen,
   ])
@@ -171,6 +176,14 @@ export const AppShell: React.FC = () => {
           <OltIsland
             open={state.oltOpen}
             onClose={appController.closeOlt}
+            projectId={project.id}
+            projectName={project.name}
+          />
+        )}
+        {state.insumosOpen && (
+          <CatalogoInsumosIsland
+            open={state.insumosOpen}
+            onClose={appController.closeInsumos}
             projectId={project.id}
             projectName={project.name}
           />

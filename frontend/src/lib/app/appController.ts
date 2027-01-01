@@ -43,6 +43,7 @@ import type { OtdrCajaModalPayload } from "@/lib/popPapel/otdrCajaModalTypes"
 import type { ConexionFusionPayload } from "@/lib/popPapel/conexionFusionTypes"
 import type { SplitterPickerPayload } from "@/lib/popPapel/splitterPickerTypes"
 import type { CablePickerPayload } from "@/lib/popPapel/cablePickerTypes"
+import type { CotizacionOpenPayload, FichaCampoOpenPayload } from "@/lib/costos/types"
 import type { EquipoPickerPayload } from "@/lib/popPapel/equipoPickerTypes"
 import type { SwitchPickerPayload } from "@/lib/popPapel/switchPickerTypes"
 
@@ -61,6 +62,9 @@ export interface AppState {
   importarOpen: boolean
   opsOpen: boolean
   oltOpen: boolean
+  insumosOpen: boolean
+  cotizacionPayload: CotizacionOpenPayload | null
+  fichaCampoPayload: FichaCampoOpenPayload | null
   persOpen: boolean
   persTab: PersTab
   tiposWindows: Record<string, TiposWindowState>
@@ -112,6 +116,9 @@ const INITIAL_STATE: AppState = {
   importarOpen: false,
   opsOpen: false,
   oltOpen: false,
+  insumosOpen: false,
+  cotizacionPayload: null,
+  fichaCampoPayload: null,
   persOpen: false,
   persTab: "colores",
   tiposWindows: {},
@@ -221,6 +228,12 @@ const actions = {
   closeOperaciones: () => setState({ opsOpen: false }),
   openOlt: () => setState({ oltOpen: true }),
   closeOlt: () => setState({ oltOpen: false }),
+  openInsumos: () => setState({ insumosOpen: true }),
+  closeInsumos: () => setState({ insumosOpen: false }),
+  openCotizacion: (payload: CotizacionOpenPayload) => setState({ cotizacionPayload: payload }),
+  closeCotizacion: () => setState({ cotizacionPayload: null }),
+  openFichaCampo: (payload: FichaCampoOpenPayload) => setState({ fichaCampoPayload: payload }),
+  closeFichaCampo: () => setState({ fichaCampoPayload: null }),
 
   openPersonalizacion: (tab: PersTab = "colores") => {
     const valid: PersTab[] = ["colores", "etiquetas", "plantillas", "perfiles"]

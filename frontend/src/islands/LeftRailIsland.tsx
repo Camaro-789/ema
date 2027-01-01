@@ -4,6 +4,7 @@ import { railController } from "@/lib/rail/railController"
 import React from "react"
 import {
   IconBarChart as BarChart3,
+  IconCalculator,
   IconClipboard as ClipboardList,
   IconFolderTree as FolderTree,
   IconLayers as Layers,
@@ -250,6 +251,27 @@ export const LeftRailIsland: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <div className="oz-rail-divider" />
+
+      <button
+        type="button"
+        className="oz-rail-item no-flyout"
+        id="btn-catalogo-insumos"
+        data-action="insumos"
+        data-rail="insumos"
+        title="Catálogo de Insumos y Costos"
+        aria-label="Catálogo de Insumos y Costos"
+        onClick={(event) => {
+          event.stopPropagation()
+          appController.openInsumos()
+        }}
+      >
+        <IconCalculator aria-hidden="true" strokeWidth={2} />
+        <span className="oz-simple-tooltip" aria-hidden="true">
+          Catálogo de Insumos y Costos
+        </span>
+      </button>
     </nav>
   )
 }

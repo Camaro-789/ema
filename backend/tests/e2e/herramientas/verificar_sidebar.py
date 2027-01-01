@@ -131,7 +131,7 @@ def main() -> int:
         )
         esperados = {
             "dashboard", "clientes", "reportes", "operaciones", "olt",
-            "tipos", "personalizacion", "capas",
+            "tipos", "personalizacion", "capas", "insumos",
         }
         claves = {e.get("rail") for e in estructura}
         if claves != esperados:

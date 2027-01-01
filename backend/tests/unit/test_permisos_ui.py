@@ -33,7 +33,7 @@ def test_isla_tipos_oculta_acciones_sin_permiso():
 def test_islas_principales_usan_el_hook():
     for nombre in ("TiposCatalogIsland", "ClientesIsland", "OperacionesIsland",
                    "OltIsland", "ReportesIsland", "ImportarRedIsland",
-                   "ProjectManagerIsland"):
+                   "ProjectManagerIsland", "CatalogoInsumosIsland"):
         texto = (RAIZ / "frontend" / "src" / "islands" / f"{nombre}.tsx").read_text(encoding="utf-8")
         assert "useCanWrite" in texto, f"{nombre} no usa useCanWrite"
     hook = (RAIZ / "frontend" / "src" / "islands" / "useCanWrite.ts").read_text(encoding="utf-8")

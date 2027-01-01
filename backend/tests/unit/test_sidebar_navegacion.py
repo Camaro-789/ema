@@ -60,6 +60,9 @@ def test_rail_markup_react_y_montajes_en_index():
     assert "Personalización" in rail and "openPersonalizacion" in rail
     assert "Capas del Proyecto" in rail and "Carpetas y Capas" in rail
     assert "toggleCapas" in rail
+    assert 'id="btn-catalogo-insumos"' in rail
+    assert 'data-rail="insumos"' in rail
+    assert "openInsumos" in rail
     assert "HerramientasRedIsland" not in html
 
     dock = _texto(RAIZ / "frontend" / "src" / "islands" / "MapToolsDockIsland.tsx")
