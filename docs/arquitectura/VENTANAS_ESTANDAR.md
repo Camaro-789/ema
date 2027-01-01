@@ -109,6 +109,32 @@ motor. Se usa solo mientras el contenido no esté migrado a JSX.
 API para `InformeModal` y `ModificarAtributoModal`; la barra de pestañas vive
 dentro del cuerpo con estilos del sistema).
 
+## 5. Dock vertical `MapToolsDockIsland`
+
+Los módulos **Herramientas de red**, **Agregar objetos** y **Etiquetas** viven
+fuera de `#sidebar-navy`, en el contenedor `#map-tools-dock-mount` dentro de
+`#map-container` (`frontend/src/islands/MapToolsDockIsland.tsx`, estado puro en
+`frontend/src/lib/map/mapToolsDock.ts`):
+
+- Columna fija a la izquierda (`#map-tools-dock`, `left-[48px] top-[64px]`,
+  `Z_CLASS.mapControls`) con 3 botones distanciados (`#btn-menu-herramientas`,
+  `#object-dock-mount > #btn-menu-objetos`, `#btn-menu-etiquetas`) usando
+  `IconWrench`, `IconAdd` e `IconEtiquetas` (`ICON_SIZES.md`).
+- Un único panel lateral deslizante hacia la derecha sobre `PanelShell`
+  (`side="left"`, `w-[250px]`, `left-[96px] top-[50px]`,
+  `Z_CLASS.mapControlsPopover`, clase `.map-tools-dock-slide-in`), superpuesto
+  sin empujar el mapa.
+- **Cierre:** repetir clic en el botón activo, abrir otro módulo (sustituye el
+  contenido), `Escape` (`useShellLayer`) o clic fuera (`pointerdown`).
+- **Portales persistentes:** los hooks `useHerramientasRed` y `useObjectDock`
+  se ejecutan en la raíz del dock y renderizan `ToolPopup` e `InformeModal`
+  fuera de `PanelShell` para que las herramientas activas continúen al cerrar
+  el panel deslizante.
+- **Etiquetas (solo sesión):** el store en memoria
+  `frontend/src/lib/labels/labelVisibility.ts` (`useLabelVisibility`) mantiene
+  la visibilidad de los 13 tipos de "Agregar objetos" iniciando en `true`, sin
+  `localStorage` ni persistencia en BD; se reinicia al recargar.
+
 Migración por fases (un motor por entrega, con smoke del módulo):
 
 1. Exponer un host React de ventanas (servicio imperativo en `lib/ui/**`) que
