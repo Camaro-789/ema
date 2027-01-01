@@ -31,19 +31,19 @@ import { nombreArchivoInforme } from "@/lib/informe/dataset"
 import { resumenDelFiltro } from "@/lib/informe/resumen"
 import { INFORME_TABS, type InformeDataset, type InformeTabId } from "@/lib/informe/types"
 import {
-  ChevronDown,
-  Crosshair,
-  Download,
-  FolderGit2,
-  Info,
-  MessageCircle,
-  Pencil,
-  RefreshCw,
-  Ruler,
-  Shapes,
-  Trash2,
-  Wrench,
-} from "lucide-react"
+  IconChevronDown as ChevronDown,
+  IconTarget as Crosshair,
+  IconDownload as Download,
+  IconFolderGit as FolderGit2,
+  IconInfo as Info,
+  IconMessage as MessageCircle,
+  IconEdit as Pencil,
+  IconRefresh as RefreshCw,
+  IconRuler as Ruler,
+  IconShapes as Shapes,
+  IconDelete as Trash2,
+  IconWrench as Wrench,
+} from "@/lib/ui/icons"
 import { InformeWindow } from "./InformeWindow"
 import { InformeGrid } from "./InformeGrid"
 import { ModificarAtributoModal } from "./ModificarAtributoModal"

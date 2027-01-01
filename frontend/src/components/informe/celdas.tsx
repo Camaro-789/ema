@@ -4,7 +4,7 @@
  * longitudes formateadas y la columna Acciones (info + centrar en mapa).
  */
 import React from "react"
-import { Crosshair, Info } from "lucide-react"
+import { IconCheck, IconTarget as Crosshair, IconInfo as Info } from "@/lib/ui/icons"
 import { formatearDistancia, type InformeFeature } from "@/lib/informe/geo"
 import { COLUMNAS_BOOLEANAS } from "./columns"
 
@@ -36,7 +36,7 @@ function MuestraColor({ color }: { color: ColorTia | null | undefined }) {
 
 function Bandera({ valor }: { valor: boolean }) {
   if (!valor) return <span className="text-[#cbd5e1]">—</span>
-  return <span className="text-emerald-600 font-bold">✓</span>
+  return <IconCheck size={16} className="inline size-3.5 text-emerald-600" aria-label="Sí" />
 }
 
 export const CeldaInforme: React.FC<{

@@ -7,22 +7,22 @@ import { Input } from "@/components/ui/input"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { useCanWrite } from "./useCanWrite"
 import {
-  AlertTriangle,
-  BarChart3,
-  Cable,
-  CalendarClock,
-  CheckCircle2,
-  Download,
-  FileSpreadsheet,
-  Loader2,
-  MapPin,
-  Play,
-  Printer,
-  RefreshCw,
-  Trash2,
-  Users,
-  Wifi,
-} from "lucide-react"
+  IconWarning as AlertTriangle,
+  IconBarChart as BarChart3,
+  IconCable as Cable,
+  IconCalendarClock as CalendarClock,
+  IconCheckCircle as CheckCircle2,
+  IconDownload as Download,
+  IconFileSpreadsheet as FileSpreadsheet,
+  IconLoader as Loader2,
+  IconMapPin as MapPin,
+  IconPlay as Play,
+  IconPrint as Printer,
+  IconRefresh as RefreshCw,
+  IconDelete as Trash2,
+  IconUsers as Users,
+  IconWifi as Wifi,
+} from "@/lib/ui/icons"
 
 interface Resumen {
   proyecto_id: number

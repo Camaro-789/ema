@@ -14,7 +14,7 @@
  * mapa; las filas de clientes CRM se omiten porque se editan en su ficha).
  */
 import React, { useCallback, useEffect, useMemo, useState } from "react"
-import { Check, Loader2, X } from "lucide-react"
+import { IconCheck as Check, IconLoader as Loader2, IconClose as X } from "@/lib/ui/icons"
 import { Button } from "@/components/ui/button"
 import {
   Select,

@@ -7,7 +7,7 @@
  * contenido y el footer los aportan `InformeModal` y `ModificarAtributoModal`.
  */
 import React from "react"
-import { FileText, GripHorizontal } from "lucide-react"
+import { IconFileText as FileText, IconGrip as GripHorizontal } from "@/lib/ui/icons"
 import { WindowShell } from "@/components/ui/window-shell"
 import { cn } from "@/lib/utils"
 import type { InformeTabId } from "@/lib/informe/types"
