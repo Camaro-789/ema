@@ -10,6 +10,8 @@ import { useHerramientasRed } from "@/islands/useHerramientasRed"
 import { useObjectDock } from "@/islands/useObjectDock"
 import { ETIQUETA_TIPOS } from "@/lib/labels/labelVisibility"
 import { useLabelVisibility } from "@/lib/labels/useLabelVisibility"
+import { aplicarVisibilidadEtiquetasMapa } from "@/lib/map/capas"
+import { getMap } from "@/lib/map/mapService"
 import {
   closeDockPanel,
   getMapToolsDockItem,
@@ -29,16 +31,20 @@ import {
 import { Z_CLASS } from "@/lib/ui/zLayers"
 import { cn } from "@/lib/utils"
 
-function renderDockIcon(key: MapToolsDockPanel): React.ReactNode {
-  if (key === "herramientas") return <IconWrench size={ICON_SIZES.md} aria-hidden="true" />
-  if (key === "objetos") return <IconAdd size={ICON_SIZES.md} aria-hidden="true" />
-  return <IconEtiquetas size={ICON_SIZES.md} aria-hidden="true" />
+function renderDockIcon(key: MapToolsDockPanel, className = "h-3.5 w-3.5"): React.ReactNode {
+  if (key === "herramientas") {
+    return <IconWrench size={ICON_SIZES.sm} className={className} aria-hidden="true" />
+  }
+  if (key === "objetos") {
+    return <IconAdd size={ICON_SIZES.sm} className={className} aria-hidden="true" />
+  }
+  return <IconEtiquetas size={ICON_SIZES.sm} className={className} aria-hidden="true" />
 }
 
 /**
  * Dock vertical fijo a la izquierda (fuera de `#sidebar-navy`) con 3 botones
- * distanciados (Herramientas, Objetos y Etiquetas) que despliegan hacia la
- * derecha un único panel deslizante sobre `PanelShell`.
+ * compactos distanciados (Herramientas, Objetos y Etiquetas) que despliegan
+ * hacia la derecha un único panel deslizante sobre `PanelShell`.
  *
  * Los hooks y portales de Herramientas y Objetos viven aquí arriba para que
  * las mediciones, polígonos, ToolPopup e InformeModal sigan activos aunque el
@@ -57,6 +63,10 @@ export const MapToolsDockIsland: React.FC = () => {
   const herramientas = useHerramientasRed({ onClosePanel: closePanel })
   const objetos = useObjectDock({ onCategoryChosen: closePanel, onSavedAll: closePanel })
   const etiquetas = useLabelVisibility()
+
+  useEffect(() => {
+    aplicarVisibilidadEtiquetasMapa(getMap(), etiquetas.visibility)
+  }, [etiquetas.visibility])
 
   const effectivePanel: MapToolsDockPanel | null =
     !canWrite && activePanel === "objetos" ? null : activePanel
@@ -96,9 +106,9 @@ export const MapToolsDockIsland: React.FC = () => {
     effectivePanel === "objetos" ? (
       <ObjetosDockFooter state={objetos} />
     ) : effectivePanel === "etiquetas" ? (
-      <div className="flex w-full items-center justify-between gap-2 text-[10.5px] text-slate-500">
-        <span>Solo en esta sesión</span>
-        <Badge variant={todasOcultas ? "warning" : "optical"}>
+      <div className="flex w-full items-center justify-between gap-1.5 text-[10px] text-slate-500">
+        <span className="truncate">Solo sesión</span>
+        <Badge variant={todasOcultas ? "warning" : "optical"} className="px-1.5 py-0 text-[10px]">
           {etiquetas.visibleCount} activas
         </Badge>
       </div>
@@ -120,7 +130,7 @@ export const MapToolsDockIsland: React.FC = () => {
         aria-orientation="vertical"
         aria-label="Herramientas del mapa"
         className={cn(
-          "fixed left-[48px] top-[64px] flex flex-col gap-3 pointer-events-auto",
+          "fixed left-[44px] top-[58px] flex flex-col gap-1.5 pointer-events-auto",
           Z_CLASS.mapControls
         )}
       >
@@ -140,7 +150,7 @@ export const MapToolsDockIsland: React.FC = () => {
               aria-controls="map-tools-dock-panel"
               onClick={() => handleToggle(item.key)}
               className={cn(
-                "relative flex h-10 w-10 items-center justify-center border shadow-md transition-colors cursor-pointer",
+                "relative flex h-6 w-6 items-center justify-center border shadow-md transition-colors cursor-pointer",
                 "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0085c8]",
                 isOpen
                   ? "border-[#0085c8] bg-[#09192d] text-white"
@@ -152,7 +162,7 @@ export const MapToolsDockIsland: React.FC = () => {
               {renderDockIcon(item.key)}
               {item.key === "objetos" && objetos.pending > 0 && (
                 <span
-                  className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center border border-white bg-[#0085c8] px-0.5 text-[9px] font-bold leading-none text-white"
+                  className="absolute -right-1 -top-1 flex h-3 min-w-3 items-center justify-center border border-white bg-[#0085c8] px-0.5 text-[8px] font-bold leading-none text-white"
                   aria-label={`${objetos.pending} objeto(s) pendientes de guardar`}
                 >
                   {objetos.pending}
@@ -178,15 +188,17 @@ export const MapToolsDockIsland: React.FC = () => {
           open={effectivePanel !== null}
           onClose={closePanel}
           side="left"
+          compactHeader
           eyebrow={activeItem?.eyebrow}
           title={activeItem?.label ?? ""}
           icon={effectivePanel ? renderDockIcon(effectivePanel) : undefined}
           statusBadge={statusBadge}
           closeTitle="Cerrar panel (Esc)"
-          widthClassName="w-[250px]"
+          widthClassName="w-[196px]"
           zIndexClassName={Z_CLASS.mapControlsPopover}
-          className="left-[96px] top-[50px] map-tools-dock-slide-in"
+          className="left-[74px] top-[50px] map-tools-dock-slide-in"
           bodyClassName="p-0 text-xs"
+          footerClassName="p-1.5"
           footer={panelFooter}
         >
           <div id="map-tools-dock-panel" data-dock-panel={effectivePanel ?? ""}>
@@ -200,9 +212,9 @@ export const MapToolsDockIsland: React.FC = () => {
               <div
                 id="flyout-etiquetas"
                 data-etiquetas-panel="true"
-                className="flex flex-col gap-2.5 p-2.5 text-slate-800"
+                className="flex flex-col gap-1.5 p-1.5 text-slate-800"
               >
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1">
                   <Button
                     type="button"
                     size="sm"
@@ -210,9 +222,9 @@ export const MapToolsDockIsland: React.FC = () => {
                     data-etiquetas-action="show-all"
                     disabled={todasVisibles}
                     onClick={() => etiquetas.setAll(true)}
-                    className="flex-1 px-2 text-[11px]"
+                    className="h-6 flex-1 px-1.5 text-[10px]"
                   >
-                    <IconEye size={ICON_SIZES.sm} className="mr-1" />
+                    <IconEye size={ICON_SIZES.sm} className="mr-1 h-3 w-3" />
                     Todas
                   </Button>
                   <Button
@@ -222,9 +234,9 @@ export const MapToolsDockIsland: React.FC = () => {
                     data-etiquetas-action="hide-all"
                     disabled={todasOcultas}
                     onClick={() => etiquetas.setAll(false)}
-                    className="flex-1 px-2 text-[11px]"
+                    className="h-6 flex-1 px-1.5 text-[10px]"
                   >
-                    <IconEyeOff size={ICON_SIZES.sm} className="mr-1" />
+                    <IconEyeOff size={ICON_SIZES.sm} className="mr-1 h-3 w-3" />
                     Ninguna
                   </Button>
                 </div>
@@ -234,7 +246,7 @@ export const MapToolsDockIsland: React.FC = () => {
                 <div
                   role="group"
                   aria-label="Habladores por tipo de elemento"
-                  className="flex flex-col gap-1"
+                  className="flex flex-col gap-0.5"
                 >
                   {ETIQUETA_TIPOS.map((item) => {
                     const checked = etiquetas.visibility[item.key]
@@ -248,25 +260,29 @@ export const MapToolsDockIsland: React.FC = () => {
                         data-etiqueta-toggle={item.key}
                         onClick={() => etiquetas.toggle(item.key)}
                         className={cn(
-                          "flex w-full items-center justify-between gap-2 border px-2 py-1.5 text-left transition-colors cursor-pointer",
+                          "flex w-full items-center justify-between gap-1.5 border px-1.5 py-0.5 text-left transition-colors cursor-pointer",
                           "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#0085c8]",
                           checked
                             ? "border-sky-200 bg-sky-50/60 text-slate-900 hover:bg-sky-50"
                             : "border-slate-200 bg-slate-50/80 text-slate-500 hover:bg-slate-100/80"
                         )}
                       >
-                        <span className="flex min-w-0 items-center gap-2">
+                        <span className="flex min-w-0 items-center gap-1.5">
                           <span
                             className={cn(
-                              "flex h-6 w-6 shrink-0 items-center justify-center border",
+                              "flex h-4 w-4 shrink-0 items-center justify-center border",
                               checked
                                 ? "border-sky-300 bg-white text-[#0085c8]"
                                 : "border-slate-200 bg-white text-slate-400"
                             )}
                           >
-                            <HabladorElementIcon tipo={item.iconKey} size={ICON_SIZES.sm} />
+                            <HabladorElementIcon
+                              tipo={item.iconKey}
+                              size={ICON_SIZES.sm}
+                              className="h-3 w-3"
+                            />
                           </span>
-                          <span className="truncate text-[11.5px] font-semibold">
+                          <span className="truncate text-[10.5px] font-medium leading-tight">
                             {item.label}
                           </span>
                         </span>
@@ -274,7 +290,7 @@ export const MapToolsDockIsland: React.FC = () => {
                         <span
                           aria-hidden="true"
                           className={cn(
-                            "relative inline-flex h-4 w-7 shrink-0 items-center border transition-colors",
+                            "relative inline-flex h-3 w-5 shrink-0 items-center border transition-colors",
                             checked
                               ? "border-[#0085c8] bg-[#0085c8]"
                               : "border-slate-300 bg-slate-200"
@@ -282,8 +298,8 @@ export const MapToolsDockIsland: React.FC = () => {
                         >
                           <span
                             className={cn(
-                              "inline-block h-2.5 w-2.5 bg-white shadow-sm transition-transform",
-                              checked ? "translate-x-3.5" : "translate-x-0.5"
+                              "inline-block h-2 w-2 bg-white shadow-sm transition-transform",
+                              checked ? "translate-x-2.5" : "translate-x-0.5"
                             )}
                           />
                         </span>

@@ -4,6 +4,7 @@ import { describe, it } from 'node:test'
 import {
   createLabelVisibilityStore,
   ETIQUETA_TIPOS,
+  getHiddenCategoryAliases,
   normalizeEtiquetaTipoKey,
   shouldShowLabelForType,
 } from './labelVisibility.ts'
@@ -50,6 +51,24 @@ describe('labelVisibility — estado en memoria por sesión', () => {
     store.setVisible('cajanap', false)
     assert.equal(shouldShowLabelForType('caja_nap', store.getSnapshot()), false)
     assert.equal(shouldShowLabelForType('desconocido', store.getSnapshot()), true)
+  })
+
+  it('calcula los alias ocultos para el filtro text-field de MapLibre', () => {
+    const store = createLabelVisibilityStore()
+    assert.deepEqual(getHiddenCategoryAliases(store.getSnapshot()), [])
+
+    store.setVisible('poste', false)
+    const ocultosPoste = getHiddenCategoryAliases(store.getSnapshot())
+    for (const alias of ['poste', 'postes', 'post', 'pole', 'poles']) {
+      assert.ok(ocultosPoste.includes(alias), `falta alias ${alias}`)
+    }
+    assert.equal(ocultosPoste.includes('manga'), false)
+
+    store.setVisible('cajanap', false)
+    const ocultosConCaja = getHiddenCategoryAliases(store.getSnapshot())
+    assert.ok(ocultosConCaja.includes('cajanap'))
+    assert.ok(ocultosConCaja.includes('cto'))
+    assert.equal(ocultosConCaja.includes('manga'), false)
   })
 
   it('no persiste en localStorage ni BD', () => {

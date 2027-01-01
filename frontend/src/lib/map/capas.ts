@@ -3,8 +3,19 @@
  * Definición de capas MapLibre del mapa FTTH (estilos, filtros y etiquetas).
  */
 import type { ExpressionSpecification, Map as MaplibreMap } from 'maplibre-gl'
+import {
+  getHiddenCategoryAliases,
+  labelVisibility,
+  type LabelVisibilityState,
+} from '@/lib/labels/labelVisibility'
 import { legacyContext } from '@/lib/legacy/registry'
 import { FTTHCategoriasMapa } from './categorias'
+
+export const MAP_LABEL_LAYER_IDS = Object.freeze([
+  'ftth-postes-layer',
+  'ftth-labels-layer',
+  'ftth-cajas-mangas-labels-layer',
+] as const)
 
 const CATS_POSTE = FTTHCategoriasMapa.poste
 const CATS_CAJA_MANGA = FTTHCategoriasMapa.cajaManga
@@ -36,6 +47,41 @@ export function campoTextoEtiquetaExpr(): ExpressionSpecification {
       '\n[', ['get', 'etiqueta'], ']'],
     ['concat', ['get', 'tipo_nombre'], ' #',
       ['to-string', ['coalesce', ['get', 'numero'], ['get', 'id']]]]], sufijoEstadoExpr()]
+}
+
+export function campoTextoEtiquetaFiltradaExpr(
+  visibility: LabelVisibilityState = labelVisibility.getSnapshot()
+): ExpressionSpecification {
+  const hidden = getHiddenCategoryAliases(visibility)
+  if (hidden.length === 0) {
+    return campoTextoEtiquetaExpr()
+  }
+  return [
+    'case',
+    ['in', ['downcase', ['coalesce', ['get', 'categoria'], '']], ['literal', hidden]],
+    '',
+    campoTextoEtiquetaExpr(),
+  ]
+}
+
+export function aplicarVisibilidadEtiquetasMapa(
+  map: MaplibreMap | null | undefined,
+  visibility: LabelVisibilityState = labelVisibility.getSnapshot()
+): boolean {
+  if (!map) return false
+  const expr = campoTextoEtiquetaFiltradaExpr(visibility)
+  let updated = false
+  for (const layerId of MAP_LABEL_LAYER_IDS) {
+    if (!map.getLayer(layerId)) continue
+    try {
+      map.setLayoutProperty(layerId, 'text-field', expr)
+      updated = true
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e)
+      console.warn(`[capas] no se pudo actualizar text-field en ${layerId}:`, msg)
+    }
+  }
+  return updated
 }
 
 export function opacidadEstadoExpr(): ExpressionSpecification {
@@ -184,7 +230,7 @@ export function asegurarCapasEtiquetas(
             'icon-ignore-placement': true,
             'icon-offset': [0, 0],
             'icon-anchor': 'center',
-            'text-field': campoTextoEtiquetaExpr(),
+            'text-field': campoTextoEtiquetaFiltradaExpr(),
             'text-size': 12,
             'text-offset': [0, 0.9],
             'text-anchor': 'top',
@@ -240,7 +286,7 @@ export function asegurarCapasEtiquetas(
             'icon-ignore-placement': true,
             'icon-offset': [0, -10],
             'icon-anchor': 'bottom',
-            'text-field': campoTextoEtiquetaExpr(),
+            'text-field': campoTextoEtiquetaFiltradaExpr(),
             'text-size': 12,
             'text-offset': [0, 1.1],
             'text-anchor': 'top',
@@ -270,7 +316,7 @@ export function asegurarCapasEtiquetas(
           source: srcId,
           filter: filtroEn(CATS_CAJA_MANGA),
           layout: {
-            'text-field': campoTextoEtiquetaExpr(),
+            'text-field': campoTextoEtiquetaFiltradaExpr(),
             'text-size': 12,
             'text-offset': [0, 1.15],
             'text-anchor': 'top',
@@ -312,5 +358,7 @@ export const FTTHCapasMapa = Object.freeze({
   asegurarCapasEtiquetas,
   sufijoEstadoExpr,
   campoTextoEtiquetaExpr,
+  campoTextoEtiquetaFiltradaExpr,
+  aplicarVisibilidadEtiquetasMapa,
   opacidadEstadoExpr,
 })

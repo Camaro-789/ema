@@ -20,6 +20,7 @@ export interface PanelShellProps {
   widthClassName?: string
   zIndexClassName?: string
   closeTitle?: string
+  compactHeader?: boolean
   className?: string
   bodyClassName?: string
   footerClassName?: string
@@ -45,6 +46,7 @@ export const PanelShell: React.FC<PanelShellProps> = ({
   widthClassName = "w-[420px] sm:w-[460px]",
   zIndexClassName = Z_CLASS.modal,
   closeTitle = "Cerrar (Esc)",
+  compactHeader = false,
   className,
   bodyClassName = "p-4 text-xs",
   footerClassName,
@@ -71,6 +73,7 @@ export const PanelShell: React.FC<PanelShellProps> = ({
       )}
     >
       <ShellHeader
+        compact={compactHeader}
         eyebrow={eyebrow}
         title={title}
         subtitle={subtitle}

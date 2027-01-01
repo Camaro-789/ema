@@ -184,7 +184,7 @@ def main() -> int:
             if abierto != "true" or not info or not info["visible"]:
                 fallos.append(f"El panel de Herramientas no abrió: expanded={abierto} info={info}")
             else:
-                if info["rect"]["left"] < 88 or not (190 <= info["rect"]["width"] <= 260):
+                if info["rect"]["left"] < 70 or not (190 <= info["rect"]["width"] <= 260):
                     fallos.append(f"Panel de Herramientas mal dimensionado: {info['rect']}")
                 for clave in ("Medir distancia", "Informe de área", "Importar a red"):
                     if clave not in info["texto"]:
@@ -229,7 +229,7 @@ def main() -> int:
             if not info_obj or not info_obj["visible"] or not pagina.locator("#flyout-objetos").count():
                 fallos.append(f"El panel de Agregar objetos no abrió: {info_obj}")
             else:
-                if info_obj["rect"]["left"] < 88 or not (190 <= info_obj["rect"]["width"] <= 260):
+                if info_obj["rect"]["left"] < 70 or not (190 <= info_obj["rect"]["width"] <= 260):
                     fallos.append(f"Panel de Objetos mal dimensionado: {info_obj['rect']}")
                 faltan = [etiqueta for etiqueta in ETIQUETAS_OBJETOS if etiqueta not in info_obj["texto"]]
                 if faltan:
@@ -298,9 +298,41 @@ def main() -> int:
                 if antes_sw != "true" or despues_sw != "false":
                     fallos.append(f"Toggle de Etiqueta Poste no cambió: {antes_sw}->{despues_sw}")
                 else:
-                    notas.append("Panel Etiquetas: cambio de panel y toggle de Poste OK")
+                    capa_off = pagina.evaluate(
+                        """() => {
+                          const m = window.__e2eApp?.getMap?.();
+                          if (!m || !m.getLayer('ftth-postes-layer')) return null;
+                          return {
+                            textField: m.getLayoutProperty('ftth-postes-layer', 'text-field'),
+                            iconImage: m.getLayoutProperty('ftth-postes-layer', 'icon-image'),
+                            visibility: m.getLayoutProperty('ftth-postes-layer', 'visibility') || 'visible',
+                          };
+                        }"""
+                    )
+                    if not capa_off:
+                        fallos.append("No se encontró ftth-postes-layer para verificar ocultamiento de etiqueta")
+                    else:
+                        tf_off = capa_off["textField"]
+                        if not (isinstance(tf_off, list) and tf_off and tf_off[0] == "case" and "poste" in str(tf_off)):
+                            fallos.append(f"Ocultar Etiqueta Poste no actualizó text-field: {capa_off}")
+                        elif capa_off["iconImage"] != "ftth-shape-square" or capa_off["visibility"] == "none":
+                            fallos.append(f"Ocultar Etiqueta Poste alteró el icono/visibilidad del elemento: {capa_off}")
+                        else:
+                            notas.append("Panel Etiquetas: Poste oculta solo text-field y conserva el icono")
                 sw.click()
-                pagina.wait_for_timeout(150)
+                pagina.wait_for_timeout(200)
+                tf_on = pagina.evaluate(
+                    """() => {
+                      const m = window.__e2eApp?.getMap?.();
+                      return m && m.getLayer('ftth-postes-layer')
+                        ? m.getLayoutProperty('ftth-postes-layer', 'text-field')
+                        : null;
+                    }"""
+                )
+                if not (isinstance(tf_on, list) and tf_on and tf_on[0] == "concat"):
+                    fallos.append(f"Reactivar Etiqueta Poste no restauró text-field: {tf_on}")
+                else:
+                    notas.append("Panel Etiquetas: reactivar Poste restauró text-field")
 
             # Clic fuera (en el mapa) cierra el panel.
             mapa_box = pagina.locator("#map").bounding_box()

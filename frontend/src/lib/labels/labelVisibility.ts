@@ -42,8 +42,8 @@ export const ETIQUETA_TIPOS: readonly EtiquetaTipoDef[] = Object.freeze([
 export type LabelVisibilityState = Readonly<Record<EtiquetaTipoKey, boolean>>
 
 export const ETIQUETA_MAP_ALIAS_GROUPS: Readonly<Record<EtiquetaTipoKey, readonly string[]>> = Object.freeze({
-  poste: ['poste', 'postes', 'post'],
-  cajanap: ['cajanap', 'caja', 'cajas', 'nap', 'caja_nap', 'caja-nap'],
+  poste: ['poste', 'postes', 'post', 'pole', 'poles'],
+  cajanap: ['cajanap', 'caja', 'cajas', 'nap', 'caja_nap', 'caja-nap', 'cto'],
   manga: ['manga', 'mangas'],
   ducto: ['ducto', 'ductos'],
   splitter: ['splitter', 'splitters'],
@@ -91,6 +91,16 @@ export function shouldShowLabelForType(
   const key = normalizeEtiquetaTipoKey(rawTipo)
   if (!key) return true
   return state[key]
+}
+
+export function getHiddenCategoryAliases(state: LabelVisibilityState): string[] {
+  const hidden: string[] = []
+  for (const item of ETIQUETA_TIPOS) {
+    if (!state[item.key]) {
+      hidden.push(...ETIQUETA_MAP_ALIAS_GROUPS[item.key])
+    }
+  }
+  return hidden
 }
 
 export interface LabelVisibilityStore {

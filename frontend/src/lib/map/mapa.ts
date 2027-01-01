@@ -528,6 +528,7 @@ function crearFTTHMapa() {
         console.warn('[mapa] interacciones de etiquetas FTTH:', msg)
       }
       _aplicarFiltrosCarpetasMapa()
+      FTTHCapasMapa.aplicarVisibilidadEtiquetasMapa(map)
       _actualizarEscalaMapa(map, features || _currentFeatures || [])
     })
     _aplicarFiltrosCarpetasMapa()
