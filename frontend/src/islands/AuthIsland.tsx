@@ -2,7 +2,12 @@ import React, { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Loader2, Lock, LogIn, ShieldCheck } from "lucide-react"
+import {
+  IconLoader as Loader2,
+  IconLock as Lock,
+  IconLogIn as LogIn,
+  IconShieldCheck as ShieldCheck,
+} from "@/lib/ui/icons"
 import { authSession } from "@/lib/auth/session"
 import { useAuthState } from "@/lib/auth/useAuthState"
 import { Z_CLASS } from "@/lib/ui/zLayers"

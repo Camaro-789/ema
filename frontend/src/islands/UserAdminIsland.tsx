@@ -12,7 +12,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { Check, KeyRound, Loader2, RefreshCw, Trash2, UserPlus, Users, Building2 } from "lucide-react"
+import {
+  IconCheck as Check,
+  IconKey as KeyRound,
+  IconLoader as Loader2,
+  IconRefresh as RefreshCw,
+  IconDelete as Trash2,
+  IconUserPlus as UserPlus,
+  IconUsers as Users,
+  IconBuilding as Building2,
+} from "@/lib/ui/icons"
 
 export interface UsuarioAdmin {
   id: number

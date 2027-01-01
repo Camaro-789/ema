@@ -23,17 +23,17 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
-  AlertTriangle,
-  CheckCircle2,
-  ClipboardList,
-  Clock,
-  Loader2,
-  Play,
-  Plus,
-  Trash2,
-  Upload,
-  Users,
-} from "lucide-react"
+  IconWarning as AlertTriangle,
+  IconCheckCircle as CheckCircle2,
+  IconClipboard as ClipboardList,
+  IconClock as Clock,
+  IconLoader as Loader2,
+  IconPlay as Play,
+  IconAdd as Plus,
+  IconDelete as Trash2,
+  IconUpload as Upload,
+  IconUsers as Users,
+} from "@/lib/ui/icons"
 
 interface OperacionesIslandProps {
   open: boolean

@@ -10,13 +10,13 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
-  AlertTriangle,
-  CheckCircle2,
-  FileUp,
-  Loader2,
-  MapPin,
-  Upload,
-} from "lucide-react"
+  IconWarning as AlertTriangle,
+  IconCheckCircle as CheckCircle2,
+  IconFileUp as FileUp,
+  IconLoader as Loader2,
+  IconMapPin as MapPin,
+  IconUpload as Upload,
+} from "@/lib/ui/icons"
 import { useCanWrite } from "./useCanWrite"
 import { legacy } from "@/lib/legacy/contracts"
 import { showToast } from "@/lib/ui/toast"

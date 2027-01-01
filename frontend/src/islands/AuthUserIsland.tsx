@@ -11,7 +11,14 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { ModalShell } from "@/components/ui/modal-shell"
 import { UserAdminIsland, type UsuarioAdmin } from "@/islands/UserAdminIsland"
-import { ChevronDown, KeyRound, Loader2, LogOut, Shield, Users } from "lucide-react"
+import {
+  IconChevronDown as ChevronDown,
+  IconKey as KeyRound,
+  IconLoader as Loader2,
+  IconLogOut as LogOut,
+  IconShield as Shield,
+  IconUsers as Users,
+} from "@/lib/ui/icons"
 import { authSession } from "@/lib/auth/session"
 import { Z_CLASS } from "@/lib/ui/zLayers"
 

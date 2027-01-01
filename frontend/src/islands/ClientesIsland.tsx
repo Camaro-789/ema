@@ -19,18 +19,18 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import {
-  FileText,
-  Loader2,
-  MapPin,
-  Pencil,
-  Plus,
-  RefreshCw,
-  Save,
-  Search,
-  Trash2,
-  Users,
-  Wifi,
-} from "lucide-react"
+  IconFileText as FileText,
+  IconLoader as Loader2,
+  IconMapPin as MapPin,
+  IconEdit as Pencil,
+  IconAdd as Plus,
+  IconRefresh as RefreshCw,
+  IconSave as Save,
+  IconSearch as Search,
+  IconDelete as Trash2,
+  IconUsers as Users,
+  IconWifi as Wifi,
+} from "@/lib/ui/icons"
 
 import {
   accionLegible,
