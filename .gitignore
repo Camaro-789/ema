@@ -22,6 +22,8 @@ backups/
 *.db
 *.db.bak*
 *.db-journal
+*.db-wal
+*.db-shm
 *.sqlite
 *.sqlite3
 *_respaldo_*.db
