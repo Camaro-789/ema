@@ -577,7 +577,7 @@ def test_otdr_modal_usa_isla_react():
         "Trazabilidad / Destino",
         "1. Selecciona el Cable de Fibra:",
         "2. Distancia OTDR (metros):",
-        "🎯 Localizar en Mapa",
+        "Localizar en Mapa",
     ):
         assert texto in island
     assert "onPreview" in island and "onLocalizar" in island

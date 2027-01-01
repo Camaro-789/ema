@@ -4,14 +4,15 @@ import { Button } from "@/components/ui/button"
 import { ShellHeader } from "@/components/ui/shell-header"
 import { Z_CLASS } from "@/lib/ui/zLayers"
 import {
-  Zap,
-  Radio,
-  Minus,
-  Maximize2,
-  Square,
-  ChevronDown,
-  ChevronUp,
-} from "lucide-react"
+  IconRadio as Radio,
+  IconMinus as Minus,
+  IconExpand as Maximize2,
+  IconSquare as Square,
+  IconChevronDown as ChevronDown,
+  IconChevronUp as ChevronUp,
+  IconLinternaIzq,
+  IconLinternaDer,
+} from "@/lib/ui/icons"
 
 export interface TraceStepItem {
   raw: string
@@ -164,8 +165,8 @@ export const TraceInspectorIsland: React.FC<TraceInspectorIslandProps> = ({
         <div className="shadow-2xl border border-slate-300 overflow-hidden bg-white">
           <ShellHeader
             compact
-            icon={<Zap className="w-3.5 h-3.5 animate-pulse" />}
-            eyebrow={`Luz Activa · ${isLeft ? "◄ Izquierda" : "► Derecha"}`}
+            icon={isLeft ? <IconLinternaIzq size={16} className="w-3.5 h-3.5" /> : <IconLinternaDer size={16} className="w-3.5 h-3.5" />}
+            eyebrow={`Luz Activa · ${isLeft ? "Izquierda" : "Derecha"}`}
             title={dirText}
             headerActions={
               <>

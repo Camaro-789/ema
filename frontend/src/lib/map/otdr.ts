@@ -554,7 +554,7 @@ export function crearOtdrMapa(deps: OtdrDeps): OtdrMotor {
     }
 
     showToast(
-      `🎯 Evento OTDR localizado a ${res.distanciaM.toFixed(1)} m [${detalleUbicacion}]`,
+      `Evento OTDR localizado a ${res.distanciaM.toFixed(1)} m [${detalleUbicacion}]`,
       'warning'
     )
 

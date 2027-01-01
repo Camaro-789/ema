@@ -18,15 +18,15 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
-  GitFork,
-  Sliders,
-  Network,
-  History,
-  Pencil,
-  Plus,
-  FileCode,
-  Clock,
-} from "lucide-react"
+  IconFork as GitFork,
+  IconSliders as Sliders,
+  IconNetwork as Network,
+  IconHistory as History,
+  IconEdit as Pencil,
+  IconAdd as Plus,
+  IconFileCode as FileCode,
+  IconClock as Clock,
+} from "@/lib/ui/icons"
 
 interface SplitterDeviceRecord {
   id?: number | string
@@ -518,9 +518,9 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
       }
 
       if (legacy.FTTHTipos && typeof legacy.FTTHTipos.showToast === "function") {
-        legacy.FTTHTipos.showToast("✓ Propiedades de splitter guardadas con éxito", "success")
+        legacy.FTTHTipos.showToast("Propiedades de splitter guardadas con éxito", "success")
       } else if (typeof legacy.mostrarAviso === "function") {
-        legacy.mostrarAviso("✓ Propiedades de splitter guardadas con éxito.", "success")
+        legacy.mostrarAviso("Propiedades de splitter guardadas con éxito.", "success")
       }
 
       // Invalidar cachés
@@ -603,9 +603,9 @@ export const SplitterInspectorIsland: React.FC<SplitterInspectorIslandProps> = (
       )
 
       if (legacy.FTTHTipos && typeof legacy.FTTHTipos.showToast === "function") {
-        legacy.FTTHTipos.showToast(`✓ Puerto OUT ${editingPort.puerto_no} actualizado correctamente`, "success")
+        legacy.FTTHTipos.showToast(`Puerto OUT ${editingPort.puerto_no} actualizado correctamente`, "success")
       } else if (typeof legacy.mostrarAviso === "function") {
-        legacy.mostrarAviso(`✓ Puerto OUT ${editingPort.puerto_no} actualizado correctamente.`, "success")
+        legacy.mostrarAviso(`Puerto OUT ${editingPort.puerto_no} actualizado correctamente.`, "success")
       }
 
       setEditingPort(null)

@@ -10,6 +10,7 @@
  */
 import React, { useRef, useState } from "react"
 import { ModalShell } from "@/components/ui/modal-shell"
+import { IconMapPin, IconTarget } from "@/lib/ui/icons"
 import type { OtdrCajaModalPayload, OtdrCajaPreview } from "@/lib/popPapel/otdrCajaModalTypes"
 
 export interface OtdrCajaModalIslandProps {
@@ -61,7 +62,8 @@ const OtdrCajaModalContent: React.FC<{ payload: OtdrCajaModalPayload; onClose: (
     >
       <div className="bg-red-50 border border-red-200 px-3 py-2.5 mb-3">
         <div className="font-extrabold text-xs text-red-800 mb-1 flex items-center gap-1.5">
-          <span>🎯</span> Localizador Geográfico de Falla / Corte (OTDR)
+          <IconTarget size={16} className="size-3.5 shrink-0" />
+          <span>Localizador Geográfico de Falla / Corte (OTDR)</span>
         </div>
         <div className="text-[11px] text-red-900/80 mb-2">
           Ingresa la distancia en metros reportada por tu reflectómetro óptico para proyectar el
@@ -108,7 +110,7 @@ const OtdrCajaModalContent: React.FC<{ payload: OtdrCajaModalPayload; onClose: (
               onClick={localizar}
               className="px-4 py-1.5 bg-red-600 text-white text-[11px] font-extrabold uppercase inline-flex items-center gap-1.5 h-8 shadow-sm rounded cursor-pointer"
             >
-              🎯 Localizar en Mapa
+              <IconTarget size={16} className="size-3.5 shrink-0" /> Localizar en Mapa
             </button>
           </div>
         </div>
@@ -119,10 +121,13 @@ const OtdrCajaModalContent: React.FC<{ payload: OtdrCajaModalPayload; onClose: (
           {preview.tipo === "inicial" ? (
             payload.previewInicial
           ) : (
-            <>
-              📍 <b>{preview.punto}</b>
-              {preview.detalle}
-            </>
+            <span className="inline-flex items-center gap-1.5">
+              <IconMapPin size={16} className="size-3.5 shrink-0" />
+              <span>
+                <b>{preview.punto}</b>
+                {preview.detalle}
+              </span>
+            </span>
           )}
         </div>
       </div>

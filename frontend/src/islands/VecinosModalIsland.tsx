@@ -9,6 +9,7 @@
  */
 import React from "react"
 import { ModalShell } from "@/components/ui/modal-shell"
+import { IconArrowRight } from "@/lib/ui/icons"
 import type { VecinoItem, VecinosModalPayload } from "@/lib/popPapel/vecinosModalTypes"
 
 export interface VecinosModalIslandProps {
@@ -51,7 +52,10 @@ export const VecinosModalIsland: React.FC<VecinosModalIslandProps> = ({
               {`${v.nombre} `}
               <small className="text-slate-500 font-semibold">{`(${v.categoria.toUpperCase()})`}</small>
             </span>
-            <span className="text-[10.5px] text-sky-600">{`vía ${v.cableNombre} ➔`}</span>
+            <span className="inline-flex items-center gap-1 text-[10.5px] text-sky-600">
+              <span>{`vía ${v.cableNombre}`}</span>
+              <IconArrowRight size={16} className="size-3" />
+            </span>
           </button>
         ))}
       </div>

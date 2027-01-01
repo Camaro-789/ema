@@ -6,14 +6,14 @@ import React, { useState } from "react"
 import { ShellHeader } from "@/components/ui/shell-header"
 import { Button } from "@/components/ui/button"
 import {
-  CheckCircle2,
-  Crosshair,
-  Download,
-  Loader2,
-  MapPin,
-  Save,
-  Trash2,
-} from "lucide-react"
+  IconCheckCircle as CheckCircle2,
+  IconTarget as Crosshair,
+  IconDownload as Download,
+  IconLoader as Loader2,
+  IconMapPin as MapPin,
+  IconSave as Save,
+  IconDelete as Trash2,
+} from "@/lib/ui/icons"
 
 export interface OtdrResultPayload {
   proyectoId?: number

@@ -11,7 +11,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Crosshair } from "lucide-react"
+import {
+  IconTarget as Crosshair,
+  IconLightbulb,
+  IconMapPin,
+  IconWarning,
+} from "@/lib/ui/icons"
 import { legacy } from "@/lib/legacy/contracts"
 import { showToast } from "@/lib/ui/toast"
 
@@ -96,14 +101,29 @@ export const OtdrModalIsland: React.FC<OtdrModalIslandProps> = ({ payload, onClo
 
   const previewMessage = () => {
     if (!preview.valid) {
-      return "💡 Ingresa los metros para calcular la posición geodésica y el vano de postes."
+      return (
+        <span className="inline-flex items-start gap-1.5">
+          <IconLightbulb size={16} className="size-3.5 shrink-0 mt-0.5" />
+          <span>Ingresa los metros para calcular la posición geodésica y el vano de postes.</span>
+        </span>
+      )
     }
     if (!preview.calc) {
-      return "⚠️ No se pudo calcular la posición sobre este cable (geometría no disponible)."
+      return (
+        <span className="inline-flex items-start gap-1.5">
+          <IconWarning size={16} className="size-3.5 shrink-0 mt-0.5" />
+          <span>No se pudo calcular la posición sobre este cable (geometría no disponible).</span>
+        </span>
+      )
     }
     const calc = preview.calc
-    const base = `📍 Falla a ${distNum.toFixed(1)} m (Total cable: ${calc.totalM.toFixed(1)} m) · Atenuación est.: -${calc.atenuacionEstimadaDb} dB`
-    return calc.excedeLongitud ? `${base} · ⚠️ Excede la longitud del cable` : base
+    const base = `Falla a ${distNum.toFixed(1)} m (Total cable: ${calc.totalM.toFixed(1)} m) · Atenuación est.: -${calc.atenuacionEstimadaDb} dB`
+    return (
+      <span className="inline-flex items-start gap-1.5">
+        <IconMapPin size={16} className="size-3.5 shrink-0 mt-0.5" />
+        <span>{calc.excedeLongitud ? `${base} · Excede la longitud del cable` : base}</span>
+      </span>
+    )
   }
 
   return (

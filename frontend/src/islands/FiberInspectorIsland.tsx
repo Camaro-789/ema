@@ -19,17 +19,17 @@ import {
 } from "@/components/ui/select"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
-  Cable,
-  Route,
-  X,
-  MapPin,
-  RefreshCw,
-  Plus,
-  Box,
-  Disc,
-  Server,
-  FileText,
-} from "lucide-react"
+  IconCable as Cable,
+  IconRoute as Route,
+  IconClose as X,
+  IconMapPin as MapPin,
+  IconRefresh as RefreshCw,
+  IconAdd as Plus,
+  IconBox as Box,
+  IconDisc as Disc,
+  IconServer as Server,
+  IconFileText as FileText,
+} from "@/lib/ui/icons"
 
 export interface TimelineNode {
   id: number
@@ -366,7 +366,7 @@ export const FiberInspectorIsland: React.FC<FiberInspectorIslandProps> = ({
 
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
 
-      showToast("✓ Propiedades de fibra guardadas", "success")
+      showToast("Propiedades de fibra guardadas", "success")
 
       if (legacy.FTTHMapa && typeof legacy.FTTHMapa.cargarTodosElementos === "function") {
         void legacy.FTTHMapa.cargarTodosElementos()

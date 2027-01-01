@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react"
-import { Crosshair } from "lucide-react"
+import { IconLightbulb, IconMapPin, IconTarget as Crosshair } from "@/lib/ui/icons"
 import { ModalShell } from "@/components/ui/modal-shell"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -44,15 +44,25 @@ function calcularPreview(
   return raw as DiagramaOtdrCalc
 }
 
-function textoPreview(metros: string, calc: DiagramaOtdrCalc | null): string {
+function textoPreview(metros: string, calc: DiagramaOtdrCalc | null): React.ReactNode {
   const dist = parseFloat(metros)
   if (!calc || Number.isNaN(dist) || dist <= 0) {
-    return "💡 Ingresa la distancia en metros para calcular el vano y poste más cercano."
+    return (
+      <span className="inline-flex items-start gap-1.5">
+        <IconLightbulb size={16} className="size-3.5 shrink-0 mt-0.5" />
+        <span>Ingresa la distancia en metros para calcular el vano y poste más cercano.</span>
+      </span>
+    )
   }
   const vano = calc.postePrev
     ? `Cerca de Poste #${String(calc.postePrev.numero ?? "")}`
     : "Sobre el tendido del cable"
-  return `📍 Punto a ${dist.toFixed(1)} m (Total cable: ${calc.totalM.toFixed(1)} m) · ${vano} · Pérdida est.: -${calc.atenuacionEstimadaDb} dB`
+  return (
+    <span className="inline-flex items-start gap-1.5">
+      <IconMapPin size={16} className="size-3.5 shrink-0 mt-0.5" />
+      <span>{`Punto a ${dist.toFixed(1)} m (Total cable: ${calc.totalM.toFixed(1)} m) · ${vano} · Pérdida est.: -${calc.atenuacionEstimadaDb} dB`}</span>
+    </span>
+  )
 }
 
 /**

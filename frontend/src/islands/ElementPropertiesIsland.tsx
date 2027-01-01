@@ -24,19 +24,19 @@ import {
 } from "@/lib/api"
 import { normalizeTags } from "@/lib/utils"
 import {
-  Copy,
-  Check,
-  ExternalLink,
-  Plus,
-  Info,
-  Cable,
-  History,
-  Camera,
-  Wrench,
-  Loader2,
-  GitBranch,
-  X,
-} from "lucide-react"
+  IconCopy as Copy,
+  IconCheck as Check,
+  IconExternalLink as ExternalLink,
+  IconAdd as Plus,
+  IconInfo as Info,
+  IconCable as Cable,
+  IconHistory as History,
+  IconCamera as Camera,
+  IconWrench as Wrench,
+  IconLoader as Loader2,
+  IconBranch as GitBranch,
+  IconClose as X,
+} from "@/lib/ui/icons"
 
 interface MaintenanceTask {
   id: string
