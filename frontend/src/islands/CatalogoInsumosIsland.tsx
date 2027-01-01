@@ -164,7 +164,7 @@ export const CatalogoInsumosIsland: React.FC<CatalogoInsumosIslandProps> = ({
                 )}
               </TabsContent>
               <TabsContent value="plantillas" className="m-0">
-                <PlantillasTab plantillas={plantillas} canWrite={canWrite} onRefresh={cargarTodo} />
+                <PlantillasTab plantillas={plantillas} empresa={empresa} canWrite={canWrite} onRefresh={cargarTodo} />
               </TabsContent>
             </>
           )}

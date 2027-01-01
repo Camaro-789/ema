@@ -15,6 +15,9 @@ const CatalogoInsumosIsland = lazy(() =>
 const CotizacionModalIsland = lazy(() =>
   import("@/islands/CotizacionModalIsland").then((m) => ({ default: m.CotizacionModalIsland }))
 )
+const FichaCampoModalIsland = lazy(() =>
+  import("@/islands/FichaCampoModalIsland").then((m) => ({ default: m.FichaCampoModalIsland }))
+)
 const PersonalizacionIsland = lazy(() => import("@/islands/PersonalizacionIsland").then((m) => ({ default: m.PersonalizacionIsland })))
 const TiposCatalogIsland = lazy(() => import("@/islands/TiposCatalogIsland").then((m) => ({ default: m.TiposCatalogIsland })))
 import { MapContextMenuIsland } from "@/islands/MapContextMenuIsland"
@@ -195,6 +198,12 @@ export const AppShell: React.FC = () => {
           <CotizacionModalIsland
             payload={state.cotizacionPayload}
             onClose={appController.closeCotizacion}
+          />
+        )}
+        {state.fichaCampoPayload && (
+          <FichaCampoModalIsland
+            payload={state.fichaCampoPayload}
+            onClose={appController.closeFichaCampo}
           />
         )}
         {state.persOpen && (

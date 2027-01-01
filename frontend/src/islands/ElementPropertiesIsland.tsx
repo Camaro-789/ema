@@ -1,3 +1,4 @@
+import { appController } from "@/lib/app/appController"
 import { legacy } from "@/lib/legacy/contracts"
 import { showToast } from "@/lib/ui/toast"
 import React, { useState, useEffect } from "react"
@@ -32,6 +33,7 @@ import {
   IconCable as Cable,
   IconHistory as History,
   IconCamera as Camera,
+  IconFileText,
   IconWrench as Wrench,
   IconLoader as Loader2,
   IconBranch as GitBranch,
@@ -516,17 +518,40 @@ export const ElementPropertiesIsland: React.FC<ElementPropertiesIslandProps> = (
       defaultWidth="580px"
       footerLeft={
         canOpenDiagram ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            onClick={handleOpenDiagram}
-            className="h-8 px-3 text-xs border-[#cbd5e1] bg-white text-[#09192d] hover:bg-[#e6f3fb] hover:text-[#0085c8] hover:border-[#0085c8]"
-            title="Abrir diagrama interno del nodo"
-          >
-            <GitBranch className="w-3.5 h-3.5 text-[#0085c8]" />
-            <span>Abrir Diagrama</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleOpenDiagram}
+              className="h-8 px-3 text-xs border-[#cbd5e1] bg-white text-[#09192d] hover:bg-[#e6f3fb] hover:text-[#0085c8] hover:border-[#0085c8]"
+              title="Abrir diagrama interno del nodo"
+            >
+              <GitBranch className="w-3.5 h-3.5 text-[#0085c8]" />
+              <span>Abrir Diagrama</span>
+            </Button>
+            {["cajanap", "caja", "nap", "caja-nap", "caja_nap", "manga", "armario", "pop"].includes(cat) &&
+              Boolean(elemId) && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-action="abrir-ficha-campo"
+                  onClick={() =>
+                    appController.openFichaCampo({
+                      elementoId: Number(elemId),
+                      categoria: cat,
+                      nombre: name || `${cat.toUpperCase()} #${elemId}`,
+                    })
+                  }
+                  className="h-8 px-3 text-xs border-[#cbd5e1] bg-white text-[#09192d] hover:text-[#0085c8]"
+                  title="Generar ficha técnica de campo (hoja blanca A4)"
+                >
+                  <IconFileText className="w-3.5 h-3.5 text-[#0085c8]" />
+                  <span>Ficha de campo</span>
+                </Button>
+              )}
+          </div>
         ) : (
           <span>
             Plantilla:{" "}

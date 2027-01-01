@@ -235,3 +235,34 @@ def test_migracion_0026_costos_en_sqlite_temporal():
                 os.environ.pop("DATABASE_URL", None)
             else:
                 os.environ["DATABASE_URL"] = prev
+
+
+def test_ficha_campo_caja_manga_armario_y_aislamiento_tenant(monkeypatch):
+    from app.models.ftth_models import FtthElemento, FtthTipo
+
+    monkeypatch.setattr(config, "AUTH_ENABLED", True)
+    h1, p1 = _crear_usuario_y_proyecto(tenant_id=404)
+    h2, _p2 = _crear_usuario_y_proyecto(tenant_id=505)
+
+    with SessionLocal() as db:
+        t_caja = FtthTipo(proyecto_id=p1, tenant_id=404, categoria="cajanap", nombre_id="NAP 16")
+        t_manga = FtthTipo(proyecto_id=p1, tenant_id=404, categoria="manga", nombre_id="Manga 24")
+        t_arm = FtthTipo(proyecto_id=p1, tenant_id=404, categoria="armario", nombre_id="POP Central")
+        db.add_all([t_caja, t_manga, t_arm])
+        db.flush()
+
+        e_caja = FtthElemento(proyecto_id=p1, tenant_id=404, tipo_id=t_caja.id, categoria="cajanap", lat=7.7, lon=-72.2, propiedades_instancia={"nombre": "NAP-01"})
+        e_manga = FtthElemento(proyecto_id=p1, tenant_id=404, tipo_id=t_manga.id, categoria="manga", lat=7.71, lon=-72.21, propiedades_instancia={"nombre": "MAN-01"})
+        e_arm = FtthElemento(proyecto_id=p1, tenant_id=404, tipo_id=t_arm.id, categoria="armario", lat=7.72, lon=-72.22, propiedades_instancia={"nombre": "ARM-01"})
+        db.add_all([e_caja, e_manga, e_arm])
+        db.commit()
+        ids = (e_caja.id, e_manga.id, e_arm.id)
+
+    for elem_id, tipo_esp in zip(ids, ("ficha_caja", "ficha_manga", "ficha_armario")):
+        r = _req("GET", f"/api/costos/fichas/{elem_id}", headers=h1)
+        assert r.status_code == 200, r.text
+        data = r.json()
+        assert data["tipo_documento"] == tipo_esp
+        assert len(data["checklist_defecto"]) > 0
+        # Cross-tenant MUST return 404
+        assert _req("GET", f"/api/costos/fichas/{elem_id}", headers=h2).status_code == 404

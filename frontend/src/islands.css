@@ -249,3 +249,38 @@
 .shadcn-island .map-tools-dock-slide-in {
   animation: mapToolsDockSlideIn 160ms ease-out both;
 }
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  body.ftth-print-active > *:not(#shadcn-portal-root):not(#shadcn-islands-root) {
+    display: none !important;
+  }
+  body.ftth-print-active [data-shell="window"],
+  body.ftth-print-active [data-shell="panel"],
+  body.ftth-print-active .window-shell-header,
+  body.ftth-print-active .ftth-no-print {
+    position: static !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+  }
+  body.ftth-print-active .ftth-print-hide {
+    display: none !important;
+  }
+  body.ftth-print-active .ftth-print-sheet {
+    display: block !important;
+    width: 100% !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+}

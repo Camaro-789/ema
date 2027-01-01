@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
+import { DocumentoImprimible } from "@/components/costos/DocumentoImprimible"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,6 +9,7 @@ import { WindowShell } from "@/components/ui/window-shell"
 import { useCanWrite } from "@/islands/useCanWrite"
 import { authSession } from "@/lib/auth/session"
 import { costosApi } from "@/lib/costos/api"
+import { normalizarPlantillaConfig } from "@/lib/costos/plantillas"
 import { imprimirHojaReact } from "@/lib/costos/printSheet"
 import type {
   BomCalculoDto,
@@ -259,6 +261,8 @@ export const CotizacionModalIsland: React.FC<CotizacionModalIslandProps> = ({
 
   const cableDentro = calculo?.resumen_poligono_json.cables_metros_dentro ?? 0
   const cableCompleto = calculo?.resumen_poligono_json.cables_metros_completos ?? 0
+  const plantillaActiva = plantillas.find((p) => p.id === plantillaId) ?? plantillas[0] ?? null
+  const cfgImpresion = normalizarPlantillaConfig(plantillaActiva?.config_json, "cotizacion")
 
   return (
     <WindowShell
@@ -467,10 +471,28 @@ export const CotizacionModalIsland: React.FC<CotizacionModalIslandProps> = ({
           </div>
         </div>
 
-        {/* Vista de impresión A4 (visible solo en @media print hasta conectar DocumentoImprimible en Fase 4) */}
-        <div className="ftth-print-sheet hidden">
-          <h2>{empresa?.razon_social || "Empresa FTTH"} — {titulo}</h2>
-          <p>{payload.proyectoNombre} · {moneda} · Total: {totales.total.toFixed(2)}</p>
+        {/* Vista de impresión A4 con plantilla hoja blanca */}
+        <div className="hidden print:block">
+          <DocumentoImprimible
+            tipoDocumento="cotizacion"
+            config={cfgImpresion}
+            empresa={empresa}
+            folio={
+              cotizacionActiva
+                ? `${cotizacionActiva.codigo} v${cotizacionActiva.version}`
+                : "BORRADOR"
+            }
+            proyectoNombre={payload.proyectoNombre}
+            areaM2={calculo?.area_m2 ?? payload.areaM2}
+            perimetroM={calculo?.perimetro_m ?? payload.perimetroM}
+            moneda={moneda}
+            lineas={lineas}
+            resumenConteos={calculo?.resumen_poligono_json.conteo_por_categoria ?? {}}
+            subtotal={totales.subtotal}
+            impuestoPct={Number(impuestoPct) || 0}
+            total={totales.total}
+            notasExtra={notas}
+          />
         </div>
       </div>
     </WindowShell>

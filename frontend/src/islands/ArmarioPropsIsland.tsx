@@ -1,3 +1,4 @@
+import { appController } from "@/lib/app/appController"
 import { appEvents } from "@/lib/events/appEvents"
 import { legacy } from "@/lib/legacy/contracts"
 import { currentProject } from "@/lib/project/currentProject"
@@ -26,6 +27,7 @@ import {
   IconMapPin as MapPin,
   IconAdd as Plus,
   IconClock as Clock,
+  IconFileText,
 } from "@/lib/ui/icons"
 
 export interface ArmarioPropsIslandProps {
@@ -365,15 +367,35 @@ export const ArmarioPropsIsland: React.FC<ArmarioPropsIslandProps> = ({
       saving={saving}
       onSave={handleSave}
       footerLeft={
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => setActiveTab("history")}
-          className="text-xs font-semibold text-slate-700 hover:text-slate-900 border-slate-300 rounded-none h-8"
-        >
-          <History className="w-3.5 h-3.5 mr-1.5 text-sky-600" /> Historial de cambios
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setActiveTab("history")}
+            className="text-xs font-semibold text-slate-700 hover:text-slate-900 border-slate-300 rounded-none h-8"
+          >
+            <History className="w-3.5 h-3.5 mr-1.5 text-sky-600" /> Historial de cambios
+          </Button>
+          {armarioId && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-action="abrir-ficha-campo"
+              onClick={() =>
+                appController.openFichaCampo({
+                  elementoId: armarioId,
+                  categoria: "armario",
+                  nombre: nombre || `Armario #${armarioId}`,
+                })
+              }
+              className="text-xs font-semibold text-slate-700 hover:text-[#0085c8] border-slate-300 rounded-none h-8"
+            >
+              <IconFileText className="w-3.5 h-3.5 mr-1.5 text-[#0085c8]" /> Ficha de campo
+            </Button>
+          )}
+        </div>
       }
     >
         {/* Segmented Navigation */}
