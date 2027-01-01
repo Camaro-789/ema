@@ -7,19 +7,19 @@ import { Z_CLASS } from "@/lib/ui/zLayers"
 import { Separator } from "@/components/ui/separator"
 import { normalizeTags } from "@/lib/utils"
 import {
-  GitBranch,
-  Move,
-  SlidersHorizontal,
-  Trash2,
-  Box,
-  Disc,
-  Cable,
-  MapPin,
-  Check,
-  X,
-  ArrowLeftRight,
-  Crosshair,
-} from "lucide-react"
+  IconBranch as GitBranch,
+  IconMove as Move,
+  IconSlidersHorizontal as SlidersHorizontal,
+  IconDelete as Trash2,
+  IconBox as Box,
+  IconDisc as Disc,
+  IconCable as Cable,
+  IconMapPin as MapPin,
+  IconCheck as Check,
+  IconClose as X,
+  IconArrowLeftRight as ArrowLeftRight,
+  IconTarget as Crosshair,
+} from "@/lib/ui/icons"
 
 export interface MapContextFeature {
   id?: number | string

@@ -3,7 +3,11 @@ import { PopupShell } from "@/components/ui/popup-shell"
 import { Z_CLASS } from "@/lib/ui/zLayers"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { GitBranch, MapPin, Pencil } from "lucide-react"
+import {
+  IconBranch as GitBranch,
+  IconMapPin as MapPin,
+  IconEdit as Pencil,
+} from "@/lib/ui/icons"
 import { legacy } from "@/lib/legacy/contracts"
 import { getMap } from "@/lib/map/mapService"
 

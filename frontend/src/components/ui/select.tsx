@@ -1,6 +1,10 @@
 import * as React from "react"
 import * as SelectPrimitive from "@radix-ui/react-select"
-import { Check, ChevronDown, ChevronUp } from "lucide-react"
+import {
+  IconCheck as Check,
+  IconChevronDown as ChevronDown,
+  IconChevronUp as ChevronUp,
+} from "@/lib/ui/icons"
 import { cn } from "@/lib/utils"
 import { Z_CLASS } from "@/lib/ui/zLayers"
 

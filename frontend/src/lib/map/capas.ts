@@ -18,7 +18,7 @@ interface IconosRegistrar {
 export function sufijoEstadoExpr(): ExpressionSpecification {
   return ['case',
     ['==', ['get', 'estado'], 'en_proyecto'], ' · EN PROYECTO',
-    ['==', ['get', 'estado'], 'certificado'], ' · ✓ CERTIFICADO',
+    ['==', ['get', 'estado'], 'certificado'], ' · CERTIFICADO',
     ['==', ['get', 'estado'], 'no_implantado'], ' · NO IMPLANTADO',
     ['==', ['get', 'estado'], 'no_usable'], ' · NO USABLE',
     ['==', ['get', 'licensing_status'], 1], ' · LIC. EN REVISIÓN',

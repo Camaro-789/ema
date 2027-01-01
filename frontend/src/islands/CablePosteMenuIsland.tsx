@@ -1,7 +1,7 @@
 import React from "react"
 import { PopupShell } from "@/components/ui/popup-shell"
 import { Z_CLASS } from "@/lib/ui/zLayers"
-import { Anchor, CircleDot } from "lucide-react"
+import { IconAnchor as Anchor, IconCircleDot as CircleDot } from "@/lib/ui/icons"
 
 export interface CablePosteMenuPayload {
   x: number

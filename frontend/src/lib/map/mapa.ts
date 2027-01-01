@@ -1304,7 +1304,7 @@ function crearFTTHMapa() {
       if (layersBridge && typeof layersBridge.loadCarpetas === 'function') {
         layersBridge.loadCarpetas()
       }
-      _toast('Elemento eliminado ✓', 'success')
+      _toast('Elemento eliminado', 'success')
       _updateStats()
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
@@ -1555,7 +1555,7 @@ function crearFTTHMapa() {
     if (fallos.length) {
       showToast(`Guardados ${guardados} · ${fallos.length} con error: ${fallos[0]}`, 'error')
     } else {
-      showToast(`✓ ${guardados} objeto(s) guardado(s)`, 'success')
+      showToast(`${guardados} objeto(s) guardado(s)`, 'success')
     }
     return guardados
   }

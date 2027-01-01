@@ -1,5 +1,5 @@
 import * as React from "react"
-import { X } from "lucide-react"
+import { IconClose as X } from "@/lib/ui/icons"
 import { cn } from "@/lib/utils"
 
 export interface ShellHeaderProps {

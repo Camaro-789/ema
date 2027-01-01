@@ -6,7 +6,7 @@
  * `pwa.ts`; esta isla solo pinta el estado con el token de apilamiento.
  */
 import React, { useEffect, useState } from "react"
-import { WifiOff } from "lucide-react"
+import { IconWifiOff as WifiOff } from "@/lib/ui/icons"
 import { Z_CLASS } from "@/lib/ui/zLayers"
 import { cn } from "@/lib/utils"
 

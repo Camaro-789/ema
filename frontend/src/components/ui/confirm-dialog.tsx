@@ -1,5 +1,10 @@
 import * as React from "react"
-import { AlertTriangle, HelpCircle, Info, ListChecks } from "lucide-react"
+import {
+  IconWarning as AlertTriangle,
+  IconHelp as HelpCircle,
+  IconInfo as Info,
+  IconListChecks as ListChecks,
+} from "@/lib/ui/icons"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ModalShell } from "@/components/ui/modal-shell"

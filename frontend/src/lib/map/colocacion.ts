@@ -542,7 +542,7 @@ export function crearColocacionMapa(deps: ColocacionDeps): ColocacionMotor {
         }
 
         showToast(
-          `✓ Objeto ${nombre} #${etiqueta} movido` +
+          `Objeto ${nombre} #${etiqueta} movido` +
             (seguidos.length ? ` · ${seguidos.length} cable(s) siguieron al elemento` : '') +
             (puntosSeguidos.length ? ` · ${puntosSeguidos.length} elemento(s) anclado(s) reubicado(s)` : ''),
           'success'
@@ -807,7 +807,7 @@ export function crearColocacionMapa(deps: ColocacionDeps): ColocacionMotor {
     _encolarPendiente(tempId, body, tipoNombre, null, null, color ?? null)
     loteColocado.push(tempId)
     const ancladoMsg = posteRefId ? ` (anclado al poste #${posteRefId})` : ''
-    showToast(`✓ ${tipoNombre} colocado${ancladoMsg} · pendiente de guardar`, 'success')
+    showToast(`${tipoNombre} colocado${ancladoMsg} · pendiente de guardar`, 'success')
 
     if (modoSimple) desactivarModoColocacion()
     else _avisarResumenColocacion('progreso', true)
@@ -908,7 +908,7 @@ export function crearColocacionMapa(deps: ColocacionDeps): ColocacionMotor {
     )
     loteColocado.push(tempId)
     showToast(
-      `✓ ${catOverride === 'cables' ? 'Cable' : 'Ducto'} "${tipoNombre}" colocado · pendiente de guardar`,
+      `${catOverride === 'cables' ? 'Cable' : 'Ducto'} "${tipoNombre}" colocado · pendiente de guardar`,
       'success'
     )
 

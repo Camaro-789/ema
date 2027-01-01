@@ -1,6 +1,6 @@
 import * as React from "react"
 import * as DialogPrimitive from "@radix-ui/react-dialog"
-import { X } from "lucide-react"
+import { IconClose as X } from "@/lib/ui/icons"
 import { cn } from "@/lib/utils"
 import { Z_CLASS } from "@/lib/ui/zLayers"
 

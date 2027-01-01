@@ -1,5 +1,12 @@
 import React, { useEffect, useRef, useState } from "react"
-import { Check, ChevronDown, Layers, Map as MapIcon, Mountain, Satellite } from "lucide-react"
+import {
+  IconCheck as Check,
+  IconChevronDown as ChevronDown,
+  IconLayers as Layers,
+  IconMap as MapIcon,
+  IconMountain as Mountain,
+  IconSatellite as Satellite,
+} from "@/lib/ui/icons"
 import { Button } from "@/components/ui/button"
 import { legacy } from "@/lib/legacy/contracts"
 

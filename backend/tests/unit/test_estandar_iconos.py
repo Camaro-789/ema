@@ -151,3 +151,16 @@ def test_font_awesome_solo_puede_decrecer():
         if n:
             actual[rel] = n
     _verificar_trinquete(actual, MAX_FONT_AWESOME, "icono Font Awesome (fa-*)")
+
+
+def test_lucide_react_solo_se_importa_en_el_registro():
+    infractores: list[str] = []
+    for path in sorted([*SRC.rglob("*.ts"), *SRC.rglob("*.tsx")]):
+        rel = path.relative_to(SRC).as_posix()
+        if rel == "lib/ui/icons.ts" or rel.endswith(".test.ts"):
+            continue
+        if "lucide-react" in _leer(path):
+            infractores.append(rel)
+    assert not infractores, (
+        f"Importa iconos desde @/lib/ui/icons en lugar de lucide-react directo: {infractores}"
+    )

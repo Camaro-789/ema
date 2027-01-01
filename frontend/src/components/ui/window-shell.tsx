@@ -5,15 +5,15 @@ import { cn } from "@/lib/utils"
 import { useShellLayer } from "@/lib/ui/shellStack"
 import { Z_CLASS } from "@/lib/ui/zLayers"
 import {
-  GripHorizontal,
-  Minus,
-  Maximize2,
-  Minimize2,
-  X,
-  Save,
-  Loader2,
-  Check,
-} from "lucide-react"
+  IconGrip as GripHorizontal,
+  IconMinus as Minus,
+  IconExpand as Maximize2,
+  IconMinimize as Minimize2,
+  IconClose as X,
+  IconSave as Save,
+  IconLoader as Loader2,
+  IconCheck as Check,
+} from "@/lib/ui/icons"
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
