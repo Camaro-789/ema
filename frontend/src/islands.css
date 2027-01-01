@@ -243,3 +243,18 @@
 .shadcn-island .window-shell-header button[data-shell-close]:hover {
   background-color: #dc2626 !important;
 }
+
+@keyframes mapToolsDockSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.shadcn-island .map-tools-dock-slide-in {
+  animation: mapToolsDockSlideIn 160ms ease-out both;
+}
